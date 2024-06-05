@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:labs
-FROM fedora:39
+FROM rockylinux:9
 
 #Set build type : release, debug
 ENV BUILD_TYPE=release
@@ -17,25 +17,26 @@ ENV BULLET_VERSION=3.25
 ENV ZLIB_VERSION=1.3.1
 ENV LIBXML2_VERSION=2.12.5
 ENV MYGUI_VERSION=3.4.3
-ENV GL4ES_VERSION=1.1.4
+ENV GL4ES_VERSION=1.1.5
 ENV COLLADA_DOM_VERSION=2.5.0
 ENV OSG_VERSION=69cfecebfb6dc703b42e8de39eed750a84a87489
 ENV LZ4_VERSION=1.9.3
 ENV LUAJIT_VERSION=2.1.ROLLING
-ENV OPENMW_VERSION=c6921d529296d7a0b98bd24b87a688674300b204
-ENV NDK_VERSION=26.1.10909125
+ENV OPENMW_VERSION=05815b39527e41f820f8d24895e4fa1e82bb753c
+ENV NDK_VERSION=26.3.11579264
 ENV SDK_CMDLINE_TOOLS=10406996_latest
 ENV PLATFORM_TOOLS_VERSION=29.0.0
 ENV JAVA_VERSION=17
 
 # Version of Release
-ARG APP_VERSION=unkown
+ARG APP_VERSION=unknown
 
-RUN dnf install -y https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm \
-    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel unzip which wget redhat-lsb-core python-devel doxygen nano gcc-c++ git java-11-openjdk java-${JAVA_VERSION}-openjdk\
-    cmake
+RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
+RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
+    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel java-11-openjdk which wget python-devel doxygen nano gcc-c++ git java-${JAVA_VERSION}-openjdk cmake patch
 
-ENV JAVA_HOME /usr/lib/jvm/java-17-openjdk-17.0.9.0.9-3.fc39.x86_64
+RUN alternatives --set java java-17-openjdk.x86_64
+RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
 ENV ANDROID_SDK_ROOT=/root/Android/cmdline-tools/latest/bin
 ENV ANDROID_HOME=/root/Android
 RUN mkdir -p ${HOME}/prefix
@@ -50,19 +51,19 @@ RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}"
 RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 COPY --chmod=0755 patches /root/patches
-COPY .secure_files /.secure_files
 
 #Setup ICU for the Host
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
 
 # NDK Settings
-ENV API=21
+ENV API=28
 ENV ABI=arm64-v8a
 ENV ARCH=aarch64
 ENV NDK_TRIPLET=${ARCH}-linux-android
 ENV TOOLCHAIN=/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64
-ENV ANDROID_NDK_ROOT=/root/Android/ndk/${NDK_VERSION}
+ENV NDK_SYSROOT=${TOOLCHAIN}/sysroot/
+ENV ANDROID_SYSROOT=${TOOLCHAIN}/sysroot/
 ENV AR=${TOOLCHAIN}/bin/llvm-ar
 ENV LD=${TOOLCHAIN}/bin/ld
 ENV RANLIB=${TOOLCHAIN}/bin/llvm-ranlib
@@ -73,9 +74,9 @@ ENV clang=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
 ENV clang++=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++
 
 # Global C, CXX and LDFLAGS
-ENV CFLAGS="-fPIC -O3"
-ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions"
-ENV LDFLAGS="-fPIC -Wl,--undefined-version -fuse-ld=lld"
+ENV CFLAGS="-fPIC -O3 -flto=thin"
+ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions -flto=thin"
+ENV LDFLAGS="-fPIC -Wl,--undefined-version -flto=thin -fuse-ld=lld"
 
 ENV COMMON_CMAKE_ARGS \
   "-DCMAKE_TOOLCHAIN_FILE=/root/Android/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
@@ -88,7 +89,10 @@ ENV COMMON_CMAKE_ARGS \
   "-DCMAKE_C_FLAGS=-I${PREFIX}" \
   "-DCMAKE_DEBUG_POSTFIX=" \
   "-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
-  "-DCMAKE_FIND_ROOT_PATH=${PREFIX}"
+  "-DCMAKE_FIND_ROOT_PATH=${PREFIX}" \
+  "-DCMAKE_CXX_COMPILER=${NDK_TRIPLET}${API}-clang++" \
+  "-DCMAKE_CC_COMPILER=${NDK_TRIPLET}${API}-clang" \
+  "-DHAVE_LD_VERSION_SCRIPT=OFF"
 
 ENV COMMON_AUTOCONF_FLAGS="--enable-static --disable-shared --prefix=${PREFIX} --host=${NDK_TRIPLET}${API}"
 
@@ -330,13 +334,11 @@ RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSI
         -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
-ENV ANDROID_SYSROOT=${TOOLCHAIN}/sysroot/usr/
-ENV NDK_SYSROOT=${TOOLCHAIN}/sysroot/
-
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
     patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/osgcombined.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/mipmaps.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DOPENGL_PROFILE=GLES3 \
@@ -350,9 +352,13 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DBUILD_OSG_PLUGIN_JPEG=ON \
         -DBUILD_OSG_PLUGIN_PNG=ON \
         -DBUILD_OSG_PLUGIN_FREETYPE=ON \
-        -DOSG_CPP_EXCEPTIONS_AVAILABLE=FALSE \
+        -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
+        -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
+        -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
+        -DFREETYPE_DIR=${PREFIX}/include/ \
         -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
-        -DOPENGL_INCLUDE_DIR=${ANDROID_SYSROOT}include/GLES3/gl32.h \
+        -DCOLLADA_DIR=${PREFIX}/include/collada-dom2.5/1.4 \
+        -DOSG_GLU_AVAILABLE=OFF \
         -DOSG_GL1_AVAILABLE=OFF \
         -DOSG_GL2_AVAILABLE=OFF \
         -DOSG_GL3_AVAILABLE=OFF \
@@ -369,5 +375,114 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
         -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
         -DOSG_FIND_3RD_PARTY_DEPS=OFF \
-        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/\ "${CXXFLAGS}" && \
+        -DOPENGL_opengl_LIBRARY=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/28/libGLESv3.so \
+        -DOPENGL_glx_LIBRARY=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/28/libGLESv3.so \
+        -DOPENGL_INCLUDE_DIR=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/GLES3/ \
+        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
+
+# Setup OPENMW_VERSION
+RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+    mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/cmakefix.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0001-loadingscreen-disable-for-now.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0009-windowmanagerimp-always-show-mouse-when-possible-pat.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix-build.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/post-processing-hud-resize.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Improved_grass.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Post_additions.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/sdlfixreversed.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
+RUN patch ${HOME}/src/openmw-${OPENMW_VERSION}/CMakeLists.txt < /root/patches/openmw/openmw_ignoreffmpegversion.patch
+RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
+
+RUN cd ${HOME}/src/openmw-${OPENMW_VERSION}/build && cmake .. \
+        ${COMMON_CMAKE_ARGS} \
+        -DBUILD_BSATOOL=0 \
+        -DBUILD_NIFTEST=0 \
+        -DBUILD_ESMTOOL=0 \
+        -DBUILD_LAUNCHER=0 \
+        -DBUILD_MWINIIMPORTER=0 \
+        -DBUILD_ESSIMPORTER=0 \
+        -DBUILD_OPENCS=0 \
+        -DBUILD_NAVMESHTOOL=0 \
+        -DBUILD_WIZARD=0 \
+        -DBUILD_MYGUI_PLUGIN=0 \
+        -DOPENMW_GL4ES_MANUAL_INIT=ON \
+        -DBUILD_BULLETOBJECTTOOL=0 \
+        -DOPENMW_USE_SYSTEM_SQLITE3=OFF \
+        -DOPENMW_USE_SYSTEM_YAML_CPP=OFF \
+        -DOPENMW_USE_SYSTEM_ICU=ON \
+        -DOPENAL_INCLUDE_DIR=${PREFIX}/include/AL/ \
+        -DBullet_INCLUDE_DIR=${PREFIX}/include/bullet/ \
+        -DOSG_STATIC=TRUE \
+        -DCMAKE_CXX_FLAGS=-I${PREFIX}/include/\ "${CXXFLAGS}" \
+        -DMyGUI_LIBRARY=${PREFIX}/lib/libMyGUIEngineStatic.a && \
+    make -j $(nproc)
+
+RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
+    echo "32a680a84cf76014915b3f8aa44e3e40731f3af92cd45eb0fcc6264fd257c428  rustup.sh" | sha256sum -c - && \
+    sh rustup.sh -y && rm rustup.sh && \
+    ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
+    ${HOME}/.cargo/bin/rustup toolchain install nightly && \
+    ${HOME}/.cargo/bin/rustup target add --toolchain nightly ${NDK_TRIPLET} && \
+    echo "[target.${NDK_TRIPLET}]" >> /root/.cargo/config && \
+    echo "linker = \"${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang\"" >> /root/.cargo/config
+
+RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
+
+COPY --chmod=0755 payload /root/payload
+COPY --chmod=0755 mods /root/mods
+
+# Finalize
+RUN rm -rf /root/payload/app/wrap/ && rm -rf /root/payload/app/src/main/jniLibs/${ABI}/ && mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
+
+# libopenmw.so is a special case
+RUN find /root/src/openmw-${OPENMW_VERSION}/ -iname "libopenmw.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/libopenmw.so \;
+
+# copy over libs we compiled
+RUN cp ${PREFIX}/lib/{libopenal,libSDL2,libGL,libcollada-dom2.5-dp,libdelta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/
+
+# copy over libc++_shared
+RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
+ENV DST=/root/payload/app/src/main/assets/libopenmw/
+ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
+RUN rm -rf "${DST}" && mkdir -p "${DST}"
+
+# Copy over Resources
+RUN cp -r "${SRC}/resources" "${DST}"
+
+# Copy over Mods
+RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
+
+# Global Config
+RUN mkdir -p "${DST}/openmw/"
+RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
+RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
+RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
+RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
+RUN mkdir -p /root/payload/app/src/main/assets/libopenmw/resources && cd $_ && echo "${APP_VERSION}" >> version
+RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
+RUN sed -i "92i\    ndkVersion \"${NDK_VERSION}\"" /root/payload/app/build.gradle
+
+# licensing info
+RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
+
+# Remove Debug Symbols
+RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
+
+# Create Package for external Editing
+RUN zip -r Package.zip /root/payload
+
+# Build the APK!
+RUN alternatives --set java java-11-openjdk.x86_64
+RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
+RUN cd /root/payload/ && ./gradlew assembleRelease
+
+RUN cp /root/payload/app/build/outputs/apk/mainline/release/*.apk openmw-android.apk
+# RUN cp /root/payload/app/build/outputs/apk/nightly/debug/*.apk openmw-android.apk
