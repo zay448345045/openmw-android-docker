@@ -341,7 +341,7 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
     patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/mipmaps.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_PROFILE=GLES3 \
+        -DOPENGL_PROFILE=GLES \
         -DDYNAMIC_OPENTHREADS=OFF \
         -DDYNAMIC_OPENSCENEGRAPH=OFF \
         -DBUILD_OSG_PLUGIN_OSG=ON \
@@ -363,7 +363,7 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DOSG_GL2_AVAILABLE=OFF \
         -DOSG_GL3_AVAILABLE=OFF \
         -DOSG_GLES1_AVAILABLE=OFF \
-        -DOSG_GLES2_AVAILABLE=OFF \
+        -DOSG_GLES2_AVAILABLE=ON \
         -DOSG_GLES3_AVAILABLE=ON \
         -DOSG_GL_LIBRARY_STATIC=OFF \
         -DOSG_GL_DISPLAYLISTS_AVAILABLE=OFF \
@@ -375,9 +375,7 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
         -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
         -DOSG_FIND_3RD_PARTY_DEPS=OFF \
-        -DOPENGL_opengl_LIBRARY=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/28/libGLESv3.so \
-        -DOPENGL_glx_LIBRARY=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/28/libGLESv3.so \
-        -DOPENGL_INCLUDE_DIR=/root/Android/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/GLES3/ \
+        -DOPENGL_INCLUDE_DIR=${NDK_SYSROOT}/usr/include/ \
         -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
@@ -412,7 +410,6 @@ RUN cd ${HOME}/src/openmw-${OPENMW_VERSION}/build && cmake .. \
         -DBUILD_NAVMESHTOOL=0 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
-        -DOPENMW_GL4ES_MANUAL_INIT=ON \
         -DBUILD_BULLETOBJECTTOOL=0 \
         -DOPENMW_USE_SYSTEM_SQLITE3=OFF \
         -DOPENMW_USE_SYSTEM_YAML_CPP=OFF \
