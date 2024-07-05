@@ -247,10 +247,15 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
     make -j $(nproc) && make install
 
 # Setup GL4ES_VERSION
-RUN wget -c https://github.com/Duron27/gl4es/archive/refs/tags/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
-RUN cd ${HOME}/src/gl4es-${GL4ES_VERSION} && \
-    ndk-build ${NDK_BUILD_FLAGS} && \
-    cp libs/${ABI}/libGL.so /root/prefix/lib/ && cp -r ${HOME}/src/gl4es-${GL4ES_VERSION}/include /root/prefix/include/gl4es/ && cp -r ${HOME}/src/gl4es-${GL4ES_VERSION}/include /root/prefix/
+RUN wget -c https://github.com/Duron27/gl4es/archive/refs/tags/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+    cd ${HOME}/src/gl4es-${GL4ES_VERSION} && \
+    wget https://github.com/Duron27/gl4es/commit/4217f33879644e22a8c9c79d3aa372b53fe5e8bb.patch &&\
+    patch -d . -p1 -t -N < 4217f33879644e22a8c9c79d3aa372b53fe5e8bb.patch && \
+    mkdir -p ${HOME}/src/gl4es-${GL4ES_VERSION}/build && cd $_ && \
+    cmake ../ ${COMMON_CMAKE_ARGS} \
+        -DCMAKE_INSTALL_PREFIX=${PREFIX} \
+        -DCMAKE_C_FLAGS="-DNO_INIT_CONSTRUCTOR=ON -DNOEGL=ON -DNO_LOADER=ON -o libGL.so" && \
+    make -j $(nproc) && make install
 
 # Setup MYGUI
 RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
