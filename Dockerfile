@@ -230,7 +230,7 @@ RUN wget -c https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_V
     mkdir -p ${HOME}/src/SDL2-${SDL2_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
     -DSDL_STATIC=OFF \
-    -DCMAKE_C_FLAGS="-latomic -no-canonical-prefixes -Wl,--gc-sections  -Wl,--build-id=sha1 -Wl,--no-rosegment -stdlib=libstdc++ -Wl,--no-undefined -Wl,--fatal-warnings -Wl,--no-undefined-version -ldl -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid -ldl -lc -lm -I${PREFIX}" && \
+    -DCMAKE_C_FLAGS="-latomic -no-canonical-prefixes -Wl,--gc-sections  -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined -Wl,--fatal-warnings -Wl,--no-undefined-version -ldl -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid -ldl -lc -lm -I${PREFIX}" && \
     make -j $(nproc) && make install
 
 # Setup BULLET
@@ -253,9 +253,9 @@ RUN wget -c https://github.com/Duron27/gl4es/archive/refs/tags/${GL4ES_VERSION}.
     patch -d . -p1 -t -N < 4217f33879644e22a8c9c79d3aa372b53fe5e8bb.patch && \
     mkdir -p ${HOME}/src/gl4es-${GL4ES_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DCMAKE_INSTALL_PREFIX=${PREFIX} \
         -DCMAKE_C_FLAGS="-DNO_INIT_CONSTRUCTOR=ON -DNOEGL=ON -DNO_LOADER=ON -o libGL.so" && \
-    make -j $(nproc) && make install
+    make -j $(nproc) && \
+    cp ../lib/libGL.so /root/prefix/lib/ && cp -r ${HOME}/src/gl4es-${GL4ES_VERSION}/include /root/prefix/include/gl4es/ && cp -r ${HOME}/src/gl4es-${GL4ES_VERSION}/include /root/prefix/
 
 # Setup MYGUI
 RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
@@ -368,19 +368,10 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
 # Setup OPENMW_VERSION
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 RUN wget https://github.com/Duron27/openmw-android/raw/master/buildscripts/patches/cfix.patch &&\
-    patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < cfix.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0001-loadingscreen-disable-for-now.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0009-windowmanagerimp-always-show-mouse-when-possible-pat.patch
+    patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < cfix.patch && \
+    wget https://github.com/Duron27/openmw/commit/9b76e392fa2e720d091bcf900ca89e078645c76b.patch &&\
+    patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < 9b76e392fa2e720d091bcf900ca89e078645c76b.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/post-processing-hud-resize.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Improved_grass.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Post_additions.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/sdlfixreversed.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fixnew.patch
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
 RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
 RUN cp -rf ${HOME}/src/SDL2-${SDL2_VERSION}/include/* /root/prefix/include/
 RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && cmake .. \
