@@ -313,7 +313,7 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
     DYNAMIC_CC="${NDK_TRIPLET}${API}-clang -fPIC" \
     TARGET_LD=${NDK_TRIPLET}${API}-clang
 
-RUN bash -c "rm ${PREFIX}/lib/libluajit*.so*"
+RUN rm ${PREFIX}/lib/libluajit*.so*
 
 # Setup LIBCOLLADA_VERSION
 # The 3 sed commands are required for boost 1.85.0
