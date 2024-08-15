@@ -1,4 +1,6 @@
-// enable if API 22 or below // int stderr = 0; // Hack: fix linker error
+#if defined(stderr) && (!defined(__ANDROID_API__) || __ANDROID_API__ < 23)
+int stderr = 0; // Hack: fix linker error
+#endif
 
 #include "SDL_main.h"
 #include "engine.hpp"
