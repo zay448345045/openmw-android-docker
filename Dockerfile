@@ -378,7 +378,7 @@ RUN wget -c https://github.com/vsg-dev/vsgXchange/archive/refs/tags/v${VSGXCHANG
 
 # Create a zip of all the libraries
 #RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
-
+RUN pwd
 # Setup VSGOPENMW_VERSION
 RUN wget -c https://github.com/Duron27/vsgopenmw/archive/refs/tags/${VSGOPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 RUN cp /root/patches/vsgopenmw/android_main.cpp /root/src/vsgopenmw-${VSGOPENMW_VERSION}/apps/openmw/android_main.cpp
