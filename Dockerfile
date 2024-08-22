@@ -17,7 +17,7 @@ ENV BULLET_VERSION=3.25
 ENV ZLIB_VERSION=1.3.1
 ENV LIBXML2_VERSION=2.12.5
 ENV MYGUI_VERSION=3.4.3
-ENV GL4ES_VERSION=1.1.8
+ENV GL4ES_VERSION=ff06e464d04f6fecaae4aabb3267128d5b34c81e
 ENV COLLADA_DOM_VERSION=2.5.0
 ENV OSG_VERSION=3.6.5.1
 ENV LZ4_VERSION=1.9.3
@@ -264,7 +264,7 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
     make -j $(nproc) && make install
 
 # Setup GL4ES_VERSION
-RUN wget -c https://github.com/Duron27/gl4es/archive/refs/tags/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+RUN wget -c https://github.com/Duron27/gl4es/archive/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/gl4es-${GL4ES_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && make install
