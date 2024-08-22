@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:labs
 FROM rockylinux:9
 
-#Set build type : release, debug
+#Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
 
 # App versions - change settings here
@@ -17,12 +17,12 @@ ENV BULLET_VERSION=3.25
 ENV ZLIB_VERSION=1.3.1
 ENV LIBXML2_VERSION=2.12.5
 ENV MYGUI_VERSION=3.4.3
-ENV GL4ES_VERSION=ff06e464d04f6fecaae4aabb3267128d5b34c81e
+ENV GL4ES_VERSION=6545419750308c61840c6397d66991080d6db068
 ENV COLLADA_DOM_VERSION=2.5.0
 ENV OSG_VERSION=3.6.5.1
 ENV LZ4_VERSION=1.9.3
 ENV LUAJIT_VERSION=2.1.ROLLING
-ENV OPENMW_VERSION=dc9c68f61b32d3561b4e468a41927e55857e083e
+ENV OPENMW_VERSION=566e5b5588aaefa26c94619710033d6c0d7c905b
 ENV NDK_VERSION=26.3.11579264
 ENV SDK_CMDLINE_TOOLS=10406996_latest
 ENV PLATFORM_TOOLS_VERSION=29.0.0
@@ -390,7 +390,7 @@ RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Post_additions.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/gl4es_define.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
 RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
@@ -468,7 +468,7 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r Package.zip /root/payload
+#RUN zip -r Package.zip /root/payload
 
 # Build the APK!
 RUN alternatives --set java java-11-openjdk.x86_64
