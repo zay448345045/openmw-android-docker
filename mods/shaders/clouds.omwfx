@@ -19,7 +19,7 @@ uniform_float scattering_factor {
 
 uniform_bool replace_skybox {
     header = "Skybox";
-    default = false;
+    default = true;
     display_name = "Replace Skybox";
     description = "Override the default skybox";
 }
