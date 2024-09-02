@@ -60,34 +60,3 @@ index 1060b3a20f4..2035dcd9e6d 100644
          setVisible(false);
      }
  
-@@ -609,6 +614,9 @@ namespace MWGui
- 
-     void SettingsWindow::onMaxLightsChanged(MyGUI::ComboBox* _sender, size_t pos)
-     {
-+        MWBase::Environment::get().getWindowManager()->interactiveMessageBox(
-+            "#{OMWEngine:ChangeRequiresRestart}", { "#{Interface:OK}" }, true);
-+
-         Settings::shaders().mMaxLights.set(8 * (pos + 1));
-         apply();
-         configureWidgets(mMainWidget, false);
-diff --git a/apps/openmw/mwrender/renderingmanager.cpp b/apps/openmw/mwrender/renderingmanager.cpp
-index aebbbb37229..86cce6d60db 100644
---- a/apps/openmw/mwrender/renderingmanager.cpp
-+++ b/apps/openmw/mwrender/renderingmanager.cpp
-@@ -1476,7 +1476,7 @@ namespace MWRender
- 
-                 lightManager->processChangedSettings(Settings::shaders().mLightBoundsMultiplier,
-                     Settings::shaders().mMaximumLightDistance, Settings::shaders().mLightFadeStart);
--
-+/*
-                 if (it->second == "max lights" && !lightManager->usingFFP())
-                 {
-                     mViewer->stopThreading();
-@@ -1492,6 +1492,7 @@ namespace MWRender
- 
-                     mViewer->startThreading();
-                 }
-+*/
-             }
-             else if (it->first == "Post Processing" && it->second == "enabled")
-             {

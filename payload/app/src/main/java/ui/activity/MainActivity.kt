@@ -387,7 +387,7 @@ class MainActivity : AppCompatActivity() {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
 
         // set version stamp
-        File(Constants.VERSION_STAMP).writeText(BuildConfig.VERSION_CODE.toString())
+        File(Constants.VERSION_STAMP).writeText(BuildConfig.RANDOMIZER.toString())
     }
 
     /**
