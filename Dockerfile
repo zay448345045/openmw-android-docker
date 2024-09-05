@@ -385,8 +385,12 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 
 COPY --chmod=0755 patches /root/patches
 
-# Setup OPENMW_VERSION
-RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+# Setup OPENMW_VERSION (pick one, COPY or RUN wget)
+# For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
+COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
+# Or you can enable this
+#RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
