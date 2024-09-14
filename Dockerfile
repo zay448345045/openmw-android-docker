@@ -5,28 +5,28 @@ FROM rockylinux:9
 ENV BUILD_TYPE=release
 
 # App versions - change settings here
-ENV LIBJPEG_TURBO_VERSION=3.0.2
-ENV LIBPNG_VERSION=1.6.42
-ENV FREETYPE2_VERSION=2.13.2
-ENV OPENAL_VERSION=1.23.1
-ENV BOOST_VERSION=1.85.0
-ENV LIBICU_VERSION=70-1
-ENV FFMPEG_VERSION=6.1
-ENV SDL2_VERSION=2.24.0
-ENV BULLET_VERSION=3.25
-ENV ZLIB_VERSION=1.3.1
-ENV LIBXML2_VERSION=2.12.5
-ENV MYGUI_VERSION=3.4.3
-ENV GL4ES_VERSION=f3db6db420c000175dd44bc38de7f8bc0cb31cde
-ENV COLLADA_DOM_VERSION=2.5.0
-ENV OSG_VERSION=3.6.5.1
-ENV LZ4_VERSION=1.9.3
-ENV LUAJIT_VERSION=2.1.ROLLING
-ENV OPENMW_VERSION=89976a9424d2a355433fbe753572b9cc6abf4508
-ENV NDK_VERSION=26.3.11579264
-ENV SDK_CMDLINE_TOOLS=10406996_latest
-ENV PLATFORM_TOOLS_VERSION=29.0.0
-ENV JAVA_VERSION=17
+ARG LIBJPEG_TURBO_VERSION=3.0.2
+ARG LIBPNG_VERSION=1.6.42
+ARG FREETYPE2_VERSION=2.13.2
+ARG OPENAL_VERSION=1.23.1
+ARG BOOST_VERSION=1.85.0
+ARG LIBICU_VERSION=70-1
+ARG FFMPEG_VERSION=6.1
+ARG SDL2_VERSION=2.24.0
+ARG BULLET_VERSION=3.25
+ARG ZLIB_VERSION=1.3.1
+ARG LIBXML2_VERSION=2.12.5
+ARG MYGUI_VERSION=3.4.3
+ARG GL4ES_VERSION=f3db6db420c000175dd44bc38de7f8bc0cb31cde
+ARG COLLADA_DOM_VERSION=2.5.0
+ARG OSG_VERSION=3.6.5.1
+ARG LZ4_VERSION=1.9.3
+ARG LUAJIT_VERSION=2.1.ROLLING
+ARG OPENMW_VERSION=b32f68fcd25003b26f76ec239847506d599a03a9
+ARG NDK_VERSION=26.3.11579264
+ARG SDK_CMDLINE_TOOLS=10406996_latest
+ARG PLATFORM_TOOLS_VERSION=29.0.0
+ARG JAVA_VERSION=17
 
 # Version of Release
 ARG APP_VERSION=unknown
@@ -194,16 +194,17 @@ RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
+COPY --chmod=0755 patches /root/patches
+
 # Setup BOOST
 RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.gz -O - | tar -xz -C $HOME/src/ && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/system/ -p1 -t -N < /root/patches/openmw/system.diff && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/regex/ -p1 -t -N < /root/patches/openmw/regex.diff && \
     mkdir -p ${HOME}/src/boost-${BOOST_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry" && \
-    make -j $(nproc) && make install
-# build system and regex
-RUN llvm-ar rc ${PREFIX}/lib/libboost_system.a $(find / -name "error_code.o" 2>/dev/null)
-RUN llvm-ar rc ${PREFIX}/lib/libboost_regex.a $(find / \( -name "posix_api.o" -o -name "regex.o" -o -name "regex_debug.o" -o -name "static_mutex.o" -o -name "wide_posix_api.o" \) 2>/dev/null)
-RUN $RANLIB ${PREFIX}/lib/libboost_{system,filesystem,program_options,iostreams,regex}.a
+        -DCMAKE_CXX_FLAGS=-I${HOME}/src/boost-${BOOST_VERSION}/libs/core/include/\ "${CXXFLAGS}" \
+        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry;system;regex" && \
+    make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
 
 # Setup FFMPEG_VERSION
 RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | tar -xjf - -C ${HOME}/src/ && \
@@ -383,8 +384,6 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 # Create a zip of all the libraries
 #RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
 
-COPY --chmod=0755 patches /root/patches
-
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
@@ -394,9 +393,10 @@ RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
+#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N -R < /root/patches/openmw/4307.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4335.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
+#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
 RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
 
 # sed commands
@@ -462,14 +462,14 @@ RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
 RUN mkdir -p /root/payload/app/src/main/assets/libopenmw/resources && cd $_ && echo "${APP_VERSION}" >> version
-RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
+RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
 RUN sed -i "92i\    ndkVersion \"${NDK_VERSION}\"" /root/payload/app/build.gradle
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 
 # Remove Debug Symbols
-RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
+#RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
 #RUN zip -r Package.zip /root/payload
