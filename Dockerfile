@@ -9,7 +9,7 @@ ARG LIBJPEG_TURBO_VERSION=3.0.2
 ARG LIBPNG_VERSION=1.6.42
 ARG FREETYPE2_VERSION=2.13.2
 ARG OPENAL_VERSION=1.23.1
-ARG BOOST_VERSION=1.85.0
+ARG BOOST_VERSION=1.86.0
 ARG LIBICU_VERSION=70-1
 ARG FFMPEG_VERSION=6.1
 ARG SDL2_VERSION=2.24.0
@@ -17,7 +17,7 @@ ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.12.5
 ARG MYGUI_VERSION=3.4.3
-ARG GL4ES_VERSION=f3db6db420c000175dd44bc38de7f8bc0cb31cde
+ARG GL4ES_VERSION=8013ed51cb0254d9947abefeb82c63410ed541b8
 ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
 ARG LZ4_VERSION=1.9.3
@@ -194,16 +194,11 @@ RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
-COPY --chmod=0755 patches /root/patches
-
 # Setup BOOST
 RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.gz -O - | tar -xz -C $HOME/src/ && \
-    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/system/ -p1 -t -N < /root/patches/openmw/system.diff && \
-    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/regex/ -p1 -t -N < /root/patches/openmw/regex.diff && \
     mkdir -p ${HOME}/src/boost-${BOOST_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DCMAKE_CXX_FLAGS=-I${HOME}/src/boost-${BOOST_VERSION}/libs/core/include/\ "${CXXFLAGS}" \
-        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry;system;regex" && \
+    -DBOOST_EXCLUDE_LIBRARIES=process && \
     make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
 
 # Setup FFMPEG_VERSION
@@ -342,6 +337,8 @@ RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFI
 #RUN aqt install-qt linux android 5.15.2 android --autodesktop
 #RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
+COPY --chmod=0755 patches /root/patches
+
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
@@ -420,7 +417,6 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DBUILD_NAVMESHTOOL=0 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
-        -DOPENMW_GL4ES_MANUAL_INIT=ON \
         -DBUILD_BULLETOBJECTTOOL=0 \
         -DOPENMW_USE_SYSTEM_SQLITE3=OFF \
         -DOPENMW_USE_SYSTEM_YAML_CPP=OFF \
