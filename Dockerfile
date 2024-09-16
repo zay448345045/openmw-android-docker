@@ -9,7 +9,7 @@ ARG LIBJPEG_TURBO_VERSION=3.0.2
 ARG LIBPNG_VERSION=1.6.42
 ARG FREETYPE2_VERSION=2.13.2
 ARG OPENAL_VERSION=1.23.1
-ARG BOOST_VERSION=1.86.0
+ARG BOOST_VERSION=1.85.0
 ARG LIBICU_VERSION=70-1
 ARG FFMPEG_VERSION=6.1
 ARG SDL2_VERSION=2.24.0
@@ -194,11 +194,16 @@ RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
+COPY --chmod=0755 patches /root/patches
+
 # Setup BOOST
 RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.gz -O - | tar -xz -C $HOME/src/ && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/system/ -p1 -t -N < /root/patches/openmw/system.diff && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/regex/ -p1 -t -N < /root/patches/openmw/regex.diff && \
     mkdir -p ${HOME}/src/boost-${BOOST_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-    -DBOOST_EXCLUDE_LIBRARIES=process && \
+        -DCMAKE_CXX_FLAGS=-I${HOME}/src/boost-${BOOST_VERSION}/libs/core/include/\ "${CXXFLAGS}" \
+        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry;system;regex" && \
     make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
 
 # Setup FFMPEG_VERSION
@@ -312,11 +317,20 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
 # Setup LIBCOLLADA_VERSION
-RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+# The 3 sed commands are required for boost 1.85.0
+RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
+    cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
+    sed -i 's|#include <boost/filesystem/convenience.hpp>|#include <boost/filesystem.hpp>|g' dom/include/dae.h && \
+    sed -i 's|#include <boost/filesystem/convenience.hpp>|#include <boost/filesystem.hpp>|g' dom/src/dae/daeUtils.cpp && \
+    sed -i 's|std::string dir = archivePath.branch_path().string();|std::string dir = archivePath.parent_path().string();|g' dom/src/dae/daeZAEUncompressHandler.cpp && \
     mkdir -p ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -DNO_BOOST\ -DNO_ZAE\ "${CXXFLAGS}" && \
+        -DBoost_USE_STATIC_LIBS=ON \
+        -DBoost_USE_STATIC_RUNTIME=ON \
+        -DBoost_NO_SYSTEM_PATHS=ON \
+        -DBoost_INCLUDE_DIR=${PREFIX}/include \
+        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
 # Setup Delta Plugin
@@ -327,8 +341,6 @@ RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFI
 #RUN pip install aqtinstall
 #RUN aqt install-qt linux android 5.15.2 android --autodesktop
 #RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
-
-COPY --chmod=0755 patches /root/patches
 
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
@@ -378,12 +390,11 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 # Or you can enable this
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
-#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/Settings_cfg_on_ok.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N -R < /root/patches/openmw/4307.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4335.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
 #RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
 RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
@@ -405,7 +416,7 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DBUILD_MWINIIMPORTER=0 \
         -DBUILD_ESSIMPORTER=0 \
         -DBUILD_OPENCS=0 \
-        -DBUILD_NAVMESHTOOL=0 \
+        -DBUILD_NAVMESHTOOL=1 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
         -DBUILD_BULLETOBJECTTOOL=0 \
