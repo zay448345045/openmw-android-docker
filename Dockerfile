@@ -312,20 +312,11 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
 # Setup LIBCOLLADA_VERSION
-# The 3 sed commands are required for boost 1.85.0
-RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
-    cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
-    sed -i 's|#include <boost/filesystem/convenience.hpp>|#include <boost/filesystem.hpp>|g' dom/include/dae.h && \
-    sed -i 's|#include <boost/filesystem/convenience.hpp>|#include <boost/filesystem.hpp>|g' dom/src/dae/daeUtils.cpp && \
-    sed -i 's|std::string dir = archivePath.branch_path().string();|std::string dir = archivePath.parent_path().string();|g' dom/src/dae/daeZAEUncompressHandler.cpp && \
+RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DBoost_USE_STATIC_LIBS=ON \
-        -DBoost_USE_STATIC_RUNTIME=ON \
-        -DBoost_NO_SYSTEM_PATHS=ON \
-        -DBoost_INCLUDE_DIR=${PREFIX}/include \
-        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ "${CXXFLAGS}" && \
+        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -DNO_BOOST\ -DNO_ZAE\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
 # Setup Delta Plugin
