@@ -9,7 +9,7 @@ ARG LIBJPEG_TURBO_VERSION=3.0.2
 ARG LIBPNG_VERSION=1.6.42
 ARG FREETYPE2_VERSION=2.13.2
 ARG OPENAL_VERSION=1.23.1
-ARG BOOST_VERSION=1.85.0
+ARG BOOST_VERSION=1.86.0
 ARG LIBICU_VERSION=70-1
 ARG FFMPEG_VERSION=6.1
 ARG SDL2_VERSION=2.24.0
@@ -434,19 +434,19 @@ COPY --chmod=0755 payload /root/payload
 COPY --chmod=0755 mods /root/mods
 
 # Finalize
-RUN rm -rf /root/payload/app/wrap/ && rm -rf /root/payload/app/src/main/jniLibs/${ABI}/ && mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
+RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libopenmw.so is a special case
-RUN find /root/src/openmw-${OPENMW_VERSION}/ -iname "libopenmw.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/libopenmw.so \;
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/lib{openmw,openmw-navmeshtool}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
-RUN cp ${PREFIX}/lib/{libopenal,libSDL2,libGL,libcollada-dom2.5-dp,libdelta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
 ENV DST=/root/payload/app/src/main/assets/libopenmw/
 ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
-RUN rm -rf "${DST}" && mkdir -p "${DST}"
+RUN mkdir -p ${DST}/{openmw,resources}
 
 # Copy over Resources
 RUN cp -r "${SRC}/resources" "${DST}"
@@ -455,12 +455,11 @@ RUN cp -r "${SRC}/resources" "${DST}"
 RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
 
 # Global Config
-RUN mkdir -p "${DST}/openmw/"
 RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
 RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
-RUN mkdir -p /root/payload/app/src/main/assets/libopenmw/resources && cd $_ && echo "${APP_VERSION}" >> version
+RUN echo "${APP_VERSION}" >> ${DST}/resources/version
 RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
 RUN sed -i "92i\    ndkVersion \"${NDK_VERSION}\"" /root/payload/app/build.gradle
 
