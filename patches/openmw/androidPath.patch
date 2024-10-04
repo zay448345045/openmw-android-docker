@@ -1,0 +1,49 @@
+From cf7c849ceba5cdd45195b61b758a1dc7eaa0dae9 Mon Sep 17 00:00:00 2001
+From: Jared Davenport <duron27@gmail.com>
+Date: Fri, 27 Sep 2024 13:48:29 +0000
+Subject: [PATCH] Update androidpath.cpp
+
+---
+ components/files/androidpath.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/components/files/androidpath.cpp b/components/files/androidpath.cpp
+index 0a6cc161f31..dbd363658f9 100644
+--- a/components/files/androidpath.cpp
++++ b/components/files/androidpath.cpp
+@@ -15,7 +15,7 @@ static const char* g_path_user; //< Path to user root, e.g. /sdcard/Android/data
+ /**
+  * \brief Called by java code to set up directory paths
+  */
+-extern "C" JNIEXPORT void JNICALL Java_ui_activity_GameActivity_getPathToJni(
++extern "C" JNIEXPORT void JNICALL Java_org_openmw_EngineActivity_getPathToJni(
+     JNIEnv* env, jobject obj, jstring global, jstring user)
+ {
+     g_path_global = env->GetStringUTFChars(global, nullptr);
+     
+diff --git a/components/files/androidpath.cpp b/components/files/androidpath.cpp
+index dbd363658f9..6497fc3efe8 100644
+--- a/components/files/androidpath.cpp
++++ b/components/files/androidpath.cpp
+@@ -8,6 +8,7 @@
+ #include <jni.h>
+ #include <pwd.h>
+ #include <unistd.h>
++#include <android/log.h> // Include this header for logging
+ 
+ static const char* g_path_global; //< Path to global directory root, e.g. /data/data/com.libopenmw.openmw
+ static const char* g_path_user; //< Path to user root, e.g. /sdcard/Android/data/com.libopenmw.openmw
+@@ -20,6 +21,10 @@ extern "C" JNIEXPORT void JNICALL Java_org_openmw_EngineActivity_getPathToJni(
+ {
+     g_path_global = env->GetStringUTFChars(global, nullptr);
+     g_path_user = env->GetStringUTFChars(user, nullptr);
++
++    // Log the paths
++    __android_log_print(ANDROID_LOG_DEBUG, "JNI", "g_path_global: %s", g_path_global);
++    __android_log_print(ANDROID_LOG_DEBUG, "JNI", "g_path_user: %s", g_path_user);
+ }
+ 
+ namespace Files     
+-- 
+GitLab
+
