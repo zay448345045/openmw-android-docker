@@ -9,7 +9,6 @@ stages:
 docker-build:
   rules:
     - if: $CI_COMMIT_TAG
-      when: always
     - when: never
   interruptible: true
   stage: building
@@ -49,6 +48,9 @@ releaseJob:
   needs:
     - job: docker-build
       artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - when: never
   script:
     - echo "Create Release $CI_COMMIT_TAG"
     - echo $JOB_ID  
