@@ -1,9 +1,6 @@
+**Cavebros 1.9.* in located in the Legacy branch, all old launcher updates will happen there!**
+
 If you have any issues find me on discord at @Duron27.
-
-Looking for help with adding features to the launcher. If you can offer any improvements please let me know or push an MR.
-
-This repo and the github one are based on the hard work of many people. most of the credit is not mine.
-USE AT YOUR OWN RISK!
 
 Using shaders from:
 -   https://github.com/zesterer/openmw-shaders
@@ -26,69 +23,26 @@ USE AT YOUR OWN RISK!
 -   TES3MP - this is a dream...maybe way way beyond my skills
 -   Some kind of cloud syncing for mod list and saves
 
-# New in version 1.7
-Added:
--   Lots of fixes including usb storage
+This release will start at version 2.0-alpha
 
-Updated openmw to latest
+# Known bugs.
 
-# New in version 1.6
-Added:
+-   Adding and removing buttons can sometimes glitch. I'll start working through these issues. when in edit mode "+" after adding a button you need to hit "+" again to exit edit mode, I'll fix this when I get a chance.
+
+-   In the mod manager when expanding to move a mod to groundcover all cards expand, I want to fix this but it's been a bit annoying since I'm using for.each loops with cards. Dragging cards to reorganize them is also a bit glitchy. It seems to work correctly despite the animation looking odd.
+
+-   Using the zoom function "*" lets you enter zoom mode, hitting exit will leave zoom mode but you can still use the zoom functions with controls, you'll need to hit "*" again to reset and go to normal mode. This is a bug but I can see it being useful for ranged attacks maybe? idk.
+
+-    Screen Context is lost when you minimise the app. This is patched in the old launcher but I want to use newer methods to do this and remove the need for patches. This will be fixed.
+
+-   Android keyboard, we now have the actual android keyboard. For some reason I'm still looking into the keyboard will pop up at the start of the game and once you make it go away the logcat will just get spammed with a warning. The game still plays but it does affect performance. It's random and as far as I can see its from the openmw version text on the bottom right being clicked by accident (It shouldn't be clickable but it is).
+
+# Missing features. I will be adding these again.
+
+-   Navmesh
+-   Delta_Plugin 
 -   Groundcoverify
 
-Updated openmw to latest June/02/2024
-
-# New in version 1.5
-Added:
--   Delta_plugin - fully scripted to run in launcher. just place custom openmw.cfg and in the launcher run delta. mod is created and automatically added to the cfg
-
-# New in version 1.4
-Added:
--   Changed from Debug to Release build
-
-Removed:
--   Zacks controller mod until it's finshed
-
-# New in version 1.3
-Bug fixes:
--   Fixed android studio not finding libc++
--   Fixed shader setting in wrong location
--   Fixed fog blending - Thanks Sisah
-
-Added:
--   Dxt hardware support - Sisah
--   Better out of water View (Snells window)- Thanks Capo
--   Keystone, going forward you'll be able to update instead of needing to uninstall the old launcher and installing the new one - Thanks Casper!
--   Delta plugin, still working out the in game shell commands sections but the plugin is compiled and works.
--   Latest OpenMW build
--   Manual directory text input if proper path isnt displayed
--   Updated NDK version
-
-# New in version 1.2
-Bug fixes:
--   Fixed bug where gl4es would cause a crash - Thanks Sisah
-
-# New in version 1.1
-Bug fixes:
--   Fixed bug where Zackhasacat's controller mod would randomly be enabled
-
-Added:
--   Android's built in directory picker
-
-Removed:
--   Storagechooser
-
-# New in version 1.0
-Bug fixes:
--   Fixed bug where settings in game are saved after clicking "ok" - Thanks Sisah
--   Fixed bug where screen size wouldn't display properly if cut out area wasn't used - Thanks Sisah
--   Fixed bug where if you reset user config files starting the game would be an endless loop.
-
-Added:
--   Built in shaders in launcher enable fn keys then in game settings enable post processing, then hit F2
-
-Removed:
--   Old code and updated OpenMW    
+**If you discover any bugs or issues not listed here please reach out on discord @Duron27, or leave an issue here. new feature suggestions are also welcome!**
 
 
-     
