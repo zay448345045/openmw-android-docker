@@ -19,31 +19,8 @@ index 0a6cc161f31..dbd363658f9 100644
 +extern "C" JNIEXPORT void JNICALL Java_org_openmw_EngineActivity_getPathToJni(
      JNIEnv* env, jobject obj, jstring global, jstring user)
  {
-     g_path_global = env->GetStringUTFChars(global, nullptr);
-     
-diff --git a/components/files/androidpath.cpp b/components/files/androidpath.cpp
-index dbd363658f9..6497fc3efe8 100644
---- a/components/files/androidpath.cpp
-+++ b/components/files/androidpath.cpp
-@@ -8,6 +8,7 @@
- #include <jni.h>
- #include <pwd.h>
- #include <unistd.h>
-+#include <android/log.h> // Include this header for logging
- 
- static const char* g_path_global; //< Path to global directory root, e.g. /data/data/com.libopenmw.openmw
- static const char* g_path_user; //< Path to user root, e.g. /sdcard/Android/data/com.libopenmw.openmw
-@@ -20,6 +21,10 @@ extern "C" JNIEXPORT void JNICALL Java_org_openmw_EngineActivity_getPathToJni(
- {
-     g_path_global = env->GetStringUTFChars(global, nullptr);
-     g_path_user = env->GetStringUTFChars(user, nullptr);
-+
-+    // Log the paths
-+    __android_log_print(ANDROID_LOG_DEBUG, "JNI", "g_path_global: %s", g_path_global);
-+    __android_log_print(ANDROID_LOG_DEBUG, "JNI", "g_path_user: %s", g_path_user);
- }
- 
- namespace Files     
+     g_path_global = env->GetStringUTFChars(global, nullptr);     
+
 -- 
 GitLab
 

@@ -12,7 +12,7 @@ ARG OPENAL_VERSION=1.23.1
 ARG BOOST_VERSION=1.86.0
 ARG LIBICU_VERSION=70-1
 ARG FFMPEG_VERSION=6.1
-ARG SDL2_VERSION=2.24.0
+ARG SDL2_VERSION=2.30.7
 ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.12.5
@@ -22,23 +22,19 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
 ARG LZ4_VERSION=1.9.3
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=4c11dcdd7d856d381272e2b389c7b96ccccfb952
+ARG OPENMW_VERSION=7d84b85d5c463ee3dc114900c77cb560a4263571
 ARG NDK_VERSION=26.3.11579264
 ARG SDK_CMDLINE_TOOLS=10406996_latest
-ARG PLATFORM_TOOLS_VERSION=29.0.0
 ARG JAVA_VERSION=17
 
 # Version of Release
-ARG APP_VERSION=unknown
+ARG APP_VERSION=Alpha
 
 RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
 RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
-    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel java-11-openjdk which wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk cmake patch
+    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch
 
-RUN alternatives --set java java-${JAVA_VERSION}-openjdk.x86_64
-RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
-ENV ANDROID_SDK_ROOT=/root/Android/cmdline-tools/latest/bin
-ENV ANDROID_HOME=/root/Android
+
 RUN mkdir -p ${HOME}/prefix
 RUN mkdir -p ${HOME}/src
 
@@ -46,8 +42,12 @@ RUN mkdir -p ${HOME}/src
 ENV PREFIX=/root/prefix
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
+
+
+# Setup sdkmanager and all tools
+ENV ANDROID_HOME=/root/Android
 RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}" "platforms;android-28" "platform-tools" "build-tools;29.0.2" --channel=0
+RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}" "platforms;android-34" "platform-tools" "build-tools;34.0.0" --channel=0
 RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 #Setup ICU for the Host
@@ -246,8 +246,7 @@ RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | t
 RUN wget -c https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-${SDL2_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/SDL2-${SDL2_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DSDL_STATIC=OFF \
-        -DCMAKE_C_FLAGS=-DHAVE_GCC_FVISIBILITY=OFF\ "${CFLAGS}" && \
+        -DSDL_STATIC=OFF && \
     make -j $(nproc) && make install
 RUN cp -rf ${HOME}/src/SDL2-${SDL2_VERSION}/include/* /root/prefix/include/
 
@@ -385,13 +384,16 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 #RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
 
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
+#ARG OPENMW_VERSION=3e804042c42312a5463e259c68f62e658424bc8a
+
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
+
 # Or you can enable this
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
@@ -436,7 +438,7 @@ COPY --chmod=0755 mods /root/mods
 # Prepare Launcher
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libopenmw.so is a special case
+# libopenmw.so and libopenmw-navmeshtool.so are special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/lib{openmw,openmw-navmeshtool}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
@@ -457,24 +459,25 @@ RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
 # Global Config
 RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
 RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/openmw.fallback.cfg" "${DST}/openmw/"
 RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
 RUN echo "${APP_VERSION}" >> ${DST}/resources/version
-RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
-RUN sed -i "92i\    ndkVersion \"${NDK_VERSION}\"" /root/payload/app/build.gradle
+#RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
+RUN RUN sed -i 's/ndkVersion = "0"/ndkVersion = "${NDK_VERSION}"/g' /root/payload/app/build.gradle.kts
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 
 # Remove Debug Symbols
-#RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
+RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r Package.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN alternatives --set java java-11-openjdk.x86_64
-RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
-RUN cd /root/payload/ && ./gradlew assembleRelease
+RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/mainline/release/*.apk openmw-android.apk
+RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
