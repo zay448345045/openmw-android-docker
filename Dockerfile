@@ -466,7 +466,7 @@ RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
 RUN echo "${APP_VERSION}" >> ${DST}/resources/version
 #RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
-RUN RUN sed -i 's/ndkVersion = "0"/ndkVersion = "${NDK_VERSION}"/g' /root/payload/app/build.gradle.kts
+RUN sed -i 's/ndkVersion = "0"/ndkVersion = "${NDK_VERSION}"/g' /root/payload/app/build.gradle.kts
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
