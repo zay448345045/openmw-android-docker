@@ -1,4 +1,4 @@
-**Cavebros 1.9.* in located in the Legacy branch, all old launcher updates will happen there!**
+**Cavebros 1.9 and up is located in the Legacy branch, all old launcher updates will happen there!**
 
 If you have any issues find me on discord at @Duron27.
 
