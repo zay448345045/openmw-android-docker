@@ -146,7 +146,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var showDialog by remember { mutableStateOf(false) }
     var ModPath by remember { mutableStateOf<String?>(null) }
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        val currentList = categorizedModValues[selectedTabIndex].toMutableList()
+        var currentList = categorizedModValues[selectedTabIndex].toMutableList()
         val movedItem = currentList.removeAt(from.index)
         currentList.add(to.index, movedItem)
 
@@ -251,7 +251,7 @@ fun ModValuesList(modValues: List<ModValue>) {
             items(categorizedModValues[selectedTabIndex], key = { it.originalIndex }) { modValue ->
                 ReorderableItem(reorderableLazyListState, key = modValue.originalIndex) {
                     var isDragging by remember { mutableStateOf(false) }
-                    var showDialog by remember { mutableStateOf(false) }
+                    var showDialog2 by remember { mutableStateOf(false) }
                     var isChecked by remember { mutableStateOf(modValue.isChecked) }
                     val backgroundColor by animateColorAsState(
                         when {
@@ -277,18 +277,14 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 checked = isChecked,
                                 onCheckedChange = { checked ->
                                     isChecked = checked
-                                    var currentList =
-                                        categorizedModValues[selectedTabIndex].toMutableList()
-                                    val index =
-                                        currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                    var currentList = categorizedModValues[selectedTabIndex].toMutableList()
+                                    val index = currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
                                     if (index != -1) {
-                                        currentList[index] =
-                                            currentList[index].copy(isChecked = checked)
+                                        currentList[index] = currentList[index].copy(isChecked = checked)
                                     }
-                                    categorizedModValues =
-                                        categorizedModValues.toMutableList().apply {
-                                            this[selectedTabIndex] = currentList
-                                        }
+                                    categorizedModValues = categorizedModValues.toMutableList().apply {
+                                        this[selectedTabIndex] = currentList
+                                    }
 
                                     // Update file
                                     val file = File(Constants.USER_OPENMW_CFG)
@@ -353,6 +349,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                                             var currentList = categorizedModValues[selectedTabIndex].toMutableList()
 
+                                            // These 2 entries are needed for the index update, but removing either of them cause the UI to function correctly.
                                             currentList.forEachIndexed { index, item ->
                                                 currentList[index] = item.copy(originalIndex = index + 1)
                                             }
@@ -360,6 +357,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             categorizedModValues = categorizedModValues.toMutableList().apply {
                                                 this[selectedTabIndex] = currentList
                                             }
+                                            // End of UI glitchy code.
 
                                             // Directly update the file with the new order
                                             val file = File(Constants.USER_OPENMW_CFG)
@@ -381,15 +379,15 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             file.writeText(finalLines.joinToString("\n") + "\n")
                                         }
                                     ),
-                                    onClick = { showDialog = true },
+                                    onClick = { showDialog2 = true },
                                 ) {
                                     Icon(Icons.Rounded.Menu, contentDescription = "Reorder")
                                 }
                             }
                         }
-                        if (showDialog) {
+                        if (showDialog2) {
                             AlertDialog(
-                                onDismissRequest = { showDialog = false },
+                                onDismissRequest = { showDialog2 = false },
                                 confirmButton = {
                                     Button(
                                         onClick = {
@@ -431,14 +429,14 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     newModValues.filter { it.category == category }
                                                 }
                                             }
-                                            showDialog = false
+                                            showDialog2 = false
                                         }
                                     ) {
                                         Text("Yes")
                                     }
                                 },
                                 dismissButton = {
-                                    Button(onClick = { showDialog = false }) {
+                                    Button(onClick = { showDialog2 = false }) {
                                         Text("No")
                                     }
                                 },

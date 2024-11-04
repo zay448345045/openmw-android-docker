@@ -1,7 +1,6 @@
 package org.openmw
 
 import android.app.Application
-import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -33,6 +32,7 @@ object Constants {
     var USER_OPENMW_CFG = ""
     var VERSION_STAMP = ""
     var CRASH_FILE = ""
+
 }
 
 class MyApp : Application() {
@@ -40,9 +40,9 @@ class MyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         app = this
+
         // Set up global paths
         Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
-        //Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/OpenMW/"
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"
         Constants.USER_DELTA = "${Constants.USER_FILE_STORAGE}/delta"

@@ -1,11 +1,10 @@
 package org.openmw.ui.overlay
 
+//import org.openmw.ui.controls.addZoomAndMoveButtons
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.SeekBar
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -20,11 +19,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -35,20 +35,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
 import kotlinx.coroutines.*
 import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.CustomCursorView
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.UIStateManager
-//import org.openmw.ui.controls.addZoomAndMoveButtons
 import org.openmw.utils.*
 import kotlin.math.roundToInt
 
@@ -80,7 +85,6 @@ fun OverlayUI(
     val visible = UIStateManager.visible
     val density = LocalDensity.current
     var isCustomCursorEnabled by remember { mutableStateOf(false) }
-    var zoomButtonsAdded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         getMessages() // Ensure logcat is enabled
@@ -142,41 +146,18 @@ fun OverlayUI(
                             .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f))
                             .padding(5.dp)
                     ) {
-                        LazyRow(
-                            modifier = Modifier
-                                .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f))
-                                .padding(5.dp)
-                        ) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .background(Color.Red, shape = RoundedCornerShape(8.dp))
-                                        .clickable { expanded = false }
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(text = "Close", color = Color.White, fontSize = 20.sp)
-                                }
-                                Spacer(modifier = Modifier.width(20.dp))
-                                ClickableBox("Hide UI", UIStateManager.isUIHidden) {
-                                    UIStateManager.isUIHidden = !UIStateManager.isUIHidden
-                                    UIStateManager.visible = !UIStateManager.isUIHidden
-                                }
-                                ClickableBox("Enable Vibration", UIStateManager.isVibrationEnabled) {
-                                    UIStateManager.isVibrationEnabled = !UIStateManager.isVibrationEnabled
-                                }
-                                ClickableBox("Show Memory Info", UIStateManager.isMemoryInfoEnabled) {
-                                    UIStateManager.isMemoryInfoEnabled = !UIStateManager.isMemoryInfoEnabled
-                                }
-                                ClickableBox("Show Battery Status", UIStateManager.isBatteryStatusEnabled) {
-                                    UIStateManager.isBatteryStatusEnabled = !UIStateManager.isBatteryStatusEnabled
-                                }
-                                ClickableBox("Show Logcat", UIStateManager.isLoggingEnabled) {
-                                    UIStateManager.isLoggingEnabled = !UIStateManager.isLoggingEnabled
-                                }
-                            }
-                        }
+                        PopUpWindow(
+                            expanded = expanded,
+                            onClose = { expanded = false },
+                            onToggleUI = {
+                                UIStateManager.isUIHidden = !UIStateManager.isUIHidden
+                                UIStateManager.visible = !UIStateManager.isUIHidden
+                            },
+                            onToggleVibration = { UIStateManager.isVibrationEnabled = !UIStateManager.isVibrationEnabled },
+                            onToggleMemoryInfo = { UIStateManager.isMemoryInfoEnabled = !UIStateManager.isMemoryInfoEnabled },
+                            onToggleBatteryStatus = { UIStateManager.isBatteryStatusEnabled = !UIStateManager.isBatteryStatusEnabled },
+                            onToggleLogcat = { UIStateManager.isLoggingEnabled = !UIStateManager.isLoggingEnabled }
+                        )
                     }
                 } else {
                     Row(
@@ -375,25 +356,86 @@ fun DraggableBox(
 }
 
 @Composable
-fun ClickableBox(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .padding(4.dp)
-            .background(Color.White, shape = RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text = text, color = if (enabled) Color.Green else Color.Red, fontSize = 15.sp)
-    }
-}
+fun PopUpWindow(
+    expanded: Boolean,
+    onClose: () -> Unit,
+    onToggleUI: () -> Unit,
+    onToggleVibration: () -> Unit,
+    onToggleMemoryInfo: () -> Unit,
+    onToggleBatteryStatus: () -> Unit,
+    onToggleLogcat: () -> Unit
+) {
+    val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
+    if (expanded) {
+        Dialog(onDismissRequest = onClose) {
+            Column(
+                modifier = Modifier
+                    .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f), shape = RoundedCornerShape(8.dp))
+                    .padding(16.dp)
+            ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3), // Three columns per row
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .fillMaxSize()
+                ) {
+                    items(6) { index -> // Adjust the number of items as needed
+                        val (text, enabled) = when (index) {
+                            0 -> "Close" to false
+                            1 -> "Hide UI" to UIStateManager.isUIHidden
+                            2 -> "Enable Vibration" to UIStateManager.isVibrationEnabled
+                            3 -> "Memory\n Info" to UIStateManager.isMemoryInfoEnabled
+                            4 -> "Battery Status" to UIStateManager.isBatteryStatusEnabled
+                            5 -> "Logcat" to UIStateManager.isLoggingEnabled
+                            else -> "" to false
+                        }
 
-fun updateZoomButtonsVisibility(sdlContainer: FrameLayout, visible: Boolean) {
-    val visibility = if (visible) View.VISIBLE else View.GONE
-    for (i in 0 until sdlContainer.childCount) {
-        val child = sdlContainer.getChildAt(i)
-        if (child is Button || child is SeekBar) { // Assuming only the buttons and sliders are added for zoom and move
-            child.visibility = visibility
+                        Card(
+                            onClick = {
+                                when (index) {
+                                    0 -> onClose()
+                                    1 -> onToggleUI()
+                                    2 -> onToggleVibration()
+                                    3 -> onToggleMemoryInfo()
+                                    4 -> onToggleBatteryStatus()
+                                    5 -> onToggleLogcat()
+                                }
+                            },
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(1f) // Ensure circular shape
+                                .border(1.dp, Color.Black, CircleShape)
+                                .background(Brush.linearGradient(gradientColors), CircleShape),
+                            shape = CircleShape,
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.Transparent // Override container color to transparent
+                            ),
+                            elevation = CardDefaults.cardElevation(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize()
+                                .background(Brush.linearGradient(gradientColors), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = text,
+                                    color = if (enabled) Color.Green else Color.Black,
+                                    fontSize = 17.sp,
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(
+                                        shadow = Shadow(
+                                            color = Color.Black,
+                                            offset = Offset(2f, 2f),
+                                            blurRadius = 4f
+                                        )
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

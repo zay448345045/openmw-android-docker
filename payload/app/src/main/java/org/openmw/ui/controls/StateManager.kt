@@ -49,7 +49,9 @@ data class ButtonState(
     val offsetX: Float,
     val offsetY: Float,
     val isLocked: Boolean,
-    val keyCode: Int
+    val keyCode: Int,
+    val color: String,
+    val alpha: Float
 )
 
 object UIStateManager {
@@ -84,34 +86,51 @@ fun saveButtonState(context: Context, state: List<ButtonState>) {
 
     file.printWriter().use { out ->
         existingStates.forEach { button ->
-            out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode})")
+            out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha})")
         }
     }
 }
 
 fun loadButtonState(context: Context): List<ButtonState> {
     val file = File("${Constants.USER_CONFIG}/UI.cfg")
-    return if (file.exists()) {
-        file.readLines().mapNotNull { line ->
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+)\)""".toRegex()
-            val matchResult = regex.find(line)
-            matchResult?.let {
-                val buttonState = ButtonState(
-                    id = it.groupValues[1].toInt(),
-                    size = it.groupValues[2].toFloat(),
-                    offsetX = it.groupValues[3].toFloat(),
-                    offsetY = it.groupValues[4].toFloat(),
-                    isLocked = it.groupValues[5].toBoolean(),
-                    keyCode = it.groupValues[6].toInt()
-                )
+    if (!file.exists()) {
+        println("File does not exist: ${file.absolutePath}")
+        return emptyList()
+    }
 
-                // Update UIStateManager
-                UIStateManager.buttonStates[buttonState.id] = mutableStateOf(buttonState)
-                buttonState
-            }
+    val lines = file.readLines()
+    println("File content: $lines")
+    if (lines.isEmpty()) {
+        println("File is empty")
+        return emptyList()
+    }
+
+    return lines.mapNotNull { line ->
+        val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+)\)""".toRegex()
+        val matchResult = regex.find(line)
+        println("Processing line: $line")
+        if (matchResult == null) {
+            println("No match for line: $line")
+            return@mapNotNull null
         }
-    } else {
-        emptyList()
+
+        matchResult.let {
+            val buttonState = ButtonState(
+                id = it.groupValues[1].toInt(),
+                size = it.groupValues[2].toFloat(),
+                offsetX = it.groupValues[3].toFloat(),
+                offsetY = it.groupValues[4].toFloat(),
+                isLocked = it.groupValues[5].toBoolean(),
+                keyCode = it.groupValues[6].toInt(),
+                color = it.groupValues[7],  // Parse color as string
+                alpha = it.groupValues[8].toFloat()  // Parse alpha
+            )
+
+            println("Loaded button state: $buttonState")
+
+            UIStateManager.buttonStates[buttonState.id] = mutableStateOf(buttonState)
+            buttonState
+        }
     }
 }
 
@@ -333,7 +352,9 @@ fun DynamicButtonManager(
                         offsetX = 100f,
                         offsetY = 100f,
                         isLocked = false,
-                        keyCode = keyCode
+                        keyCode = keyCode,
+                        color = "Black",
+                        alpha = 0.25f
                     )
                     val updatedButtons = otherButtons + newButtonState
                     val finalUpdatedButtons = thumbstick?.let { updatedButtons + it } ?: updatedButtons
@@ -349,4 +370,32 @@ fun DynamicButtonManager(
             )
         }
     }
+}
+
+// Helper function to convert string to Color
+fun String.toColor(): Color = when (this) {
+    "Black" -> Color.Black
+    "Gray" -> Color.Gray
+    "White" -> Color.White
+    "Red" -> Color.Red
+    "Green" -> Color.Green
+    "Blue" -> Color.Blue
+    "Yellow" -> Color.Yellow
+    "Magenta" -> Color.Magenta
+    "Cyan" -> Color.Cyan
+    else -> Color.Gray
+}
+
+// Convert Color object to string representation
+fun Color.toColorString(): String = when (this) {
+    Color.Black -> "Black"
+    Color.Gray -> "Gray"
+    Color.White -> "White"
+    Color.Red -> "Red"
+    Color.Green -> "Green"
+    Color.Blue -> "Blue"
+    Color.Yellow -> "Yellow"
+    Color.Magenta -> "Magenta"
+    Color.Cyan -> "Cyan"
+    else -> "Gray"
 }

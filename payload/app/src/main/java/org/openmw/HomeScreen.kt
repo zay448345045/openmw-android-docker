@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.openmw.fragments.SettingsFragment
@@ -57,6 +58,7 @@ import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
 
+@DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")

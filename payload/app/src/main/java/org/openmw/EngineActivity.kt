@@ -11,7 +11,6 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -43,6 +42,8 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.loadButtonState
 import org.openmw.ui.controls.saveButtonState
+import org.openmw.ui.controls.toColor
+import org.openmw.ui.controls.toColorString
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
 import java.io.File
@@ -164,7 +165,9 @@ class EngineActivity : SDLActivity() {
                             button.offsetX,
                             button.offsetY,
                             button.isLocked,
-                            button.keyCode
+                            button.keyCode,
+                            button.color,
+                            button.alpha
                         )
                     )
                 }.value
@@ -185,6 +188,8 @@ class EngineActivity : SDLActivity() {
                         val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
                         val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
                         val buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                        val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+                        val buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
 
                         val saveState = {
                             val updatedState = ButtonState(
@@ -193,20 +198,23 @@ class EngineActivity : SDLActivity() {
                                 offsetX.floatValue,
                                 offsetY.floatValue,
                                 buttonState.isLocked,
-                                button.keyCode
+                                button.keyCode,
+                                buttonColor.value.toColorString(),  // Ensure color is saved as string
+                                buttonAlpha.floatValue
                             )
                             UIStateManager.buttonStates[button.id]?.value = updatedState
                             saveButtonState(
                                 context,
-                                UIStateManager.buttonStates.values.map { it.value })
+                                UIStateManager.buttonStates.values.map { it.value }
+                            )
                         }
 
                         Box(
                             contentAlignment = Alignment.TopStart,
                             modifier = Modifier
                                 .size(buttonSize.value + 20.dp)
-                                .background(Color.Transparent)
-                                //.border(2.dp, Color.Black)
+                                // This creates a neat little border around the button giving a 3D effect.
+                                //.border(2.dp, if (isDragging.value) Color.Red else buttonColor.value.copy(alpha = buttonAlpha.floatValue), shape = CircleShape)
                                 .then(
                                     if (editMode.value) {
                                         Modifier.pointerInput(Unit) {
@@ -216,10 +224,8 @@ class EngineActivity : SDLActivity() {
                                                     offsetX.value += dragAmount.x
                                                     offsetY.value += dragAmount.y
                                                     // Update layout parameters dynamically
-                                                    layoutParams.leftMargin =
-                                                        offsetX.floatValue.roundToInt()
-                                                    layoutParams.topMargin =
-                                                        offsetY.floatValue.roundToInt()
+                                                    layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                                    layoutParams.topMargin = offsetY.floatValue.roundToInt()
                                                     this@apply.layoutParams = layoutParams
                                                 },
                                                 onDragEnd = {
@@ -258,7 +264,9 @@ class EngineActivity : SDLActivity() {
                             it.offsetX,
                             it.offsetY,
                             it.isLocked,
-                            it.keyCode
+                            it.keyCode,
+                            it.color,
+                            it.alpha
                         )
                     )
                 }.value
@@ -278,12 +286,16 @@ class EngineActivity : SDLActivity() {
                         val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
                         val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
                         val buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                        val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+                        val buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
 
                         val saveState = {
                             val updatedState = buttonState.copy(
                                 size = buttonSize.value.value,
                                 offsetX = offsetX.floatValue,
-                                offsetY = offsetY.floatValue
+                                offsetY = offsetY.floatValue,
+                                color = buttonColor.value.toColorString(),
+                                alpha = buttonAlpha.floatValue
                             )
                             UIStateManager.buttonStates[buttonState.id]?.value = updatedState
                             saveButtonState(
@@ -398,7 +410,7 @@ class EngineActivity : SDLActivity() {
         thumbstick?.let { existingStates.add(it) }
         file.printWriter().use { out ->
             existingStates.forEach { button ->
-                out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode})")
+                out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};${button.color};${button.alpha})")
             }
         }
     }
@@ -421,10 +433,19 @@ class EngineActivity : SDLActivity() {
                 val offsetX = remember { mutableFloatStateOf(button.offsetX) }
                 val offsetY = remember { mutableFloatStateOf(button.offsetY) }
                 val buttonSize = remember { mutableStateOf(button.size.dp) }
+                val buttonColor = remember { mutableStateOf(button.color.toColor()) }
+                val buttonAlpha = remember { mutableFloatStateOf(button.alpha) }
 
                 val saveState = {
                     val updatedState = ButtonState(
-                        button.id, buttonSize.value.value, offsetX.floatValue, offsetY.floatValue, button.isLocked, button.keyCode
+                        button.id,
+                        buttonSize.value.value,
+                        offsetX.floatValue,
+                        offsetY.floatValue,
+                        button.isLocked,
+                        button.keyCode,
+                        buttonColor.value.toColorString(),
+                        buttonAlpha.floatValue
                     )
                     UIStateManager.buttonStates[button.id]?.value = updatedState
                     saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
@@ -475,7 +496,6 @@ class EngineActivity : SDLActivity() {
         }
         sdlContainer.addView(buttonView)
     }
-
 
     private fun setEnvironmentVariables() {
         try {

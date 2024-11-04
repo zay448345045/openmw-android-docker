@@ -13,11 +13,23 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,10 +43,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.utils.vibrate
+import kotlin.math.roundToInt
 
 @Composable
 fun ResizableDraggableButton(
@@ -47,19 +62,27 @@ fun ResizableDraggableButton(
     customCursorView: CustomCursorView
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode))
+        mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
     }.value
+
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
     val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
     val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+    var offset by remember { mutableStateOf(IntOffset.Zero) }
     var isPressed by remember { mutableStateOf(false) }
+    val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+    var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
+    var showControlsPopup by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val visible = UIStateManager.visible
+
     val saveState = {
         val updatedState = buttonState.copy(
-            size = buttonSize.value,
+            size = buttonSize.value,  // Adjust for .dp value
             offsetX = offsetX.floatValue,
-            offsetY = offsetY.floatValue
+            offsetY = offsetY.floatValue,
+            color = buttonColor.value.toColorString(),
+            alpha = buttonAlpha  // Directly use buttonAlpha
         )
         UIStateManager.buttonStates[id]?.value = updatedState
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
@@ -103,20 +126,13 @@ fun ResizableDraggableButton(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
-                                if (isPressed) Color(alpha = 0.25f, red = 0f, green = 10f, blue = 0f) else Color(alpha = 0.25f, red = 0f, green = 0f, blue = 0f)
-                            } else {
-                                Color(alpha = 0.25f, red = 0f, green = 0f, blue = 0f)
-                            },
-                            shape = CircleShape
-                        )
+                        .background(buttonColor.value.copy(alpha = buttonAlpha), shape = CircleShape)
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onPress = {
                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
+                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                    ) {
                                         isPressed = !isPressed
                                         if (isPressed) {
                                             onNativeKeyDown(keyCode)
@@ -146,7 +162,8 @@ fun ResizableDraggableButton(
                                     }
                                     awaitRelease()
                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT) {
+                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                    ) {
                                         // Do nothing for SHIFT keys as they toggle
                                     } else {
                                         onNativeKeyUp(keyCode)
@@ -162,61 +179,170 @@ fun ResizableDraggableButton(
                         Text(text = keyCodeToChar(keyCode), color = Color.White)
                     }
                 }
-
                 if (editMode) {
-                    // + button
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.TopStart)
                             .size(30.dp)
-                            .background(Color.Black, shape = CircleShape)
-                            .clickable {
-                                buttonSize += 20.dp
-                                saveState()
-                            }
+                            .background(Color.Gray, shape = CircleShape)
+                            .clickable { showControlsPopup = true }
                             .border(2.dp, Color.White, shape = CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "+", color = Color.White, fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
                     }
+                    if (showControlsPopup) {
+                        Popup(
+                            alignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(300.dp)
+                                        .offset { offset }
+                                        .background(Color.Black.copy(alpha = 0.8f))
+                                        .border(2.dp, Color.White, shape = RoundedCornerShape(8.dp))
+                                        .pointerInput(Unit) {
+                                            detectDragGestures { change, dragAmount ->
+                                                change.consume()
+                                                offset = IntOffset(
+                                                    offset.x + dragAmount.x.roundToInt(),
+                                                    offset.y + dragAmount.y.roundToInt()
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp)
+                                    ) {
+                                        Text(text = "ID: $id", color = Color.White)
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            // + button
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .background(Color.Black, shape = CircleShape)
+                                                    .clickable {
+                                                        buttonSize += 10.dp
+                                                        saveState()
+                                                    }
+                                                    .border(2.dp, Color.White, shape = CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "+",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .background(Color.Black, shape = CircleShape)
+                                                    .clickable {
+                                                        buttonSize -= 10.dp
+                                                        if (buttonSize < 50.dp) buttonSize =
+                                                            50.dp // Minimum size
+                                                        saveState()
+                                                    }
+                                                    .border(2.dp, Color.White, shape = CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "-",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(60.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .background(Color.Red, shape = CircleShape)
+                                                    .clickable {
+                                                        onDelete()
+                                                    }
+                                                    .border(2.dp, Color.White, shape = CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "X",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text("Pick a color and set alpha", color = Color.White)
+                                        LazyRow(
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            items(
+                                                listOf(
+                                                    Color.Black,
+                                                    Color.Gray,
+                                                    Color.White,
+                                                    Color.Red,
+                                                    Color.Green,
+                                                    Color.Blue,
+                                                    Color.Yellow,
+                                                    Color.Magenta,
+                                                    Color.Cyan
+                                                )
+                                            ) { color ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(50.dp)
+                                                        .background(color, shape = CircleShape)
+                                                        .clickable {
+                                                            buttonColor.value = color
+                                                        }
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Slider(
+                                            value = buttonAlpha,
+                                            onValueChange = { alpha ->
+                                                buttonAlpha = alpha
+                                            },
+                                            valueRange = 0f..1f,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            text = "Alpha: ${"%.2f".format(buttonAlpha)}",
+                                            color = Color.White
+                                        )
+                                        Row {
+                                            Button(onClick = {
+                                                showControlsPopup = false
+                                                saveState()
+                                            }) {
+                                                Text("OK", color = Color.White)
+                                            }
 
-                    // - button
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(30.dp)
-                            .background(Color.Black, shape = CircleShape)
-                            .clickable {
-                                buttonSize -= 20.dp
-                                if (buttonSize < 50.dp) buttonSize = 50.dp // Minimum size
-                                saveState()
-                            }
-                            .border(2.dp, Color.White, shape = CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "-", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
+                                            Spacer(modifier = Modifier.width(16.dp))
 
-                    // Delete button
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .size(30.dp)
-                            .background(Color.Red, shape = CircleShape)
-                            .clickable {
-                                onDelete()
+                                            Button(onClick = { showControlsPopup = false }) {
+                                                Text("Cancel", color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                            .border(2.dp, Color.White, shape = CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "X", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
         }
     }
 }
-
 
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {
