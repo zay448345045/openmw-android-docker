@@ -12,19 +12,24 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
@@ -32,24 +37,31 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import org.openmw.Constants
 import org.openmw.fragments.LaunchDocumentTree
@@ -60,10 +72,11 @@ import java.io.File
 import java.util.Locale
 
 data class ModValue(
+    val id: Int,
     val category: String,
     val value: String,
-    val originalIndex: Int,
-    val isChecked: Boolean
+    val isChecked: Boolean,
+    val originalIndex: Int
 )
 
 fun readModValues(): List<ModValue> {
@@ -76,12 +89,13 @@ fun readModValues(): List<ModValue> {
             val isChecked = !trimmedLine.startsWith("#")
             val (category, value) = trimmedLine.removePrefix("#").split("=", limit = 2).map { it.trim() }
             if (category in validCategories) {
-                values.add(ModValue(category, value, values.size + 1, isChecked))
+                values.add(ModValue(values.size, category, value, isChecked, values.size + 1))
             }
         }
     }
     return values
 }
+
 
 fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList: List<String>) {
     val file = File(filePath)
@@ -109,7 +123,7 @@ fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList
     // Append new lines to existing category lines
     orderedCategories.forEach { category ->
         categorizedModValues[category]?.sortedBy { it.originalIndex }?.forEach { modValue ->
-            val line = "${modValue.category}=${modValue.value}" // Ignore isChecked
+            val line = "${modValue.category}=${modValue.value}" // Ignore id and isChecked
             val lineWithoutPrefix = line.removePrefix("#")
             val duplicates = existingCategoryLines[category]?.map { it.removePrefix("#") } ?: emptyList()
             if (!duplicates.contains(lineWithoutPrefix) && !ignoreList.contains(modValue.value)) { // Add only if it's not a duplicate and not in ignore list
@@ -130,6 +144,33 @@ fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList
 }
 
 
+fun searchMods(query: String, modValues: List<ModValue>, category: String?): List<ModValue> {
+    return modValues.filter {
+        (category == null || it.category == category) && it.value.contains(query, ignoreCase = true)
+    }
+}
+
+fun navigateToMod(
+    modValue: ModValue,
+    categorizedModValues: List<List<ModValue>>,
+    setSelectedTabIndex: (Int) -> Unit,
+    lazyListState: LazyListState,
+    coroutineScope: CoroutineScope
+) {
+    val tabIndex = categorizedModValues.indexOfFirst { categoryList -> categoryList.any { it.id == modValue.id } }
+    if (tabIndex != -1) {
+        setSelectedTabIndex(tabIndex)
+        val itemIndex = categorizedModValues[tabIndex].indexOfFirst { it.id == modValue.id }
+        if (itemIndex != -1) {
+            coroutineScope.launch {
+                lazyListState.animateScrollToItem(itemIndex)
+            }
+        }
+    }
+}
+
+
+
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @Composable
@@ -145,6 +186,11 @@ fun ModValuesList(modValues: List<ModValue>) {
     val context = LocalContext.current
     var showDialog by remember { mutableStateOf(false) }
     var ModPath by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
+    val coroutineScope = rememberCoroutineScope()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         var currentList = categorizedModValues[selectedTabIndex].toMutableList()
         val movedItem = currentList.removeAt(from.index)
@@ -187,14 +233,8 @@ fun ModValuesList(modValues: List<ModValue>) {
             categories.forEachIndexed { index, category ->
                 Tab(
                     selected = selectedTabIndex == index,
-                    onClick = {
-                        selectedTabIndex = index
-                    },
-                    text = {
-                        Text(category.replaceFirstChar {
-                            if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
-                        })
-                    }
+                    onClick = { selectedTabIndex = index },
+                    text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
                 )
             }
             Tab(
@@ -208,15 +248,88 @@ fun ModValuesList(modValues: List<ModValue>) {
             )
             Tab(
                 selected = selectedTabIndex == categories.size,
-                onClick = {
-                    showDialog = true
-                },
-                icon = {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
-                }
+                onClick = { showDialog = true },
+                icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+            )
+            Tab(
+                selected = false,
+                onClick = { showSearchDialog = true },
+                icon = { Icon(Icons.Default.Search, contentDescription = "Search Mods") }
             )
         }
+        fun handleSearchResult(modValue: ModValue) {
+            navigateToMod(
+                modValue,
+                categorizedModValues,
+                setSelectedTabIndex = { selectedTabIndex = it },
+                lazyListState = lazyListState,
+                coroutineScope = coroutineScope  // Pass the CoroutineScope
+            )
+            showSearchDialog = false
+        }
+        if (showSearchDialog) {
+            Dialog(onDismissRequest = { showSearchDialog = false }) {
+                Card {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .height(400.dp),  // Increased height for filter options
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Search Mods", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(16.dp))
 
+                        // Category Filter Checkboxes
+                        categories.forEach { category ->
+                            var isChecked by remember { mutableStateOf(false) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = {
+                                        isChecked = it
+                                        selectedCategory = if (isChecked) category else null
+                                        searchResults = searchMods(searchQuery, modValues, selectedCategory)
+                                    }
+                                )
+                                Text(category)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = {
+                                searchQuery = it
+                                searchResults = searchMods(it, modValues, selectedCategory)
+                            },
+                            label = { Text("Search") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(searchResults) { result ->
+                                Text(
+                                    text = result.value,
+                                    modifier = Modifier
+                                        .padding(8.dp)
+                                        .clickable {
+                                            handleSearchResult(result)
+                                        }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Show dialog when showDialog is true
         if (showDialog) {
             Dialog(onDismissRequest = { showDialog = false }) {

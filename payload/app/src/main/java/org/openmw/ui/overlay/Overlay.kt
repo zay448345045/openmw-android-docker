@@ -1,6 +1,5 @@
 package org.openmw.ui.overlay
 
-//import org.openmw.ui.controls.addZoomAndMoveButtons
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
