@@ -2,7 +2,6 @@ package org.openmw.utils
 
 import android.app.Activity
 import android.os.Build
-import kotlinx.coroutines.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -12,7 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,8 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +43,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.*
 import org.openmw.Constants
 import org.openmw.fragments.LaunchDocumentTree
 import org.openmw.fragments.ModsFragment
@@ -96,7 +92,6 @@ fun readModValues(): List<ModValue> {
     return values
 }
 
-
 fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList: List<String>) {
     val file = File(filePath)
 
@@ -123,7 +118,7 @@ fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList
     // Append new lines to existing category lines
     orderedCategories.forEach { category ->
         categorizedModValues[category]?.sortedBy { it.originalIndex }?.forEach { modValue ->
-            val line = "${modValue.category}=${modValue.value}" // Ignore id and isChecked
+            val line = "${modValue.category}=${modValue.value}" // Ignore isChecked
             val lineWithoutPrefix = line.removePrefix("#")
             val duplicates = existingCategoryLines[category]?.map { it.removePrefix("#") } ?: emptyList()
             if (!duplicates.contains(lineWithoutPrefix) && !ignoreList.contains(modValue.value)) { // Add only if it's not a duplicate and not in ignore list
@@ -462,7 +457,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                                             var currentList = categorizedModValues[selectedTabIndex].toMutableList()
 
-                                            // These 2 entries are needed for the index update, but removing either of them cause the UI to function correctly.
+                                            // Update the original indexes based on current list order
                                             currentList.forEachIndexed { index, item ->
                                                 currentList[index] = item.copy(originalIndex = index + 1)
                                             }
@@ -470,32 +465,32 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             categorizedModValues = categorizedModValues.toMutableList().apply {
                                                 this[selectedTabIndex] = currentList
                                             }
-                                            // End of UI glitchy code.
 
-                                            // Directly update the file with the new order
+                                            // Update the file with the new order
                                             val file = File(Constants.USER_OPENMW_CFG)
-                                            val existingLines = mutableListOf<String>()
-                                            if (file.exists()) {
-                                                file.forEachLine { line ->
-                                                    if (line.trim().isNotEmpty()) {
-                                                        existingLines.add(line.trim())
+                                            val finalLines = categorizedModValues.flatten()
+                                                .sortedWith(compareBy({ categories.indexOf(it.category) }, { it.originalIndex }))
+                                                .map { modValue ->
+                                                    if (modValue.isChecked) {
+                                                        "${modValue.category}=${modValue.value}"
+                                                    } else {
+                                                        "#${modValue.category}=${modValue.value}"
                                                     }
                                                 }
-                                            }
-
-                                            // Update file with reordered lines based only on index
-                                            val finalLines = categorizedModValues.flatten()
-                                                .sortedBy { it.originalIndex }.map { modValue ->
-                                                    existingLines.find { it.contains(modValue.value) }
-                                                        ?: "${modValue.category}=${modValue.value}"
-                                                }
                                             file.writeText(finalLines.joinToString("\n") + "\n")
+
+                                            // Reload the mod values and update the UI
+                                            val newModValues = readModValues()
+                                            categorizedModValues = categories.map { category ->
+                                                newModValues.filter { it.category == category }
+                                            }
                                         }
                                     ),
                                     onClick = { showDialog2 = true },
                                 ) {
                                     Icon(Icons.Rounded.Menu, contentDescription = "Reorder")
                                 }
+
                             }
                         }
                         if (showDialog2) {
