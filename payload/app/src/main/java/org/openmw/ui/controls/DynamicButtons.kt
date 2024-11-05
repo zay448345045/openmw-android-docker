@@ -2,6 +2,9 @@ package org.openmw.ui.controls
 
 import android.content.Context
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.consumeAllChanges
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +63,8 @@ fun ResizableDraggableButton(
     editMode: Boolean,
     isDragging: Boolean,
     onDelete: () -> Unit,
-    customCursorView: CustomCursorView
+    customCursorView: CustomCursorView,
+    sdlView: View
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
@@ -126,50 +131,88 @@ fun ResizableDraggableButton(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(buttonColor.value.copy(alpha = buttonAlpha), shape = CircleShape)
+                        .background(
+                            if (isPressed) {
+                                buttonColor.value.copy(alpha = 1.0f)
+                            } else {
+                                buttonColor.value.copy(alpha = buttonAlpha)
+                            },
+                            shape = CircleShape
+                        )
                         .pointerInput(Unit) {
-                            detectTapGestures(
-                                onPress = {
-                                    if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
-                                    ) {
-                                        isPressed = !isPressed
-                                        if (isPressed) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val down = event.changes.firstOrNull()?.pressed == true
+
+                                    if (down) {
+                                        // Handle the onPress event
+                                        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
+                                            keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                        ) {
+                                            isPressed = !isPressed
+                                            if (isPressed) {
+                                                onNativeKeyDown(keyCode)
+                                            } else {
+                                                onNativeKeyUp(keyCode)
+                                            }
+                                        } else {
                                             onNativeKeyDown(keyCode)
+                                            onNativeKeyUp(keyCode)
+                                        }
+                                        if (keyCode == KeyEvent.KEYCODE_Z) {
+                                            onNativeKeyDown(keyCode)
+                                            onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
+                                            if (UIStateManager.isCustomCursorEnabled) {
+                                                // customCursorView.performMouseClick()
+                                            } else {
+                                                onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
+                                            }
+                                            if (UIStateManager.isVibrationEnabled) {
+                                                vibrate(context)
+                                            }
+                                        } else if (keyCode == KeyEvent.KEYCODE_E) {
+                                            onNativeKeyDown(keyCode)
+                                            if (UIStateManager.isVibrationEnabled) {
+                                                vibrate(context)
+                                            }
+                                        }
+
+                                        // Start handling drag events
+                                        while (true) {
+                                            val dragEvent = awaitPointerEvent()
+                                            val dragChange = dragEvent.changes.firstOrNull()
+                                            if (dragChange?.pressed == true) {
+                                                val x = dragChange.position.x
+                                                val y = dragChange.position.y
+
+
+                                                Log.d("DragMovement", "x: $x, y: $y")
+                                                sdlView.dispatchTouchEvent(MotionEvent.obtain(
+                                                    dragChange.uptimeMillis,
+                                                    dragChange.uptimeMillis,
+                                                    MotionEvent.ACTION_MOVE,
+                                                    x,
+                                                    y,
+                                                    0
+                                                ))
+                                            } else {
+                                                // End the drag event if the pointer is released
+                                                break
+                                            }
+                                        }
+
+                                        // End the press event
+                                        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
+                                            keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                        ) {
+                                            // Do nothing for SHIFT or ALT keys as they toggle
                                         } else {
                                             onNativeKeyUp(keyCode)
                                         }
-                                    } else {
-                                        onNativeKeyDown(keyCode)
-                                        onNativeKeyUp(keyCode)
-                                    }
-                                    if (keyCode == KeyEvent.KEYCODE_Z) {
-                                        onNativeKeyDown(keyCode)
-                                        onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-                                        if (UIStateManager.isCustomCursorEnabled) {
-                                            //customCursorView.performMouseClick()
-                                        } else {
-                                            onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-                                        }
-                                        if (UIStateManager.isVibrationEnabled) {
-                                            vibrate(context)
-                                        }
-                                    } else if (keyCode == KeyEvent.KEYCODE_E) {
-                                        onNativeKeyDown(keyCode)
-                                        if (UIStateManager.isVibrationEnabled) {
-                                            vibrate(context)
-                                        }
-                                    }
-                                    awaitRelease()
-                                    if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
-                                    ) {
-                                        // Do nothing for SHIFT keys as they toggle
-                                    } else {
-                                        onNativeKeyUp(keyCode)
                                     }
                                 }
-                            )
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
