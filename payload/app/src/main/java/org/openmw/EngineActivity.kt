@@ -47,6 +47,7 @@ import org.openmw.ui.controls.toColorString
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
 import java.io.File
+import kotlin.Boolean
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
@@ -215,6 +216,7 @@ class EngineActivity : SDLActivity() {
                                 .size(buttonSize.value + 20.dp)
                                 // This creates a neat little border around the button giving a 3D effect.
                                 //.border(2.dp, if (isDragging.value) Color.Red else buttonColor.value.copy(alpha = buttonAlpha.floatValue), shape = CircleShape)
+
                                 .then(
                                     if (editMode.value) {
                                         Modifier.pointerInput(Unit) {
@@ -246,8 +248,7 @@ class EngineActivity : SDLActivity() {
                                 keyCode = button.keyCode,
                                 editMode = editMode.value,
                                 isDragging = isDragging.value,
-                                onDelete = { deleteButton(button.id) },
-                                customCursorView = customCursorView
+                                onDelete = { deleteButton(button.id) }
                             )
                         }
                     }
@@ -488,8 +489,7 @@ class EngineActivity : SDLActivity() {
                         keyCode = button.keyCode,
                         editMode = editMode.value,
                         isDragging = isDragging.value,
-                        onDelete = { deleteButton(button.id) },
-                        customCursorView = customCursorView
+                        onDelete = { deleteButton(button.id) }
                     )
                 }
             }

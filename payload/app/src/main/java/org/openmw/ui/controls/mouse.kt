@@ -140,8 +140,6 @@ class CustomCursorView(
         }
     }
 
-
-
     private fun logScaleAndPosition() {
         sdlView?.apply {
             centerX = width / 2f

@@ -21,6 +21,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.DelicateCoroutinesApi
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ModValue
@@ -38,6 +39,7 @@ object GameFilesPreferences {
 @ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
 
+    @OptIn(DelicateCoroutinesApi::class)
     @ExperimentalFoundationApi
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @ExperimentalMaterial3Api
 @Composable

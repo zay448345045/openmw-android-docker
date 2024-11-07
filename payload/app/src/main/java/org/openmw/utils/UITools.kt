@@ -9,8 +9,6 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -19,14 +17,10 @@ import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,14 +36,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.window.layout.WindowMetrics
 import androidx.window.layout.WindowMetricsCalculator
 import kotlinx.coroutines.delay
 import org.openmw.Constants
 import org.openmw.R
-import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.overlay.DraggableBox
 import org.openmw.ui.overlay.MemoryInfo
 import java.io.BufferedReader
 import java.io.File
@@ -139,15 +130,17 @@ fun enableLogcat() {
 }
 
 fun updateResolutionInConfig(width: Int, height: Int) {
+    // Ensure the larger value is assigned to width
+    val (adjustedWidth, adjustedHeight) = if (width > height) width to height else height to width
+
     val file = File(Constants.SETTINGS_FILE)
     val lines = file.readLines().map { line ->
         when {
-            // These are incorrect, I swapped $width and $height so the resolution would be correct. The issue
-            // Starts when you grab the device specs in portrait then the game jumps to landscape.
-            line.startsWith("# Width of screen") -> "# Width recommended for your device = $height"
-            line.startsWith("# Height of screen") -> "# Height recommended for your device = $width"
-            line.startsWith("resolution y = 0") -> "resolution y = $width"
-            line.startsWith("resolution x = 0") -> "resolution x = $height"
+            // Update lines based on the adjusted width and height
+            line.startsWith("# Width of screen") -> "# Width recommended for your device = $adjustedWidth"
+            line.startsWith("# Height of screen") -> "# Height recommended for your device = $adjustedHeight"
+            line.startsWith("resolution y = 0") -> "resolution y = $adjustedHeight"
+            line.startsWith("resolution x = 0") -> "resolution x = $adjustedWidth"
             else -> line
         }
     }

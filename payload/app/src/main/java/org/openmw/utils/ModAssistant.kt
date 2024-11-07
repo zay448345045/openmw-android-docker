@@ -2,6 +2,9 @@ package org.openmw.utils
 
 import android.app.Activity
 import android.os.Build
+import android.util.Log
+import android.widget.LinearLayout
+import android.widget.NumberPicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -11,6 +14,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +43,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,9 +61,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.*
 import org.openmw.Constants
 import org.openmw.fragments.LaunchDocumentTree
@@ -72,7 +82,7 @@ data class ModValue(
     val category: String,
     val value: String,
     val isChecked: Boolean,
-    val originalIndex: Int
+    var originalIndex: Int
 )
 
 fun readModValues(): List<ModValue> {
@@ -183,8 +193,10 @@ fun ModValuesList(modValues: List<ModValue>) {
     var ModPath by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var showSearchDialog by remember { mutableStateOf(false) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
+    var isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         var currentList = categorizedModValues[selectedTabIndex].toMutableList()
@@ -264,7 +276,17 @@ fun ModValuesList(modValues: List<ModValue>) {
         }
         if (showSearchDialog) {
             Dialog(onDismissRequest = { showSearchDialog = false }) {
-                Card {
+                Card(
+                    modifier = Modifier.background(
+                        animateColorAsState(
+                            targetValue = if (isFlashing) Color.Red else Color.White,  // Change colors as needed
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 500),
+                                repeatMode = RepeatMode.Reverse
+                            ), label = ""
+                        ).value
+                    )
+                ) {
                     Column(
                         modifier = Modifier
                             .padding(16.dp)
@@ -325,6 +347,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                 }
             }
         }
+
         // Show dialog when showDialog is true
         if (showDialog) {
             Dialog(onDismissRequest = { showDialog = false }) {
@@ -359,8 +382,11 @@ fun ModValuesList(modValues: List<ModValue>) {
             items(categorizedModValues[selectedTabIndex], key = { it.originalIndex }) { modValue ->
                 ReorderableItem(reorderableLazyListState, key = modValue.originalIndex) {
                     var isDragging by remember { mutableStateOf(false) }
+                    var showPopup by remember { mutableStateOf(false) }
                     var showDialog2 by remember { mutableStateOf(false) }
                     var isChecked by remember { mutableStateOf(modValue.isChecked) }
+                    var showDeleteConfirmation by remember { mutableStateOf(false) }
+                    var showMoveDialog by remember { mutableStateOf(false) }
                     val backgroundColor by animateColorAsState(
                         when {
                             isDragging -> Color(0xFF8BC34A) // Color during drag
@@ -374,7 +400,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         ),
                         modifier = Modifier.then(if (isDragging) Modifier.graphicsLayer(scaleX = pulse, scaleY = pulse) else Modifier),
                         elevation = CardDefaults.cardElevation(4.dp),
-                        onClick = {},
+                        onClick = { showPopup = true },
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -437,7 +463,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                             }
                             Box(
                                 modifier = Modifier
-                                    .weight(3f)
+                                    .weight(1f)
                                     .fillMaxWidth(),
                                 contentAlignment = Alignment.CenterEnd
                             ) {
@@ -493,6 +519,285 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                             }
                         }
+                        if (showPopup) {
+                            Popup(
+                                alignment = Alignment.Center,
+                                onDismissRequest = { showPopup = false } // Hide the popup when dismissed
+                            ) {
+                                Surface(
+                                    modifier = Modifier.padding(16.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.background
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text("Choose an action for the selected mod.")
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text("Name: ${modValue.value}") // Display mod name
+                                        Text("Category: ${modValue.category}") // Display mod category
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Button(
+                                            onClick = {
+                                                // Handle the switch category action
+                                                val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                val index = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                if (index != -1) {
+                                                    val newCategory = if (modValue.category == "content") "groundcover" else "content"
+                                                    updatedList[index] = updatedList[index].copy(category = newCategory)
+                                                    categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                        this[selectedTabIndex] = updatedList
+                                                    }
+
+                                                    // Update the file directly with the new category values
+                                                    val file = File(Constants.USER_OPENMW_CFG)
+                                                    val existingLines = mutableListOf<String>()
+                                                    if (file.exists()) {
+                                                        file.forEachLine { line ->
+                                                            if (line.trim().isNotEmpty()) {
+                                                                existingLines.add(line.trim())
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Update file with new categories
+                                                    val finalLines = categorizedModValues.flatten().map { modValue ->
+                                                        "${modValue.category}=${modValue.value}"
+                                                    }
+                                                    file.writeText(finalLines.joinToString("\n") + "\n")
+
+                                                    // Reload the mod values and update the UI
+                                                    val newModValues = readModValues()
+                                                    categorizedModValues = categories.map { category ->
+                                                        newModValues.filter { it.category == category }
+                                                    }
+                                                }
+                                                showPopup = false
+                                            }
+                                        ) {
+                                            Text("Switch to ${if (modValue.category == "content") "groundcover" else "content"}")
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Button(
+                                            onClick = {
+                                                // Show the delete confirmation dialog
+                                                showDeleteConfirmation = true
+                                            }
+                                        ) {
+                                            Text("Delete")
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Button(
+                                            onClick = {
+                                                // Show the move dialog
+                                                showMoveDialog = true
+                                            }
+                                        ) {
+                                            Text("Move")
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Button(onClick = { showPopup = false }) {
+                                            Text("Cancel")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showDeleteConfirmation) {
+                            AlertDialog(
+                                onDismissRequest = { showDeleteConfirmation = false },
+                                title = { Text("Confirm Deletion") },
+                                text = { Text("Are you sure you want to delete this mod?") },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            // Handle the delete action
+                                            val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                            val index = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                            if (index != -1) {
+                                                updatedList.removeAt(index)
+                                                categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                    this[selectedTabIndex] = updatedList
+                                                }
+
+                                                // Update the file after deletion
+                                                val file = File(Constants.USER_OPENMW_CFG)
+                                                val finalLines = categorizedModValues.flatten().map { modValue ->
+                                                    "${modValue.category}=${modValue.value}"
+                                                }
+                                                file.writeText(finalLines.joinToString("\n") + "\n")
+
+                                                // Reload the mod values and update the UI
+                                                val newModValues = readModValues()
+                                                categorizedModValues = categories.map { category ->
+                                                    newModValues.filter { it.category == category }
+                                                }
+                                            }
+                                            showDeleteConfirmation = false
+                                            showPopup = false
+                                        }
+                                    ) {
+                                        Text("Yes")
+                                    }
+                                },
+                                dismissButton = {
+                                    Button(onClick = { showDeleteConfirmation = false }) {
+                                        Text("No")
+                                    }
+                                }
+                            )
+                        }
+                        if (showMoveDialog) {
+                            // Get the initial index of the mod
+                            val initialIndex = categorizedModValues[selectedTabIndex].indexOfFirst { it.originalIndex == modValue.originalIndex }
+                            selectedIndex = initialIndex
+
+                            AlertDialog(
+                                onDismissRequest = { showMoveDialog = false },
+                                title = {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Mod Mover",
+                                            color = Color.Green,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                },
+                                text = {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Select the new position for the mod:")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            // Add a NumberPicker for selecting the index number
+                                            val context = LocalContext.current
+
+                                            AndroidView(factory = {
+                                                NumberPicker(context).apply {
+                                                    minValue = 0
+                                                    maxValue = categorizedModValues[selectedTabIndex].size - 1
+                                                    value = initialIndex  // Set the initial value
+                                                    wrapSelectorWheel = true
+                                                    // Custom formatter to display index and mod value
+                                                    setFormatter { index ->
+                                                        val modValue = categorizedModValues[selectedTabIndex].getOrNull(index)?.value ?: ""
+                                                        "$index = $modValue"
+                                                    }
+                                                    setOnValueChangedListener { _, _, newVal ->
+                                                        selectedIndex = newVal
+                                                    }
+                                                }.also { numberPicker ->
+                                                    // Set the layout parameters to make the NumberPicker wider
+                                                    numberPicker.layoutParams = LinearLayout.LayoutParams(
+                                                        LinearLayout.LayoutParams.MATCH_PARENT,
+                                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                                    ).apply {
+                                                        weight = 1f
+                                                    }
+
+                                                    // Remove the grayed-out effect
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                                        numberPicker.setSelectionDividerHeight(0)
+                                                    }
+                                                }
+                                            })
+
+                                        }
+
+                                        // Keep the current mod value as the one you clicked on
+                                        val currentModValue = modValue.value
+
+                                        // Display the mod value above the selected index
+                                        val aboveModValue = categorizedModValues[selectedTabIndex].getOrNull(selectedIndex - 1)?.value
+                                        if (aboveModValue != null) {
+                                            Text("Above Mod: $aboveModValue")
+                                        }
+                                        Text(
+                                            text = "Selected Mod: $currentModValue",
+                                            color = Color.Green,
+                                            textDecoration = TextDecoration.Underline,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                },
+                                confirmButton = {
+                                    val isSamePosition = selectedIndex == initialIndex
+                                    Button(
+                                        onClick = {
+                                            // Handle the move action if the positions are different
+                                            if (!isSamePosition) {
+                                                val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                val currentIndex = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+
+                                                if (currentIndex != -1) {
+                                                    // Implement the logic to move the mod to the new position
+                                                    val newPosition = selectedIndex
+                                                    Log.d("MoveDialog", "Moving mod from $currentIndex to $newPosition")
+                                                    val movedMod = updatedList.removeAt(currentIndex)
+                                                    updatedList.add(newPosition, movedMod)
+
+                                                    // Update originalIndex for all mods
+                                                    updatedList.forEachIndexed { index, modValue ->
+                                                        modValue.originalIndex = index
+                                                        Log.d("MoveDialog", "Mod at index $index has originalIndex ${modValue.originalIndex}")
+                                                    }
+
+                                                    // Update the mod values
+                                                    categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                        this[selectedTabIndex] = updatedList
+                                                    }
+
+                                                    // Update the file with the new positions
+                                                    val file = File(Constants.USER_OPENMW_CFG)
+                                                    val finalLines = categorizedModValues.flatten().map { modValue ->
+                                                        "${modValue.category}=${modValue.value}"
+                                                    }
+                                                    Log.d("MoveDialog", "Writing to file: $finalLines")
+                                                    file.writeText(finalLines.joinToString("\n") + "\n")
+
+                                                    // Reload the mod values and update the UI
+                                                    val newModValues = readModValues()
+                                                    categorizedModValues = categories.map { category ->
+                                                        newModValues.filter { it.category == category }
+                                                    }
+                                                    Log.d("MoveDialog", "Mod values reloaded")
+                                                } else {
+                                                    Log.d("MoveDialog", "Mod with value not found.")
+                                                }
+                                                showMoveDialog = false
+                                                showPopup = false
+                                            } else {
+                                                Log.d("MoveDialog", "Selected index is the same as the current index.")
+                                            }
+                                        }
+                                        ,
+                                        enabled = !isSamePosition
+                                    ) {
+                                        Text("Move")
+                                    }
+                                },
+                                dismissButton = {
+                                    Button(onClick = { showMoveDialog = false }) {
+                                        Text("Cancel")
+                                    }
+                                }
+                            )
+                        }
+
                         if (showDialog2) {
                             AlertDialog(
                                 onDismissRequest = { showDialog2 = false },

@@ -1,10 +1,9 @@
 package org.openmw.ui.controls
 
 import android.content.Context
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
-import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -17,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.consumeAllChanges
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.libsdl.app.SDLActivity.onNativeMouse
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Composable
 fun ResizableDraggableButton(
@@ -62,9 +61,7 @@ fun ResizableDraggableButton(
     keyCode: Int,
     editMode: Boolean,
     isDragging: Boolean,
-    onDelete: () -> Unit,
-    customCursorView: CustomCursorView,
-    sdlView: View
+    onDelete: () -> Unit
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
@@ -141,11 +138,29 @@ fun ResizableDraggableButton(
                         )
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
+                                val displayMetrics = context.resources.displayMetrics
+                                val screenWidth = displayMetrics.widthPixels.toFloat()
+                                val screenHeight = displayMetrics.heightPixels.toFloat()
+
+                                var baseOffsetX = 0f
+                                var baseOffsetY = 0f
+                                var initialDragX = 0f
+                                var initialDragY = 0f
+                                var startX = 0f
+                                var startY = 0f
+                                var draggingStarted = false
+                                val dragThreshold = 10f
+
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val down = event.changes.firstOrNull()?.pressed == true
 
                                     if (down) {
+                                        // Capture the starting position for tap detection
+                                        val change = event.changes.first()
+                                        startX = change.position.x
+                                        startY = change.position.y
+
                                         // Handle the onPress event
                                         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                             keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
@@ -178,26 +193,54 @@ fun ResizableDraggableButton(
                                             }
                                         }
 
-                                        // Start handling drag events
+                                        // Calculate initial offsets based on view dimensions
+                                        baseOffsetX = screenWidth / 2f
+                                        baseOffsetY = screenHeight / 2f
+
+                                        // Reset dragging state for each new drag event
+                                        draggingStarted = false
+
+                                        // Handle dragging while pressing
                                         while (true) {
                                             val dragEvent = awaitPointerEvent()
                                             val dragChange = dragEvent.changes.firstOrNull()
                                             if (dragChange?.pressed == true) {
-                                                val x = dragChange.position.x
-                                                val y = dragChange.position.y
+                                                val distanceX = dragChange.position.x - startX
+                                                val distanceY = dragChange.position.y - startY
+                                                val distance = sqrt((distanceX * distanceX + distanceY * distanceY).toDouble()).toFloat()
 
+                                                // Determine if it is a drag
+                                                if (distance > dragThreshold) {
+                                                    if (!draggingStarted) {
+                                                        // Capture initial drag positions when the drag starts
+                                                        initialDragX = dragChange.position.x
+                                                        initialDragY = dragChange.position.y
+                                                        draggingStarted = true
+                                                    }
 
-                                                Log.d("DragMovement", "x: $x, y: $y")
-                                                sdlView.dispatchTouchEvent(MotionEvent.obtain(
-                                                    dragChange.uptimeMillis,
-                                                    dragChange.uptimeMillis,
-                                                    MotionEvent.ACTION_MOVE,
-                                                    x,
-                                                    y,
-                                                    0
-                                                ))
+                                                    // Calculate the new position relative to the initial drag positions and screen offsets
+                                                    var x = dragChange.position.x - initialDragX + baseOffsetX
+                                                    var y = dragChange.position.y - initialDragY + baseOffsetY
+
+                                                    // Ensure coordinates stay within screen boundaries
+                                                    x = x.coerceIn(0f, screenWidth)
+                                                    y = y.coerceIn(0f, screenHeight)
+
+                                                    Log.d("DragMovement", "x: $x, y: $y, baseOffsetX: $baseOffsetX, baseOffsetY: $baseOffsetY")
+
+                                                    // Call the native function with updated coordinates
+                                                    onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false)
+                                                }
                                             } else {
+                                                // Consider it a tap if dragging did not start
+                                                if (!draggingStarted) {
+                                                    Log.d("TapEvent", "Tap detected at x: $startX, y: $startY")
+                                                    // Handle tap event here
+                                                    // e.g., onNativeMouse(0, MotionEvent.ACTION_DOWN, startX, startY, false)
+                                                }
+
                                                 // End the drag event if the pointer is released
+                                                draggingStarted = false
                                                 break
                                             }
                                         }
