@@ -71,6 +71,7 @@ object UIStateManager {
     val scrollState = ScrollState(0)
     var isThumbDragging by mutableStateOf(false)
     var buttonStates = mutableMapOf<Int, MutableState<ButtonState>>()
+    var useNavmesh by mutableStateOf(false)
 }
 
 fun saveButtonState(context: Context, state: List<ButtonState>) {

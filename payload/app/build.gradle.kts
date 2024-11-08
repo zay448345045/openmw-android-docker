@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "org.openmw"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "org.openmw"
@@ -70,11 +70,9 @@ android {
         includeInApk = true
         includeInBundle = true
     }
-    ndkVersion = "0"
+    ndkVersion = "26.3.11579264"
     buildToolsVersion = "34.0.0"
 }
-
-
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -83,6 +81,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.ui.tooling)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.appcompat)

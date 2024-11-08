@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -47,9 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.libsdl.app.SDLActivity.onNativeMouse
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -61,6 +62,7 @@ fun ResizableDraggableButton(
     keyCode: Int,
     editMode: Boolean,
     isDragging: Boolean,
+    sdlContainer: FrameLayout,
     onDelete: () -> Unit
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
@@ -142,24 +144,18 @@ fun ResizableDraggableButton(
                                 val screenWidth = displayMetrics.widthPixels.toFloat()
                                 val screenHeight = displayMetrics.heightPixels.toFloat()
 
-                                var baseOffsetX = 0f
-                                var baseOffsetY = 0f
-                                var initialDragX = 0f
-                                var initialDragY = 0f
-                                var startX = 0f
-                                var startY = 0f
+                                var startX = SDLActivity.getMouseX().toFloat()
+                                var startY = SDLActivity.getMouseY().toFloat()
+                                val mouseScalingFactor = 900f // This can be configurable
+                                var curX = startX
+                                var curY = startY
                                 var draggingStarted = false
-                                val dragThreshold = 10f
 
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val down = event.changes.firstOrNull()?.pressed == true
 
                                     if (down) {
-                                        // Capture the starting position for tap detection
-                                        val change = event.changes.first()
-                                        startX = change.position.x
-                                        startY = change.position.y
 
                                         // Handle the onPress event
                                         if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
@@ -192,51 +188,35 @@ fun ResizableDraggableButton(
                                                 vibrate(context)
                                             }
                                         }
-
-                                        // Calculate initial offsets based on view dimensions
-                                        baseOffsetX = screenWidth / 2f
-                                        baseOffsetY = screenHeight / 2f
-
-                                        // Reset dragging state for each new drag event
-                                        draggingStarted = false
-
-                                        // Handle dragging while pressing
                                         while (true) {
                                             val dragEvent = awaitPointerEvent()
                                             val dragChange = dragEvent.changes.firstOrNull()
+
                                             if (dragChange?.pressed == true) {
-                                                val distanceX = dragChange.position.x - startX
-                                                val distanceY = dragChange.position.y - startY
-                                                val distance = sqrt((distanceX * distanceX + distanceY * distanceY).toDouble()).toFloat()
+                                                val newX = dragChange.position.x
+                                                val newY = dragChange.position.y
 
-                                                // Determine if it is a drag
-                                                if (distance > dragThreshold) {
-                                                    if (!draggingStarted) {
-                                                        // Capture initial drag positions when the drag starts
-                                                        initialDragX = dragChange.position.x
-                                                        initialDragY = dragChange.position.y
-                                                        draggingStarted = true
-                                                    }
-
-                                                    // Calculate the new position relative to the initial drag positions and screen offsets
-                                                    var x = dragChange.position.x - initialDragX + baseOffsetX
-                                                    var y = dragChange.position.y - initialDragY + baseOffsetY
-
-                                                    // Ensure coordinates stay within screen boundaries
-                                                    x = x.coerceIn(0f, screenWidth)
-                                                    y = y.coerceIn(0f, screenHeight)
-
-                                                    Log.d("DragMovement", "x: $x, y: $y, baseOffsetX: $baseOffsetX, baseOffsetY: $baseOffsetY")
-
-                                                    // Call the native function with updated coordinates
-                                                    onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false)
+                                                if (!draggingStarted) {
+                                                    curX = newX
+                                                    curY = newY
+                                                    draggingStarted = true
                                                 }
+
+                                                val movementX = (newX - curX) * mouseScalingFactor / screenWidth
+                                                val movementY = (newY - curY) * mouseScalingFactor / screenHeight
+
+                                                // Call the native function with updated coordinates
+                                                SDLActivity.sendRelativeMouseMotion(Math.round(movementX).toInt(), Math.round(movementY).toInt())
+
+                                                // Update current positions
+                                                curX = newX
+                                                curY = newY
+
+                                                Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                             } else {
                                                 // Consider it a tap if dragging did not start
                                                 if (!draggingStarted) {
                                                     Log.d("TapEvent", "Tap detected at x: $startX, y: $startY")
-                                                    // Handle tap event here
-                                                    // e.g., onNativeMouse(0, MotionEvent.ACTION_DOWN, startX, startY, false)
                                                 }
 
                                                 // End the drag event if the pointer is released
@@ -257,6 +237,7 @@ fun ResizableDraggableButton(
                                 }
                             }
                         },
+
                     contentAlignment = Alignment.Center
                 ) {
                     if (editMode) {

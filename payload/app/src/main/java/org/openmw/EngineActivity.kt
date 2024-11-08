@@ -76,6 +76,9 @@ class EngineActivity : SDLActivity() {
         }
     }
 
+
+
+
     override fun getMainSharedObject(): String {
         return if (useNavmesh) {
             OPENMW_NAVMESH_LIB
@@ -248,6 +251,7 @@ class EngineActivity : SDLActivity() {
                                 keyCode = button.keyCode,
                                 editMode = editMode.value,
                                 isDragging = isDragging.value,
+                                sdlContainer = sdlContainer,
                                 onDelete = { deleteButton(button.id) }
                             )
                         }
@@ -489,6 +493,7 @@ class EngineActivity : SDLActivity() {
                         keyCode = button.keyCode,
                         editMode = editMode.value,
                         isDragging = isDragging.value,
+                        sdlContainer = sdlContainer,
                         onDelete = { deleteButton(button.id) }
                     )
                 }

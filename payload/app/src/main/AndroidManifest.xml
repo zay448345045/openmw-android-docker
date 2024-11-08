@@ -57,7 +57,6 @@
         <activity
             android:name="org.openmw.MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
@@ -88,10 +87,6 @@
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
             tools:ignore="DiscouragedApi" />
-        <activity
-            android:name="org.openmw.fragments.NavmeshActivity"
-            android:configChanges="keyboardHidden|orientation"
-            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" />
 
     </application>
 </manifest>

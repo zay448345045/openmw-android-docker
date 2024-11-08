@@ -84,6 +84,8 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     public void surfaceCreated(SurfaceHolder holder) {
         Log.v("SDL", "surfaceCreated()");
         SDLActivity.onNativeSurfaceCreated();
+
+        SDLActivity.omwSurfaceRecreated();
     }
 
     // Called when we lose the surface
@@ -97,6 +99,8 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         mIsSurfaceReady = false;
         SDLActivity.onNativeSurfaceDestroyed();
+
+        SDLActivity.omwSurfaceDestroyed();
     }
 
     // Called when the surface is resized
