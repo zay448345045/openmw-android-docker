@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -44,6 +46,7 @@ import org.openmw.ui.controls.loadButtonState
 import org.openmw.ui.controls.saveButtonState
 import org.openmw.ui.controls.toColor
 import org.openmw.ui.controls.toColorString
+import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
 import java.io.File
@@ -57,6 +60,7 @@ class EngineActivity : SDLActivity() {
     private val createdButtons = mutableStateListOf<ButtonState>()
     private var editMode = mutableStateOf(false)
     private var isScaled = false
+    private val gridSize = mutableStateOf(50)
 
     init {
         setEnvironmentVariables()
@@ -75,9 +79,6 @@ class EngineActivity : SDLActivity() {
             }
         }
     }
-
-
-
 
     override fun getMainSharedObject(): String {
         return if (useNavmesh) {
@@ -148,7 +149,18 @@ class EngineActivity : SDLActivity() {
             val composeViewUI = findViewById<ComposeView>(R.id.compose_overlayUI)
             (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
             sdlContainer.addView(composeViewUI, 2)
+
             composeViewUI.setContent {
+
+                val snapX = remember { mutableStateOf<Float?>(null) }
+                val snapY = remember { mutableStateOf<Float?>(null) }
+                val gridVisible = remember { mutableStateOf(false) }
+                val gridAlpha = remember { mutableFloatStateOf(0.25f) }
+
+                if (editMode.value && gridVisible.value) {
+                    GridOverlay(gridSize = gridSize.value, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
+                }
+
                 OverlayUI(
                     context = this,
                     editMode = editMode,
@@ -156,7 +168,10 @@ class EngineActivity : SDLActivity() {
                     sdlView = sdlView,
                     sdlContainer = sdlContainer,
                     customCursorView = customCursorView,
-                    addButtonView = ::addButtonView
+                    addButtonView = ::addButtonView,
+                    gridVisible = gridVisible,
+                    gridSize = gridSize,
+                    gridAlpha = gridAlpha
                 )
             }
 
@@ -194,6 +209,8 @@ class EngineActivity : SDLActivity() {
                         val buttonSize = remember { mutableStateOf(buttonState.size.dp) }
                         val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
                         val buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
+                        val snapX = remember { mutableStateOf<Float?>(null) }
+                        val snapY = remember { mutableStateOf<Float?>(null) }
 
                         val saveState = {
                             val updatedState = ButtonState(
@@ -206,6 +223,7 @@ class EngineActivity : SDLActivity() {
                                 buttonColor.value.toColorString(),  // Ensure color is saved as string
                                 buttonAlpha.floatValue
                             )
+                            Log.d("ButtonState", "Updated ButtonState: $updatedState")
                             UIStateManager.buttonStates[button.id]?.value = updatedState
                             saveButtonState(
                                 context,
@@ -232,9 +250,21 @@ class EngineActivity : SDLActivity() {
                                                     layoutParams.leftMargin = offsetX.floatValue.roundToInt()
                                                     layoutParams.topMargin = offsetY.floatValue.roundToInt()
                                                     this@apply.layoutParams = layoutParams
+                                                    // Calculate snap points with current grid size
+                                                    val currentGridSize = gridSize.value
+                                                    snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                    snapY.value = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
                                                 },
                                                 onDragEnd = {
                                                     isDragging.value = false
+                                                    // Snap to nearest grid
+                                                    val currentGridSize = gridSize.value
+                                                    offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                    offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                    // Update layout parameters after snapping
+                                                    layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                                    layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                                    this@apply.layoutParams = layoutParams
                                                     saveState()
                                                 },
                                                 onDragCancel = {
@@ -302,6 +332,7 @@ class EngineActivity : SDLActivity() {
                                 color = buttonColor.value.toColorString(),
                                 alpha = buttonAlpha.floatValue
                             )
+                            Log.d("ButtonState", "Updated ButtonState: $updatedState")
                             UIStateManager.buttonStates[buttonState.id]?.value = updatedState
                             saveButtonState(
                                 context,
@@ -397,62 +428,73 @@ class EngineActivity : SDLActivity() {
         // Remove button from createdButtons
         createdButtons.removeIf { it.id == buttonId }
 
+        // Remove button from UIStateManager
+        UIStateManager.buttonStates.remove(buttonId)
+
         // Remove button's view from sdlContainer
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
         val buttonView = sdlContainer.findViewById<View>(buttonId)
         if (buttonView != null) {
             sdlContainer.removeView(buttonView)
         }
-
-        // Inline saveButtonState logic
+        // Save the updated state to UI.cfg
         val file = File("${Constants.USER_CONFIG}/UI.cfg")
         if (!file.exists()) {
             file.createNewFile()
         }
         // Ensure thumbstick is not removed
-        val thumbstick = loadButtonState(this).find { it.id == 99 }
-        val existingStates = createdButtons.filter { it.id != 99 }.toMutableList()
+        val thumbstick = UIStateManager.buttonStates.values.find { it.value.id == 99 }?.value
+
+        // Get the updated state from UIStateManager and exclude the thumbstick if necessary
+        val existingStates = UIStateManager.buttonStates.values.map { it.value }.filter { it.id != 99 }.toMutableList()
         thumbstick?.let { existingStates.add(it) }
+
         file.printWriter().use { out ->
             existingStates.forEach { button ->
-                out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};${button.color};${button.alpha})")
+                out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha})")
             }
+        }
+        // Log the updated state for debugging
+        existingStates.forEach { button ->
+            Log.d("ButtonState", "Saved ButtonState: $button")
         }
     }
 
-    fun addButtonView(button: ButtonState, sdlContainer: FrameLayout, context: Context) {
+    fun addButtonView(buttonState: ButtonState, sdlContainer: FrameLayout, context: Context) {
         val buttonView = ComposeView(context).apply {
-            id = button.id // Ensure unique ID
-
+            id = View.generateViewId() // Ensure unique ID
             val layoutParams = FrameLayout.LayoutParams(
-                dpToPx(button.size.dp + 20.dp, context),
-                dpToPx(button.size.dp + 20.dp, context)
+                dpToPx(buttonState.size.dp + 20.dp, context),
+                dpToPx(buttonState.size.dp + 20.dp, context)
             ).apply {
-                leftMargin = button.offsetX.roundToInt()
-                topMargin = button.offsetY.roundToInt()
+                leftMargin = buttonState.offsetX.roundToInt()
+                topMargin = buttonState.offsetY.roundToInt()
             }
             this.layoutParams = layoutParams
 
             setContent {
-                val isDragging = remember { mutableStateOf(false) }
-                val offsetX = remember { mutableFloatStateOf(button.offsetX) }
-                val offsetY = remember { mutableFloatStateOf(button.offsetY) }
-                val buttonSize = remember { mutableStateOf(button.size.dp) }
-                val buttonColor = remember { mutableStateOf(button.color.toColor()) }
-                val buttonAlpha = remember { mutableFloatStateOf(button.alpha) }
+                var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+                var buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
+                var snapX = remember { mutableStateOf<Float?>(null) }
+                var snapY = remember { mutableStateOf<Float?>(null) }
+                var isDragging = remember { mutableStateOf(false) }
 
                 val saveState = {
                     val updatedState = ButtonState(
-                        button.id,
+                        buttonState.id,
                         buttonSize.value.value,
                         offsetX.floatValue,
                         offsetY.floatValue,
-                        button.isLocked,
-                        button.keyCode,
+                        buttonState.isLocked,
+                        buttonState.keyCode,
                         buttonColor.value.toColorString(),
                         buttonAlpha.floatValue
                     )
-                    UIStateManager.buttonStates[button.id]?.value = updatedState
+                    Log.d("ButtonState", "Updated ButtonState: $updatedState")
+                    UIStateManager.buttonStates[buttonState.id]?.value = updatedState
                     saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
                 }
 
@@ -461,22 +503,33 @@ class EngineActivity : SDLActivity() {
                     modifier = Modifier
                         .size(buttonSize.value + 20.dp)
                         .background(Color.Transparent)
-                        //.border(2.dp, Color.Black)
                         .then(
                             if (editMode.value) {
                                 Modifier.pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = { isDragging.value = true },
                                         onDrag = { change, dragAmount ->
-                                            offsetX.value += dragAmount.x
-                                            offsetY.value += dragAmount.y
+                                            offsetX.floatValue += dragAmount.x
+                                            offsetY.floatValue += dragAmount.y
                                             // Update layout parameters dynamically
                                             layoutParams.leftMargin = offsetX.floatValue.roundToInt()
                                             layoutParams.topMargin = offsetY.floatValue.roundToInt()
                                             this@apply.layoutParams = layoutParams
+                                            // Calculate snap points with current grid size
+                                            val currentGridSize = gridSize.value
+                                            snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            snapY.value = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
                                         },
                                         onDragEnd = {
                                             isDragging.value = false
+                                            // Snap to nearest grid
+                                            val currentGridSize = gridSize.value
+                                            offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            // Update layout parameters after snapping
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
                                             saveState()
                                         },
                                         onDragCancel = {
@@ -489,18 +542,21 @@ class EngineActivity : SDLActivity() {
                 ) {
                     ResizableDraggableButton(
                         context = context,
-                        id = button.id,
-                        keyCode = button.keyCode,
+                        id = buttonState.id,
+                        keyCode = buttonState.keyCode,
                         editMode = editMode.value,
                         isDragging = isDragging.value,
                         sdlContainer = sdlContainer,
-                        onDelete = { deleteButton(button.id) }
+                        onDelete = { deleteButton(buttonState.id) }
                     )
                 }
             }
         }
         sdlContainer.addView(buttonView)
     }
+
+
+
 
     private fun setEnvironmentVariables() {
         try {

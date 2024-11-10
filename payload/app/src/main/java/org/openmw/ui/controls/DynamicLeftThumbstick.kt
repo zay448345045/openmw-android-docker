@@ -1,6 +1,7 @@
 package org.openmw.ui.controls
 
 import android.content.Context
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -79,7 +80,7 @@ fun ResizableDraggableThumbstick(
 
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
     val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
-    var buttonAlpha by remember { mutableStateOf(buttonState.alpha) }
+    var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
     val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
     val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
@@ -99,6 +100,7 @@ fun ResizableDraggableThumbstick(
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha
         )
+        Log.d("ButtonState", "Updated ButtonState: $updatedState")
         UIStateManager.buttonStates[id]?.value = updatedState
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
     }

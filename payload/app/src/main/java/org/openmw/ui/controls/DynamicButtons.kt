@@ -88,6 +88,7 @@ fun ResizableDraggableButton(
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha  // Directly use buttonAlpha
         )
+        Log.d("ButtonState", "Updated ButtonState: $updatedState")
         UIStateManager.buttonStates[id]?.value = updatedState
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
     }
@@ -146,6 +147,7 @@ fun ResizableDraggableButton(
 
                                 var startX = SDLActivity.getMouseX().toFloat()
                                 var startY = SDLActivity.getMouseY().toFloat()
+
                                 val mouseScalingFactor = 900f // This can be configurable
                                 var curX = startX
                                 var curY = startY

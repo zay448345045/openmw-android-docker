@@ -129,11 +129,14 @@ fun loadButtonState(context: Context): List<ButtonState> {
 
             println("Loaded button state: $buttonState")
 
+            // Update UIStateManager with the loaded button state
             UIStateManager.buttonStates[buttonState.id] = mutableStateOf(buttonState)
             buttonState
         }
     }
 }
+
+
 
 @Composable
 fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode: MutableState<Boolean>) {

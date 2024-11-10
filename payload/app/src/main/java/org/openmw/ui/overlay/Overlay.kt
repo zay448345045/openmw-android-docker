@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -26,6 +27,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
@@ -78,7 +82,10 @@ fun OverlayUI(
     editMode: MutableState<Boolean>,
     createdButtons: SnapshotStateList<ButtonState>,
     customCursorView: CustomCursorView,
-    addButtonView: (ButtonState, FrameLayout, Context) -> Unit
+    addButtonView: (ButtonState, FrameLayout, Context) -> Unit,
+    gridVisible: MutableState<Boolean>,
+    gridSize: MutableState<Int>,
+    gridAlpha: MutableState<Float>
 ) {
     var expanded by remember { mutableStateOf(false) }
     val visible = UIStateManager.visible
@@ -86,7 +93,6 @@ fun OverlayUI(
     var isCustomCursorEnabled by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        getMessages() // Ensure logcat is enabled
         while (true) {
             if (UIStateManager.isMemoryInfoEnabled) {
                 val memoryInfo = getMemoryInfo(context)
@@ -105,6 +111,7 @@ fun OverlayUI(
                 UIStateManager.scrollState.animateScrollTo(UIStateManager.scrollState.maxValue)
                 UIStateManager.logMessages = getMessages().joinToString("\n")
             } else {
+                getMessages()
                 UIStateManager.logMessages = ""
             }
             delay(1000)
@@ -170,7 +177,6 @@ fun OverlayUI(
                                 .size(30.dp),
                             tint = Color.Black
                         )
-
                         AnimatedVisibility(
                             visible = visible,
                             enter = slideInVertically(
@@ -229,12 +235,34 @@ fun OverlayUI(
                                     tint = Color.Black
                                 )
                             }
+                            if (editMode.value) {
+                                Column {
+                                    // Toggle Grid Visibility Icon
+                                    IconButton(onClick = { gridVisible.value = !gridVisible.value },modifier = Modifier.padding(top = 40.dp)) {
+
+                                        Icon(
+                                            imageVector = if (gridVisible.value) Icons.Default.Edit else Icons.Default.Edit,
+                                            contentDescription = null
+                                        )
+                                    }
+
+                                    // Change Grid Size Icon
+                                    IconButton(onClick = { gridSize.value = (gridSize.value % 100) + 10 }) {
+                                        Icon(imageVector = Icons.Default.Menu, contentDescription = null)
+                                    }
+
+                                    // Change Grid Alpha Icon
+                                    IconButton(onClick = { gridAlpha.value = if (gridAlpha.value == 0.25f) 0.5f else 0.25f }) {
+                                        Icon(imageVector = Icons.Default.Face, contentDescription = null)
+                                    }
+                                }
+                            }
                         }
                     }
-
                 }
             }
         }
+        
         // Information display
         Column(
             modifier = Modifier
@@ -438,3 +466,47 @@ fun PopUpWindow(
         }
     }
 }
+
+@Composable
+fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val width = size.width
+        val height = size.height
+        val lineColor = Color.LightGray.copy(alpha = alpha)
+        val dotColor = Color.Red.copy(alpha = alpha)
+        val highlightColor = Color.Red.copy(alpha = 1.0f)
+
+        // Draw vertical lines
+        for (x in 0 until width.toInt() step gridSize) {
+            drawLine(
+                color = lineColor,
+                start = Offset(x.toFloat(), 0f),
+                end = Offset(x.toFloat(), height),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        // Draw horizontal lines
+        for (y in 0 until height.toInt() step gridSize) {
+            drawLine(
+                color = lineColor,
+                start = Offset(0f, y.toFloat()),
+                end = Offset(width, y.toFloat()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        // Draw dots at intersections
+        for (x in 0 until width.toInt() step gridSize) {
+            for (y in 0 until height.toInt() step gridSize) {
+                val color = if (snapX == x.toFloat() && snapY == y.toFloat()) highlightColor else dotColor
+                drawCircle(
+                    color = color,
+                    radius = 2.dp.toPx(),
+                    center = Offset(x.toFloat(), y.toFloat())
+                )
+            }
+        }
+    }
+}
+
