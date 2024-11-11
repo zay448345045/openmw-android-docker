@@ -1,10 +1,14 @@
 package org.openmw
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.provider.MediaStore
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
@@ -28,9 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -42,6 +44,7 @@ import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableThumbstick
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
+import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.loadButtonState
 import org.openmw.ui.controls.saveButtonState
 import org.openmw.ui.controls.toColor
@@ -58,12 +61,43 @@ class EngineActivity : SDLActivity() {
     private lateinit var customCursorView: CustomCursorView
     private lateinit var sdlView: View
     private val createdButtons = mutableStateListOf<ButtonState>()
-    private var editMode = mutableStateOf(false)
     private var isScaled = false
     private val gridSize = mutableStateOf(50)
 
     init {
         setEnvironmentVariables()
+    }
+
+    private var selectedImageUri: Uri? = null
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CODE_PICK_IMAGE && resultCode == Activity.RESULT_OK) {
+            val imageUri = data?.data
+            if (imageUri != null) {
+                val filePath = getRealPathFromURI(this, imageUri)
+                Log.d("ImagePicker", "Selected Image URI: $imageUri")
+                Log.d("ImagePicker", "Selected Image Path: $filePath")
+            }
+        }
+    }
+
+    fun getRealPathFromURI(context: Context, uri: Uri): String? {
+        var result: String? = null
+        val cursor = context.contentResolver.query(uri, null, null, null, null)
+        if (cursor != null) {
+            cursor.moveToFirst()
+            val idx = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATA)
+            if (idx >= 0) {
+                result = cursor.getString(idx)
+            }
+            cursor.close()
+        }
+        return result
+    }
+
+    companion object {
+        const val REQUEST_CODE_PICK_IMAGE = 1001
     }
 
     override fun getLibraries(): Array<String> {
@@ -157,13 +191,13 @@ class EngineActivity : SDLActivity() {
                 val gridVisible = remember { mutableStateOf(false) }
                 val gridAlpha = remember { mutableFloatStateOf(0.25f) }
 
-                if (editMode.value && gridVisible.value) {
+                if (UIStateManager.editMode && gridVisible.value) {
                     GridOverlay(gridSize = gridSize.value, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
                 }
 
                 OverlayUI(
                     context = this,
-                    editMode = editMode,
+                    editMode = UIStateManager.editMode,
                     createdButtons = createdButtons,
                     sdlView = sdlView,
                     sdlContainer = sdlContainer,
@@ -176,7 +210,7 @@ class EngineActivity : SDLActivity() {
             }
 
             createdButtons.forEach { button ->
-                val buttonState = UIStateManager.buttonStates.getOrPut(button.id) {
+                var buttonState = UIStateManager.buttonStates.getOrPut(button.id) {
                     mutableStateOf(
                         ButtonState(
                             button.id,
@@ -203,17 +237,17 @@ class EngineActivity : SDLActivity() {
                     this.layoutParams = layoutParams
 
                     setContent {
-                        val isDragging = remember { mutableStateOf(false) }
-                        val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                        val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                        val buttonSize = remember { mutableStateOf(buttonState.size.dp) }
-                        val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
-                        val buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
-                        val snapX = remember { mutableStateOf<Float?>(null) }
-                        val snapY = remember { mutableStateOf<Float?>(null) }
+                        var isDragging = remember { mutableStateOf(false) }
+                        var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                        var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                        var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                        var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+                        var buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
+                        var snapX = remember { mutableStateOf<Float?>(null) }
+                        var snapY = remember { mutableStateOf<Float?>(null) }
 
-                        val saveState = {
-                            val updatedState = ButtonState(
+                        var saveState = {
+                            var updatedState = ButtonState(
                                 button.id,
                                 buttonSize.value.value,
                                 offsetX.floatValue,
@@ -223,12 +257,14 @@ class EngineActivity : SDLActivity() {
                                 buttonColor.value.toColorString(),  // Ensure color is saved as string
                                 buttonAlpha.floatValue
                             )
-                            Log.d("ButtonState", "Updated ButtonState: $updatedState")
-                            UIStateManager.buttonStates[button.id]?.value = updatedState
+
+                            //UIStateManager.buttonStates[button.id]?.value = updatedState
+                            UIStateManager.updateButtonState(buttonState.id, updatedState)
                             saveButtonState(
                                 context,
                                 UIStateManager.buttonStates.values.map { it.value }
                             )
+                            logAllButtonStates()
                         }
 
                         Box(
@@ -239,7 +275,7 @@ class EngineActivity : SDLActivity() {
                                 //.border(2.dp, if (isDragging.value) Color.Red else buttonColor.value.copy(alpha = buttonAlpha.floatValue), shape = CircleShape)
 
                                 .then(
-                                    if (editMode.value) {
+                                    if (UIStateManager.editMode) {
                                         Modifier.pointerInput(Unit) {
                                             detectDragGestures(
                                                 onDragStart = { isDragging.value = true },
@@ -279,10 +315,11 @@ class EngineActivity : SDLActivity() {
                                 context = this@EngineActivity,
                                 id = button.id,
                                 keyCode = button.keyCode,
-                                editMode = editMode.value,
+                                editMode = UIStateManager.editMode,
                                 isDragging = isDragging.value,
                                 sdlContainer = sdlContainer,
-                                onDelete = { deleteButton(button.id) }
+                                onDelete = { deleteButton(button.id) },
+                                selectedImageUri = selectedImageUri
                             )
                         }
                     }
@@ -332,11 +369,13 @@ class EngineActivity : SDLActivity() {
                                 color = buttonColor.value.toColorString(),
                                 alpha = buttonAlpha.floatValue
                             )
-                            Log.d("ButtonState", "Updated ButtonState: $updatedState")
-                            UIStateManager.buttonStates[buttonState.id]?.value = updatedState
+
+                            //UIStateManager.buttonStates[buttonState.id]?.value = updatedState
+                            UIStateManager.updateButtonState(buttonState.id, updatedState)
                             saveButtonState(
                                 context,
                                 UIStateManager.buttonStates.values.map { it.value })
+                            logAllButtonStates()
                         }
 
                         Box(
@@ -346,7 +385,7 @@ class EngineActivity : SDLActivity() {
                                 .background(Color.Transparent)
                                 //.border(2.dp, Color.Black)
                                 .then(
-                                    if (editMode.value) {
+                                    if (UIStateManager.editMode) {
                                         Modifier.pointerInput(Unit) {
                                             detectDragGestures(
                                                 onDragStart = { isThumbDragging = true },
@@ -376,7 +415,7 @@ class EngineActivity : SDLActivity() {
                                 context = this@EngineActivity,
                                 id = buttonState.id,
                                 keyCode = buttonState.keyCode,
-                                editMode = editMode.value,
+                                editMode = UIStateManager.editMode,
                                 onWClick = { onNativeKeyDown(KeyEvent.KEYCODE_W) },
                                 onAClick = { onNativeKeyDown(KeyEvent.KEYCODE_A) },
                                 onSClick = { onNativeKeyDown(KeyEvent.KEYCODE_S) },
@@ -493,9 +532,11 @@ class EngineActivity : SDLActivity() {
                         buttonColor.value.toColorString(),
                         buttonAlpha.floatValue
                     )
-                    Log.d("ButtonState", "Updated ButtonState: $updatedState")
-                    UIStateManager.buttonStates[buttonState.id]?.value = updatedState
+
+                    //UIStateManager.buttonStates[buttonState.id]?.value = updatedState
+                    UIStateManager.updateButtonState(buttonState.id, updatedState)
                     saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
+                    logAllButtonStates()
                 }
 
                 Box(
@@ -504,7 +545,7 @@ class EngineActivity : SDLActivity() {
                         .size(buttonSize.value + 20.dp)
                         .background(Color.Transparent)
                         .then(
-                            if (editMode.value) {
+                            if (UIStateManager.editMode) {
                                 Modifier.pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = { isDragging.value = true },
@@ -544,19 +585,17 @@ class EngineActivity : SDLActivity() {
                         context = context,
                         id = buttonState.id,
                         keyCode = buttonState.keyCode,
-                        editMode = editMode.value,
+                        editMode = UIStateManager.editMode,
                         isDragging = isDragging.value,
                         sdlContainer = sdlContainer,
-                        onDelete = { deleteButton(buttonState.id) }
+                        onDelete = { deleteButton(buttonState.id) },
+                        selectedImageUri = selectedImageUri
                     )
                 }
             }
         }
         sdlContainer.addView(buttonView)
     }
-
-
-
 
     private fun setEnvironmentVariables() {
         try {

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
+import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -100,9 +101,10 @@ fun ResizableDraggableThumbstick(
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha
         )
-        Log.d("ButtonState", "Updated ButtonState: $updatedState")
-        UIStateManager.buttonStates[id]?.value = updatedState
+        //UIStateManager.buttonStates[id]?.value = updatedState
+        UIStateManager.updateButtonState(buttonState.id, updatedState)
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
+        logAllButtonStates()
     }
     AnimatedVisibility(
         visible = visible,
@@ -218,7 +220,7 @@ fun ResizableDraggableThumbstick(
                             )
                     )
                 }
-                if (editMode) {
+                if (UIStateManager.editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -257,6 +259,7 @@ fun ResizableDraggableThumbstick(
                                         modifier = Modifier.padding(16.dp)
                                     ) {
                                         Text(text = "ID: $id", color = Color.White)
+                                        Text(text = "Size: ${buttonSize.value}", color = Color.White)
                                         Spacer(modifier = Modifier.width(2.dp))
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically

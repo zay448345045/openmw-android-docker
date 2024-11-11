@@ -1,10 +1,16 @@
 package org.openmw.ui.controls
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.widget.FrameLayout
+import androidx.compose.foundation.Image
+import coil.compose.rememberImagePainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -25,8 +31,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
@@ -42,7 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -51,9 +61,38 @@ import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.openmw.EngineActivity.Companion.REQUEST_CODE_PICK_IMAGE
+import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
+
+fun pickImage(activity: Activity, requestCode: Int) {
+    val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+    activity.startActivityForResult(intent, requestCode)
+}
+
+@Composable
+fun CustomIconPickerButton(context: Context, activity: Activity) {
+    Button(onClick = {
+        pickImage(activity, REQUEST_CODE_PICK_IMAGE)
+    }) {
+        Text("Choose Icon", color = Color.White)
+    }
+}
+
+@Composable
+fun ImagePreview(uri: Uri?) {
+    if (uri != null) {
+        val painter = rememberImagePainter(uri)
+        Image(
+            painter = painter,
+            contentDescription = "Selected Image",
+            modifier = Modifier
+                .size(100.dp)
+                .padding(8.dp)
+        )
+    }
+}
 
 @Composable
 fun ResizableDraggableButton(
@@ -63,7 +102,8 @@ fun ResizableDraggableButton(
     editMode: Boolean,
     isDragging: Boolean,
     sdlContainer: FrameLayout,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    selectedImageUri: Uri?
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
@@ -77,10 +117,13 @@ fun ResizableDraggableButton(
     val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
     var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
     var showControlsPopup by remember { mutableStateOf(false) }
+    var iconUri by remember { mutableStateOf<Uri?>(null) }
     val density = LocalDensity.current
     val visible = UIStateManager.visible
 
-    val saveState = {
+    val painter: Painter? = selectedImageUri?.let { rememberImagePainter(it) }
+
+        val saveState = {
         val updatedState = buttonState.copy(
             size = buttonSize.value,  // Adjust for .dp value
             offsetX = offsetX.floatValue,
@@ -88,9 +131,10 @@ fun ResizableDraggableButton(
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha  // Directly use buttonAlpha
         )
-        Log.d("ButtonState", "Updated ButtonState: $updatedState")
-        UIStateManager.buttonStates[id]?.value = updatedState
+        //UIStateManager.buttonStates[id]?.value = updatedState
+        UIStateManager.updateButtonState(buttonState.id, updatedState)
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
+        logAllButtonStates()
     }
 
     AnimatedVisibility(
@@ -132,10 +176,10 @@ fun ResizableDraggableButton(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            if (isPressed) {
-                                buttonColor.value.copy(alpha = 1.0f)
+                            if (painter != null) {
+                                Color.Transparent
                             } else {
-                                buttonColor.value.copy(alpha = buttonAlpha)
+                                if (isPressed) buttonColor.value.copy(alpha = 1.0f) else buttonColor.value.copy(alpha = buttonAlpha)
                             },
                             shape = CircleShape
                         )
@@ -208,7 +252,9 @@ fun ResizableDraggableButton(
                                                 val movementY = (newY - curY) * mouseScalingFactor / screenHeight
 
                                                 // Call the native function with updated coordinates
-                                                SDLActivity.sendRelativeMouseMotion(Math.round(movementX).toInt(), Math.round(movementY).toInt())
+                                                SDLActivity.sendRelativeMouseMotion(
+                                                    movementX.roundToInt().toInt(), movementY.roundToInt()
+                                                        .toInt())
 
                                                 // Update current positions
                                                 curX = newX
@@ -242,13 +288,26 @@ fun ResizableDraggableButton(
 
                     contentAlignment = Alignment.Center
                 ) {
-                    if (editMode) {
+                    if (painter != null) {
+                        Image(
+                            painter = painter,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = keyCodeToChar(keyCode),
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    if (UIStateManager.editMode) {
                         Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}", color = Color.White)
                     } else {
                         Text(text = keyCodeToChar(keyCode), color = Color.White)
                     }
                 }
-                if (editMode) {
+                if (UIStateManager.editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -260,6 +319,8 @@ fun ResizableDraggableButton(
                     ) {
                         Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
                     }
+
+
                     if (showControlsPopup) {
                         Popup(
                             alignment = Alignment.Center
@@ -282,11 +343,13 @@ fun ResizableDraggableButton(
                                                 )
                                             }
                                         }
+                                        .verticalScroll(rememberScrollState())
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(16.dp)
                                     ) {
                                         Text(text = "ID: $id", color = Color.White)
+                                        Text(text = "Size: ${buttonSize.value}", color = Color.White)
                                         Spacer(modifier = Modifier.width(2.dp))
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically
@@ -316,8 +379,7 @@ fun ResizableDraggableButton(
                                                     .background(Color.Black, shape = CircleShape)
                                                     .clickable {
                                                         buttonSize -= 10.dp
-                                                        if (buttonSize < 50.dp) buttonSize =
-                                                            50.dp // Minimum size
+                                                        if (buttonSize < 50.dp) buttonSize = 50.dp // Minimum size
                                                         saveState()
                                                     }
                                                     .border(2.dp, Color.White, shape = CircleShape),
@@ -376,6 +438,13 @@ fun ResizableDraggableButton(
                                             }
                                         }
                                         Spacer(modifier = Modifier.height(16.dp))
+                                        Text("Select Custom Icon", color = Color.White)
+                                        CustomIconPickerButton(context, context as Activity)
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        if (iconUri != null) {
+                                            Text("Icon Selected: $iconUri", color = Color.White)
+                                        }
+                                        Spacer(modifier = Modifier.height(16.dp))
                                         Slider(
                                             value = buttonAlpha,
                                             onValueChange = { alpha ->
@@ -395,9 +464,7 @@ fun ResizableDraggableButton(
                                             }) {
                                                 Text("OK", color = Color.White)
                                             }
-
                                             Spacer(modifier = Modifier.width(16.dp))
-
                                             Button(onClick = { showControlsPopup = false }) {
                                                 Text("Cancel", color = Color.White)
                                             }
@@ -407,6 +474,8 @@ fun ResizableDraggableButton(
                             }
                         }
                     }
+
+
                 }
             }
         }

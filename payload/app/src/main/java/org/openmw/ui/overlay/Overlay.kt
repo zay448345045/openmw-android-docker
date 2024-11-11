@@ -79,7 +79,7 @@ fun OverlayUI(
     context: Context,
     sdlView: View,
     sdlContainer: FrameLayout,
-    editMode: MutableState<Boolean>,
+    editMode: Boolean,
     createdButtons: SnapshotStateList<ButtonState>,
     customCursorView: CustomCursorView,
     addButtonView: (ButtonState, FrameLayout, Context) -> Unit,
@@ -108,6 +108,7 @@ fun OverlayUI(
                 UIStateManager.batteryStatus = ""
             }
             if (UIStateManager.isLoggingEnabled) {
+                getMessages()
                 UIStateManager.scrollState.animateScrollTo(UIStateManager.scrollState.maxValue)
                 UIStateManager.logMessages = getMessages().joinToString("\n")
             } else {
@@ -203,7 +204,7 @@ fun OverlayUI(
                                 onNewButtonAdded = { newButtonState ->
                                     createdButtons.add(newButtonState)
                                 },
-                                editMode = editMode,
+                                editMode = UIStateManager.editMode,
                                 createdButtons = createdButtons,
                                 sdlContainer = sdlContainer,
                                 addButtonView = { button, container, ctx -> addButtonView(button, container, ctx) }
@@ -235,7 +236,7 @@ fun OverlayUI(
                                     tint = Color.Black
                                 )
                             }
-                            if (editMode.value) {
+                            if (UIStateManager.editMode) {
                                 Column {
                                     // Toggle Grid Visibility Icon
                                     IconButton(onClick = { gridVisible.value = !gridVisible.value },modifier = Modifier.padding(top = 40.dp)) {
@@ -272,7 +273,7 @@ fun OverlayUI(
             verticalArrangement = Arrangement.Center
         ) {
             if (UIStateManager.isMemoryInfoEnabled) {
-                DraggableBox(editMode = editMode.value) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
                     Text(
                         text = UIStateManager.memoryInfoText,
                         color = Color.White,
@@ -283,7 +284,7 @@ fun OverlayUI(
             }
 
             if (UIStateManager.isBatteryStatusEnabled) {
-                DraggableBox(editMode = editMode.value) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
                     Text(
                         text = UIStateManager.batteryStatus,
                         color = Color.White,
@@ -293,7 +294,7 @@ fun OverlayUI(
                 }
             }
             if (UIStateManager.isLoggingEnabled) {
-                DraggableBox(editMode = editMode.value) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
                     Text(
                         text = UIStateManager.logMessages,
                         color = Color.White,
@@ -325,7 +326,7 @@ fun DraggableBox(
             .size(width = boxWidth.dp, height = boxHeight.dp)
             .background(Color.Transparent)
             .then(
-                if (editMode) {
+                if (UIStateManager.editMode) {
                     Modifier.pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { isDragging = true },
@@ -345,7 +346,7 @@ fun DraggableBox(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 content(fontSize)
             }
-            if (editMode) {
+            if (UIStateManager.editMode) {
                 Slider(
                     value = fontSize,
                     onValueChange = { fontSize = it },
@@ -360,7 +361,7 @@ fun DraggableBox(
 
             }
         }
-        if (editMode) {
+        if (UIStateManager.editMode) {
             Box(
                 modifier = Modifier
                     .size(16.dp)

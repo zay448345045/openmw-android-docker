@@ -1,6 +1,7 @@
 package org.openmw.ui.controls
 
 import android.content.Context
+import android.util.Log
 import android.view.KeyEvent
 import android.widget.FrameLayout
 import androidx.compose.foundation.ScrollState
@@ -44,14 +45,14 @@ import org.openmw.Constants
 import java.io.File
 
 data class ButtonState(
-    val id: Int,
-    val size: Float,
-    val offsetX: Float,
-    val offsetY: Float,
-    val isLocked: Boolean,
-    val keyCode: Int,
-    val color: String,
-    val alpha: Float
+    var id: Int,
+    var size: Float,
+    var offsetX: Float,
+    var offsetY: Float,
+    var isLocked: Boolean,
+    var keyCode: Int,
+    var color: String,
+    var alpha: Float
 )
 
 object UIStateManager {
@@ -68,10 +69,21 @@ object UIStateManager {
     var isBatteryStatusEnabled by mutableStateOf(false)
     var isLoggingEnabled by mutableStateOf(false)
     var isLogcatEnabled by mutableStateOf(false)
+    var editMode by mutableStateOf(false)
     val scrollState = ScrollState(0)
     var isThumbDragging by mutableStateOf(false)
     var buttonStates = mutableMapOf<Int, MutableState<ButtonState>>()
     var useNavmesh by mutableStateOf(false)
+
+    fun updateButtonState(id: Int, state: ButtonState) {
+        buttonStates[id]?.value = state
+    }
+
+    fun logAllButtonStates() {
+        buttonStates.forEach { (id, state) ->
+            Log.d("ButtonState", "Button ID: $id, State: $state")
+        }
+    }
 }
 
 fun saveButtonState(context: Context, state: List<ButtonState>) {
@@ -139,7 +151,7 @@ fun loadButtonState(context: Context): List<ButtonState> {
 
 
 @Composable
-fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode: MutableState<Boolean>) {
+fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode: Boolean) {
     // Add A, S, D, and W to usedKeys
     val reservedKeys = listOf(
         KeyEvent.KEYCODE_A,
@@ -172,7 +184,7 @@ fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode
     var showDialog by remember { mutableStateOf(false) }
     IconButton(onClick = {
         showDialog = true
-        editMode.value = true
+        UIStateManager.editMode = true
     }) {
         Icon(
             Icons.Default.Add,
@@ -309,7 +321,7 @@ fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode
                     Button(
                         onClick = {
                             showDialog = false
-                            editMode.value = true
+                            UIStateManager.editMode = true
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
@@ -325,7 +337,7 @@ fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode
 fun DynamicButtonManager(
     context: Context,
     onNewButtonAdded: (ButtonState) -> Unit,
-    editMode: MutableState<Boolean>,
+    editMode: Boolean,
     createdButtons: List<ButtonState>,
     sdlContainer: FrameLayout,
     addButtonView: (ButtonState, FrameLayout, Context) -> Unit
@@ -337,7 +349,7 @@ fun DynamicButtonManager(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 showDialog = !showDialog
-                editMode.value = showDialog
+                UIStateManager.editMode = showDialog
             }) {
                 Icon(Icons.Default.Build, contentDescription = "Button Menu")
             }
@@ -365,12 +377,12 @@ fun DynamicButtonManager(
                     saveButtonState(context, finalUpdatedButtons)
                     onNewButtonAdded(newButtonState)
                     showDialog = false
-                    editMode.value = true
+                    UIStateManager.editMode = true
 
                     addButtonView(newButtonState, sdlContainer, context)
                 },
                 usedKeys = createdButtons.map { it.keyCode },
-                editMode = editMode
+                editMode = UIStateManager.editMode
             )
         }
     }
