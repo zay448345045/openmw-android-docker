@@ -38,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +60,7 @@ import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
+import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -73,17 +76,18 @@ fun ResizableDraggableThumbstick(
     onAClick: () -> Unit,
     onSClick: () -> Unit,
     onDClick: () -> Unit,
-    onRelease: () -> Unit
+    onRelease: () -> Unit,
+    offsetX: MutableState<Float>,
+    offsetY: MutableState<Float>,
+    setSaveStateCallback: (saveState: () -> Unit) -> Unit
 ) {
-    val buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
+    var buttonState = UIStateManager.buttonStates.getOrPut(id) {
+        mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, keyCode, "Black", 0.25f))
     }.value
 
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-    val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+    var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
     var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
-    val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-    val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
     val visible = UIStateManager.visible
     val density = LocalDensity.current
@@ -93,19 +97,23 @@ fun ResizableDraggableThumbstick(
     var showControlsPopup by remember { mutableStateOf(false) }
     val thumbColor = if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(alpha = buttonAlpha)
 
-    val saveState = {
-        val updatedState = buttonState.copy(
+    var saveState = {
+        var updatedState = buttonState.copy(
             size = buttonSize.value,  // No need for .value.value
-            offsetX = offsetX.floatValue,
-            offsetY = offsetY.floatValue,
+            offsetX = offsetX.value,
+            offsetY = offsetY.value,
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha
         )
-        //UIStateManager.buttonStates[id]?.value = updatedState
-        UIStateManager.updateButtonState(buttonState.id, updatedState)
+        UIStateManager.buttonStates[id]?.value = updatedState
+        // Update the global state
+        updateButtonState(buttonState.id, updatedState)
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
         logAllButtonStates()
     }
+
+    setSaveStateCallback(saveState)
+
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
@@ -158,18 +166,8 @@ fun ResizableDraggableThumbstick(
                                     onNativeKeyUp(KeyEvent.KEYCODE_S)
                                     onNativeKeyUp(KeyEvent.KEYCODE_D)
 
-                                    val distance = hypot(newX, newY)
                                     val xRatio = touchState.x / radiusPx
                                     val yRatio = touchState.y / radiusPx
-
-                                    /*
-                                    if (isRunEnabled || distance > 0.9f * radiusPx) {
-                                        onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT)
-                                    } else {
-                                        onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
-                                    }
-
-                                     */
 
                                     when {
                                         abs(yRatio) > abs(xRatio) -> {

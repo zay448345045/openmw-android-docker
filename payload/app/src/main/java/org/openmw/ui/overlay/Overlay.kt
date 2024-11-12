@@ -93,6 +93,7 @@ fun OverlayUI(
     var isCustomCursorEnabled by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        getMessages()
         while (true) {
             if (UIStateManager.isMemoryInfoEnabled) {
                 val memoryInfo = getMemoryInfo(context)
@@ -108,11 +109,9 @@ fun OverlayUI(
                 UIStateManager.batteryStatus = ""
             }
             if (UIStateManager.isLoggingEnabled) {
-                getMessages()
                 UIStateManager.scrollState.animateScrollTo(UIStateManager.scrollState.maxValue)
                 UIStateManager.logMessages = getMessages().joinToString("\n")
             } else {
-                getMessages()
                 UIStateManager.logMessages = ""
             }
             delay(1000)
@@ -207,7 +206,8 @@ fun OverlayUI(
                                 editMode = UIStateManager.editMode,
                                 createdButtons = createdButtons,
                                 sdlContainer = sdlContainer,
-                                addButtonView = { button, container, ctx -> addButtonView(button, container, ctx) }
+                                addButtonView = { button, container, ctx -> UIStateManager.addButtonView(button, container, ctx) }
+
                             )
                             // IconButton to toggle zoom and move buttons
                             IconButton(

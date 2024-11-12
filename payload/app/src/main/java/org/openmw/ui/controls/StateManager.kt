@@ -1,12 +1,16 @@
 package org.openmw.ui.controls
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,16 +37,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.openmw.Constants
 import java.io.File
+import kotlin.math.roundToInt
 
 data class ButtonState(
     var id: Int,
@@ -74,15 +85,175 @@ object UIStateManager {
     var isThumbDragging by mutableStateOf(false)
     var buttonStates = mutableMapOf<Int, MutableState<ButtonState>>()
     var useNavmesh by mutableStateOf(false)
+    val gridSize = mutableIntStateOf(50)
+    val createdButtons = mutableStateListOf<ButtonState>()
+    const val REQUEST_CODE_PICK_IMAGE = 1001
+    var selectedImageUri: Uri? by mutableStateOf(null)
 
     fun updateButtonState(id: Int, state: ButtonState) {
-        buttonStates[id]?.value = state
+        if (false) {
+            buttonStates.remove(id)
+        } else {
+            // Update the state in the map
+            buttonStates[id]?.value = state
+        }
+
+        // Log the state update for debugging
+        Log.d("UpdateButtonState", "Updated state for button ID: $id, State: $state")
+    }
+
+    fun dpToPx(dp: Dp, context: Context): Int {
+        return (dp.value * context.resources.displayMetrics.density).toInt()
     }
 
     fun logAllButtonStates() {
         buttonStates.forEach { (id, state) ->
-            Log.d("ButtonState", "Button ID: $id, State: $state")
+            Log.d("ButtonState", "Button ID: $id, State: ${state.value}")
         }
+    }
+
+    fun listAllViews(container: ViewGroup) {
+        val count = container.childCount
+        for (i in 0 until count) {
+            val view = container.getChildAt(i)
+            Log.d("ListViews", "View at index $i: $view with ID: ${view.id}")
+        }
+    }
+
+    fun deleteButton(buttonId: Int, sdlContainer: FrameLayout, context: Context) {
+        // Find the button to delete
+        val buttonToDelete = buttonStates[buttonId]?.value
+
+        // Log the button to be deleted
+        buttonToDelete?.let {
+            Log.d("DeleteButton", "Deleting button: $it")
+        }
+
+        // Remove button from buttonStates
+        val removedState = buttonStates.remove(buttonId)
+
+        // Log the removed state
+        removedState?.let {
+            Log.d("DeleteButton", "Removed state: $it")
+        }
+
+        // Remove button's view from sdlContainer
+        val buttonView = sdlContainer.findViewById<View>(buttonId)
+        if (buttonView != null) {
+            sdlContainer.removeView(buttonView)
+            // Log the removed view
+            Log.d("DeleteButton", "Removed view: $buttonView with ID: $buttonId")
+        } else {
+            Log.d("DeleteButton", "View with ID: $buttonId not found")
+        }
+
+        // Save the updated state to UI.cfg
+        val file = File("${Constants.USER_CONFIG}/UI.cfg")
+        if (!file.exists()) {
+            file.createNewFile()
+        }
+
+        // Ensure thumbstick is not removed
+        val thumbstick = buttonStates.values.find { it.value.id == 99 }?.value
+
+        // Get the updated state from buttonStates and exclude the thumbstick if necessary
+        val existingStates = buttonStates.values.map { it.value }.filter { it.id != 99 }.toMutableList()
+        thumbstick?.let { existingStates.add(it) }
+
+        // Write the updated state to file
+        file.printWriter().use { out ->
+            existingStates.forEach { button ->
+                out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha})")
+            }
+        }
+
+        // Log the updated state for debugging
+        existingStates.forEach { button ->
+            Log.d("ButtonState", "Saved ButtonState: $button")
+        }
+    }
+
+    fun addButtonView(buttonState: ButtonState, sdlContainer: FrameLayout, context: Context) {
+        val buttonView = ComposeView(context).apply {
+            id = buttonState.id
+            val layoutParams = FrameLayout.LayoutParams(
+                dpToPx(buttonState.size.dp + 20.dp, context).toInt(), // Convert to Int
+                dpToPx(buttonState.size.dp + 20.dp, context).toInt()  // Convert to Int
+            ).apply {
+                leftMargin = buttonState.offsetX.roundToInt()
+                topMargin = buttonState.offsetY.roundToInt()
+            }
+            this.layoutParams = layoutParams
+
+            setContent {
+                var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                var snapX = remember { mutableStateOf<Float?>(null) }
+                var snapY = remember { mutableStateOf<Float?>(null) }
+                var isDragging = remember { mutableStateOf(false) }
+                var saveState: (() -> Unit)? = null
+
+                Box(
+                    contentAlignment = Alignment.TopStart,
+                    modifier = Modifier
+                        .size(buttonSize.value + 20.dp)
+                        .background(Color.Transparent)
+                        .then(
+                            if (editMode) {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { isDragging.value = true },
+                                        onDrag = { change, dragAmount ->
+                                            offsetX.floatValue += dragAmount.x
+                                            offsetY.floatValue += dragAmount.y
+                                            // Update layout parameters dynamically
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
+                                            // Calculate snap points with current grid size
+                                            val currentGridSize = gridSize.intValue
+                                            snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            snapY.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                        },
+                                        onDragEnd = {
+                                            isDragging.value = false
+                                            // Snap to nearest grid
+                                            val currentGridSize = gridSize.intValue
+                                            offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            // Update layout parameters after snapping
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
+                                            saveState?.invoke()
+                                        },
+                                        onDragCancel = {
+                                            isDragging.value = false
+                                        }
+                                    )
+                                }
+                            } else Modifier
+                        )
+                ) {
+                    ResizableDraggableButton(
+                        context = context,
+                        id = buttonState.id,
+                        keyCode = buttonState.keyCode,
+                        editMode = editMode,
+                        isDragging = isDragging.value,
+                        sdlContainer = sdlContainer,
+                        onDelete = { deleteButton(buttonState.id, sdlContainer, context) },
+                        selectedImageUri = selectedImageUri,
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        setSaveStateCallback = { callback -> saveState = callback }
+                    )
+                }
+            }
+        }
+        sdlContainer.addView(buttonView)
+        listAllViews(sdlContainer)
     }
 }
 
@@ -147,8 +318,6 @@ fun loadButtonState(context: Context): List<ButtonState> {
         }
     }
 }
-
-
 
 @Composable
 fun KeySelectionMenu(onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode: Boolean) {
@@ -364,7 +533,7 @@ fun DynamicButtonManager(
                     val newId = maxExistingId + 1
                     val newButtonState = ButtonState(
                         id = newId,
-                        size = 100f,
+                        size = 60f,
                         offsetX = 100f,
                         offsetY = 100f,
                         isLocked = false,

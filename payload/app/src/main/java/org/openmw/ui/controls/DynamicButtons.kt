@@ -8,9 +8,6 @@ import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
 import android.widget.FrameLayout
-import androidx.compose.foundation.Image
-import coil.compose.rememberImagePainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -19,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,18 +49,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import coil.compose.rememberImagePainter
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.openmw.EngineActivity.Companion.REQUEST_CODE_PICK_IMAGE
+import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
@@ -80,6 +79,7 @@ fun CustomIconPickerButton(context: Context, activity: Activity) {
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun ImagePreview(uri: Uri?) {
     if (uri != null) {
@@ -94,6 +94,7 @@ fun ImagePreview(uri: Uri?) {
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun ResizableDraggableButton(
     context: Context,
@@ -103,15 +104,16 @@ fun ResizableDraggableButton(
     isDragging: Boolean,
     sdlContainer: FrameLayout,
     onDelete: () -> Unit,
-    selectedImageUri: Uri?
+    selectedImageUri: Uri?,
+    offsetX: MutableState<Float>,
+    offsetY: MutableState<Float>,
+    setSaveStateCallback: (saveState: () -> Unit) -> Unit
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, keyCode, "Black", 0.25f))
+        mutableStateOf(ButtonState(id, 60f, 0f, 0f, false, keyCode, "Black", 0.25f))
     }.value
 
-    var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-    val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-    val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+    var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
     var isPressed by remember { mutableStateOf(false) }
     val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
@@ -123,19 +125,22 @@ fun ResizableDraggableButton(
 
     val painter: Painter? = selectedImageUri?.let { rememberImagePainter(it) }
 
-        val saveState = {
-        val updatedState = buttonState.copy(
-            size = buttonSize.value,  // Adjust for .dp value
-            offsetX = offsetX.floatValue,
-            offsetY = offsetY.floatValue,
-            color = buttonColor.value.toColorString(),
-            alpha = buttonAlpha  // Directly use buttonAlpha
-        )
-        //UIStateManager.buttonStates[id]?.value = updatedState
+    val saveState = {
+    val updatedState = buttonState.copy(
+        size = buttonSize.value.value,  // Adjust for .dp value
+        offsetX = offsetX.value,
+        offsetY = offsetY.value,
+        color = buttonColor.value.toColorString(),
+        alpha = buttonAlpha  // Directly use buttonAlpha
+    )
+        UIStateManager.buttonStates[id]?.value = updatedState
+        // Update the global state
         UIStateManager.updateButtonState(buttonState.id, updatedState)
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
         logAllButtonStates()
     }
+
+    setSaveStateCallback(saveState)
 
     AnimatedVisibility(
         visible = visible,
@@ -167,7 +172,7 @@ fun ResizableDraggableButton(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(buttonSize)
+                    .size(buttonSize.value)
                     .background(Color.Transparent)
                     .border(2.dp, if (isDragging) Color.Red else Color.Black, shape = CircleShape)
             ) {
@@ -360,7 +365,7 @@ fun ResizableDraggableButton(
                                                     .size(30.dp)
                                                     .background(Color.Black, shape = CircleShape)
                                                     .clickable {
-                                                        buttonSize += 10.dp
+                                                        buttonSize.value += 10.dp
                                                         saveState()
                                                     }
                                                     .border(2.dp, Color.White, shape = CircleShape),
@@ -378,8 +383,8 @@ fun ResizableDraggableButton(
                                                     .size(30.dp)
                                                     .background(Color.Black, shape = CircleShape)
                                                     .clickable {
-                                                        buttonSize -= 10.dp
-                                                        if (buttonSize < 50.dp) buttonSize = 50.dp // Minimum size
+                                                        buttonSize.value -= 10.dp
+                                                        if (buttonSize.value < 50.dp) buttonSize.value = 50.dp // Minimum size
                                                         saveState()
                                                     }
                                                     .border(2.dp, Color.White, shape = CircleShape),
