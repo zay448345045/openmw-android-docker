@@ -21,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,12 +48,7 @@ import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.dpToPx
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
-import org.openmw.ui.controls.UIStateManager.logAllButtonStates
-import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.controls.loadButtonState
-import org.openmw.ui.controls.saveButtonState
-import org.openmw.ui.controls.toColor
-import org.openmw.ui.controls.toColorString
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
@@ -138,7 +132,6 @@ class EngineActivity : SDLActivity() {
             setContentView(R.layout.engine_activity)
             sdlView = getContentView()
             customCursorView = findViewById(R.id.customCursorView)
-
 
             // Set sdlView in customCursorView and scale it
             customCursorView.sdlView = sdlView

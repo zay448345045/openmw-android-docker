@@ -122,6 +122,7 @@ fun ResizableDraggableButton(
     var iconUri by remember { mutableStateOf<Uri?>(null) }
     val density = LocalDensity.current
     val visible = UIStateManager.visible
+    val customCursorView: CustomCursorView
 
     val painter: Painter? = selectedImageUri?.let { rememberImagePainter(it) }
 
@@ -201,7 +202,6 @@ fun ResizableDraggableButton(
                                 var curX = startX
                                 var curY = startY
                                 var draggingStarted = false
-
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val down = event.changes.firstOrNull()?.pressed == true
@@ -226,7 +226,7 @@ fun ResizableDraggableButton(
                                             onNativeKeyDown(keyCode)
                                             onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
                                             if (UIStateManager.isCustomCursorEnabled) {
-                                                // customCursorView.performMouseClick()
+                                                //customCursorView.performMouseClick(dummyEvent)
                                             } else {
                                                 onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
                                             }
@@ -265,7 +265,7 @@ fun ResizableDraggableButton(
                                                 curX = newX
                                                 curY = newY
 
-                                                Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
+                                                //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                             } else {
                                                 // Consider it a tap if dragging did not start
                                                 if (!draggingStarted) {
@@ -442,9 +442,9 @@ fun ResizableDraggableButton(
                                                 )
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Text("Select Custom Icon", color = Color.White)
-                                        CustomIconPickerButton(context, context as Activity)
+                                        //Spacer(modifier = Modifier.height(16.dp))
+                                        //Text("Select Custom Icon", color = Color.White)
+                                        //CustomIconPickerButton(context, context as Activity)
                                         Spacer(modifier = Modifier.height(16.dp))
                                         if (iconUri != null) {
                                             Text("Icon Selected: $iconUri", color = Color.White)

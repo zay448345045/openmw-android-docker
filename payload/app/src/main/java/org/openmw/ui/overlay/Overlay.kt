@@ -220,9 +220,11 @@ fun OverlayUI(
                                     if (isCustomCursorEnabled) {
                                         // Add exit button to the view
                                         customCursorView.addExitButton()
+                                        //customCursorView.addCursorToggleButton()
                                     } else {
                                         // Remove exit button from the view
                                         customCursorView.removeExitButton()
+                                        //customCursorView.removeCursorToggleButton()
                                     }
                                 },
                                 colors = IconButtonDefaults.iconButtonColors(
