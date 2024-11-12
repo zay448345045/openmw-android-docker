@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
@@ -91,9 +93,10 @@ fun OverlayUI(
     val visible = UIStateManager.visible
     val density = LocalDensity.current
     var isCustomCursorEnabled by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val logMessages = remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        getMessages()
         while (true) {
             if (UIStateManager.isMemoryInfoEnabled) {
                 val memoryInfo = getMemoryInfo(context)
@@ -109,14 +112,15 @@ fun OverlayUI(
                 UIStateManager.batteryStatus = ""
             }
             if (UIStateManager.isLoggingEnabled) {
-                UIStateManager.scrollState.animateScrollTo(UIStateManager.scrollState.maxValue)
-                UIStateManager.logMessages = getMessages().joinToString("\n")
+                logMessages.value = getMessages().joinToString("\n")
+                scrollState.scrollTo(scrollState.maxValue)
             } else {
-                UIStateManager.logMessages = ""
+                logMessages.value = ""
             }
             delay(1000)
         }
     }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Surface(
             color = Color.Transparent,
@@ -265,7 +269,6 @@ fun OverlayUI(
                 }
             }
         }
-        
         // Information display
         Column(
             modifier = Modifier
@@ -284,7 +287,6 @@ fun OverlayUI(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
-
             if (UIStateManager.isBatteryStatusEnabled) {
                 DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
                     Text(
@@ -298,7 +300,7 @@ fun OverlayUI(
             if (UIStateManager.isLoggingEnabled) {
                 DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
                     Text(
-                        text = UIStateManager.logMessages,
+                        text = logMessages.value,
                         color = Color.White,
                         fontSize = fontSize.sp
                     )
@@ -321,12 +323,14 @@ fun DraggableBox(
     var isDragging by remember { mutableStateOf(false) }
     var isResizing by remember { mutableStateOf(false) }
     var fontSize by remember { mutableFloatStateOf(10f) }
+    val scrollState = rememberScrollState()
 
     Box(
         modifier = Modifier
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .size(width = boxWidth.dp, height = boxHeight.dp)
             .background(Color.Transparent)
+            //.verticalScroll(scrollState)
             .then(
                 if (UIStateManager.editMode) {
                     Modifier.pointerInput(Unit) {
@@ -344,7 +348,7 @@ fun DraggableBox(
             .border(2.dp, if (isDragging || isResizing) Color.Red else Color.Transparent)
             .padding(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 content(fontSize)
             }

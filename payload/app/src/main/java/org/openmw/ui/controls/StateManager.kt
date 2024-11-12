@@ -75,13 +75,11 @@ object UIStateManager {
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
     var batteryStatus by mutableStateOf("")
-    var logMessages by mutableStateOf("")
     var isMemoryInfoEnabled by mutableStateOf(false)
     var isBatteryStatusEnabled by mutableStateOf(false)
     var isLoggingEnabled by mutableStateOf(false)
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
-    val scrollState = ScrollState(0)
     var isThumbDragging by mutableStateOf(false)
     var buttonStates = mutableMapOf<Int, MutableState<ButtonState>>()
     var useNavmesh by mutableStateOf(false)
