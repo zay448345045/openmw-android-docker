@@ -1,0 +1,277 @@
+From eb512e74ad9e463cb84372868e1cc40d31ae61b9 Mon Sep 17 00:00:00 2001
+From: Duron27 <duron27@gmail.com>
+Date: Wed, 13 Nov 2024 16:18:04 -0500
+Subject: [PATCH] updated SDL
+
+---
+ .../java/org/libsdl/app/HIDDeviceUSB.java     |  1 +
+ .../main/java/org/libsdl/app/SDLActivity.java | 74 +++++++++++++------
+ .../main/java/org/libsdl/app/SDLSurface.java  | 48 +++++++++++-
+ 3 files changed, 100 insertions(+), 23 deletions(-)
+
+diff --git a/android-project/app/src/main/java/org/libsdl/app/HIDDeviceUSB.java b/android-project/app/src/main/java/org/libsdl/app/HIDDeviceUSB.java
+index bfe0cf9..6065865 100644
+--- a/android-project/app/src/main/java/org/libsdl/app/HIDDeviceUSB.java
++++ b/android-project/app/src/main/java/org/libsdl/app/HIDDeviceUSB.java
+@@ -58,6 +58,7 @@ public String getSerialNumber() {
+             }
+             catch (SecurityException exception) {
+                 //Log.w(TAG, "App permissions mean we cannot get serial number for device " + getDeviceName() + " message: " + exception.getMessage());
++                result = "";
+             }
+         }
+         if (result == null) {
+
+@@ -173,7 +177,7 @@ public static void debugSource(int sources, String prefix) {
+     public static final boolean mHasMultiWindow = (Build.VERSION.SDK_INT >= 24  /* Android 7.0 (N) */);
+ 
+     // Cursor types
+-    // private static final int SDL_SYSTEM_CURSOR_NONE = -1;
++    private static final int SDL_SYSTEM_CURSOR_NONE = -1;
+     private static final int SDL_SYSTEM_CURSOR_ARROW = 0;
+     private static final int SDL_SYSTEM_CURSOR_IBEAM = 1;
+     private static final int SDL_SYSTEM_CURSOR_WAIT = 2;
+@@ -394,8 +398,13 @@ public void onClick(DialogInterface dialog,int id) {
+ 
+         // Set up the surface
+         mSurface = createSDLSurface(this);
++        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
++        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
++        params.addRule(RelativeLayout.CENTER_IN_PARENT, RelativeLayout.TRUE);
++        mSurface.setLayoutParams(params);
+ 
+         mLayout = new RelativeLayout(this);
++        mLayout.setBackgroundColor(Color.BLACK);
+         mLayout.addView(mSurface);
+ 
+         // Get our current screen orientation and pass it down.
+@@ -416,7 +425,7 @@ public void onClick(DialogInterface dialog,int id) {
+ 
+         setWindowStyle(false);
+ 
+-        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(this);
++//        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(this);
+ 
+         // Get filename from "Open with" of another application
+         Intent intent = getIntent();
+@@ -767,6 +776,7 @@ public void handleMessage(Message msg) {
+                     Log.e(TAG, "error handling message, getContext() returned no Activity");
+                 }
+                 break;
++/*
+             case COMMAND_CHANGE_WINDOW_STYLE:
+                 if (Build.VERSION.SDK_INT >= 19 /* Android 4.4 (KITKAT) */) {
+                     if (context instanceof Activity) {
+@@ -796,6 +806,7 @@ public void handleMessage(Message msg) {
+                     }
+                 }
+                 break;
++*/
+             case COMMAND_TEXTEDIT_HIDE:
+                 if (mTextEdit != null) {
+                     // Note: On some devices setting view to GONE creates a flicker in landscape.
+@@ -899,6 +910,7 @@ boolean sendCommand(int command, Object data) {
+     }
+ 
+     // C functions we call
++    public static native int nativeInit();
+     public static native String nativeGetVersion();
+     public static native int nativeSetupJNI();
+     public static native int nativeRunMain(String library, String function, Object arguments);
+@@ -931,6 +943,14 @@ public static native void onNativeTouch(int touchDevId, int pointerFingerId,
+     public static native void nativeAddTouch(int touchId, String name);
+     public static native void nativePermissionResult(int requestCode, boolean result);
+     public static native void onNativeLocaleChanged();
++    public static native int getMouseX();
++    public static native int getMouseY();
++    public static native int isMouseShown();
++    public static native void sendRelativeMouseMotion(int x, int y);
++    public static native void sendMouseButton(int state, int button);
++
++    public static native void omwSurfaceDestroyed();
++    public static native void omwSurfaceRecreated();
+ 
+     /**
+      * This method is called by SDL using JNI.
+@@ -1268,25 +1288,25 @@ public ShowTextInputTask(int x, int y, int w, int h) {
+ 
+         @Override
+         public void run() {
+-            RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(w, h + HEIGHT_PADDING);
+-            params.leftMargin = x;
+-            params.topMargin = y;
+-
+-            if (mTextEdit == null) {
+-                mTextEdit = new DummyEdit(SDL.getContext());
+-
+-                mLayout.addView(mTextEdit, params);
+-            } else {
+-                mTextEdit.setLayoutParams(params);
+-            }
+-
+-            mTextEdit.setVisibility(View.VISIBLE);
+-            mTextEdit.requestFocus();
+-
+-            InputMethodManager imm = (InputMethodManager) SDL.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+-            imm.showSoftInput(mTextEdit, 0);
+-
+-            mScreenKeyboardShown = true;
++//            RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(w, h + HEIGHT_PADDING);
++//            params.leftMargin = x;
++//            params.topMargin = y;
++//
++//            if (mTextEdit == null) {
++//                mTextEdit = new DummyEdit(SDL.getContext());
++//
++//                mLayout.addView(mTextEdit, params);
++//            } else {
++//                mTextEdit.setLayoutParams(params);
++//            }
++//
++//            mTextEdit.setVisibility(View.VISIBLE);
++//            mTextEdit.requestFocus();
++//
++//            InputMethodManager imm = (InputMethodManager) SDL.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
++//            imm.showSoftInput(mTextEdit, 0);
++//
++//            mScreenKeyboardShown = true;
+         }
+     }
+ 
+@@ -1387,6 +1407,10 @@ public static Surface getNativeSurface() {
+         return SDLActivity.mSurface.getNativeSurface();
+     }
+ 
++    public static SurfaceView getSurface() {
++        return SDLActivity.mSurface;
++    }
++
+     // Input
+ 
+     /**
+@@ -1485,6 +1509,8 @@ public void run() {
+     }
+ 
+     protected void messageboxCreateAndShow(Bundle args) {
++    if (args.getIntArray("buttonIds").length <= 1)
++            return;
+ 
+         // TODO set values from "flags" to messagebox dialog
+ 
+@@ -1860,6 +1886,10 @@ public void run() {
+         }
+         return 0;
+     }
++
++    public static void nativeCommitText(String text, int newCursorPosition) {
++        SDLInputConnection.nativeCommitText(text, newCursorPosition);
++    }
+ }
+ 
+ /**
+@@ -1869,6 +1899,8 @@ class SDLMain implements Runnable {
+     @Override
+     public void run() {
+         // Runs SDL_main()
++        SDLActivity.nativeInit();
++
+         String library = SDLActivity.mSingleton.getMainSharedObject();
+         String function = SDLActivity.mSingleton.getMainFunction();
+         String[] arguments = SDLActivity.mSingleton.getArguments();
+diff --git a/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java b/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
+index 0857e4b..c68ec1f 100644
+--- a/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
++++ b/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
+@@ -40,9 +40,18 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
+     // Is SurfaceView ready for rendering
+     public boolean mIsSurfaceReady;
+ 
++    private int fixedWidth = 0;
++    private int fixedHeight = 0;
++
+     // Startup
+     public SDLSurface(Context context) {
+         super(context);
++        fixedWidth = MainActivity.Companion.getResolutionX();
++        fixedHeight = MainActivity.Companion.getResolutionY();
++
++        if (fixedWidth > 0) {
++            getHolder().setFixedSize(fixedWidth, fixedHeight);
++        }
+         getHolder().addCallback(this);
+ 
+         setFocusable(true);
+@@ -63,6 +72,30 @@ public SDLSurface(Context context) {
+         mIsSurfaceReady = false;
+     }
+ 
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
++        int heightSize = MeasureSpec.getSize(heightMeasureSpec);
++
++        if (fixedWidth > 0) {
++            float myAspect = 1.0f * fixedWidth / fixedHeight;
++            float resultWidth = widthSize;
++            float resultHeight = resultWidth / myAspect;
++            if (resultHeight > heightSize) {
++                resultHeight = heightSize;
++                resultWidth = resultHeight * myAspect;
++            }
++
++            mWidth = resultWidth;
++            mHeight = resultHeight;
++            setMeasuredDimension((int) resultWidth, (int) resultHeight);
++        } else {
++            mWidth = widthSize;
++            mHeight = heightSize;
++            setMeasuredDimension(widthSize, heightSize);
++        }
++    }
++
+     public void handlePause() {
+         enableSensor(Sensor.TYPE_ACCELEROMETER, false);
+     }
+@@ -85,6 +118,8 @@ public Surface getNativeSurface() {
+     public void surfaceCreated(SurfaceHolder holder) {
+         Log.v("SDL", "surfaceCreated()");
+         SDLActivity.onNativeSurfaceCreated();
++
++        SDLActivity.omwSurfaceRecreated();
+     }
+ 
+     // Called when we lose the surface
+@@ -98,6 +133,8 @@ public void surfaceDestroyed(SurfaceHolder holder) {
+ 
+         mIsSurfaceReady = false;
+         SDLActivity.onNativeSurfaceDestroyed();
++
++        SDLActivity.omwSurfaceDestroyed();
+     }
+ 
+     // Called when the surface is resized
+@@ -110,8 +147,6 @@ public void surfaceChanged(SurfaceHolder holder,
+             return;
+         }
+ 
+-        mWidth = width;
+-        mHeight = height;
+         int nDeviceWidth = width;
+         int nDeviceHeight = height;
+         try
+@@ -214,6 +249,15 @@ public boolean onTouch(View v, MotionEvent event) {
+             touchDevId -= 1;
+         }
+ 
++        // drop event unless the mouse is shown (i.e. unless we're in a mouse-enabled menu)
++        if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) &&
++                SDLActivity.isMouseShown() == 0)
++            return false;
++
++        // For joystick mode don't process touch events at all
++        if (GameActivity.Companion.getMouseMode() == MouseMode.Joystick)
++            return false;
++
+         // 12290 = Samsung DeX mode desktop mouse
+         // 12290 = 0x3002 = 0x2002 | 0x1002 = SOURCE_MOUSE | SOURCE_TOUCHSCREEN
+         // 0x2   = SOURCE_CLASS_POINTER
