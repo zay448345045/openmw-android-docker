@@ -11,56 +11,44 @@ import android.provider.MediaStore
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
-import org.openmw.ui.controls.ButtonState
-import org.openmw.ui.controls.CustomCursorView
-import org.openmw.ui.controls.ResizableDraggableButton
-import org.openmw.ui.controls.ResizableDraggableThumbstick
+import org.openmw.ui.controls.MouseCursor
+import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
 import org.openmw.ui.controls.UIStateManager.addButtonView
 import org.openmw.ui.controls.UIStateManager.createdButtons
-import org.openmw.ui.controls.UIStateManager.dpToPx
-import org.openmw.ui.controls.UIStateManager.gridSize
-import org.openmw.ui.controls.UIStateManager.isThumbDragging
+import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.loadButtonState
+import org.openmw.ui.controls.setupButtons
+import org.openmw.ui.controls.setupThumbstick
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
+import java.io.File
 import kotlin.Boolean
-import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
     private var useNavmesh: Boolean = false
-    private lateinit var customCursorView: CustomCursorView
+    private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
     private var isScaled = false
     private var selectedImageUri: Uri? = null
+    private var gridSize = UIStateManager.gridSize
+    private val isThumbDragging = mutableStateOf(false)
 
     init {
         setEnvironmentVariables()
@@ -120,6 +108,8 @@ class EngineActivity : SDLActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        UIStateManager.configureControls = false
+        readResolutionFromFile()
         useNavmesh = intent.getBooleanExtra("USE_NAVMESH", false)
 
         if (useNavmesh) {
@@ -131,14 +121,14 @@ class EngineActivity : SDLActivity() {
         } else {
             setContentView(R.layout.engine_activity)
             sdlView = getContentView()
-            customCursorView = findViewById(R.id.customCursorView)
+            scaleView = findViewById(R.id.scaleView)
 
-            // Set sdlView in customCursorView and scale it
-            customCursorView.sdlView = sdlView
-            customCursorView.scaleSdlView(isScaled)
+            // Set sdlView in scaleView and scale it
+            scaleView.sdlView = sdlView
+            scaleView.scaleSdlView(isScaled)
 
             // Ensure the correct initial state of the cursor
-            setupInitialCursorState()
+            setupInitialScaleState()
 
             // Load UI saved buttons, 99 is the Thumbstick. Without these 3 lines the button loader will read 99
             // from the UI.cfg file and create a duplicate as a button
@@ -153,8 +143,18 @@ class EngineActivity : SDLActivity() {
             // Remove sdlView from its parent if necessary
             (sdlView.parent as? ViewGroup)?.removeView(sdlView)
             sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
-            (customCursorView.parent as? ViewGroup)?.removeView(customCursorView)
-            sdlContainer.addView(customCursorView)
+            (scaleView.parent as? ViewGroup)?.removeView(scaleView)
+            sdlContainer.addView(scaleView)
+
+            val mouseCursor = MouseCursor(this, null)
+            sdlContainer.addView(mouseCursor)
+
+            // Set MouseCursor View
+            if (isCursorVisible) {
+                mouseCursor.enableCursor()
+            } else {
+                mouseCursor.disableCursor()
+            }
 
             WindowCompat.setDecorFitsSystemWindows(window, false)
             // Hide the system bars
@@ -175,8 +175,8 @@ class EngineActivity : SDLActivity() {
             (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
             sdlContainer.addView(composeViewUI, 2)
 
+            // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
-
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
                 val gridVisible = remember { mutableStateOf(false) }
@@ -192,210 +192,39 @@ class EngineActivity : SDLActivity() {
                     createdButtons = createdButtons,
                     sdlView = sdlView,
                     sdlContainer = sdlContainer,
-                    customCursorView = customCursorView,
+                    scaleView = scaleView,
+                    mouseCursor = mouseCursor,
                     addButtonView = ::addButtonView,
                     gridVisible = gridVisible,
                     gridSize = gridSize,
                     gridAlpha = gridAlpha
                 )
             }
+            // End of overlay code.
 
-            createdButtons.forEach { button ->
-                var buttonState = UIStateManager.buttonStates.getOrPut(button.id) {
-                    mutableStateOf(
-                        ButtonState(
-                            button.id,
-                            button.size,
-                            button.offsetX,
-                            button.offsetY,
-                            button.isLocked,
-                            button.keyCode,
-                            button.color,
-                            button.alpha
-                        )
-                    )
-                }.value
+            // This is needed to add all the buttons to the UI.
+            setupButtons(this, createdButtons = createdButtons, sdlContainer, gridSize.intValue)
+            // End of buttons
 
-                val buttonView = ComposeView(this).apply {
-                    id = button.id // Ensure unique ID
-                    var layoutParams = FrameLayout.LayoutParams(
-                        dpToPx(buttonState.size.dp + 30.dp, this@EngineActivity),
-                        dpToPx(buttonState.size.dp + 30.dp, this@EngineActivity)
-                    ).apply {
-                        leftMargin = buttonState.offsetX.roundToInt()
-                        topMargin = buttonState.offsetY.roundToInt()
-                    }
-                    this.layoutParams = layoutParams
-
-                    setContent {
-                        var isDragging = remember { mutableStateOf(false) }
-                        var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                        var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                        var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
-                        var snapX = remember { mutableStateOf<Float?>(null) }
-                        var snapY = remember { mutableStateOf<Float?>(null) }
-                        var saveState: (() -> Unit)? = null
-
-                        Box(
-                            contentAlignment = Alignment.TopStart,
-                            modifier = Modifier
-                                .size(buttonSize.value + 20.dp)
-                                // This creates a neat little border around the button giving a 3D effect.
-                                //.border(2.dp, if (isDragging.value) Color.Red else buttonColor.value.copy(alpha = buttonAlpha.floatValue), shape = CircleShape)
-
-                                .then(
-                                    if (UIStateManager.editMode) {
-                                        Modifier.pointerInput(Unit) {
-                                            detectDragGestures(
-                                                onDragStart = { isDragging.value = true },
-                                                onDrag = { change, dragAmount ->
-                                                    offsetX.value += dragAmount.x
-                                                    offsetY.value += dragAmount.y
-                                                    // Update layout parameters dynamically
-                                                    layoutParams.leftMargin = offsetX.floatValue.roundToInt()
-                                                    layoutParams.topMargin = offsetY.floatValue.roundToInt()
-                                                    this@apply.layoutParams = layoutParams
-                                                    // Calculate snap points with current grid size
-                                                    val currentGridSize = gridSize.intValue
-                                                    snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                    snapY.value = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                },
-                                                onDragEnd = {
-                                                    isDragging.value = false
-                                                    // Snap to nearest grid
-                                                    val currentGridSize = gridSize.intValue
-                                                    offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                    offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                    // Update layout parameters after snapping
-                                                    layoutParams.leftMargin = offsetX.floatValue.roundToInt()
-                                                    layoutParams.topMargin = offsetY.floatValue.roundToInt()
-                                                    this@apply.layoutParams = layoutParams
-                                                    saveState?.invoke()
-                                                },
-                                                onDragCancel = {
-                                                    isDragging.value = false
-                                                }
-                                            )
-                                        }
-                                    } else Modifier
-                                )
-                        ) {
-                            ResizableDraggableButton(
-                                context = this@EngineActivity,
-                                id = button.id,
-                                keyCode = button.keyCode,
-                                editMode = UIStateManager.editMode,
-                                isDragging = isDragging.value,
-                                sdlContainer = sdlContainer,
-                                onDelete = { UIStateManager.deleteButton(buttonState.id, sdlContainer, context) },
-                                selectedImageUri = selectedImageUri,
-                                offsetX = offsetX,
-                                offsetY = offsetY,
-                                setSaveStateCallback = { callback -> saveState = callback }
-                            )
-                        }
-                    }
-                }
-                sdlContainer.addView(buttonView)
-            }
-
-            thumbstick?.let {
-                var buttonState = UIStateManager.buttonStates.getOrPut(it.id) {
-                    mutableStateOf(
-                        ButtonState(
-                            it.id,
-                            it.size,
-                            it.offsetX,
-                            it.offsetY,
-                            it.isLocked,
-                            it.keyCode,
-                            it.color,
-                            it.alpha
-                        )
-                    )
-                }.value
-
-                val thumbstickView = ComposeView(this).apply {
-                    id = buttonState.id
-                    var layoutParams = FrameLayout.LayoutParams(
-                        dpToPx(buttonState.size.dp + 30.dp, this@EngineActivity),
-                        dpToPx(buttonState.size.dp + 30.dp, this@EngineActivity)
-                    ).apply {
-                        leftMargin = buttonState.offsetX.roundToInt()
-                        topMargin = buttonState.offsetY.roundToInt()
-                    }
-                    this.layoutParams = layoutParams
-
-                    setContent {
-                        var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                        var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                        var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-                        var saveState: (() -> Unit)? = null
-                        Box(
-                            contentAlignment = Alignment.TopStart,
-                            modifier = Modifier
-                                .size(buttonSize + 30.dp)
-                                .background(Color.Transparent)
-                                //.border(2.dp, Color.Black)
-                                .then(
-                                    if (UIStateManager.editMode) {
-                                        Modifier.pointerInput(Unit) {
-                                            detectDragGestures(
-                                                onDragStart = { isThumbDragging = true },
-                                                onDrag = { change, dragAmount ->
-                                                    offsetX.value += dragAmount.x
-                                                    offsetY.value += dragAmount.y
-                                                    // Update layout parameters dynamically
-                                                    layoutParams.leftMargin =
-                                                        offsetX.floatValue.roundToInt()
-                                                    layoutParams.topMargin =
-                                                        offsetY.floatValue.roundToInt()
-                                                    this@apply.layoutParams = layoutParams
-                                                },
-                                                onDragEnd = {
-                                                    isThumbDragging = false
-                                                    saveState?.invoke()
-                                                },
-                                                onDragCancel = {
-                                                    isThumbDragging = false
-                                                }
-                                            )
-                                        }
-                                    } else Modifier
-                                )
-                        ) {
-                            ResizableDraggableThumbstick(
-                                context = this@EngineActivity,
-                                id = buttonState.id,
-                                keyCode = buttonState.keyCode,
-                                editMode = UIStateManager.editMode,
-                                onWClick = { onNativeKeyDown(KeyEvent.KEYCODE_W) },
-                                onAClick = { onNativeKeyDown(KeyEvent.KEYCODE_A) },
-                                onSClick = { onNativeKeyDown(KeyEvent.KEYCODE_S) },
-                                onDClick = { onNativeKeyDown(KeyEvent.KEYCODE_D) },
-                                onRelease = {
-                                    onNativeKeyUp(KeyEvent.KEYCODE_W)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_A)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_S)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_D)
-                                },
-                                offsetX = offsetX,
-                                offsetY = offsetY,
-                                setSaveStateCallback = { callback -> saveState = callback }
-                            )
-                        }
-                    }
-                }
-                sdlContainer.addView(thumbstickView)
-            }
+            // This is needed to add the Left Thumbstick to the UI.
+            setupThumbstick(
+                context = this,
+                thumbstick = thumbstick,
+                sdlContainer = sdlContainer,
+                isThumbDragging = isThumbDragging,
+                gridSize = gridSize.intValue,
+                onNativeKeyDown = { keyCode -> onNativeKeyDown(keyCode) },
+                onNativeKeyUp = { keyCode -> onNativeKeyUp(keyCode) }
+            )
+            // End of Left Thumbstick code
         }
     }
 
-    private fun setupInitialCursorState() {
-        if (UIStateManager.isCustomCursorEnabled) {
-            customCursorView.visibility = View.VISIBLE
+    private fun setupInitialScaleState() {
+        if (UIStateManager.isScaleView) {
+            scaleView.visibility = View.VISIBLE
         } else {
-            customCursorView.visibility = View.GONE
+            scaleView.visibility = View.GONE
         }
     }
 
@@ -441,5 +270,28 @@ class EngineActivity : SDLActivity() {
         finish()
         Process.killProcess(Process.myPid())
         super.onDestroy()
+    }
+
+    companion object {
+        private const val TAG = "OpenMW-Launcher"
+
+        var resolutionX = 0
+        var resolutionY = 0
+    }
+
+    private fun readResolutionFromFile() {
+        val file = File(Constants.SETTINGS_FILE)
+        if (file.exists()) {
+            val fileContent = file.readText()
+
+            val resolutionXRegex = """resolution x=(\d+)""".toRegex()
+            val resolutionYRegex = """resolution y=(\d+)""".toRegex()
+
+            val resolutionXMatch = resolutionXRegex.find(fileContent)
+            val resolutionYMatch = resolutionYRegex.find(fileContent)
+
+            resolutionX = resolutionXMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            resolutionY = resolutionYMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        }
     }
 }

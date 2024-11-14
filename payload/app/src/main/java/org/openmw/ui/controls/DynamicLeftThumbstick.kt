@@ -3,6 +3,7 @@ package org.openmw.ui.controls
 import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -50,17 +51,118 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.openmw.ui.controls.UIStateManager.dpToPx
+import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+fun setupThumbstick(
+    context: Context,
+    thumbstick: ButtonState?,
+    sdlContainer: FrameLayout,
+    isThumbDragging: MutableState<Boolean>,
+    gridSize: Int,
+    onNativeKeyDown: (Int) -> Unit,
+    onNativeKeyUp: (Int) -> Unit
+) {
+    thumbstick?.let {
+        var buttonState = UIStateManager.buttonStates.getOrPut(it.id) {
+            mutableStateOf(
+                ButtonState(
+                    it.id,
+                    it.size,
+                    it.offsetX,
+                    it.offsetY,
+                    it.isLocked,
+                    it.keyCode,
+                    it.color,
+                    it.alpha
+                )
+            )
+        }.value
+
+        val thumbstickView = ComposeView(context).apply {
+            id = buttonState.id
+            var layoutParams = FrameLayout.LayoutParams(
+                dpToPx(buttonState.size.dp + 30.dp, context),
+                dpToPx(buttonState.size.dp + 30.dp, context)
+            ).apply {
+                leftMargin = buttonState.offsetX.roundToInt()
+                topMargin = buttonState.offsetY.roundToInt()
+            }
+            this.layoutParams = layoutParams
+
+            setContent {
+                var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
+                var saveState: (() -> Unit)? = null
+                Box(
+                    contentAlignment = Alignment.TopStart,
+                    modifier = Modifier
+                        .size(buttonSize + 30.dp)
+                        .background(Color.Transparent)
+                        //.border(2.dp, Color.Black)
+                        .then(
+                            if (UIStateManager.editMode) {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { isThumbDragging.value = true },
+                                        onDrag = { change, dragAmount ->
+                                            offsetX.value += dragAmount.x
+                                            offsetY.value += dragAmount.y
+                                            // Update layout parameters dynamically
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
+                                        },
+                                        onDragEnd = {
+                                            isThumbDragging.value = false
+                                            saveState?.invoke()
+                                        },
+                                        onDragCancel = {
+                                            isThumbDragging.value = false
+                                        }
+                                    )
+                                }
+                            } else Modifier
+                        )
+                ) {
+                    ResizableDraggableThumbstick(
+                        context = context,
+                        id = buttonState.id,
+                        keyCode = buttonState.keyCode,
+                        editMode = UIStateManager.editMode,
+                        onWClick = { onNativeKeyDown(KeyEvent.KEYCODE_W) },
+                        onAClick = { onNativeKeyDown(KeyEvent.KEYCODE_A) },
+                        onSClick = { onNativeKeyDown(KeyEvent.KEYCODE_S) },
+                        onDClick = { onNativeKeyDown(KeyEvent.KEYCODE_D) },
+                        onRelease = {
+                            onNativeKeyUp(KeyEvent.KEYCODE_W)
+                            onNativeKeyUp(KeyEvent.KEYCODE_A)
+                            onNativeKeyUp(KeyEvent.KEYCODE_S)
+                            onNativeKeyUp(KeyEvent.KEYCODE_D)
+                        },
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        setSaveStateCallback = { callback -> saveState = callback }
+                    )
+                }
+            }
+        }
+        sdlContainer.addView(thumbstickView)
+    }
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -88,7 +190,7 @@ fun ResizableDraggableThumbstick(
     var offset by remember { mutableStateOf(IntOffset.Zero) }
     val visible = UIStateManager.visible
     val density = LocalDensity.current
-    val radiusPx = with(density) { (buttonSize / 2).toPx() }  // Updated
+    val radiusPx = with(density) { (buttonSize / 2).toPx() }
     val deadZone = 0.2f * radiusPx
     var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
     var showControlsPopup by remember { mutableStateOf(false) }
@@ -96,7 +198,7 @@ fun ResizableDraggableThumbstick(
 
     var saveState = {
         var updatedState = buttonState.copy(
-            size = buttonSize.value,  // No need for .value.value
+            size = buttonSize.value,
             offsetX = offsetX.value,
             offsetY = offsetY.value,
             color = buttonColor.value.toColorString(),

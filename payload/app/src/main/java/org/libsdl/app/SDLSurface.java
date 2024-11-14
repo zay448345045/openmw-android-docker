@@ -20,6 +20,9 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 
+import org.openmw.EngineActivity;
+import org.openmw.MainActivity;
+
 /**
     SDLSurface. This is what we draw on, so we need to know when it's created
     in order to do anything useful.
@@ -39,9 +42,19 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     // Is SurfaceView ready for rendering
     public boolean mIsSurfaceReady;
 
+    private int fixedWidth = 0;
+    private int fixedHeight = 0;
+
     // Startup
     public SDLSurface(Context context) {
         super(context);
+        fixedWidth = EngineActivity.Companion.getResolutionX();
+        fixedHeight = EngineActivity.Companion.getResolutionY();
+
+        if (fixedWidth > 0) {
+            getHolder().setFixedSize(fixedWidth, fixedHeight);
+        }
+
         getHolder().addCallback(this);
 
         setFocusable(true);
@@ -60,6 +73,30 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         mHeight = 1.0f;
 
         mIsSurfaceReady = false;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
+        int heightSize = MeasureSpec.getSize(heightMeasureSpec);
+
+        if (fixedWidth > 0) {
+            float myAspect = 1.0f * fixedWidth / fixedHeight;
+            float resultWidth = widthSize;
+            float resultHeight = resultWidth / myAspect;
+            if (resultHeight > heightSize) {
+                resultHeight = heightSize;
+                resultWidth = resultHeight * myAspect;
+            }
+
+            mWidth = resultWidth;
+            mHeight = resultHeight;
+            setMeasuredDimension((int) resultWidth, (int) resultHeight);
+        } else {
+            mWidth = widthSize;
+            mHeight = heightSize;
+            setMeasuredDimension(widthSize, heightSize);
+        }
     }
 
     public void handlePause() {
@@ -113,8 +150,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
             return;
         }
 
-        mWidth = width;
-        mHeight = height;
         int nDeviceWidth = width;
         int nDeviceHeight = height;
         try

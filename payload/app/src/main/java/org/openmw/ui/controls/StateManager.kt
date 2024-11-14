@@ -70,7 +70,8 @@ object UIStateManager {
     var isUIHidden by mutableStateOf(false)
     var visible by mutableStateOf(true)
     var isVibrationEnabled by mutableStateOf(true)
-    var isCustomCursorEnabled by mutableStateOf(false)
+    var isScaleView by mutableStateOf(false)
+    var isCursorVisible by mutableStateOf(false)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -87,6 +88,7 @@ object UIStateManager {
     val createdButtons = mutableStateListOf<ButtonState>()
     const val REQUEST_CODE_PICK_IMAGE = 1001
     var selectedImageUri: Uri? by mutableStateOf(null)
+    var configureControls by mutableStateOf(false)
 
     fun updateButtonState(id: Int, state: ButtonState) {
         if (false) {

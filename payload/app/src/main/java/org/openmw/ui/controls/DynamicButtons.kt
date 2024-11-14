@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -61,7 +62,10 @@ import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
+import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.dpToPx
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
+import org.openmw.ui.controls.UIStateManager.selectedImageUri
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
 
@@ -94,6 +98,109 @@ fun ImagePreview(uri: Uri?) {
     }
 }
 
+fun setupButtons(
+    context: Context,
+    createdButtons: List<ButtonState>, // Adjust type as needed
+    sdlContainer: FrameLayout,
+    gridSize: Int
+) {
+    createdButtons.forEach { button ->
+        var buttonState = UIStateManager.buttonStates.getOrPut(button.id) {
+            mutableStateOf(
+                ButtonState(
+                    button.id,
+                    button.size,
+                    button.offsetX,
+                    button.offsetY,
+                    button.isLocked,
+                    button.keyCode,
+                    button.color,
+                    button.alpha
+                )
+            )
+        }.value
+
+        val buttonView = ComposeView(context).apply {
+            id = button.id // Ensure unique ID
+            var layoutParams = FrameLayout.LayoutParams(
+                dpToPx(buttonState.size.dp + 30.dp, context),
+                dpToPx(buttonState.size.dp + 30.dp, context)
+            ).apply {
+                leftMargin = buttonState.offsetX.roundToInt()
+                topMargin = buttonState.offsetY.roundToInt()
+            }
+            this.layoutParams = layoutParams
+
+            setContent {
+                var isDragging = remember { mutableStateOf(false) }
+                var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                var snapX = remember { mutableStateOf<Float?>(null) }
+                var snapY = remember { mutableStateOf<Float?>(null) }
+                var saveState: (() -> Unit)? = null
+
+                Box(
+                    contentAlignment = Alignment.TopStart,
+                    modifier = Modifier
+                        .size(buttonSize.value + 20.dp)
+                        .then(
+                            if (UIStateManager.editMode) {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { isDragging.value = true },
+                                        onDrag = { change, dragAmount ->
+                                            offsetX.value += dragAmount.x
+                                            offsetY.value += dragAmount.y
+                                            // Update layout parameters dynamically
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
+                                            // Calculate snap points with current grid size
+                                            val currentGridSize = gridSize
+                                            snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            snapY.value = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                        },
+                                        onDragEnd = {
+                                            isDragging.value = false
+                                            // Snap to nearest grid
+                                            val currentGridSize = gridSize
+                                            offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                            // Update layout parameters after snapping
+                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
+                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
+                                            this@apply.layoutParams = layoutParams
+                                            saveState?.invoke()
+                                        },
+                                        onDragCancel = {
+                                            isDragging.value = false
+                                        }
+                                    )
+                                }
+                            } else Modifier
+                        )
+                ) {
+                    ResizableDraggableButton(
+                        context = context,
+                        id = button.id,
+                        keyCode = button.keyCode,
+                        editMode = UIStateManager.editMode,
+                        isDragging = isDragging.value,
+                        sdlContainer = sdlContainer,
+                        onDelete = { UIStateManager.deleteButton(buttonState.id, sdlContainer, context) },
+                        selectedImageUri = selectedImageUri,
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        setSaveStateCallback = { callback -> saveState = callback }
+                    )
+                }
+            }
+        }
+        sdlContainer.addView(buttonView)
+    }
+}
+
 @Suppress("DEPRECATION")
 @Composable
 fun ResizableDraggableButton(
@@ -122,7 +229,7 @@ fun ResizableDraggableButton(
     var iconUri by remember { mutableStateOf<Uri?>(null) }
     val density = LocalDensity.current
     val visible = UIStateManager.visible
-    val customCursorView: CustomCursorView
+    lateinit var scaleView: ScaleView
 
     val painter: Painter? = selectedImageUri?.let { rememberImagePainter(it) }
 
@@ -132,7 +239,7 @@ fun ResizableDraggableButton(
         offsetX = offsetX.value,
         offsetY = offsetY.value,
         color = buttonColor.value.toColorString(),
-        alpha = buttonAlpha  // Directly use buttonAlpha
+        alpha = buttonAlpha
     )
         UIStateManager.buttonStates[id]?.value = updatedState
         // Update the global state
@@ -191,100 +298,119 @@ fun ResizableDraggableButton(
                         )
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
-                                val displayMetrics = context.resources.displayMetrics
-                                val screenWidth = displayMetrics.widthPixels.toFloat()
-                                val screenHeight = displayMetrics.heightPixels.toFloat()
+                                if (!configureControls) {
+                                    val displayMetrics = context.resources.displayMetrics
+                                    val screenWidth = displayMetrics.widthPixels.toFloat()
+                                    val screenHeight = displayMetrics.heightPixels.toFloat()
 
-                                var startX = SDLActivity.getMouseX().toFloat()
-                                var startY = SDLActivity.getMouseY().toFloat()
+                                    var startX = SDLActivity.getMouseX().toFloat()
+                                    var startY = SDLActivity.getMouseY().toFloat()
 
-                                val mouseScalingFactor = 900f // This can be configurable
-                                var curX = startX
-                                var curY = startY
-                                var draggingStarted = false
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val down = event.changes.firstOrNull()?.pressed == true
+                                    val mouseScalingFactor = 900f // This can be configurable
+                                    var curX = startX
+                                    var curY = startY
+                                    var draggingStarted = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val down = event.changes.firstOrNull()?.pressed == true
 
-                                    if (down) {
+                                        if (down) {
 
-                                        // Handle the onPress event
-                                        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                            keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
-                                        ) {
-                                            isPressed = !isPressed
-                                            if (isPressed) {
+                                            // Handle the onPress event
+                                            if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
+                                                keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                            ) {
+                                                isPressed = !isPressed
+                                                if (isPressed) {
+                                                    onNativeKeyDown(keyCode)
+                                                } else {
+                                                    onNativeKeyUp(keyCode)
+                                                }
+                                            } else {
                                                 onNativeKeyDown(keyCode)
+                                                onNativeKeyUp(keyCode)
+                                            }
+                                            if (keyCode == KeyEvent.KEYCODE_Z) {
+                                                onNativeKeyDown(keyCode)
+                                                onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
+                                                if (UIStateManager.isScaleView) {
+                                                    /*
+                                                val event = MotionEvent.obtain(
+                                                    SystemClock.uptimeMillis(),
+                                                    SystemClock.uptimeMillis(),
+                                                    MotionEvent.ACTION_UP,
+                                                    customCursorView.cursorX,
+                                                    customCursorView.cursorY,
+                                                    0
+                                                )
+                                                customCursorView.performMouseClick(event)
+                                                 */
+                                                } else {
+                                                    onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
+                                                }
+                                                if (UIStateManager.isVibrationEnabled) {
+                                                    vibrate(context)
+                                                }
+                                            } else if (keyCode == KeyEvent.KEYCODE_E) {
+                                                onNativeKeyDown(keyCode)
+                                                if (UIStateManager.isVibrationEnabled) {
+                                                    vibrate(context)
+                                                }
+                                            }
+                                            while (true) {
+                                                val dragEvent = awaitPointerEvent()
+                                                val dragChange = dragEvent.changes.firstOrNull()
+
+                                                if (dragChange?.pressed == true) {
+                                                    val newX = dragChange.position.x
+                                                    val newY = dragChange.position.y
+
+                                                    if (!draggingStarted) {
+                                                        curX = newX
+                                                        curY = newY
+                                                        draggingStarted = true
+                                                    }
+
+                                                    val movementX =
+                                                        (newX - curX) * mouseScalingFactor / screenWidth
+                                                    val movementY =
+                                                        (newY - curY) * mouseScalingFactor / screenHeight
+
+                                                    // Call the native function with updated coordinates
+                                                    SDLActivity.sendRelativeMouseMotion(
+                                                        movementX.roundToInt().toInt(),
+                                                        movementY.roundToInt()
+                                                            .toInt()
+                                                    )
+
+                                                    // Update current positions
+                                                    curX = newX
+                                                    curY = newY
+
+                                                    //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
+                                                } else {
+                                                    // Consider it a tap if dragging did not start
+                                                    if (!draggingStarted) {
+                                                        Log.d(
+                                                            "TapEvent",
+                                                            "Tap detected at x: $startX, y: $startY"
+                                                        )
+                                                    }
+
+                                                    // End the drag event if the pointer is released
+                                                    draggingStarted = false
+                                                    break
+                                                }
+                                            }
+
+                                            // End the press event
+                                            if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
+                                                keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                            ) {
+                                                // Do nothing for SHIFT or ALT keys as they toggle
                                             } else {
                                                 onNativeKeyUp(keyCode)
                                             }
-                                        } else {
-                                            onNativeKeyDown(keyCode)
-                                            onNativeKeyUp(keyCode)
-                                        }
-                                        if (keyCode == KeyEvent.KEYCODE_Z) {
-                                            onNativeKeyDown(keyCode)
-                                            onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-                                            if (UIStateManager.isCustomCursorEnabled) {
-                                                //customCursorView.performMouseClick(dummyEvent)
-                                            } else {
-                                                onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-                                            }
-                                            if (UIStateManager.isVibrationEnabled) {
-                                                vibrate(context)
-                                            }
-                                        } else if (keyCode == KeyEvent.KEYCODE_E) {
-                                            onNativeKeyDown(keyCode)
-                                            if (UIStateManager.isVibrationEnabled) {
-                                                vibrate(context)
-                                            }
-                                        }
-                                        while (true) {
-                                            val dragEvent = awaitPointerEvent()
-                                            val dragChange = dragEvent.changes.firstOrNull()
-
-                                            if (dragChange?.pressed == true) {
-                                                val newX = dragChange.position.x
-                                                val newY = dragChange.position.y
-
-                                                if (!draggingStarted) {
-                                                    curX = newX
-                                                    curY = newY
-                                                    draggingStarted = true
-                                                }
-
-                                                val movementX = (newX - curX) * mouseScalingFactor / screenWidth
-                                                val movementY = (newY - curY) * mouseScalingFactor / screenHeight
-
-                                                // Call the native function with updated coordinates
-                                                SDLActivity.sendRelativeMouseMotion(
-                                                    movementX.roundToInt().toInt(), movementY.roundToInt()
-                                                        .toInt())
-
-                                                // Update current positions
-                                                curX = newX
-                                                curY = newY
-
-                                                //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
-                                            } else {
-                                                // Consider it a tap if dragging did not start
-                                                if (!draggingStarted) {
-                                                    Log.d("TapEvent", "Tap detected at x: $startX, y: $startY")
-                                                }
-
-                                                // End the drag event if the pointer is released
-                                                draggingStarted = false
-                                                break
-                                            }
-                                        }
-
-                                        // End the press event
-                                        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                            keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
-                                        ) {
-                                            // Do nothing for SHIFT or ALT keys as they toggle
-                                        } else {
-                                            onNativeKeyUp(keyCode)
                                         }
                                     }
                                 }
@@ -479,8 +605,6 @@ fun ResizableDraggableButton(
                             }
                         }
                     }
-
-
                 }
             }
         }

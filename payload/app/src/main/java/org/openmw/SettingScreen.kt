@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -45,15 +46,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.utils.BouncingBackground
@@ -335,11 +333,12 @@ fun ActionCardGrid(context: Context) {
                 .padding(16.dp)
                 .fillMaxSize()
         ) {
-            items(3) { index -> // Using a loop for items
+            items(4) { index -> // Using a loop for items
                 val text = when (index) {
                     0 -> "Settings"
                     1 -> "Imports\nExports"
                     2 -> "Logs"
+                    3 -> "Configure\nControls"
                     else -> ""
                 }
 
@@ -370,6 +369,38 @@ fun ActionCardGrid(context: Context) {
         }
 
         // Full screen expanded view for the settings card
+
+        if (expandedIndex == 3) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.TopCenter)
+                ) {
+                    Text("Expanding Card: Configure Controls", color = Color.White)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Button(onClick = {
+                        val intent = Intent(context, ConfigureControls::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }) {
+                        Text("Configure Controls", color = Color.White)
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Button(onClick = { setExpandedIndex(-1) }) {
+                        Text("Close", color = Color.White)
+                    }
+                }
+            }
+        }
+
         if (expandedIndex == 0) {
             Box(
                 modifier = Modifier

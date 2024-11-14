@@ -1,6 +1,7 @@
 package org.openmw.ui.overlay
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.sharp.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
@@ -56,9 +58,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
 import kotlinx.coroutines.*
 import org.openmw.ui.controls.ButtonState
-import org.openmw.ui.controls.CustomCursorView
 import org.openmw.ui.controls.DynamicButtonManager
+import org.openmw.ui.controls.MouseCursor
+import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.utils.*
 import kotlin.math.roundToInt
 
@@ -69,10 +75,10 @@ data class MemoryInfo(
 )
 
 @SuppressLint("RestrictedApi")
-fun toggleCustomCursor(customCursorView: CustomCursorView) {
+fun toggleScaleView(scaleView: ScaleView) {
     runOnUiThread {
-        UIStateManager.isCustomCursorEnabled = !UIStateManager.isCustomCursorEnabled
-        customCursorView.visibility = if (UIStateManager.isCustomCursorEnabled) View.VISIBLE else View.GONE
+        isScaleView = !isScaleView
+        scaleView.visibility = if (isScaleView) View.VISIBLE else View.GONE
     }
 }
 
@@ -83,7 +89,8 @@ fun OverlayUI(
     sdlContainer: FrameLayout,
     editMode: Boolean,
     createdButtons: SnapshotStateList<ButtonState>,
-    customCursorView: CustomCursorView,
+    scaleView: ScaleView,
+    mouseCursor: MouseCursor?,
     addButtonView: (ButtonState, FrameLayout, Context) -> Unit,
     gridVisible: MutableState<Boolean>,
     gridSize: MutableState<Int>,
@@ -92,7 +99,7 @@ fun OverlayUI(
     var expanded by remember { mutableStateOf(false) }
     val visible = UIStateManager.visible
     val density = LocalDensity.current
-    var isCustomCursorEnabled by remember { mutableStateOf(false) }
+    var isScaleView by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val logMessages = remember { mutableStateOf("") }
 
@@ -158,6 +165,7 @@ fun OverlayUI(
                     ) {
                         PopUpWindow(
                             expanded = expanded,
+                            context = context,
                             onClose = { expanded = false },
                             onToggleUI = {
                                 UIStateManager.isUIHidden = !UIStateManager.isUIHidden
@@ -216,18 +224,18 @@ fun OverlayUI(
                             // IconButton to toggle zoom and move buttons
                             IconButton(
                                 onClick = {
-                                    isCustomCursorEnabled = !isCustomCursorEnabled
-                                    customCursorView.scaleSdlView(isCustomCursorEnabled)
-                                    UIStateManager.isUIHidden = isCustomCursorEnabled
+                                    isScaleView = !isScaleView
+                                    scaleView.scaleSdlView(isScaleView)
+                                    UIStateManager.isUIHidden = isScaleView
                                     UIStateManager.visible = !UIStateManager.isUIHidden
-                                    toggleCustomCursor(customCursorView)
-                                    if (isCustomCursorEnabled) {
+                                    toggleScaleView(scaleView)
+                                    if (isScaleView) {
                                         // Add exit button to the view
-                                        customCursorView.addExitButton()
+                                        scaleView.addExitButton()
                                         //customCursorView.addCursorToggleButton()
                                     } else {
                                         // Remove exit button from the view
-                                        customCursorView.removeExitButton()
+                                        scaleView.removeExitButton()
                                         //customCursorView.removeCursorToggleButton()
                                     }
                                 },
@@ -237,7 +245,7 @@ fun OverlayUI(
                             ) {
                                 Icon(
                                     Icons.Default.Star,
-                                    contentDescription = "Toggle Custom Cursor",
+                                    contentDescription = "Toggle Zoom",
                                     modifier = Modifier.size(30.dp),
                                     tint = Color.Black
                                 )
@@ -261,6 +269,28 @@ fun OverlayUI(
                                     // Change Grid Alpha Icon
                                     IconButton(onClick = { gridAlpha.value = if (gridAlpha.value == 0.25f) 0.5f else 0.25f }) {
                                         Icon(imageVector = Icons.Default.Face, contentDescription = null)
+                                    }
+                                    // IconButton to enable/disable MouseCursor
+                                    IconButton(
+                                        onClick = {
+                                            mouseCursor?.let {
+                                                if (it.isCursorVisible) {
+                                                    it.disableCursor()
+                                                } else {
+                                                    it.enableCursor()
+                                                }
+                                            }
+                                        },
+                                        colors = IconButtonDefaults.iconButtonColors(
+                                        containerColor = Color.Transparent
+                                        )
+                                    ) {
+                                        Icon(
+                                            if (isCursorVisible) Icons.Sharp.Send else Icons.Sharp.Send,
+                                            contentDescription = "Toggle Mouse Cursor",
+                                            modifier = Modifier.size(30.dp),
+                                            tint = Color.Black
+                                        )
                                     }
                                 }
                             }
@@ -389,9 +419,11 @@ fun DraggableBox(
     }
 }
 
+// This is the settings window while in-game when you hit the gear icon. (top left)
 @Composable
 fun PopUpWindow(
     expanded: Boolean,
+    context: Context,
     onClose: () -> Unit,
     onToggleUI: () -> Unit,
     onToggleVibration: () -> Unit,
@@ -470,10 +502,26 @@ fun PopUpWindow(
                     }
                 }
             }
+            // Conditionally display the "Exit to Launcher" button at the bottom center
+            if (configureControls) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Button(
+                        onClick = { (context as? Activity)?.finish() }
+                    ) {
+                        Text("Exit to Launcher")
+                    }
+                }
+            }
         }
     }
 }
 
+// This is the snap to grid for the UI buttons.
 @Composable
 fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -516,4 +564,3 @@ fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
         }
     }
 }
-
