@@ -63,6 +63,9 @@ import org.openmw.ui.controls.MouseCursor
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.gridAlpha
+import org.openmw.ui.controls.UIStateManager.gridSize
+import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.utils.*
@@ -85,16 +88,10 @@ fun toggleScaleView(scaleView: ScaleView) {
 @Composable
 fun OverlayUI(
     context: Context,
-    sdlView: View,
-    sdlContainer: FrameLayout,
     editMode: Boolean,
     createdButtons: SnapshotStateList<ButtonState>,
     scaleView: ScaleView,
-    mouseCursor: MouseCursor?,
-    addButtonView: (ButtonState, FrameLayout, Context) -> Unit,
-    gridVisible: MutableState<Boolean>,
-    gridSize: MutableState<Int>,
-    gridAlpha: MutableState<Float>
+    mouseCursor: MouseCursor?
 ) {
     var expanded by remember { mutableStateOf(false) }
     val visible = UIStateManager.visible
@@ -216,10 +213,7 @@ fun OverlayUI(
                                     createdButtons.add(newButtonState)
                                 },
                                 editMode = UIStateManager.editMode,
-                                createdButtons = createdButtons,
-                                sdlContainer = sdlContainer,
-                                addButtonView = { button, container, ctx -> UIStateManager.addButtonView(button, container, ctx) }
-
+                                createdButtons = createdButtons
                             )
                             // IconButton to toggle zoom and move buttons
                             IconButton(
@@ -262,12 +256,12 @@ fun OverlayUI(
                                     }
 
                                     // Change Grid Size Icon
-                                    IconButton(onClick = { gridSize.value = (gridSize.value % 100) + 10 }) {
+                                    IconButton(onClick = { gridSize.intValue = (gridSize.intValue % 100) + 10 }) {
                                         Icon(imageVector = Icons.Default.Menu, contentDescription = null)
                                     }
 
                                     // Change Grid Alpha Icon
-                                    IconButton(onClick = { gridAlpha.value = if (gridAlpha.value == 0.25f) 0.5f else 0.25f }) {
+                                    IconButton(onClick = { gridAlpha.floatValue = if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f }) {
                                         Icon(imageVector = Icons.Default.Face, contentDescription = null)
                                     }
                                     // IconButton to enable/disable MouseCursor

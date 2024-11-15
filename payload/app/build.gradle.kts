@@ -93,6 +93,7 @@ dependencies {
     implementation(libs.androidx.runner)
     implementation(libs.androidx.espresso.core)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.lottie.compose)
     implementation(libs.coil.compose)
     implementation(libs.core.ktx)
     implementation(libs.reorderable)

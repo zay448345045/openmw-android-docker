@@ -3,7 +3,6 @@ package org.openmw.ui.controls
 import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -38,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,17 +46,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.openmw.ui.controls.UIStateManager.dpToPx
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
@@ -66,119 +65,13 @@ import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-fun setupThumbstick(
-    context: Context,
-    thumbstick: ButtonState?,
-    sdlContainer: FrameLayout,
-    isThumbDragging: MutableState<Boolean>,
-    gridSize: Int,
-    onNativeKeyDown: (Int) -> Unit,
-    onNativeKeyUp: (Int) -> Unit
-) {
-    thumbstick?.let {
-        var buttonState = UIStateManager.buttonStates.getOrPut(it.id) {
-            mutableStateOf(
-                ButtonState(
-                    it.id,
-                    it.size,
-                    it.offsetX,
-                    it.offsetY,
-                    it.isLocked,
-                    it.keyCode,
-                    it.color,
-                    it.alpha
-                )
-            )
-        }.value
-
-        val thumbstickView = ComposeView(context).apply {
-            id = buttonState.id
-            var layoutParams = FrameLayout.LayoutParams(
-                dpToPx(buttonState.size.dp + 30.dp, context),
-                dpToPx(buttonState.size.dp + 30.dp, context)
-            ).apply {
-                leftMargin = buttonState.offsetX.roundToInt()
-                topMargin = buttonState.offsetY.roundToInt()
-            }
-            this.layoutParams = layoutParams
-
-            setContent {
-                var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-                var saveState: (() -> Unit)? = null
-                Box(
-                    contentAlignment = Alignment.TopStart,
-                    modifier = Modifier
-                        .size(buttonSize + 30.dp)
-                        .background(Color.Transparent)
-                        //.border(2.dp, Color.Black)
-                        .then(
-                            if (UIStateManager.editMode) {
-                                Modifier.pointerInput(Unit) {
-                                    detectDragGestures(
-                                        onDragStart = { isThumbDragging.value = true },
-                                        onDrag = { change, dragAmount ->
-                                            offsetX.value += dragAmount.x
-                                            offsetY.value += dragAmount.y
-                                            // Update layout parameters dynamically
-                                            layoutParams.leftMargin = offsetX.floatValue.roundToInt()
-                                            layoutParams.topMargin = offsetY.floatValue.roundToInt()
-                                            this@apply.layoutParams = layoutParams
-                                        },
-                                        onDragEnd = {
-                                            isThumbDragging.value = false
-                                            saveState?.invoke()
-                                        },
-                                        onDragCancel = {
-                                            isThumbDragging.value = false
-                                        }
-                                    )
-                                }
-                            } else Modifier
-                        )
-                ) {
-                    ResizableDraggableThumbstick(
-                        context = context,
-                        id = buttonState.id,
-                        keyCode = buttonState.keyCode,
-                        editMode = UIStateManager.editMode,
-                        onWClick = { onNativeKeyDown(KeyEvent.KEYCODE_W) },
-                        onAClick = { onNativeKeyDown(KeyEvent.KEYCODE_A) },
-                        onSClick = { onNativeKeyDown(KeyEvent.KEYCODE_S) },
-                        onDClick = { onNativeKeyDown(KeyEvent.KEYCODE_D) },
-                        onRelease = {
-                            onNativeKeyUp(KeyEvent.KEYCODE_W)
-                            onNativeKeyUp(KeyEvent.KEYCODE_A)
-                            onNativeKeyUp(KeyEvent.KEYCODE_S)
-                            onNativeKeyUp(KeyEvent.KEYCODE_D)
-                        },
-                        offsetX = offsetX,
-                        offsetY = offsetY,
-                        setSaveStateCallback = { callback -> saveState = callback }
-                    )
-                }
-            }
-        }
-        sdlContainer.addView(thumbstickView)
-    }
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ResizableDraggableThumbstick(
     context: Context,
     id: Int,
     keyCode: Int,
-    editMode: Boolean,
-    onWClick: () -> Unit,
-    onAClick: () -> Unit,
-    onSClick: () -> Unit,
-    onDClick: () -> Unit,
-    onRelease: () -> Unit,
-    offsetX: MutableState<Float>,
-    offsetY: MutableState<Float>,
-    setSaveStateCallback: (saveState: () -> Unit) -> Unit
+    editMode: Boolean
 ) {
     var buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, keyCode, "Black", 0.25f))
@@ -187,6 +80,8 @@ fun ResizableDraggableThumbstick(
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
     var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
     var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
+    var offsetX by remember { mutableFloatStateOf(buttonState.offsetX) }
+    var offsetY by remember { mutableFloatStateOf(buttonState.offsetY) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
     val visible = UIStateManager.visible
     val density = LocalDensity.current
@@ -199,8 +94,8 @@ fun ResizableDraggableThumbstick(
     var saveState = {
         var updatedState = buttonState.copy(
             size = buttonSize.value,
-            offsetX = offsetX.value,
-            offsetY = offsetY.value,
+            offsetX = offsetX,
+            offsetY = offsetY,
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha
         )
@@ -211,7 +106,6 @@ fun ResizableDraggableThumbstick(
         logAllButtonStates()
     }
 
-    setSaveStateCallback(saveState)
 
     AnimatedVisibility(
         visible = visible,
@@ -243,73 +137,97 @@ fun ResizableDraggableThumbstick(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(buttonSize)
+                    .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
                     .background(Color.Transparent)
-                    .border(2.dp, thumbColor, shape = CircleShape)
-                    .align(Alignment.Center)
+                    .then(
+                        if (editMode) {
+                            Modifier.pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { isThumbDragging = true },
+                                    onDrag = { change, dragAmount ->
+                                        offsetX += dragAmount.x
+                                        offsetY += dragAmount.y
+                                    },
+                                    onDragEnd = {
+                                        isThumbDragging = false
+                                        saveState()
+                                    }
+                                )
+                            }
+                        } else Modifier
+                    )
+                    .border(2.dp, if (isThumbDragging) Color.Red else thumbColor, shape = CircleShape)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
                         .border(2.dp, thumbColor, CircleShape)
-                        .pointerInteropFilter { event ->
-                            val location = Offset(event.x, event.y)
-                            when (event.action) {
-                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                                    val newX = (location.x - radiusPx).coerceIn(-radiusPx, radiusPx)
-                                    val newY = (location.y - radiusPx).coerceIn(-radiusPx, radiusPx)
-                                    touchState = Offset(newX, newY)
+                        .then(
+                            Modifier.pointerInput(Unit) {
+                                if (!configureControls) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val location = Offset(event.changes.first().position.x, event.changes.first().position.y)
+                                            when (event.type) {
+                                                PointerEventType.Press, PointerEventType.Move -> {
+                                                    val newX = (location.x - radiusPx).coerceIn(-radiusPx, radiusPx)
+                                                    val newY = (location.y - radiusPx).coerceIn(-radiusPx, radiusPx)
+                                                    touchState = Offset(newX, newY)
 
-                                    onNativeKeyUp(KeyEvent.KEYCODE_W)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_A)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_S)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_D)
+                                                    // Handle touch actions
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_W)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_A)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_S)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_D)
 
-                                    val xRatio = touchState.x / radiusPx
-                                    val yRatio = touchState.y / radiusPx
+                                                    val xRatio = touchState.x / radiusPx
+                                                    val yRatio = touchState.y / radiusPx
 
-                                    when {
-                                        abs(yRatio) > abs(xRatio) -> {
-                                            if (touchState.y < -deadZone) onWClick()
-                                            if (touchState.y > deadZone) onSClick()
-                                            if (touchState.x < -deadZone) onAClick()
-                                            if (touchState.x > deadZone) onDClick()
-                                        }
-                                        abs(xRatio) > 0.9f -> {
-                                            if (touchState.y < -deadZone) onWClick()
-                                            if (touchState.y > deadZone) onSClick()
-                                            if (touchState.x < -deadZone) onAClick()
-                                            if (touchState.x > deadZone) onDClick()
-                                        }
-                                        else -> {
-                                            if (touchState.y < -deadZone) onWClick()
-                                            if (touchState.y > deadZone) onSClick()
-                                            if (touchState.x < -deadZone) onAClick()
-                                            if (touchState.x > deadZone) onDClick()
+                                                    when {
+                                                        abs(yRatio) > abs(xRatio) -> {
+                                                            if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
+                                                            if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
+                                                            if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
+                                                            if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
+                                                        }
+                                                        abs(xRatio) > 0.9f -> {
+                                                            if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
+                                                            if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
+                                                            if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
+                                                            if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
+                                                        }
+                                                        else -> {
+                                                            if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
+                                                            if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
+                                                            if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
+                                                            if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
+                                                        }
+                                                    }
+                                                }
+                                                PointerEventType.Release, PointerEventType.Exit -> {
+                                                    touchState = Offset.Zero
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_W)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_A)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_S)
+                                                    onNativeKeyUp(KeyEvent.KEYCODE_D)
+                                                }
+                                                else -> Unit
+                                            }
                                         }
                                     }
-                                    true
                                 }
-                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                    touchState = Offset.Zero
-                                    onNativeKeyUp(KeyEvent.KEYCODE_W)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_A)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_S)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_D)
-                                    onRelease()
-                                    true
-                                }
-                                else -> false
                             }
-                        }
+                        )
                 ) {
                     Box(
                         modifier = Modifier
                             .size(25.dp)
                             .offset {
-                                val offsetX = (touchState.x / density.density).coerceIn(-radiusPx / density.density, radiusPx / density.density).dp
-                                val offsetY = (touchState.y / density.density).coerceIn(-radiusPx / density.density, radiusPx / density.density).dp
-                                IntOffset(offsetX.roundToPx(), offsetY.roundToPx())
+                                val offsetXx = (touchState.x / density.density).coerceIn(-radiusPx / density.density, radiusPx / density.density).dp
+                                val offsetYy = (touchState.y / density.density).coerceIn(-radiusPx / density.density, radiusPx / density.density).dp
+                                IntOffset(offsetXx.roundToPx(), offsetYy.roundToPx())
                             }
                             .background(
                                 thumbColor,

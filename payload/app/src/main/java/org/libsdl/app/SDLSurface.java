@@ -21,7 +21,6 @@ import android.view.View;
 import android.view.WindowManager;
 
 import org.openmw.EngineActivity;
-import org.openmw.MainActivity;
 
 /**
     SDLSurface. This is what we draw on, so we need to know when it's created
@@ -251,6 +250,10 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         if (touchDevId < 0) {
             touchDevId -= 1;
         }
+
+        if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) &&
+            SDLActivity.isMouseShown() == 0)
+        return false;
 
         // 12290 = Samsung DeX mode desktop mouse
         // 12290 = 0x3002 = 0x2002 | 0x1002 = SOURCE_MOUSE | SOURCE_TOUCHSCREEN

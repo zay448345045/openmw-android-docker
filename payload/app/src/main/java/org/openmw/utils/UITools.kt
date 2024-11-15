@@ -56,6 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.overlay.MemoryInfo
 import java.io.BufferedReader
@@ -161,6 +162,10 @@ fun updateResolutionInConfig(width: Int, height: Int) {
         }
     }
     file.writeText(lines.joinToString("\n"))
+
+    // Update the companion object values
+    EngineActivity.resolutionX = adjustedWidth
+    EngineActivity.resolutionY = adjustedHeight
 }
 
 fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {

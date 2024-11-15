@@ -16,7 +16,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -26,19 +25,22 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.MouseCursor
+import org.openmw.ui.controls.ResizableDraggableButton
+import org.openmw.ui.controls.ResizableDraggableRightThumbstick
+import org.openmw.ui.controls.ResizableDraggableThumbstick
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
-import org.openmw.ui.controls.UIStateManager.addButtonView
 import org.openmw.ui.controls.UIStateManager.createdButtons
+import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.gridAlpha
+import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.loadButtonState
-import org.openmw.ui.controls.setupButtons
-import org.openmw.ui.controls.setupThumbstick
+import org.openmw.ui.controls.saveButtonState
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
-import java.io.File
 import kotlin.Boolean
 
 class EngineActivity : SDLActivity() {
@@ -46,12 +48,15 @@ class EngineActivity : SDLActivity() {
     private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
     private var isScaled = false
-    private var selectedImageUri: Uri? = null
     private var gridSize = UIStateManager.gridSize
-    private val isThumbDragging = mutableStateOf(false)
 
     init {
         setEnvironmentVariables()
+    }
+
+    companion object {
+        var resolutionX = 0
+        var resolutionY = 0
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -109,7 +114,6 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         UIStateManager.configureControls = false
-        readResolutionFromFile()
         useNavmesh = intent.getBooleanExtra("USE_NAVMESH", false)
 
         if (useNavmesh) {
@@ -133,8 +137,8 @@ class EngineActivity : SDLActivity() {
             // Load UI saved buttons, 99 is the Thumbstick. Without these 3 lines the button loader will read 99
             // from the UI.cfg file and create a duplicate as a button
             val allButtons = loadButtonState(this@EngineActivity)
-            val thumbstick = allButtons.find { it.id == 99 }
-            createdButtons.addAll(allButtons.filter { it.id != 99 })
+            val thumbstick = allButtons.find { it.id in listOf(99, 98) }
+            createdButtons.addAll(allButtons.filter { it.id !in listOf(99, 98) })
 
             // Add SDL view programmatically
             val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
@@ -179,45 +183,50 @@ class EngineActivity : SDLActivity() {
             composeViewUI.setContent {
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
-                val gridVisible = remember { mutableStateOf(false) }
-                val gridAlpha = remember { mutableFloatStateOf(0.25f) }
 
-                if (UIStateManager.editMode && gridVisible.value) {
-                    GridOverlay(gridSize = gridSize.intValue, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
+                if (editMode && gridVisible.value) {
+                    GridOverlay(gridSize = UIStateManager.gridSize.intValue, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
                 }
 
                 OverlayUI(
                     context = this,
-                    editMode = UIStateManager.editMode,
+                    editMode = editMode,
                     createdButtons = createdButtons,
-                    sdlView = sdlView,
-                    sdlContainer = sdlContainer,
                     scaleView = scaleView,
-                    mouseCursor = mouseCursor,
-                    addButtonView = ::addButtonView,
-                    gridVisible = gridVisible,
-                    gridSize = gridSize,
-                    gridAlpha = gridAlpha
+                    mouseCursor = mouseCursor
+                )
+
+                createdButtons.forEach { button ->
+                    ResizableDraggableButton(
+                        context = this,
+                        id = button.id,
+                        keyCode = button.keyCode,
+                        editMode = editMode,
+                        onDelete = { deleteButton(button.id) },
+                    )
+                }
+
+                thumbstick?.let {
+                    ResizableDraggableThumbstick(
+                        context = this,
+                        id = 99,
+                        keyCode = it.keyCode,
+                        editMode = editMode
+                    )
+                }
+
+                ResizableDraggableRightThumbstick(
+                    context = this,
+                    id = 98,
+                    editMode = editMode
                 )
             }
-            // End of overlay code.
-
-            // This is needed to add all the buttons to the UI.
-            setupButtons(this, createdButtons = createdButtons, sdlContainer, gridSize.intValue)
-            // End of buttons
-
-            // This is needed to add the Left Thumbstick to the UI.
-            setupThumbstick(
-                context = this,
-                thumbstick = thumbstick,
-                sdlContainer = sdlContainer,
-                isThumbDragging = isThumbDragging,
-                gridSize = gridSize.intValue,
-                onNativeKeyDown = { keyCode -> onNativeKeyDown(keyCode) },
-                onNativeKeyUp = { keyCode -> onNativeKeyUp(keyCode) }
-            )
-            // End of Left Thumbstick code
         }
+    }
+
+    private fun deleteButton(buttonId: Int) {
+        createdButtons.removeIf { it.id == buttonId }
+        saveButtonState(this, createdButtons + loadButtonState(this).filter { it.id in listOf(99, 98) })
     }
 
     private fun setupInitialScaleState() {
@@ -270,28 +279,5 @@ class EngineActivity : SDLActivity() {
         finish()
         Process.killProcess(Process.myPid())
         super.onDestroy()
-    }
-
-    companion object {
-        private const val TAG = "OpenMW-Launcher"
-
-        var resolutionX = 0
-        var resolutionY = 0
-    }
-
-    private fun readResolutionFromFile() {
-        val file = File(Constants.SETTINGS_FILE)
-        if (file.exists()) {
-            val fileContent = file.readText()
-
-            val resolutionXRegex = """resolution x=(\d+)""".toRegex()
-            val resolutionYRegex = """resolution y=(\d+)""".toRegex()
-
-            val resolutionXMatch = resolutionXRegex.find(fileContent)
-            val resolutionYMatch = resolutionYRegex.find(fileContent)
-
-            resolutionX = resolutionXMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            resolutionY = resolutionYMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        }
     }
 }

@@ -10,8 +10,9 @@ junitVersion = "1.2.1"
 espressoCore = "3.6.1"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
-composeBom = "2024.10.01"
-navigationCompose = "2.8.3"
+composeBom = "2024.11.00"
+lottieCompose = "6.6.0"
+navigationCompose = "2.8.4"
 appcompat = "1.7.0"
 profileinstaller = "1.4.1"
 protobufJavalite = "4.28.2"
@@ -47,6 +48,7 @@ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = 
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastorePreferences" }
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
+lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobufJavalite" }
 relinker = { module = "com.getkeepsafe.relinker:relinker", version.ref = "relinker" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
