@@ -1,12 +1,14 @@
 package org.openmw.ui.controls
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
-import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
+import android.webkit.MimeTypeMap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.Button
@@ -46,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,39 +62,98 @@ import coil.compose.rememberImagePainter
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
+import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
-import org.openmw.ui.controls.UIStateManager.selectedImageUri
 import org.openmw.utils.vibrate
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import kotlin.math.roundToInt
 
-fun pickImage(activity: Activity, requestCode: Int) {
-    val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-    activity.startActivityForResult(intent, requestCode)
-}
+fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
+    val contentResolver = context.contentResolver
+    val inputStream: InputStream? = contentResolver.openInputStream(sourceUri)
 
-@Composable
-fun CustomIconPickerButton(context: Context, activity: Activity) {
-    Button(onClick = {
-        pickImage(activity, REQUEST_CODE_PICK_IMAGE)
-    }) {
-        Text("Choose Icon", color = Color.White)
+    val destinationFile = File(destinationDir, "$buttonId.png")
+
+    return if (inputStream != null) {
+        val bitmap = BitmapFactory.decodeStream(inputStream)
+        inputStream.close()
+
+        if (!destinationDir.exists()) {
+            destinationDir.mkdirs()
+        }
+
+        val outputStream = FileOutputStream(destinationFile)
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+        outputStream.close()
+
+        destinationFile
+    } else {
+        null
     }
 }
 
-@Suppress("DEPRECATION")
 @Composable
-fun ImagePreview(uri: Uri?) {
-    if (uri != null) {
-        val painter = rememberImagePainter(uri)
-        Image(
-            painter = painter,
-            contentDescription = "Selected Image",
-            modifier = Modifier
-                .size(100.dp)
-                .padding(8.dp)
-        )
+fun CustomIconPickerButton(context: Context, buttonId: Int) {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        uri?.let {
+            // Copy and rename the selected image
+            val destinationDir = File(Constants.USER_UI)
+            if (!destinationDir.exists()) {
+                destinationDir.mkdirs()
+            }
+
+            val copiedFile = copyAndRenameImage(context, it, destinationDir, buttonId)
+            if (copiedFile != null) {
+                Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
+                // Save the image path to the state
+                UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
+            } else {
+                Log.e("ImageCopy", "Failed to copy image")
+            }
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val buttonState = UIStateManager.buttonStates[buttonId]?.value
+
+        val buttonAction = if (buttonState?.uri == null) {
+            {
+                launcher.launch("image/*")
+            }
+        } else {
+            {
+                buttonState?.uri?.let { uri ->
+                    val file = File(uri.path ?: "")
+                    if (file.exists()) {
+                        file.delete()
+                        Log.d("ImageDelete", "Image deleted from: ${file.absolutePath}")
+                    }
+                }
+                UIStateManager.buttonStates[buttonId]?.value = buttonState.copy(uri = null)
+                saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
+            }
+        }
+
+        val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
+        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
+
+        Button(onClick = { buttonAction() }) {
+            Text(buttonText, color = buttonTextColor)
+        }
+
+        buttonState?.uri?.let { uri ->
+            val painter = rememberImagePainter(uri)
+            Image(
+                painter = painter,
+                contentDescription = "Selected Image",
+                modifier = Modifier
+                    .size(100.dp)
+                    .padding(8.dp)
+            )
+        }
     }
 }
 
@@ -100,11 +163,12 @@ fun ResizableDraggableButton(
     context: Context,
     id: Int,
     keyCode: Int,
-    editMode: Boolean,
     onDelete: (Int) -> Unit
 ) {
     val buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 60f, 0f, 0f, false, keyCode, "Black", 0.25f))
+        val existingFile = File("${context.filesDir}/${Constants.USER_UI}/${id}.png")
+        val uri = if (existingFile.exists()) Uri.fromFile(existingFile) else null
+        mutableStateOf(ButtonState(id, 60f, 0f, 0f, false, keyCode, "Black", 0.25f, uri = uri))
     }.value
 
     var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
@@ -113,7 +177,6 @@ fun ResizableDraggableButton(
     val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
     var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
     var showControlsPopup by remember { mutableStateOf(false) }
-    var iconUri by remember { mutableStateOf<Uri?>(null) }
     val density = LocalDensity.current
     val visible = UIStateManager.visible
     var isDragging = remember { mutableStateOf(false) }
@@ -121,7 +184,7 @@ fun ResizableDraggableButton(
     var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
     var snapX = remember { mutableStateOf<Float?>(null) }
     var snapY = remember { mutableStateOf<Float?>(null) }
-    val painter: Painter? = selectedImageUri?.let { rememberImagePainter(it) }
+    val painter: Painter? = buttonState.uri?.let { rememberImagePainter(it) }
 
     val saveState = {
         val updatedState = buttonState.copy(
@@ -129,7 +192,8 @@ fun ResizableDraggableButton(
             offsetX = offsetX.floatValue,
             offsetY = offsetY.floatValue,
             color = buttonColor.value.toColorString(),
-            alpha = buttonAlpha
+            alpha = buttonAlpha,
+            uri = buttonState.uri
         )
         UIStateManager.buttonStates[id]?.value = updatedState
         // Update the global state
@@ -182,7 +246,7 @@ fun ResizableDraggableButton(
                         }
                         .border(
                             2.dp,
-                            if (isDragging.value) Color.Red else Color.Black,
+                            if (isDragging.value && painter == null) Color.Red else if (painter == null) Color.Black else Color.Transparent,
                             shape = CircleShape
                         )
                         .size(buttonSize.value)
@@ -353,9 +417,9 @@ fun ResizableDraggableButton(
                             Image(
                                 painter = painter,
                                 contentDescription = null,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize().alpha(buttonAlpha)
                             )
-                        } else {
+                        } else if (true) {
                             Text(
                                 text = keyCodeToChar(keyCode),
                                 color = Color.White,
@@ -367,8 +431,6 @@ fun ResizableDraggableButton(
                                 text = "ID: $id, Key: ${keyCodeToChar(keyCode)}",
                                 color = Color.White
                             )
-                        } else {
-                            Text(text = keyCodeToChar(keyCode), color = Color.White)
                         }
                     }
                     if (UIStateManager.editMode) {
@@ -382,12 +444,11 @@ fun ResizableDraggableButton(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
+                                imageVector = Icons.Default.Edit,
                                 contentDescription = "More",
                                 tint = Color.White
                             )
                         }
-
 
                         if (showControlsPopup) {
                             Popup(
@@ -531,12 +592,12 @@ fun ResizableDraggableButton(
                                                     )
                                                 }
                                             }
-                                            //Spacer(modifier = Modifier.height(16.dp))
-                                            //Text("Select Custom Icon", color = Color.White)
-                                            //CustomIconPickerButton(context, context as Activity)
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            if (iconUri != null) {
-                                                Text("Icon Selected: $iconUri", color = Color.White)
+                                            Text("Select Custom Icon", color = Color.White)
+                                            CustomIconPickerButton(context, buttonId = buttonState.id)
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            if (buttonState.uri != null) {
+                                                Text("Icon Selected: ${buttonState.uri}", color = Color.White)
                                             }
                                             Spacer(modifier = Modifier.height(16.dp))
                                             Slider(

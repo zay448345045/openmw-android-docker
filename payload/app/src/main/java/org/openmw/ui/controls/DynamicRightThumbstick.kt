@@ -30,7 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.roundToInt
@@ -62,8 +63,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ResizableDraggableRightThumbstick(
     context: Context,
-    id: Int,
-    editMode: Boolean
+    id: Int
 ) {
     var buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 200f, 300f, 300f, false, 98, "Black", 0.25f))
@@ -228,7 +228,7 @@ fun ResizableDraggableRightThumbstick(
                             )
                     )
                 }
-                if (UIStateManager.editMode) {
+                if (editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -238,7 +238,7 @@ fun ResizableDraggableRightThumbstick(
                             .border(2.dp, Color.White, shape = CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = "More", tint = Color.White)
                     }
                     if (showControlsPopup) {
                         Popup(

@@ -24,7 +24,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
-import org.openmw.ui.controls.MouseCursor
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -33,9 +32,9 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
 import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.loadButtonState
 import org.openmw.ui.controls.saveButtonState
 import org.openmw.ui.overlay.GridOverlay
@@ -48,7 +47,6 @@ class EngineActivity : SDLActivity() {
     private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
     private var isScaled = false
-    private var gridSize = UIStateManager.gridSize
 
     init {
         setEnvironmentVariables()
@@ -134,8 +132,11 @@ class EngineActivity : SDLActivity() {
             // Ensure the correct initial state of the cursor
             setupInitialScaleState()
 
-            // Load UI saved buttons, 99 is the Thumbstick. Without these 3 lines the button loader will read 99
+            // Load UI saved buttons, 99 and 98 is the Thumbstick. Without these 3 lines the button loader will read 99
             // from the UI.cfg file and create a duplicate as a button
+            // Clear previously created buttons and state
+            createdButtons.clear()
+            UIStateManager.buttonStates.clear()
             val allButtons = loadButtonState(this@EngineActivity)
             val thumbstick = allButtons.find { it.id in listOf(99, 98) }
             createdButtons.addAll(allButtons.filter { it.id !in listOf(99, 98) })
@@ -149,16 +150,6 @@ class EngineActivity : SDLActivity() {
             sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
             (scaleView.parent as? ViewGroup)?.removeView(scaleView)
             sdlContainer.addView(scaleView)
-
-            val mouseCursor = MouseCursor(this, null)
-            sdlContainer.addView(mouseCursor)
-
-            // Set MouseCursor View
-            if (isCursorVisible) {
-                mouseCursor.enableCursor()
-            } else {
-                mouseCursor.disableCursor()
-            }
 
             WindowCompat.setDecorFitsSystemWindows(window, false)
             // Hide the system bars
@@ -190,10 +181,8 @@ class EngineActivity : SDLActivity() {
 
                 OverlayUI(
                     context = this,
-                    editMode = editMode,
                     createdButtons = createdButtons,
-                    scaleView = scaleView,
-                    mouseCursor = mouseCursor
+                    scaleView = scaleView
                 )
 
                 createdButtons.forEach { button ->
@@ -201,7 +190,6 @@ class EngineActivity : SDLActivity() {
                         context = this,
                         id = button.id,
                         keyCode = button.keyCode,
-                        editMode = editMode,
                         onDelete = { deleteButton(button.id) },
                     )
                 }
@@ -211,15 +199,15 @@ class EngineActivity : SDLActivity() {
                         context = this,
                         id = 99,
                         keyCode = it.keyCode,
-                        editMode = editMode
                     )
                 }
 
-                ResizableDraggableRightThumbstick(
-                    context = this,
-                    id = 98,
-                    editMode = editMode
-                )
+                if (enableRightThumb) {
+                    ResizableDraggableRightThumbstick(
+                        context = this,
+                        id = 98,
+                    )
+                }
             }
         }
     }

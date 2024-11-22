@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.view.View
-import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.sharp.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
@@ -59,14 +57,12 @@ import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiT
 import kotlinx.coroutines.*
 import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
-import org.openmw.ui.controls.MouseCursor
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.utils.*
 import kotlin.math.roundToInt
@@ -88,10 +84,8 @@ fun toggleScaleView(scaleView: ScaleView) {
 @Composable
 fun OverlayUI(
     context: Context,
-    editMode: Boolean,
     createdButtons: SnapshotStateList<ButtonState>,
-    scaleView: ScaleView,
-    mouseCursor: MouseCursor?
+    scaleView: ScaleView
 ) {
     var expanded by remember { mutableStateOf(false) }
     val visible = UIStateManager.visible
@@ -186,6 +180,23 @@ fun OverlayUI(
                                 .size(30.dp),
                             tint = Color.Black
                         )
+                        if (UIStateManager.editMode) {
+                            // Toggle Grid Visibility Icon
+                            IconButton(onClick = { gridVisible.value = !gridVisible.value }) {
+                                Icon(
+                                    imageVector = if (gridVisible.value) Icons.Default.Edit else Icons.Default.Edit,
+                                    contentDescription = null
+                                )
+                            }
+                            // Change Grid Size Icon
+                            IconButton(onClick = { gridSize.intValue = (gridSize.intValue % 100) + 10 }) {
+                                Icon(imageVector = Icons.Default.Menu, contentDescription = null)
+                            }
+                            // Change Grid Alpha Icon
+                            IconButton(onClick = { gridAlpha.floatValue = if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f }) {
+                                Icon(imageVector = Icons.Default.Face, contentDescription = null)
+                            }
+                        }
                         AnimatedVisibility(
                             visible = visible,
                             enter = slideInVertically(
@@ -212,7 +223,6 @@ fun OverlayUI(
                                 onNewButtonAdded = { newButtonState ->
                                     createdButtons.add(newButtonState)
                                 },
-                                editMode = UIStateManager.editMode,
                                 createdButtons = createdButtons
                             )
                             // IconButton to toggle zoom and move buttons
@@ -226,11 +236,9 @@ fun OverlayUI(
                                     if (isScaleView) {
                                         // Add exit button to the view
                                         scaleView.addExitButton()
-                                        //customCursorView.addCursorToggleButton()
                                     } else {
                                         // Remove exit button from the view
                                         scaleView.removeExitButton()
-                                        //customCursorView.removeCursorToggleButton()
                                     }
                                 },
                                 colors = IconButtonDefaults.iconButtonColors(
@@ -243,50 +251,6 @@ fun OverlayUI(
                                     modifier = Modifier.size(30.dp),
                                     tint = Color.Black
                                 )
-                            }
-                            if (UIStateManager.editMode) {
-                                Column {
-                                    // Toggle Grid Visibility Icon
-                                    IconButton(onClick = { gridVisible.value = !gridVisible.value },modifier = Modifier.padding(top = 40.dp)) {
-
-                                        Icon(
-                                            imageVector = if (gridVisible.value) Icons.Default.Edit else Icons.Default.Edit,
-                                            contentDescription = null
-                                        )
-                                    }
-
-                                    // Change Grid Size Icon
-                                    IconButton(onClick = { gridSize.intValue = (gridSize.intValue % 100) + 10 }) {
-                                        Icon(imageVector = Icons.Default.Menu, contentDescription = null)
-                                    }
-
-                                    // Change Grid Alpha Icon
-                                    IconButton(onClick = { gridAlpha.floatValue = if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f }) {
-                                        Icon(imageVector = Icons.Default.Face, contentDescription = null)
-                                    }
-                                    // IconButton to enable/disable MouseCursor
-                                    IconButton(
-                                        onClick = {
-                                            mouseCursor?.let {
-                                                if (it.isCursorVisible) {
-                                                    it.disableCursor()
-                                                } else {
-                                                    it.enableCursor()
-                                                }
-                                            }
-                                        },
-                                        colors = IconButtonDefaults.iconButtonColors(
-                                        containerColor = Color.Transparent
-                                        )
-                                    ) {
-                                        Icon(
-                                            if (isCursorVisible) Icons.Sharp.Send else Icons.Sharp.Send,
-                                            contentDescription = "Toggle Mouse Cursor",
-                                            modifier = Modifier.size(30.dp),
-                                            tint = Color.Black
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -348,13 +312,20 @@ fun DraggableBox(
     var isResizing by remember { mutableStateOf(false) }
     var fontSize by remember { mutableFloatStateOf(10f) }
     val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Auto scroll to bottom when content changes
+    LaunchedEffect(scrollState.maxValue) {
+        coroutineScope.launch {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
 
     Box(
         modifier = Modifier
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .size(width = boxWidth.dp, height = boxHeight.dp)
             .background(Color.Transparent)
-            //.verticalScroll(scrollState)
             .then(
                 if (UIStateManager.editMode) {
                     Modifier.pointerInput(Unit) {
@@ -372,8 +343,8 @@ fun DraggableBox(
             .border(2.dp, if (isDragging || isResizing) Color.Red else Color.Transparent)
             .padding(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(modifier = Modifier.weight(1f).verticalScroll(scrollState), contentAlignment = Alignment.Center) {
                 content(fontSize)
             }
             if (UIStateManager.editMode) {
@@ -501,7 +472,7 @@ fun PopUpWindow(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(top = 250.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Button(

@@ -2,6 +2,7 @@ package org.openmw
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Process
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -21,6 +22,7 @@ import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.loadButtonState
@@ -70,8 +72,11 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
         scaleView.sdlView = sdlView
         scaleView.scaleSdlView(isScaled)
 
-        // Load UI saved buttons, 99 is the Thumbstick. Without these 3 lines the button loader will read 99
+        // Load UI saved buttons, 99 and 98 is the Thumbstick. Without these 3 lines the button loader will read 99
         // from the UI.cfg file and create a duplicate as a button
+        // Clear previously created buttons and state
+        createdButtons.clear()
+        UIStateManager.buttonStates.clear()
         val allButtons = loadButtonState(this@ConfigureControls)
         val thumbstick = allButtons.find { it.id in listOf(99, 98) }
         createdButtons.addAll(allButtons.filter { it.id !in listOf(99, 98) })
@@ -96,10 +101,8 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
 
             OverlayUI(
                 context = this,
-                editMode = editMode,
                 createdButtons = createdButtons,
-                scaleView = scaleView,
-                mouseCursor = mouseCursor
+                scaleView = scaleView
             )
 
             createdButtons.forEach { button ->
@@ -107,7 +110,6 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
                     context = this,
                     id = button.id,
                     keyCode = button.keyCode,
-                    editMode = editMode,
                     onDelete = { deleteButton(button.id) },
                 )
             }
@@ -116,21 +118,21 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
                 ResizableDraggableThumbstick(
                     context = this,
                     id = 99,
-                    keyCode = it.keyCode,
-                    editMode = editMode
+                    keyCode = it.keyCode
                 )
             }
 
-            ResizableDraggableRightThumbstick(
-                context = this,
-                id = 98,
-                editMode = editMode
-            )
+            if (enableRightThumb) {
+                ResizableDraggableRightThumbstick(
+                    context = this,
+                    id = 98,
+                )
+            }
         }
     }
 
     private fun deleteButton(buttonId: Int) {
         createdButtons.removeIf { it.id == buttonId }
-        saveButtonState(this, createdButtons + loadButtonState(this).filter { it.id == 99 }) // Ensure thumbstick is not removed
+        saveButtonState(this, createdButtons + loadButtonState(this).filter { it.id in listOf(99, 98) })
     }
 }

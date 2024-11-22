@@ -2,7 +2,6 @@ package org.openmw.ui.controls
 
 import android.content.Context
 import android.view.KeyEvent
-import android.view.MotionEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -31,7 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -46,11 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -59,6 +56,7 @@ import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.UIStateManager.updateButtonState
@@ -70,8 +68,7 @@ import kotlin.math.roundToInt
 fun ResizableDraggableThumbstick(
     context: Context,
     id: Int,
-    keyCode: Int,
-    editMode: Boolean
+    keyCode: Int
 ) {
     var buttonState = UIStateManager.buttonStates.getOrPut(id) {
         mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, keyCode, "Black", 0.25f))
@@ -105,7 +102,6 @@ fun ResizableDraggableThumbstick(
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
         logAllButtonStates()
     }
-
 
     AnimatedVisibility(
         visible = visible,
@@ -235,7 +231,7 @@ fun ResizableDraggableThumbstick(
                             )
                     )
                 }
-                if (UIStateManager.editMode) {
+                if (editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -245,7 +241,7 @@ fun ResizableDraggableThumbstick(
                             .border(2.dp, Color.White, shape = CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = "More", tint = Color.White)
                     }
                     if (showControlsPopup) {
                         Popup(
