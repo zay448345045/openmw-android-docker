@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,21 @@ fun toggleScaleView(scaleView: ScaleView) {
 }
 
 @Composable
+fun LogMessagesView(messages: List<Pair<String, String>>, textColor: Color) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        messages.forEach { (message, type) ->
+            val messageColor = when (type) {
+                "ERROR" -> Color.Red
+                "WARN" -> Color.Yellow
+                else -> textColor // Default to the provided textColor
+            }
+            Text(text = message, color = messageColor)
+        }
+    }
+}
+
+
+@Composable
 fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,
@@ -91,33 +108,38 @@ fun OverlayUI(
     val visible = UIStateManager.visible
     val density = LocalDensity.current
     var isScaleView by remember { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
     val logMessages = remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (UIStateManager.isMemoryInfoEnabled) {
-                val memoryInfo = getMemoryInfo(context)
-                UIStateManager.memoryInfoText = "Total memory: ${memoryInfo.totalMemory}\n" +
-                        "Available memory: ${memoryInfo.availableMemory}\n" +
-                        "Used memory: ${memoryInfo.usedMemory}"
-            } else {
-                UIStateManager.memoryInfoText = ""
-            }
-            if (UIStateManager.isBatteryStatusEnabled) {
-                UIStateManager.batteryStatus = getBatteryStatus(context)
-            } else {
-                UIStateManager.batteryStatus = ""
-            }
-            if (UIStateManager.isLoggingEnabled) {
-                logMessages.value = getMessages().joinToString("\n")
-                scrollState.scrollTo(scrollState.maxValue)
-            } else {
-                logMessages.value = ""
-            }
-            delay(1000)
+    // Memory Info LaunchedEffect
+    LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
+        while (UIStateManager.isMemoryInfoEnabled) {
+            val memoryInfo = getMemoryInfo(context)
+            UIStateManager.memoryInfoText = "Total memory: ${memoryInfo.totalMemory}\n" +
+                    "Available memory: ${memoryInfo.availableMemory}\n" +
+                    "Used memory: ${memoryInfo.usedMemory}"
+            delay(2000)
         }
+        UIStateManager.memoryInfoText = ""
     }
+
+    // Battery Status LaunchedEffect
+    LaunchedEffect(UIStateManager.isBatteryStatusEnabled) {
+        while (UIStateManager.isBatteryStatusEnabled) {
+            UIStateManager.batteryStatus = getBatteryStatus(context)
+            delay(2000)
+        }
+        UIStateManager.batteryStatus = ""
+    }
+
+    // Logging LaunchedEffect
+    LaunchedEffect(UIStateManager.isLoggingEnabled) {
+        while (UIStateManager.isLoggingEnabled) {
+            logMessages.value = getMessages().joinToString("\n")
+            delay(2000)
+        }
+        logMessages.value = ""
+    }
+
 
     Box(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -266,30 +288,30 @@ fun OverlayUI(
             verticalArrangement = Arrangement.Center
         ) {
             if (UIStateManager.isMemoryInfoEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
                     Text(
                         text = UIStateManager.memoryInfoText,
-                        color = Color.White,
+                        color = textColor,
                         fontSize = fontSize.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
             if (UIStateManager.isBatteryStatusEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
                     Text(
                         text = UIStateManager.batteryStatus,
-                        color = Color.White,
+                        color = textColor,
                         fontSize = fontSize.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
             if (UIStateManager.isLoggingEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize ->
+                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
                     Text(
                         text = logMessages.value,
-                        color = Color.White,
+                        color = textColor,
                         fontSize = fontSize.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -302,7 +324,7 @@ fun OverlayUI(
 @Composable
 fun DraggableBox(
     editMode: Boolean,
-    content: @Composable (Float) -> Unit
+    content: @Composable (Float, Color) -> Unit // Accept color as a parameter
 ) {
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -311,6 +333,7 @@ fun DraggableBox(
     var isDragging by remember { mutableStateOf(false) }
     var isResizing by remember { mutableStateOf(false) }
     var fontSize by remember { mutableFloatStateOf(10f) }
+    var useBlackText by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -327,7 +350,7 @@ fun DraggableBox(
             .size(width = boxWidth.dp, height = boxHeight.dp)
             .background(Color.Transparent)
             .then(
-                if (UIStateManager.editMode) {
+                if (editMode) {
                     Modifier.pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { isDragging = true },
@@ -343,11 +366,25 @@ fun DraggableBox(
             .border(2.dp, if (isDragging || isResizing) Color.Red else Color.Transparent)
             .padding(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.weight(1f).verticalScroll(scrollState), contentAlignment = Alignment.Center) {
-                content(fontSize)
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.weight(1f).verticalScroll(scrollState),
+                contentAlignment = Alignment.Center
+            ) {
+                val textColor = if (useBlackText) Color.Black else Color.White
+                content(fontSize, textColor)
             }
-            if (UIStateManager.editMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(if (editMode) Dp.Unspecified else 0.dp), // Reserve space when not in edit mode
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Slider(
                     value = fontSize,
                     onValueChange = { fontSize = it },
@@ -357,16 +394,34 @@ fun DraggableBox(
                         activeTrackColor = Color(alpha = .9f, red = 0f, green = 0f, blue = 0f),
                         inactiveTrackColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
                     ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    modifier = Modifier
+                        .weight(1f) // Take up remaining space in the row
+                        .padding(horizontal = 16.dp)
+                        .alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
                 )
-
+                Switch(
+                    checked = useBlackText,
+                    onCheckedChange = { useBlackText = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.Black,
+                        uncheckedThumbColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
+                )
             }
         }
-        if (UIStateManager.editMode) {
+        if (editMode) {
             Box(
                 modifier = Modifier
                     .size(16.dp)
-                    .offset { IntOffset(boxWidth.roundToInt() - 16.dp.toPx().roundToInt() - 16, boxHeight.roundToInt() - 16.dp.toPx().roundToInt() - 16) }
+                    .offset {
+                        IntOffset(
+                            boxWidth.roundToInt() - 16.dp.toPx().roundToInt(),
+                            boxHeight.roundToInt() - 16.dp.toPx().roundToInt()
+                        )
+                    }
                     .background(Color.Red)
                     .pointerInput(Unit) {
                         detectDragGestures(
@@ -381,6 +436,7 @@ fun DraggableBox(
                     .align(Alignment.BottomEnd)
             )
         }
+
     }
 }
 

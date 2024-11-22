@@ -273,6 +273,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
+                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -306,6 +307,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
+                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -351,6 +353,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
+                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {

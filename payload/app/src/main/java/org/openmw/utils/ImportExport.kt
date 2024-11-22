@@ -189,6 +189,7 @@ fun exportFilesAndDirectories(context: Context) {
         )
         val directoriesToZip = listOf(
             File("${Constants.USER_FILE_STORAGE}/saves"),
+            File("${Constants.USER_FILE_STORAGE}/ui"),
             File("${Constants.USER_FILE_STORAGE}/screenshots")
         )
         zipFilesAndDirectories(rootDirectory, filesToZip, directoriesToZip, zipFile)

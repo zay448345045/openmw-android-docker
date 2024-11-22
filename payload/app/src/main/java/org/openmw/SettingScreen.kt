@@ -486,7 +486,7 @@ fun ActionCardGrid(context: Context) {
                     Text("Expanding Card: Imports/Exports", color = Color.White)
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(onClick = { exportFilesAndDirectories(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Backup all saves, config files and screenshots", color = Color.White)
+                        Text(text = "Backup all saves, ui, config files and screenshots", color = Color.White)
                     }
                     Button(onClick = { showDialog.value = true }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Restore all saves, config files and screenshots", color = Color.White)

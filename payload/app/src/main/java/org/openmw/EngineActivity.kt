@@ -199,6 +199,7 @@ class EngineActivity : SDLActivity() {
                         context = this,
                         id = 99,
                         keyCode = it.keyCode,
+                        sdlContainer = sdlContainer
                     )
                 }
 

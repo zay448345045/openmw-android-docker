@@ -162,7 +162,7 @@ class ScaleView(
                 sdlView?.translationY = newY
                 logScaleAndPosition()
                 invalidate() // Redraw the view
-                Log.d("CustomCursorView", "Touch Move at X: ${event.x}, Y: ${event.y}")
+                //Log.d("CustomCursorView", "Touch Move at X: ${event.x}, Y: ${event.y}")
                 return true
             }
             MotionEvent.ACTION_UP -> {

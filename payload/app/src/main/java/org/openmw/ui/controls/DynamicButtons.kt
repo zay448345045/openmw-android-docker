@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -36,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
@@ -110,6 +108,7 @@ fun CustomIconPickerButton(context: Context, buttonId: Int) {
                 Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
                 // Save the image path to the state
                 UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
+                //UIStateManager.editMode = false
             } else {
                 Log.e("ImageCopy", "Failed to copy image")
             }
@@ -266,7 +265,7 @@ fun ResizableDraggableButton(
                                                 ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
                                             snapY.value =
                                                 ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                            saveState()
+                                            //saveState()
                                         },
                                         onDragEnd = {
                                             isDragging.value = false
@@ -383,6 +382,7 @@ fun ResizableDraggableButton(
 
                                                         //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                                     } else {
+                                                        /*
                                                         // Consider it a tap if dragging did not start
                                                         if (!draggingStarted) {
                                                             Log.d(
@@ -390,6 +390,8 @@ fun ResizableDraggableButton(
                                                                 "Tap detected at x: $startX, y: $startY"
                                                             )
                                                         }
+
+                                                         */
 
                                                         // End the drag event if the pointer is released
                                                         draggingStarted = false
@@ -410,7 +412,6 @@ fun ResizableDraggableButton(
                                     }
                                 }
                             },
-
                         contentAlignment = Alignment.Center
                     ) {
                         if (painter != null) {
@@ -595,11 +596,11 @@ fun ResizableDraggableButton(
                                             Spacer(modifier = Modifier.height(16.dp))
                                             Text("Select Custom Icon", color = Color.White)
                                             CustomIconPickerButton(context, buttonId = buttonState.id)
-                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             if (buttonState.uri != null) {
                                                 Text("Icon Selected: ${buttonState.uri}", color = Color.White)
                                             }
-                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Slider(
                                                 value = buttonAlpha,
                                                 onValueChange = { alpha ->
@@ -616,6 +617,7 @@ fun ResizableDraggableButton(
                                                 Button(onClick = {
                                                     showControlsPopup = false
                                                     saveState()
+                                                    UIStateManager.editMode = false
                                                 }) {
                                                     Text("OK", color = Color.White)
                                                 }
