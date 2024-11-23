@@ -84,21 +84,6 @@ fun toggleScaleView(scaleView: ScaleView) {
 }
 
 @Composable
-fun LogMessagesView(messages: List<Pair<String, String>>, textColor: Color) {
-    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        messages.forEach { (message, type) ->
-            val messageColor = when (type) {
-                "ERROR" -> Color.Red
-                "WARN" -> Color.Yellow
-                else -> textColor // Default to the provided textColor
-            }
-            Text(text = message, color = messageColor)
-        }
-    }
-}
-
-
-@Composable
 fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,

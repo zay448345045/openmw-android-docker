@@ -118,8 +118,7 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
                 ResizableDraggableThumbstick(
                     context = this,
                     id = 99,
-                    keyCode = it.keyCode,
-                    sdlContainer = sdlContainer
+                    keyCode = it.keyCode
                 )
             }
 
