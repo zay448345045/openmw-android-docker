@@ -514,7 +514,7 @@ fun ResizableDraggableButton(
                                                         .clickable {
                                                             buttonSize.value -= 10.dp
                                                             if (buttonSize.value < 50.dp) buttonSize.value =
-                                                                50.dp // Minimum size
+                                                                30.dp // Minimum size
                                                             saveState()
                                                         }
                                                         .border(
