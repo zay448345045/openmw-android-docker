@@ -3,6 +3,8 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -57,11 +59,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
 import kotlinx.coroutines.*
+import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
@@ -87,7 +91,8 @@ fun toggleScaleView(scaleView: ScaleView) {
 fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,
-    scaleView: ScaleView
+    scaleView: ScaleView,
+    sdlView: View
 ) {
     var expanded by remember { mutableStateOf(false) }
     val visible = UIStateManager.visible
@@ -102,7 +107,7 @@ fun OverlayUI(
             UIStateManager.memoryInfoText = "Total memory: ${memoryInfo.totalMemory}\n" +
                     "Available memory: ${memoryInfo.availableMemory}\n" +
                     "Used memory: ${memoryInfo.usedMemory}"
-            delay(2000)
+            delay(1000)
         }
         UIStateManager.memoryInfoText = ""
     }
@@ -124,9 +129,95 @@ fun OverlayUI(
         }
         logMessages.value = ""
     }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    if (!configureControls && !enableRightThumb) {
+                        val displayMetrics = context.resources.displayMetrics
+                        val screenWidth = displayMetrics.widthPixels.toFloat()
+                        val screenHeight = displayMetrics.heightPixels.toFloat()
 
+                        var startX = SDLActivity.getMouseX().toFloat()
+                        var startY = SDLActivity.getMouseY().toFloat()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+                        val mouseScalingFactor = 900f // This can be configurable
+                        var curX = startX
+                        var curY = startY
+                        var draggingStarted = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val down = event.changes.firstOrNull()?.pressed == true
+
+                            if (down) {
+
+                                val initialX = event.changes.firstOrNull()?.position?.x ?: 0f
+                                val initialY = event.changes.firstOrNull()?.position?.y ?: 0f
+                                //Log.d("SDLActivity", "Mouse button pressed at X: $initialX, Y: $initialY")
+                                val eventDown = MotionEvent.obtain(
+                                    SystemClock.uptimeMillis(),
+                                    SystemClock.uptimeMillis(),
+                                    MotionEvent.ACTION_DOWN,
+                                    initialX,
+                                    initialY,
+                                    0
+                                )
+                                sdlView.dispatchTouchEvent(eventDown)
+
+                                while (true) {
+                                    val dragEvent = awaitPointerEvent()
+                                    val dragChange = dragEvent.changes.firstOrNull()
+
+                                    if (dragChange?.pressed == true) {
+                                        val newX = dragChange.position.x
+                                        val newY = dragChange.position.y
+
+                                        if (!draggingStarted) {
+                                            curX = newX
+                                            curY = newY
+                                            draggingStarted = true
+                                        }
+
+                                        val movementX =
+                                            (newX - curX) * mouseScalingFactor / screenWidth
+                                        val movementY =
+                                            (newY - curY) * mouseScalingFactor / screenHeight
+
+                                        // Call the native function with updated coordinates
+                                        SDLActivity.sendRelativeMouseMotion(
+                                            movementX.roundToInt().toInt(),
+                                            movementY.roundToInt()
+                                                .toInt()
+                                        )
+
+                                        // Update current positions
+                                        curX = newX
+                                        curY = newY
+
+                                        //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
+                                    } else {
+
+                                        val eventUp = MotionEvent.obtain(
+                                            SystemClock.uptimeMillis(),
+                                            SystemClock.uptimeMillis(),
+                                            MotionEvent.ACTION_UP,
+                                            initialX,
+                                            initialY,
+                                            0
+                                        )
+                                        sdlView.dispatchTouchEvent(eventUp)
+
+                                        draggingStarted = false
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+    ) {
         Surface(
             color = Color.Transparent,
             onClick = { expanded = !expanded }

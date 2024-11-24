@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.provider.MediaStore
 import android.system.ErrnoException
 import android.system.Os
@@ -123,9 +122,9 @@ class EngineActivity : SDLActivity() {
         } else {
             setContentView(R.layout.engine_activity)
             sdlView = getContentView()
-            scaleView = findViewById(R.id.scaleView)
 
             // Set sdlView in scaleView and scale it
+            scaleView = findViewById(R.id.scaleView)
             scaleView.sdlView = sdlView
             scaleView.scaleSdlView(isScaled)
 
@@ -182,7 +181,8 @@ class EngineActivity : SDLActivity() {
                 OverlayUI(
                     context = this,
                     createdButtons = createdButtons,
-                    scaleView = scaleView
+                    scaleView = scaleView,
+                    sdlView = sdlView
                 )
 
                 createdButtons.forEach { button ->
@@ -197,8 +197,7 @@ class EngineActivity : SDLActivity() {
                 thumbstick?.let {
                     ResizableDraggableThumbstick(
                         context = this,
-                        id = 99,
-                        keyCode = it.keyCode
+                        id = 99
                     )
                 }
 
@@ -262,10 +261,4 @@ class EngineActivity : SDLActivity() {
         Log.d("EngineActivity", "Environment variables set")
     }
     private external fun getPathToJni(path_global: String, path_user: String)
-
-    public override fun onDestroy() {
-        finish()
-        Process.killProcess(Process.myPid())
-        super.onDestroy()
-    }
 }

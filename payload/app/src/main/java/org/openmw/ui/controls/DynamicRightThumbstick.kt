@@ -194,14 +194,6 @@ fun ResizableDraggableRightThumbstick(
                                                         curY = newY
                                                         //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                                     } else {
-                                                        /*
-                                                        // Consider it a tap if dragging did not start
-                                                        if (!draggingStarted) {
-                                                            Log.d("TapEvent", "Tap detected at x: $startX, y: $startY")
-                                                        }
-
-                                                         */
-                                                        // End the drag event if the pointer is released
                                                         draggingStarted = false
                                                         touchOffset = Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2)
                                                         break

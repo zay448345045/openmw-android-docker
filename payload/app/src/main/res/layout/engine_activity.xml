@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-        <!-- Custom Cursor View -->
+        <!-- Custom Scale View -->
         <org.openmw.ui.controls.ScaleView
             android:id="@+id/scaleView"
             android:layout_width="match_parent"

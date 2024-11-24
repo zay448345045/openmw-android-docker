@@ -67,11 +67,10 @@ import kotlin.math.roundToInt
 @Composable
 fun ResizableDraggableThumbstick(
     context: Context,
-    id: Int,
-    keyCode: Int
+    id: Int
 ) {
     var buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, keyCode, "Black", 0.25f))
+        mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, 99, "Black", 0.25f))
     }.value
 
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
@@ -80,7 +79,6 @@ fun ResizableDraggableThumbstick(
     var offsetX by remember { mutableFloatStateOf(buttonState.offsetX) }
     var offsetY by remember { mutableFloatStateOf(buttonState.offsetY) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
-    val visible = UIStateManager.visible
     val density = LocalDensity.current
     val radiusPx = with(density) { (buttonSize / 2).toPx() }
     val deadZone = 0.2f * radiusPx
@@ -103,9 +101,8 @@ fun ResizableDraggableThumbstick(
         logAllButtonStates()
     }
 
-
     AnimatedVisibility(
-        visible = visible,
+        visible = UIStateManager.visible,
         enter = slideInVertically(
             initialOffsetY = { with(density) { -20.dp.roundToPx() } },
             animationSpec = tween(durationMillis = 1000)
@@ -232,7 +229,7 @@ fun ResizableDraggableThumbstick(
                             )
                     )
                 }
-                if (UIStateManager.editMode) {
+                if (editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -276,7 +273,6 @@ fun ResizableDraggableThumbstick(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            // + button
                                             Box(
                                                 modifier = Modifier
                                                     .size(30.dp)
@@ -290,7 +286,6 @@ fun ResizableDraggableThumbstick(
                                             ) {
                                                 Text(text = "+", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
-
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Box(
                                                 modifier = Modifier
@@ -306,7 +301,6 @@ fun ResizableDraggableThumbstick(
                                             ) {
                                                 Text(text = "-", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
-
                                         }
                                         Spacer(modifier = Modifier.height(16.dp))
                                         Text("Pick a color and set alpha", color = Color.White)
@@ -356,9 +350,7 @@ fun ResizableDraggableThumbstick(
                                             }) {
                                                 Text("OK", color = Color.White)
                                             }
-
                                             Spacer(modifier = Modifier.width(16.dp))
-
                                             Button(onClick = { showControlsPopup = false }) {
                                                 Text("Cancel", color = Color.White)
                                             }

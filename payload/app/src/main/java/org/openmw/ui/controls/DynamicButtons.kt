@@ -144,7 +144,7 @@ fun CustomIconPickerButton(context: Context, buttonId: Int) {
         }
 
         buttonState?.uri?.let { uri ->
-            val painter = rememberImagePainter(uri)
+            @Suppress("DEPRECATION") val painter = rememberImagePainter(uri)
             Image(
                 painter = painter,
                 contentDescription = "Selected Image",
@@ -318,7 +318,6 @@ fun ResizableDraggableButton(
                                             val down = event.changes.firstOrNull()?.pressed == true
 
                                             if (down) {
-
                                                 // Handle the onPress event
                                                 if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                     keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
@@ -382,18 +381,6 @@ fun ResizableDraggableButton(
 
                                                         //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                                     } else {
-                                                        /*
-                                                        // Consider it a tap if dragging did not start
-                                                        if (!draggingStarted) {
-                                                            Log.d(
-                                                                "TapEvent",
-                                                                "Tap detected at x: $startX, y: $startY"
-                                                            )
-                                                        }
-
-                                                         */
-
-                                                        // End the drag event if the pointer is released
                                                         draggingStarted = false
                                                         break
                                                     }

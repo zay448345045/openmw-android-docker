@@ -2,19 +2,21 @@ package org.openmw
 
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Process
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import org.openmw.ui.controls.MouseCursor
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -31,7 +33,7 @@ import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
 
-class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for simplicity
+class ConfigureControls : AppCompatActivity() {
     private lateinit var sdlView: View
     private lateinit var scaleView: ScaleView
     private var isScaled = false
@@ -57,8 +59,6 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-
-        val mouseCursor: MouseCursor? = null
 
         // Reference the sdlContainer and scaleView
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
@@ -102,7 +102,8 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
             OverlayUI(
                 context = this,
                 createdButtons = createdButtons,
-                scaleView = scaleView
+                scaleView = scaleView,
+                sdlView = sdlView
             )
 
             createdButtons.forEach { button ->
@@ -117,8 +118,7 @@ class ConfigureControls : AppCompatActivity() { // Use AppCompatActivity for sim
             thumbstick?.let {
                 ResizableDraggableThumbstick(
                     context = this,
-                    id = 99,
-                    keyCode = it.keyCode
+                    id = 99
                 )
             }
 

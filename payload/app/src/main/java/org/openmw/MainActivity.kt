@@ -2,6 +2,7 @@ package org.openmw
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -84,6 +85,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    public override fun onDestroy() {
+        finish()
+        Process.killProcess(Process.myPid())
+        super.onDestroy()
     }
 }
 
