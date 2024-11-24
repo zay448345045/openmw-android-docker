@@ -132,6 +132,7 @@ fun OverlayUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            /*
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     if (!configureControls && !enableRightThumb) {
@@ -217,6 +218,7 @@ fun OverlayUI(
                     }
                 }
             },
+            */
     ) {
         Surface(
             color = Color.Transparent,
