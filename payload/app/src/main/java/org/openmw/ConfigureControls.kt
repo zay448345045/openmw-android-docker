@@ -39,14 +39,6 @@ class ConfigureControls : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         UIStateManager.configureControls = true
         setContentView(R.layout.engine_activity)
-        // Initialize placeholder SDL View
-        sdlView = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(Color.WHITE)
-        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Hide the system bars

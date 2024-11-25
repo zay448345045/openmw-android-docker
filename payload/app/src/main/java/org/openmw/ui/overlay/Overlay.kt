@@ -3,9 +3,8 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -31,10 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,6 +71,7 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.utils.*
 import kotlin.math.roundToInt
@@ -132,94 +135,6 @@ fun OverlayUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            /*
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    if (!configureControls && !enableRightThumb) {
-                        val displayMetrics = context.resources.displayMetrics
-                        val screenWidth = displayMetrics.widthPixels.toFloat()
-                        val screenHeight = displayMetrics.heightPixels.toFloat()
-
-                        var startX = SDLActivity.getMouseX().toFloat()
-                        var startY = SDLActivity.getMouseY().toFloat()
-
-                        val mouseScalingFactor = 900f // This can be configurable
-                        var curX = startX
-                        var curY = startY
-                        var draggingStarted = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val down = event.changes.firstOrNull()?.pressed == true
-
-                            if (down) {
-
-                                val initialX = event.changes.firstOrNull()?.position?.x ?: 0f
-                                val initialY = event.changes.firstOrNull()?.position?.y ?: 0f
-                                //Log.d("SDLActivity", "Mouse button pressed at X: $initialX, Y: $initialY")
-                                val eventDown = MotionEvent.obtain(
-                                    SystemClock.uptimeMillis(),
-                                    SystemClock.uptimeMillis(),
-                                    MotionEvent.ACTION_DOWN,
-                                    initialX,
-                                    initialY,
-                                    0
-                                )
-                                sdlView.dispatchTouchEvent(eventDown)
-
-                                while (true) {
-                                    val dragEvent = awaitPointerEvent()
-                                    val dragChange = dragEvent.changes.firstOrNull()
-
-                                    if (dragChange?.pressed == true) {
-                                        val newX = dragChange.position.x
-                                        val newY = dragChange.position.y
-
-                                        if (!draggingStarted) {
-                                            curX = newX
-                                            curY = newY
-                                            draggingStarted = true
-                                        }
-
-                                        val movementX =
-                                            (newX - curX) * mouseScalingFactor / screenWidth
-                                        val movementY =
-                                            (newY - curY) * mouseScalingFactor / screenHeight
-
-                                        // Call the native function with updated coordinates
-                                        SDLActivity.sendRelativeMouseMotion(
-                                            movementX.roundToInt().toInt(),
-                                            movementY.roundToInt()
-                                                .toInt()
-                                        )
-
-                                        // Update current positions
-                                        curX = newX
-                                        curY = newY
-
-                                        //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
-                                    } else {
-
-                                        val eventUp = MotionEvent.obtain(
-                                            SystemClock.uptimeMillis(),
-                                            SystemClock.uptimeMillis(),
-                                            MotionEvent.ACTION_UP,
-                                            initialX,
-                                            initialY,
-                                            0
-                                        )
-                                        sdlView.dispatchTouchEvent(eventUp)
-
-                                        draggingStarted = false
-                                        break
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            
-             */
     ) {
         Surface(
             color = Color.Transparent,
@@ -281,6 +196,18 @@ fun OverlayUI(
                                 .size(30.dp),
                             tint = Color.Black
                         )
+                        IconButton(onClick = {
+                            showKeyboard(context)
+                        }) {
+                            Icon(imageVector = Icons.Default.DateRange, contentDescription = null)
+                        }
+                        IconButton(onClick = {
+                            isCursorEnabled = !isCursorEnabled
+                            UIStateManager.isUIHidden = true
+                            UIStateManager.visible = false
+                        }) {
+                            Icon(imageVector = Icons.Default.Warning, contentDescription = "Enable Cursor")
+                        }
                         if (UIStateManager.editMode) {
                             // Toggle Grid Visibility Icon
                             IconButton(onClick = { gridVisible.value = !gridVisible.value }) {
@@ -398,6 +325,12 @@ fun OverlayUI(
             }
         }
     }
+}
+
+@Suppress("DEPRECATION")
+fun showKeyboard(context: Context) {
+    val inputMethodManager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    inputMethodManager.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
 }
 
 @Composable

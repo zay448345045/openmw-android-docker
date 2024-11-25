@@ -3,6 +3,8 @@ package org.openmw
 import android.content.Context
 import android.os.Bundle
 import android.os.Process
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
         PermissionHelper.getManageExternalStoragePermission(this@MainActivity)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
 
+        //Toast.makeText(applicationContext, "Copying Assets...", Toast.LENGTH_LONG).show()
+
         // Force the app to wait until this part is finished.
         runBlocking {
             launch(Dispatchers.IO) {
@@ -66,6 +70,8 @@ class MainActivity : ComponentActivity() {
                 UserManageAssets(applicationContext).onFirstLaunch()
             }.join()
         }
+
+        //Toast.makeText(applicationContext, "Completed Copying Assets!", Toast.LENGTH_SHORT).show()
 
         val (width, height) = getScreenWidthAndHeight(applicationContext)
         updateResolutionInConfig(width, height)

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.provider.MediaStore
 import android.system.ErrnoException
 import android.system.Os
@@ -35,6 +36,8 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.isUIHidden
 import org.openmw.ui.controls.loadButtonState
 import org.openmw.ui.controls.saveButtonState
 import org.openmw.ui.overlay.GridOverlay
@@ -115,10 +118,6 @@ class EngineActivity : SDLActivity() {
         useNavmesh = intent.getBooleanExtra("USE_NAVMESH", false)
 
         if (useNavmesh) {
-            setContentView(R.layout.engine_activity)
-            sdlView = getContentView()
-            val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
-            sdlContainer.addView(sdlView, 0)
             runNavmeshOperations()
         } else {
             setContentView(R.layout.engine_activity)
@@ -186,6 +185,13 @@ class EngineActivity : SDLActivity() {
                     sdlView = sdlView
                 )
 
+                if (isCursorEnabled) {
+                    Mouse(
+                        context = this,
+                        sdlView = sdlView
+                    )
+                }
+
                 createdButtons.forEach { button ->
                     ResizableDraggableButton(
                         context = this,
@@ -201,15 +207,6 @@ class EngineActivity : SDLActivity() {
                         id = 99
                     )
                 }
-
-                /*
-                Mouse(
-                    context = this,
-                    sdlView = sdlView
-                )
-                
-                 */
-
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
@@ -271,4 +268,10 @@ class EngineActivity : SDLActivity() {
         Log.d("EngineActivity", "Environment variables set")
     }
     private external fun getPathToJni(path_global: String, path_user: String)
+
+    public override fun onDestroy() {
+        finish()
+        Process.killProcess(Process.myPid())
+        super.onDestroy()
+    }
 }
