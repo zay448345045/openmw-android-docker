@@ -23,6 +23,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
+import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -200,6 +201,15 @@ class EngineActivity : SDLActivity() {
                         id = 99
                     )
                 }
+
+                /*
+                Mouse(
+                    context = this,
+                    sdlView = sdlView
+                )
+                
+                 */
+
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(

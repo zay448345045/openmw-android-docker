@@ -1,137 +1,125 @@
 package org.openmw.ui.controls
 
-import android.annotation.SuppressLint
+import android.R.attr.height
+import android.R.attr.width
 import android.content.Context
-import android.graphics.Canvas
-import android.util.AttributeSet
+import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.ImageView
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.content.ContextCompat
 import org.libsdl.app.SDLActivity
 import org.openmw.R
 import kotlin.math.roundToInt
 
-class CustomCursorView(
-    context: Context,
-    attrs: AttributeSet?
-) : View(context, attrs) {
-    var cursorX = SDLActivity.getMouseX().toFloat()
-    var cursorY = SDLActivity.getMouseY().toFloat()
-    private var offsetX = 0f
-    private var offsetY = 0f
-    private var exitButtonView: ComposeView? = null
-    private var cursorView: ImageView? = null
-    private var isCursorVisible = false
-    private val cursorIcon = ContextCompat.getDrawable(context, R.drawable.pointer_icon)!!
+@Suppress("DEPRECATION")
+@Composable
+fun Mouse(context: Context, sdlView: View) {
+    // State to hold the icon's offset
+    val iconOffsetState = remember { mutableStateOf(IntOffset.Zero) }
+    var iconOffset by iconOffsetState
 
-    fun setCursorPosition(x: Float, y: Float) {
-        cursorX = x.coerceIn(0f, width.toFloat() - cursorIcon.intrinsicWidth)
-        cursorY = y.coerceIn(0f, height.toFloat() - cursorIcon.intrinsicHeight)
-        invalidate()
-    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    val displayMetrics = context.resources.displayMetrics
+                    val screenWidth = displayMetrics.widthPixels.toFloat()
+                    val screenHeight = displayMetrics.widthPixels.toFloat()
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (isCursorVisible) {
-            val iconSize = 72
-            cursorIcon.setBounds(cursorX.toInt(), cursorY.toInt(), cursorX.toInt() + iconSize, cursorY.toInt() + iconSize)
-            cursorIcon.draw(canvas)
-        }
-    }
+                    var startX = SDLActivity.getMouseX().toFloat()
+                    var startY = SDLActivity.getMouseY().toFloat()
 
-    fun addCursorToggleButton() {
-        exitButtonView = ComposeView(context).apply {
-            setContent {
-                Box(
-                    contentAlignment = Alignment.TopStart,
-                    modifier = Modifier.fillMaxSize().padding(16.dp)
-                ) {
-                    Column {
-                        Button(
-                            onClick = {
-                                isCursorVisible = !isCursorVisible
-                                setCursorVisibility(isCursorVisible)
-                            },
-                            modifier = Modifier
-                                .size(60.dp)
-                                .background(Color.Blue, shape = CircleShape),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Blue
-                            )
-                        ) {
-                            Text("Mouse", color = Color.White)
+                    val mouseScalingFactor = 900f // This can be configurable
+                    var curX = startX
+                    var curY = startY
+                    var draggingStarted = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val down = event.changes.firstOrNull()?.pressed == true
+
+                        if (down) {
+                            // Record initial touch point
+                            val initialX = event.changes.firstOrNull()?.position?.x ?: 0f
+                            val initialY = event.changes.firstOrNull()?.position?.y ?: 0f
+
+                            while (true) {
+                                val dragEvent = awaitPointerEvent()
+                                val dragChange = dragEvent.changes.firstOrNull()
+
+                                if (dragChange?.pressed == true) {
+                                    val newX = dragChange.position.x
+                                    val newY = dragChange.position.y
+
+                                    if (!draggingStarted) {
+                                        curX = newX
+                                        curY = newY
+                                        draggingStarted = true
+                                    }
+
+                                    val movementX = (newX - curX) * mouseScalingFactor / screenWidth
+                                    val movementY = (newY - curY) * mouseScalingFactor / screenHeight
+
+                                    val eventDown = MotionEvent.obtain(
+                                        SystemClock.uptimeMillis(),
+                                        SystemClock.uptimeMillis(),
+                                        MotionEvent.ACTION_DOWN,
+                                        initialX,
+                                        initialY,
+                                        0
+                                    )
+                                    sdlView.dispatchTouchEvent(eventDown)
+
+                                    // Call the native function with updated coordinates
+                                    SDLActivity.sendRelativeMouseMotion(
+                                        movementX.roundToInt(),
+                                        movementY.roundToInt()
+                                    )
+
+                                    // Update current positions
+                                    curX = newX
+                                    curY = newY
+
+                                    // Update the icon's offset relative to the initial touch point
+                                    iconOffset = IntOffset(
+                                        (newX - initialX).roundToInt(),
+                                        (newY - initialY).roundToInt()
+                                    )
+
+                                    // Log position
+                                    Log.d("SDLActivity", "movementX: $movementX, movementY: $movementY")
+                                } else {
+                                    draggingStarted = false
+                                    break
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-        (parent as? FrameLayout)?.addView(exitButtonView)
-    }
-
-    fun setCursorVisibility(visible: Boolean) {
-        cursorView?.visibility = if (visible) VISIBLE else GONE
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (isCursorVisible) {
-            cursorView?.let { cursor ->
-                setOnTouchListener { _, motionEvent ->
-                    when (motionEvent.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            offsetX = event.x - cursorX
-                            offsetY = event.y - cursorY
-                            cursor.visibility = VISIBLE
-                        }
-                        MotionEvent.ACTION_MOVE -> {
-                            setCursorPosition(event.x - offsetX, event.y - offsetY)
-                            SDLActivity.sendRelativeMouseMotion(offsetX.roundToInt(), offsetY.roundToInt())
-                        }
-                        MotionEvent.ACTION_UP -> {
-                            offsetX = event.x - cursorX
-                            offsetY = event.y - cursorY
-                        }
-                    }
-                    true
-                }
-            }
-        }
-        return false
-    }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        cursorView = ImageView(context).apply {
-            setImageResource(R.drawable.cursor_drawable)
-            visibility = GONE
-        }
-        (parent as? FrameLayout)?.addView(cursorView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ))
-        addCursorToggleButton()
-    }
-
-    override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
-        (parent as? FrameLayout)?.removeView(cursorView)
+    ) {
+        // Pointer icon with dynamic offset
+        Image(
+            painter = painterResource(id = R.drawable.pointer_arrow),
+            contentDescription = "Pointer Icon",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset { iconOffset }
+        )
     }
 }
