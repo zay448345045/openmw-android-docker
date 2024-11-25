@@ -69,37 +69,37 @@ fun ResizableDraggableThumbstick(
     context: Context,
     id: Int
 ) {
-    var buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 200f, 0f, 0f, false, 99, "Black", 0.25f))
+    val buttonState = UIStateManager.buttonStates.getOrPut(id) {
+        mutableStateOf(ButtonState(id, 100f, 0f, 0f, false, 99, "Black", 0.25f))
     }.value
 
     var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-    var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+    val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
     var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
-    var offsetX by remember { mutableFloatStateOf(buttonState.offsetX) }
-    var offsetY by remember { mutableFloatStateOf(buttonState.offsetY) }
+    val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+    val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
     var offset by remember { mutableStateOf(IntOffset.Zero) }
     val density = LocalDensity.current
-    val radiusPx = with(density) { (buttonSize / 2).toPx() }
+    val radiusPx = with(density) { (buttonSize / 2).toPx() }  // Updated
     val deadZone = 0.2f * radiusPx
     var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
     var showControlsPopup by remember { mutableStateOf(false) }
     val thumbColor = if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(alpha = buttonAlpha)
 
-    var saveState = {
-        var updatedState = buttonState.copy(
-            size = buttonSize.value,
-            offsetX = offsetX,
-            offsetY = offsetY,
+    val saveState = {
+        val updatedState = buttonState.copy(
+            size = buttonSize.value,  // No need for .value.value
+            offsetX = offsetX.floatValue,
+            offsetY = offsetY.floatValue,
             color = buttonColor.value.toColorString(),
             alpha = buttonAlpha
         )
-        UIStateManager.buttonStates[id]?.value = updatedState
-        // Update the global state
+        //UIStateManager.buttonStates[id]?.value = updatedState
         updateButtonState(buttonState.id, updatedState)
         saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
         logAllButtonStates()
     }
+
 
     AnimatedVisibility(
         visible = UIStateManager.visible,
@@ -131,28 +131,11 @@ fun ResizableDraggableThumbstick(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(buttonSize)
-                    .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
                     .background(Color.Transparent)
-                    .then(
-                        if (editMode) {
-                            Modifier.pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = { isThumbDragging = true },
-                                    onDrag = { change, dragAmount ->
-                                        offsetX += dragAmount.x
-                                        offsetY += dragAmount.y
-                                    },
-                                    onDragEnd = {
-                                        isThumbDragging = false
-                                        saveState()
-                                    }
-                                )
-                            }
-                        } else Modifier
-                    )
-                    .border(2.dp, if (isThumbDragging) Color.Red else thumbColor, shape = CircleShape)
+                    .border(2.dp, thumbColor, shape = CircleShape)
+                    .align(Alignment.Center)
             ) {
-                Box(
+            Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()

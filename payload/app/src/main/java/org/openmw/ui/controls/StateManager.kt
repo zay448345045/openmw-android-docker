@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.openmw.Constants
@@ -114,11 +115,24 @@ fun saveButtonState(context: Context, state: List<ButtonState>) {
         file.createNewFile()
     }
 
-    val thumbsticks = state.filter { it.id in listOf(99) } // Include only 99 by default
-    val optionalThumbstick = state.find { it.id == 98 } // Find 98 if it exists
-    val existingStates = state.filterNot { it.id in listOf(98, 99) }.toMutableList()
-    existingStates.addAll(thumbsticks)
-    optionalThumbstick?.let { existingStates.add(it) } // Add 98 only if it exists
+    // Include only the default thumbstick 99 if it's not already in the list
+    val thumbsticks = state.filter { it.id == 99 }
+
+    // Check if enableRightThumb is true, then consider the thumbstick 98
+    val optionalThumbstick = if (UIStateManager.enableRightThumb) state.find { it.id == 98 } else null
+
+    // Filter out 98 only if enableRightThumb is false, otherwise include it in the filtering
+    val existingStates = state.filterNot {
+        (it.id == 99) || (it.id == 98 && !UIStateManager.enableRightThumb)
+    }.toMutableList()
+
+    // Add default thumbstick 99 only if it doesn't already exist in existingStates
+    if (thumbsticks.isNotEmpty() && existingStates.none { it.id == 99 }) {
+        existingStates.addAll(thumbsticks)
+    }
+
+    // Add optional thumbstick 98 if it exists
+    optionalThumbstick?.let { existingStates.add(it) }
 
     file.printWriter().use { out ->
         existingStates.forEach { button ->
@@ -131,6 +145,7 @@ fun saveButtonState(context: Context, state: List<ButtonState>) {
         }
     }
 }
+
 
 fun loadButtonState(context: Context): List<ButtonState> {
     val file = File("${Constants.USER_UI}/UI.cfg")

@@ -26,7 +26,6 @@ import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
 
-
 @Suppress("DEPRECATION")
 @Composable
 fun Mouse(context: Context, sdlView: View) {
@@ -136,6 +135,7 @@ fun Mouse(context: Context, sdlView: View) {
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventDown)
+                            SDLActivity.sendMouseButton(1, 1)
 
                             val eventUp = MotionEvent.obtain(
                                 SystemClock.uptimeMillis(),
@@ -146,6 +146,7 @@ fun Mouse(context: Context, sdlView: View) {
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventUp)
+                            SDLActivity.sendMouseButton(0, 1)
                         }
                     ) {
                         Text(text = "Primary Click")

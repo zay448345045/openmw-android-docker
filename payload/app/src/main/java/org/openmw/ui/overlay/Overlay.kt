@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,13 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,8 +42,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -60,14 +56,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import kotlinx.coroutines.*
-import org.libsdl.app.SDLActivity
+import org.openmw.R
 import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
-import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
@@ -196,33 +193,83 @@ fun OverlayUI(
                                 .size(30.dp),
                             tint = Color.Black
                         )
-                        IconButton(onClick = {
-                            showKeyboard(context)
-                        }) {
-                            Icon(imageVector = Icons.Default.DateRange, contentDescription = null)
+                        IconButton(
+                            onClick = {
+                                showKeyboard(context)
+                            }
+                        ) {
+                            val painter = rememberAsyncImagePainter(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                    .build()
+                            )
+                            Image(
+                                painter = painter,
+                                contentDescription = "Show Keyboard",
+                                modifier = Modifier.size(24.dp), // Adjust size as needed
+                                colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                            )
                         }
-                        IconButton(onClick = {
-                            isCursorEnabled = !isCursorEnabled
-                            UIStateManager.isUIHidden = true
-                            UIStateManager.visible = false
-                        }) {
-                            Icon(imageVector = Icons.Default.Warning, contentDescription = "Enable Cursor")
+                        IconButton(
+                            onClick = {
+                                isCursorEnabled = !isCursorEnabled
+                                UIStateManager.isUIHidden = true
+                                UIStateManager.visible = false
+                            }
+                        ) {
+                            val painter = rememberAsyncImagePainter(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use drawable resource ID
+                                    .build()
+                            )
+                            Image(
+                                painter = painter,
+                                contentDescription = "Enable Cursor",
+                                modifier = Modifier.size(24.dp), // Adjust size as needed
+                                colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                            )
                         }
                         if (UIStateManager.editMode) {
-                            // Toggle Grid Visibility Icon
                             IconButton(onClick = { gridVisible.value = !gridVisible.value }) {
-                                Icon(
-                                    imageVector = if (gridVisible.value) Icons.Default.Edit else Icons.Default.Edit,
-                                    contentDescription = null
+                                val painter = rememberAsyncImagePainter(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(R.drawable.grid_3x3_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                        .build()
+                                )
+                                Image(
+                                    painter = painter,
+                                    contentDescription = "Toggle Grid Visibility",
+                                    modifier = Modifier.size(24.dp), // Adjust size as needed
+                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
                                 )
                             }
                             // Change Grid Size Icon
                             IconButton(onClick = { gridSize.intValue = (gridSize.intValue % 100) + 10 }) {
-                                Icon(imageVector = Icons.Default.Menu, contentDescription = null)
+                                val painter = rememberAsyncImagePainter(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(R.drawable.grid_4x4_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                        .build()
+                                )
+                                Image(
+                                    painter = painter,
+                                    contentDescription = "Change Grid Size",
+                                    modifier = Modifier.size(24.dp), // Adjust size as needed
+                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                                )
                             }
                             // Change Grid Alpha Icon
                             IconButton(onClick = { gridAlpha.floatValue = if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f }) {
-                                Icon(imageVector = Icons.Default.Face, contentDescription = null)
+                                val painter = rememberAsyncImagePainter(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(R.drawable.light_mode_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                        .build()
+                                )
+                                Image(
+                                    painter = painter,
+                                    contentDescription = "Change Grid Alpha",
+                                    modifier = Modifier.size(24.dp), // Adjust size as needed
+                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                                )
                             }
                         }
                         AnimatedVisibility(
@@ -273,11 +320,16 @@ fun OverlayUI(
                                     containerColor = Color.Transparent
                                 )
                             ) {
-                                Icon(
-                                    Icons.Default.Star,
+                                val painter = rememberAsyncImagePainter(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                        .build()
+                                )
+                                Image(
+                                    painter = painter,
                                     contentDescription = "Toggle Zoom",
-                                    modifier = Modifier.size(30.dp),
-                                    tint = Color.Black
+                                    modifier = Modifier.size(30.dp), // Adjust size as needed
+                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
                                 )
                             }
                         }
