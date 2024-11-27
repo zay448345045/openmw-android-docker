@@ -906,7 +906,8 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
                 FileBrowser(
                     directory = currentDirectory,
                     onFileClick = { file ->
-                        if (file.extension == "cfg" || file.extension == "txt") {
+                        if (file.extension == "cfg" || file.extension == "yaml" || file.extension == "txt" || file.extension == "lua" || file.extension == "omwscripts") {
+
                             selectedFile = file
                             showTextEditor = true
                         } else {
