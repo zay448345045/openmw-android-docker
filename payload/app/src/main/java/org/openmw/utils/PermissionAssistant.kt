@@ -40,4 +40,24 @@ object PermissionHelper {
             }
         }
     }
+
+    fun getInternetPermission(activity: Activity) {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) {
+            if (ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.INTERNET)) {
+                AlertDialog.Builder(activity)
+                    .setTitle("Permission Needed")
+                    .setMessage("This permission is needed to access the internet.")
+                    .setPositiveButton("OK") { dialog, _ ->
+                        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.INTERNET), 25)
+                    }
+                    .setNegativeButton("Cancel") { dialog, _ ->
+                        dialog.dismiss()
+                    }
+                    .create()
+                    .show()
+            } else {
+                ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.INTERNET), 25)
+            }
+        }
+    }
 }

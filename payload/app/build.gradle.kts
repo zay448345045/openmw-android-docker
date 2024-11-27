@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.lottie.compose)
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
     implementation(libs.core.ktx)
     implementation(libs.reorderable)
     implementation(libs.relinker)

@@ -46,7 +46,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.flow.first
 import org.openmw.Constants
+import org.openmw.GameFilesPreferences
+import org.openmw.dataStore
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import java.io.File
 
@@ -69,6 +72,8 @@ object UIStateManager {
     var isScaleView by mutableStateOf(false)
     var isCursorEnabled by mutableStateOf(false)
     var enableRightThumb by mutableStateOf(false)
+    var useNavmesh by mutableStateOf(false)
+
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -106,6 +111,17 @@ object UIStateManager {
         buttonStates.forEach { (id, state) ->
             Log.d("ButtonState", "Button ID: $id, State: ${state.value}")
         }
+    }
+
+    suspend fun saveUIState(context: Context, isHidden: Boolean) {
+        GameFilesPreferences.saveUIState(context, isHidden)
+        isUIHidden = isHidden
+        visible = !isHidden
+    }
+
+    suspend fun loadUIState(context: Context) {
+        isUIHidden = GameFilesPreferences.loadUIState(context)
+        visible = !isUIHidden
     }
 }
 

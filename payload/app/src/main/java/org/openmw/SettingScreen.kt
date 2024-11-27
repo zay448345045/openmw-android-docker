@@ -5,8 +5,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,37 +28,56 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.launch
+import org.openmw.GameFilesPreferences.exportDataStore
+import org.openmw.GameFilesPreferences.importDataStore
+import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ReadAndDisplayIniValues
@@ -320,6 +344,7 @@ fun OpenOpenMWLogFileDialogButton() {
     }
 }
 
+@ExperimentalMaterial3Api
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ActionCardGrid(context: Context) {
@@ -327,6 +352,10 @@ fun ActionCardGrid(context: Context) {
     val showDialog = remember { mutableStateOf(false) }
     var showDialog2 = remember { mutableStateOf(false) }
     val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
+    val scope = rememberCoroutineScope()
+    var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
+    var showPopup by remember { mutableStateOf(false) }
+    var showFileBrowser by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -335,12 +364,14 @@ fun ActionCardGrid(context: Context) {
                 .padding(16.dp)
                 .fillMaxSize()
         ) {
-            items(4) { index -> // Using a loop for items
+            items(6) { index -> // Using a loop for items
                 val text = when (index) {
                     0 -> "Settings"
                     1 -> "Imports\nExports"
                     2 -> "Logs"
                     3 -> "Configure\nControls"
+                    4 -> "Launcher \nSettings"
+                    5 -> "Internet \nSettings"
                     else -> ""
                 }
 
@@ -370,7 +401,76 @@ fun ActionCardGrid(context: Context) {
             }
         }
 
-        // Full screen expanded view for the settings card
+        if (expandedIndex == 5) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.TopStart)
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text("Icon Packs", color = Color.White)
+                    DownloadButton()
+                    Button(onClick = { setExpandedIndex(-1) }) {
+                        Text("Close", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        if (expandedIndex == 4) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.TopStart)
+                ) {
+
+                    LaunchedEffect(Unit) {
+                        scope.launch {
+                            UIStateManager.loadUIState(context)
+                            isChecked = UIStateManager.isUIHidden
+                        }
+                    }
+                    Button(onClick = { showPopup = true }) {
+                        Text("Show DataStore Content")
+                    }
+                    if (showPopup) {
+                        DataStoreContentPopup(context = context, onDismiss = { showPopup = false })
+                    }
+                    DataStoreImportExport(context)
+                    Text("Toggle UI Feature")
+                    ToggleFeatureSwitch(context)
+
+                    Button(onClick = { showFileBrowser = true }) {
+                        Text("Open File Browser")
+                    }
+
+                    if (showFileBrowser) {
+                        FileBrowserPopup(
+                            initialDirectory = context.filesDir,
+                            onDismiss = { showFileBrowser = false }
+                        )
+                    }
+
+                    Button(onClick = { setExpandedIndex(-1) }) {
+                        Text("Close", color = Color.White)
+                    }
+                }
+            }
+        }
 
         if (expandedIndex == 3) {
             Box(
@@ -563,5 +663,325 @@ fun ActionCardGrid(context: Context) {
                 }
             }
         )
+    }
+}
+
+@Composable
+fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var dataStoreContent by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    LaunchedEffect(Unit) {
+        scope.launch {
+            dataStoreContent = GameFilesPreferences.getAllPreferences(context)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { onDismiss() },
+        title = { Text("DataStore Content") },
+        text = {
+            Column {
+                dataStoreContent.forEach { (key, value) ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(text = "$key: $value")
+                    @Suppress("DEPRECATION")
+                    Divider(
+                        color = Color.Gray,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onDismiss() }) {
+                Text("Close")
+            }
+        }
+    )
+}
+
+@Composable
+fun DataStoreImportExport(context: Context) {
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let {
+            scope.launch {
+                importDataStore(context, it)
+            }
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
+        uri?.let {
+            scope.launch {
+                exportDataStore(context, it)
+            }
+        }
+    }
+
+    Column {
+        Button(onClick = { launcher.launch("*/*") }) {
+            Text("Import DataStore File")
+        }
+        Button(onClick = { exportLauncher.launch("datastore_backup.preferences_pb") }) {
+            Text("Export DataStore File")
+        }
+    }
+}
+
+@Composable
+fun ToggleFeatureSwitch(context: Context) {
+    val scope = rememberCoroutineScope()
+    var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
+
+    LaunchedEffect(Unit) {
+        scope.launch {
+            UIStateManager.loadUIState(context)
+            isChecked = UIStateManager.isUIHidden
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, // Aligns the elements vertically
+        horizontalArrangement = Arrangement.SpaceBetween // Distributes the space evenly between the elements
+    ) {
+        Text(if (UIStateManager.isUIHidden) "UI Hidden" else "UI Visible")
+        Switch(
+            checked = isChecked,
+            onCheckedChange = { checked ->
+                isChecked = checked
+                scope.launch {
+                    UIStateManager.saveUIState(context, checked)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File) -> Unit) {
+    val files = directory.listFiles()?.toList() ?: listOf()
+
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(files) { file ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
+                    .clickable {
+                        if (file.isDirectory) onNavigate(file) else onFileClick(file)
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(file.name, modifier = Modifier.weight(1f))
+                if (file.isDirectory) {
+                    Image(
+                        painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                        contentDescription = "Folder",
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                        contentDescription = "File",
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = formatFileSize(file.length()))
+                }
+            }
+            Divider()
+        }
+    }
+}
+
+@SuppressLint("DefaultLocale")
+fun formatFileSize(size: Long): String {
+    val kb = 1024
+    val mb = kb * 1024
+    val gb = mb * 1024
+    return when {
+        size >= gb -> String.format("%.2f GB", size.toFloat() / gb)
+        size >= mb -> String.format("%.2f MB", size.toFloat() / mb)
+        size >= kb -> String.format("%.2f KB", size.toFloat() / kb)
+        else -> String.format("%d B", size)
+    }
+}
+
+@Composable
+fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
+    var currentDirectory by remember { mutableStateOf(initialDirectory) }
+    val navigationHistory = remember { mutableStateListOf<File>() }
+    var selectedFile by remember { mutableStateOf<File?>(null) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        IconButton(onClick = { showImportDialog = true }) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = "Import File")
+                        }
+                        IconButton(onClick = { onDismiss() }) {
+                            Icon(imageVector = Icons.Default.Clear, contentDescription = "Close")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Current Directory Path
+                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Back Button
+                if (navigationHistory.isNotEmpty()) {
+                    Button(onClick = {
+                        val previousDirectory = navigationHistory.removeLastOrNull()
+                        if (previousDirectory != null) {
+                            currentDirectory = previousDirectory
+                        }
+                    }) {
+                        Text("Back")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                FileBrowser(
+                    directory = currentDirectory,
+                    onFileClick = { file ->
+                        selectedFile = file
+                        showExportDialog = true
+                    },
+                    onNavigate = { newDirectory ->
+                        navigationHistory.add(currentDirectory)
+                        currentDirectory = newDirectory
+                    }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+    }
+
+    if (showExportDialog && selectedFile != null) {
+        ExportFileDialog(
+            file = selectedFile!!,
+            onDismiss = { showExportDialog = false },
+            onExport = { uri ->
+                // Handle file export
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    selectedFile!!.inputStream().use { inputStream ->
+                        inputStream.copyTo(outputStream)
+                    }
+                }
+                showExportDialog = false
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        ImportFileDialog(
+            directory = currentDirectory,
+            onDismiss = { showImportDialog = false },
+            onImport = { uri ->
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    File(currentDirectory, context.getFileName(uri)).outputStream().use { outputStream ->
+                        inputStream.copyTo(outputStream)
+                    }
+                }
+                showImportDialog = false
+            }
+        )
+    }
+}
+
+@SuppressLint("Range")
+fun Context.getFileName(uri: Uri): String {
+    var fileName = ""
+    val cursor = contentResolver.query(uri, null, null, null, null)
+    cursor?.use {
+        if (it.moveToFirst()) {
+            fileName = it.getString(it.getColumnIndex(OpenableColumns.DISPLAY_NAME))
+        }
+    }
+    return fileName
+}
+
+@Composable
+fun ExportFileDialog(file: File, onDismiss: () -> Unit, onExport: (Uri) -> Unit) {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
+        uri?.let { onExport(it) }
+    }
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Export File", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(file.name, modifier = Modifier.padding(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(onClick = { launcher.launch(file.name) }) {
+                        Text("Export")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onDismiss() }) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ImportFileDialog(directory: File, onDismiss: () -> Unit, onImport: (Uri) -> Unit) {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { onImport(it) }
+    }
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Import File", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Target Directory: ${directory.path}", modifier = Modifier.padding(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(onClick = { launcher.launch("*/*") }) {
+                        Text("Import")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onDismiss() }) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        }
     }
 }

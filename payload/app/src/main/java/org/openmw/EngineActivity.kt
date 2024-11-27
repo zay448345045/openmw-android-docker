@@ -58,20 +58,23 @@ import org.openmw.ui.controls.toColorString
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
-import kotlin.Boolean
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
-    private var useNavmesh: Boolean = false
     private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
     private var isScaled = false
 
     init {
+        if (UIStateManager.useNavmesh) {
+            Os.getenv("OPENMW_GENERATE_NAVMESH_CACHE") == "1"
+        }
         setEnvironmentVariables()
     }
 
     companion object {
+        private const val TAG = "OpenMW-Launcher"
+
         var resolutionX = 0
         var resolutionY = 0
     }
@@ -103,7 +106,7 @@ class EngineActivity : SDLActivity() {
     }
 
     override fun getLibraries(): Array<String> {
-        return if (useNavmesh) {
+        return if (UIStateManager.useNavmesh) {
             jniLibsArrayNavmesh
         } else {
             try {
@@ -117,7 +120,7 @@ class EngineActivity : SDLActivity() {
     }
 
     override fun getMainSharedObject(): String {
-        return if (useNavmesh) {
+        return if (UIStateManager.useNavmesh) {
             OPENMW_NAVMESH_LIB
         } else {
             OPENMW_MAIN_LIB
@@ -131,10 +134,14 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         UIStateManager.configureControls = false
-        useNavmesh = intent.getBooleanExtra("USE_NAVMESH", false)
 
-        if (useNavmesh) {
-            runNavmeshOperations()
+
+        if (UIStateManager.useNavmesh) {
+            // Log the start of the Navmesh operations
+            Log.d("EngineActivity", "Running Navmesh Operations")
+
+            // Run JNI path retrieval
+            getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
         } else {
             setContentView(R.layout.engine_activity)
             sdlView = getContentView()
@@ -253,11 +260,11 @@ class EngineActivity : SDLActivity() {
                     this.layoutParams = layoutParams
 
                     setContent {
-                        val offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                        val offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                        val buttonSize = remember { mutableStateOf(buttonState.size.dp) }
-                        val buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
-                        val buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
+                        var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
+                        var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
+                        var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
+                        var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
+                        var buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
 
                         val saveState = {
                             val updatedState = buttonState.copy(
@@ -331,22 +338,6 @@ class EngineActivity : SDLActivity() {
             scaleView.visibility = View.VISIBLE
         } else {
             scaleView.visibility = View.GONE
-        }
-    }
-
-    private fun runNavmeshOperations() {
-        try {
-            // Log the start of the Navmesh operations
-            Log.d("EngineActivity", "Running Navmesh Operations")
-
-            enableLogcat()
-
-            // Run JNI path retrieval
-            getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
-
-
-        } catch (e: Exception) {
-            Log.e("EngineActivity", "Error running Navmesh operations", e)
         }
     }
 

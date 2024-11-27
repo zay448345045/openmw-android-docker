@@ -1,9 +1,8 @@
 package org.openmw
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
-import android.os.Process
-import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,15 +18,19 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ModValue
@@ -37,11 +40,52 @@ import org.openmw.utils.getScreenWidthAndHeight
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "game_files_prefs")
 
 object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
+    val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
+
+    suspend fun saveUIState(context: Context, isHidden: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[UI_HIDDEN_STATE_KEY] = isHidden.toString()
+        }
+    }
+
+    suspend fun loadUIState(context: Context): Boolean {
+        val preferences = context.dataStore.data.first()
+        return preferences[UI_HIDDEN_STATE_KEY]?.toBoolean() ?: false
+    }
+
+    suspend fun getAllPreferences(context: Context): Map<String, String> {
+        val preferences = context.dataStore.data.first()
+        return preferences.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
+    }
+
+    suspend fun exportDataStore(context: Context, destinationUri: Uri) {
+        val dataStoreFile = context.preferencesDataStoreFile("game_files_prefs")
+        val inputStream: InputStream = dataStoreFile.inputStream()
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openOutputStream(destinationUri)?.use { outputStream ->
+                inputStream.copyTo(outputStream)
+            }
+        }
+    }
+
+    suspend fun importDataStore(context: Context, sourceUri: Uri) {
+        val dataStoreFile = context.preferencesDataStoreFile("game_files_prefs")
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
+                FileOutputStream(dataStoreFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+        }
+    }
+
 }
 
 @ExperimentalMaterial3Api
@@ -54,8 +98,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         PermissionHelper.getManageExternalStoragePermission(this@MainActivity)
+        PermissionHelper.getInternetPermission(this@MainActivity)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
-
 
         val folder = File(Constants.USER_CONFIG)
         if (!folder.exists()) {
@@ -94,12 +138,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    public override fun onDestroy() {
-        finish()
-        Process.killProcess(Process.myPid())
-        super.onDestroy()
     }
 }
 

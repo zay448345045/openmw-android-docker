@@ -35,7 +35,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
 import org.openmw.R
@@ -128,16 +126,15 @@ fun MyTopBar(context: Context) {
                 DropdownMenuItem(
                     text = { Text("Build Navmesh", color = Color.White) },
                     onClick = {
-                        Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                        //Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                        UIStateManager.useNavmesh = true
 
-                        /*
                         val intent = Intent(context, EngineActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            putExtra("USE_NAVMESH", true)
                         }
                         context.startActivity(intent)
 
-                         */
+
                     }
                 )
                 DropdownMenuItem(
