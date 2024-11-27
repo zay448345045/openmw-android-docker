@@ -103,15 +103,15 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
             BouncingBackground()
             Box(
                 modifier = Modifier
-                    .wrapContentHeight()
-                    .padding(top = 40.dp, bottom = 40.dp),
+                .wrapContentHeight()
+                .padding(top = 40.dp, bottom = 40.dp),
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(top = 40.dp, bottom = 60.dp)
-                        .wrapContentHeight(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(top = 40.dp, bottom = 60.dp)
+                    .wrapContentHeight(),
+                       verticalArrangement = Arrangement.Center,
+                       horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     ActionCardGrid(context)
                 }
@@ -123,19 +123,19 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                 actions = {
                     Button(
                         onClick = { navigateToHome() },
-                        modifier = Modifier
-                            .size(80.dp)
-                            .background(Color.Transparent),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent
-                        )
+                           modifier = Modifier
+                           .size(80.dp)
+                           .background(Color.Transparent),
+                           shape = CircleShape,
+                           colors = ButtonDefaults.buttonColors(
+                               containerColor = Color.Transparent
+                           )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Home, // Make sure you have the correct icon import
-                            contentDescription = "Settings",
-                            modifier = Modifier.size(80.dp),
-                            tint = Color.White
+                             contentDescription = "Settings",
+                             modifier = Modifier.size(80.dp),
+                             tint = Color.White
                         )
                     }
                 },
@@ -158,38 +158,38 @@ fun OpenLogFileDialogButton() {
         AlertDialog(
             onDismissRequest = { showDialog.value = false },
             title = { Text("Crash Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContent.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(onClick = { showDialog.value = false }) {
-                        Text("OK")
+                    text = {
+                        Column(
+                            modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp)
+                        ) {
+                            Text(
+                                text = logContent.value,
+                                 fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Row {
+                            Button(onClick = { showDialog.value = false }) {
+                                Text("OK")
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = {
+                                copyToClipboard(context, logContent.value)
+                            }) {
+                                Text("Copy")
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = {
+                                clearLogFile(context)
+                                showDialog.value = false
+                            }) {
+                                Text("Clear Log")
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        copyToClipboard(context, logContent.value)
-                    }) {
-                        Text("Copy")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        clearLogFile(context)
-                        showDialog.value = false
-                    }) {
-                        Text("Clear Log")
-                    }
-                }
-            }
         )
     }
 
@@ -198,12 +198,12 @@ fun OpenLogFileDialogButton() {
             showDialog.value = true
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-        )
+        .fillMaxWidth()
+        .height(56.dp),
+           shape = RectangleShape,
+           colors = ButtonDefaults.buttonColors(
+               containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+           )
     ) {
         Text("Open Crash Log", color = Color.White)
     }
@@ -235,6 +235,46 @@ fun readLogFile(logFilePath: String): String {
 }
 
 @Composable
+fun TextEditor(file: File, onDismiss: () -> Unit) {
+    var textContent by remember { mutableStateOf(file.readText()) }
+    val context = LocalContext.current
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Editing: ${file.name}", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                TextField(
+                    value = textContent,
+                    onValueChange = { textContent = it },
+                    modifier = Modifier.fillMaxWidth().height(400.dp),
+                          textStyle = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(onClick = {
+                        file.writeText(textContent)
+                        onDismiss()
+                    }) {
+                        Text("Save")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { onDismiss() }) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
 fun OpenLogcatLogFileDialogButton() {
     val context = LocalContext.current
     val showDialog = remember { mutableStateOf(false) }
@@ -245,31 +285,31 @@ fun OpenLogcatLogFileDialogButton() {
         AlertDialog(
             onDismissRequest = { showDialog.value = false },
             title = { Text("Logcat Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContent.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(onClick = { showDialog.value = false }) {
-                        Text("OK")
+                    text = {
+                        Column(
+                            modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp)
+                        ) {
+                            Text(
+                                text = logContent.value,
+                                 fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Row {
+                            Button(onClick = { showDialog.value = false }) {
+                                Text("OK")
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = {
+                                copyToClipboard(context, logContent.value)
+                            }) {
+                                Text("Copy")
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        copyToClipboard(context, logContent.value)
-                    }) {
-                        Text("Copy")
-                    }
-                }
-            }
         )
     }
 
@@ -278,12 +318,12 @@ fun OpenLogcatLogFileDialogButton() {
             showDialog.value = true
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-        )
+        .fillMaxWidth()
+        .height(56.dp),
+           shape = RectangleShape,
+           colors = ButtonDefaults.buttonColors(
+               containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+           )
     ) {
         Text("Open Logcat Log", color = Color.White)
     }
@@ -300,31 +340,31 @@ fun OpenOpenMWLogFileDialogButton() {
         AlertDialog(
             onDismissRequest = { showDialog.value = false },
             title = { Text("OpenMW Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContent.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(onClick = { showDialog.value = false }) {
-                        Text("OK")
+                    text = {
+                        Column(
+                            modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp)
+                        ) {
+                            Text(
+                                text = logContent.value,
+                                 fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Row {
+                            Button(onClick = { showDialog.value = false }) {
+                                Text("OK")
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(onClick = {
+                                copyToClipboard(context, logContent.value)
+                            }) {
+                                Text("Copy")
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        copyToClipboard(context, logContent.value)
-                    }) {
-                        Text("Copy")
-                    }
-                }
-            }
         )
     }
 
@@ -333,12 +373,12 @@ fun OpenOpenMWLogFileDialogButton() {
             showDialog.value = true
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-        )
+        .fillMaxWidth()
+        .height(56.dp),
+           shape = RectangleShape,
+           colors = ButtonDefaults.buttonColors(
+               containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+           )
     ) {
         Text("Open OpenMW Log", color = Color.White)
     }
@@ -360,9 +400,9 @@ fun ActionCardGrid(context: Context) {
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3), // Three columns per row
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxSize()
+                         modifier = Modifier
+                         .padding(16.dp)
+                         .fillMaxSize()
         ) {
             items(6) { index -> // Using a loop for items
                 val text = when (index) {
@@ -377,23 +417,23 @@ fun ActionCardGrid(context: Context) {
 
                 Card(
                     onClick = { setExpandedIndex(if (expandedIndex == index) -1 else index) },
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f) // Ensure circular shape
-                        .border(1.dp, Color.Black, CircleShape)
-                        .background(Brush.linearGradient(gradientColors), CircleShape),
-                    shape = CircleShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.Transparent // Override container color to transparent
-                    ),
-                    elevation = CardDefaults.cardElevation(4.dp)
+                     modifier = Modifier
+                     .padding(8.dp)
+                     .fillMaxWidth()
+                     .aspectRatio(1f) // Ensure circular shape
+                     .border(1.dp, Color.Black, CircleShape)
+                     .background(Brush.linearGradient(gradientColors), CircleShape),
+                     shape = CircleShape,
+                     colors = CardDefaults.cardColors(
+                         containerColor = Color.Transparent // Override container color to transparent
+                     ),
+                     elevation = CardDefaults.cardElevation(4.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.linearGradient(gradientColors), CircleShape)
+                        .fillMaxSize()
+                        .background(Brush.linearGradient(gradientColors), CircleShape)
                     ) {
                         Text(text, color = Color.White)
                     }
@@ -404,15 +444,15 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 5) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .align(Alignment.TopStart)
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .align(Alignment.TopStart)
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text("Icon Packs", color = Color.White)
@@ -427,15 +467,15 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 4) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .align(Alignment.TopStart)
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .align(Alignment.TopStart)
                 ) {
 
                     LaunchedEffect(Unit) {
@@ -475,15 +515,15 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 3) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .align(Alignment.TopCenter)
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Configure Controls", color = Color.White)
                     Spacer(modifier = Modifier.height(2.dp))
@@ -546,15 +586,15 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 0) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .align(Alignment.TopCenter)
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Settings", color = Color.White)
                     Spacer(modifier = Modifier.height(2.dp))
@@ -572,16 +612,16 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 1) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                        .align(Alignment.TopCenter)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+                    .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Imports/Exports", color = Color.White)
                     Spacer(modifier = Modifier.height(16.dp))
@@ -615,16 +655,16 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 2) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                        .align(Alignment.TopCenter)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+                    .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Export Logs", color = Color.White)
                     Spacer(modifier = Modifier.height(16.dp))
@@ -648,20 +688,20 @@ fun ActionCardGrid(context: Context) {
         AlertDialog(
             onDismissRequest = { showDialog.value = false },
             title = { Text("Confirm Import") },
-            text = { Text("Are you sure you want to restore all saves, config files, and screenshots?") },
-            confirmButton = {
-                Button(onClick = {
-                    importFilesAndDirectories(context)
-                    showDialog.value = false
-                }) {
-                    Text("Yes")
-                }
-            },
-            dismissButton = {
-                Button(onClick = { showDialog.value = false }) {
-                    Text("No")
-                }
-            }
+                    text = { Text("Are you sure you want to restore all saves, config files, and screenshots?") },
+                    confirmButton = {
+                        Button(onClick = {
+                            importFilesAndDirectories(context)
+                            showDialog.value = false
+                        }) {
+                            Text("Yes")
+                        }
+                    },
+                    dismissButton = {
+                        Button(onClick = { showDialog.value = false }) {
+                            Text("No")
+                        }
+                    }
         )
     }
 }
@@ -679,26 +719,26 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { onDismiss() },
-        title = { Text("DataStore Content") },
-        text = {
-            Column {
-                dataStoreContent.forEach { (key, value) ->
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(text = "$key: $value")
-                    @Suppress("DEPRECATION")
-                    Divider(
-                        color = Color.Gray,
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                title = { Text("DataStore Content") },
+                text = {
+                    Column {
+                        dataStoreContent.forEach { (key, value) ->
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = "$key: $value")
+                            @Suppress("DEPRECATION")
+                            Divider(
+                                color = Color.Gray,
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { onDismiss() }) {
+                        Text("Close")
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onDismiss() }) {
-                Text("Close")
-            }
-        }
     )
 }
 
@@ -744,8 +784,8 @@ fun ToggleFeatureSwitch(context: Context) {
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
+        .fillMaxWidth()
+        .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, // Aligns the elements vertically
         horizontalArrangement = Arrangement.SpaceBetween // Distributes the space evenly between the elements
     ) {
@@ -770,11 +810,11 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
         items(files) { file ->
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
-                    .clickable {
-                        if (file.isDirectory) onNavigate(file) else onFileClick(file)
-                    },
+                .fillMaxWidth()
+                .padding(8.dp)
+                .clickable {
+                    if (file.isDirectory) onNavigate(file) else onFileClick(file)
+                },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -782,14 +822,14 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                 if (file.isDirectory) {
                     Image(
                         painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                        contentDescription = "Folder",
-                        modifier = Modifier.size(24.dp)
+                          contentDescription = "Folder",
+                          modifier = Modifier.size(24.dp)
                     )
                 } else {
                     Image(
                         painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                        contentDescription = "File",
-                        modifier = Modifier.size(24.dp)
+                          contentDescription = "File",
+                          modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = formatFileSize(file.length()))
@@ -820,6 +860,7 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
     var selectedFile by remember { mutableStateOf<File?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showTextEditor by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
 
@@ -865,8 +906,13 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
                 FileBrowser(
                     directory = currentDirectory,
                     onFileClick = { file ->
-                        selectedFile = file
-                        showExportDialog = true
+                        if (file.extension == "cfg" || file.extension == "txt") {
+                            selectedFile = file
+                            showTextEditor = true
+                        } else {
+                            selectedFile = file
+                            showExportDialog = true
+                        }
                     },
                     onNavigate = { newDirectory ->
                         navigationHistory.add(currentDirectory)
@@ -876,6 +922,13 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+
+    if (showTextEditor && selectedFile != null) {
+        TextEditor(
+            file = selectedFile!!,
+            onDismiss = { showTextEditor = false }
+        )
     }
 
     if (showExportDialog && selectedFile != null) {
@@ -909,6 +962,7 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
         )
     }
 }
+
 
 @SuppressLint("Range")
 fun Context.getFileName(uri: Uri): String {
