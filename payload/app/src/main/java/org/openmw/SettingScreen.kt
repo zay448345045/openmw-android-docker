@@ -71,6 +71,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.openmw.GameFilesPreferences.exportDataStore
 import org.openmw.GameFilesPreferences.importDataStore
@@ -237,7 +238,6 @@ fun readLogFile(logFilePath: String): String {
 @Composable
 fun TextEditor(file: File, onDismiss: () -> Unit) {
     var textContent by remember { mutableStateOf(file.readText()) }
-    val context = LocalContext.current
 
     Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
@@ -484,15 +484,16 @@ fun ActionCardGrid(context: Context) {
                             isChecked = UIStateManager.isUIHidden
                         }
                     }
+
+                    Text("Toggle UI Feature")
+                    ToggleFeatureSwitch(context)
+
                     Button(onClick = { showPopup = true }) {
                         Text("Show DataStore Content")
                     }
                     if (showPopup) {
                         DataStoreContentPopup(context = context, onDismiss = { showPopup = false })
                     }
-                    DataStoreImportExport(context)
-                    Text("Toggle UI Feature")
-                    ToggleFeatureSwitch(context)
 
                     Button(onClick = { showFileBrowser = true }) {
                         Text("Open File Browser")
@@ -505,9 +506,13 @@ fun ActionCardGrid(context: Context) {
                         )
                     }
 
-                    Button(onClick = { setExpandedIndex(-1) }) {
-                        Text("Close", color = Color.White)
+                    Button(
+                        onClick = { setExpandedIndex(-1) },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent)  // Set your desired color here
+                    ) {
+                        Text("Close", color = Color.White)  // Text color
                     }
+
                 }
             }
         }
@@ -743,34 +748,6 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun DataStoreImportExport(context: Context) {
-    val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            scope.launch {
-                importDataStore(context, it)
-            }
-        }
-    }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
-        uri?.let {
-            scope.launch {
-                exportDataStore(context, it)
-            }
-        }
-    }
-
-    Column {
-        Button(onClick = { launcher.launch("*/*") }) {
-            Text("Import DataStore File")
-        }
-        Button(onClick = { exportLauncher.launch("datastore_backup.preferences_pb") }) {
-            Text("Export DataStore File")
-        }
-    }
-}
-
-@Composable
 fun ToggleFeatureSwitch(context: Context) {
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
@@ -806,15 +783,17 @@ fun ToggleFeatureSwitch(context: Context) {
 fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File) -> Unit) {
     val files = directory.listFiles()?.toList() ?: listOf()
 
+    val sortedFiles = files.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(files) { file ->
+        items(sortedFiles) { file ->
             Row(
                 modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
-                .clickable {
-                    if (file.isDirectory) onNavigate(file) else onFileClick(file)
-                },
+                    .fillMaxWidth()
+                    .padding(8.dp)
+                    .clickable {
+                        if (file.isDirectory) onNavigate(file) else onFileClick(file)
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -822,20 +801,20 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                 if (file.isDirectory) {
                     Image(
                         painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                          contentDescription = "Folder",
-                          modifier = Modifier.size(24.dp)
+                        contentDescription = "Folder",
+                        modifier = Modifier.size(24.dp)
                     )
                 } else {
                     Image(
                         painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                          contentDescription = "File",
-                          modifier = Modifier.size(24.dp)
+                        contentDescription = "File",
+                        modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = formatFileSize(file.length()))
                 }
             }
-            Divider()
+            HorizontalDivider()
         }
     }
 }
@@ -907,13 +886,13 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
                     directory = currentDirectory,
                     onFileClick = { file ->
                         if (file.extension == "cfg" || file.extension == "yaml" || file.extension == "txt" || file.extension == "lua" || file.extension == "omwscripts") {
-
                             selectedFile = file
                             showTextEditor = true
                         } else {
                             selectedFile = file
                             showExportDialog = true
                         }
+
                     },
                     onNavigate = { newDirectory ->
                         navigationHistory.add(currentDirectory)

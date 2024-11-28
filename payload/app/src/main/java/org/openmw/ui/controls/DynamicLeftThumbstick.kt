@@ -100,7 +100,6 @@ fun ResizableDraggableThumbstick(
         logAllButtonStates()
     }
 
-
     AnimatedVisibility(
         visible = UIStateManager.visible,
         enter = slideInVertically(

@@ -4,6 +4,14 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -43,13 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.flow.first
 import org.openmw.Constants
 import org.openmw.GameFilesPreferences
-import org.openmw.dataStore
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import java.io.File
 
@@ -135,11 +141,11 @@ fun saveButtonState(context: Context, state: List<ButtonState>) {
     val thumbsticks = state.filter { it.id == 99 }
 
     // Check if enableRightThumb is true, then consider the thumbstick 98
-    val optionalThumbstick = if (UIStateManager.enableRightThumb) state.find { it.id == 98 } else null
+    val optionalThumbstick = if (enableRightThumb) state.find { it.id == 98 } else null
 
     // Filter out 98 only if enableRightThumb is false, otherwise include it in the filtering
     val existingStates = state.filterNot {
-        (it.id == 99) || (it.id == 98 && !UIStateManager.enableRightThumb)
+        (it.id == 99) || (it.id == 98 && !enableRightThumb)
     }.toMutableList()
 
     // Add default thumbstick 99 only if it doesn't already exist in existingStates
@@ -222,13 +228,13 @@ fun loadButtonState(context: Context): List<ButtonState> {
     }
 
     // Set enableRightThumb to true if ButtonID_98 is found
-    UIStateManager.enableRightThumb = foundButton98
+    enableRightThumb = foundButton98
 
     return buttonStates
 }
 
 @Composable
-fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: List<Int>, editMode: Boolean) {
+fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: List<Int>) {
     // Add A, S, D, and W to usedKeys
     val reservedKeys = listOf(
         KeyEvent.KEYCODE_A,
@@ -261,7 +267,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
     var showDialog by remember { mutableStateOf(false) }
     IconButton(onClick = {
         showDialog = true
-        UIStateManager.editMode = true
     }) {
         Icon(
             Icons.Default.Add,
@@ -304,7 +309,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
-                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -338,7 +342,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
-                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -384,7 +387,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .clickable {
                                             onKeySelected(keyCode)
                                             showDialog = false
-                                            UIStateManager.editMode = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -441,7 +443,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                     Button(
                         onClick = {
                             showDialog = false
-                            UIStateManager.editMode = true
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
@@ -460,15 +461,28 @@ fun DynamicButtonManager(
     createdButtons: List<ButtonState>
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.padding(start = 40.dp) // Add padding to space from the left
-    ) {
+    val offsetX by animateDpAsState(
+        targetValue = if (UIStateManager.editMode) 2.dp else 0.dp,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 100, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        finishedListener = {
+            if (!UIStateManager.editMode) 0.dp else it
+        }, label = ""
+    )
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 showDialog = !showDialog
                 UIStateManager.editMode = showDialog
             }) {
-                Icon(Icons.Default.Build, contentDescription = "Button Menu")
+                Icon(
+                    imageVector = Icons.Default.Build,
+                    contentDescription = "Button Menu",
+                    modifier = Modifier.offset(x = if (UIStateManager.editMode) offsetX else 0.dp),
+                    tint = Color.Black
+                )
             }
         }
         if (showDialog) {
@@ -495,10 +509,8 @@ fun DynamicButtonManager(
                     saveButtonState(context, finalUpdatedButtons)
                     onNewButtonAdded(newButtonState)
                     showDialog = false
-                    UIStateManager.editMode = true
                 },
                 usedKeys = createdButtons.map { it.keyCode },
-                editMode = UIStateManager.editMode,
                 context = context
             )
         }

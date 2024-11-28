@@ -6,6 +6,7 @@ import java.io.IOException
 import android.content.Context
 import android.util.Log
 import org.openmw.Constants
+import java.io.InputStream
 
 /**
  * Helper class to handle copying assets to the storage

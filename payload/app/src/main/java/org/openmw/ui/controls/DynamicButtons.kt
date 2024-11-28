@@ -63,6 +63,7 @@ import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.utils.vibrate
 import java.io.File
@@ -108,8 +109,7 @@ fun CustomIconPickerButton(context: Context, buttonId: Int) {
             if (copiedFile != null) {
                 Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
                 // Save the image path to the state
-                UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
-                //UIStateManager.editMode = false
+                UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))                
             } else {
                 Log.e("ImageCopy", "Failed to copy image")
             }
@@ -251,7 +251,7 @@ fun ResizableDraggableButton(
                         )
                         .size(buttonSize.value)
                         .then(
-                            if (UIStateManager.editMode) {
+                            if (editMode) {
                                 Modifier.pointerInput(Unit) {
                                     detectDragGestures(
                                         onDragStart = { isDragging.value = true },
@@ -416,14 +416,14 @@ fun ResizableDraggableButton(
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         }
-                        if (UIStateManager.editMode) {
+                        if (editMode) {
                             Text(
                                 text = "ID: $id, Key: ${keyCodeToChar(keyCode)}",
                                 color = Color.White
                             )
                         }
                     }
-                    if (UIStateManager.editMode) {
+                    if (editMode) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -606,7 +606,6 @@ fun ResizableDraggableButton(
                                                 Button(onClick = {
                                                     showControlsPopup = false
                                                     saveState()
-                                                    UIStateManager.editMode = false
                                                 }) {
                                                     Text("OK", color = Color.White)
                                                 }

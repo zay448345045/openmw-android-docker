@@ -8,14 +8,17 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -31,6 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,6 +44,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +52,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -65,6 +70,7 @@ import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
@@ -91,14 +97,15 @@ fun toggleScaleView(scaleView: ScaleView) {
 fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,
-    scaleView: ScaleView,
-    sdlView: View
+    scaleView: ScaleView
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val visible = UIStateManager.visible
-    val density = LocalDensity.current
+    var expanded2 by remember { mutableStateOf(false) }
     var isScaleView by remember { mutableStateOf(false) }
     val logMessages = remember { mutableStateOf("") }
+    val rotationAngle by animateFloatAsState(targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
+        label = ""
+    )
 
     // Memory Info LaunchedEffect
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
@@ -175,209 +182,229 @@ fun OverlayUI(
                                 UIStateManager.isUIHidden = !UIStateManager.isUIHidden
                                 UIStateManager.visible = !UIStateManager.isUIHidden
                             },
-                            onToggleVibration = { UIStateManager.isVibrationEnabled = !UIStateManager.isVibrationEnabled },
-                            onToggleMemoryInfo = { UIStateManager.isMemoryInfoEnabled = !UIStateManager.isMemoryInfoEnabled },
-                            onToggleBatteryStatus = { UIStateManager.isBatteryStatusEnabled = !UIStateManager.isBatteryStatusEnabled },
-                            onToggleLogcat = { UIStateManager.isLoggingEnabled = !UIStateManager.isLoggingEnabled }
+                            onToggleVibration = {
+                                UIStateManager.isVibrationEnabled =
+                                    !UIStateManager.isVibrationEnabled
+                            },
+                            onToggleMemoryInfo = {
+                                UIStateManager.isMemoryInfoEnabled =
+                                    !UIStateManager.isMemoryInfoEnabled
+                            },
+                            onToggleBatteryStatus = {
+                                UIStateManager.isBatteryStatusEnabled =
+                                    !UIStateManager.isBatteryStatusEnabled
+                            },
+                            onToggleLogcat = {
+                                UIStateManager.isLoggingEnabled = !UIStateManager.isLoggingEnabled
+                            }
                         )
                     }
-                } else {
+                }
                     Row(
                         modifier = Modifier.align(Alignment.TopEnd)
                     ) {
-                        Icon(
-                            Icons.Rounded.Settings,
-                            contentDescription = "Settings",
-                            modifier = Modifier
-                                .padding(top = 10.dp, start = 20.dp)
-                                .size(30.dp),
-                            tint = Color.Black
-                        )
-                        IconButton(
-                            onClick = {
-                                showKeyboard(context)
-                            }
+                        Box(
+                            modifier = Modifier.padding(top = 10.dp, start = 20.dp)
                         ) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                    .build()
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Settings",
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .rotate(rotationAngle),
+                                tint = Color.Black
                             )
-                            Image(
-                                painter = painter,
-                                contentDescription = "Show Keyboard",
-                                modifier = Modifier.size(24.dp), // Adjust size as needed
-                                colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                isCursorEnabled = !isCursorEnabled
-                                UIStateManager.isUIHidden = true
-                                UIStateManager.visible = false
-                            }
-                        ) {
-                            val painter = rememberAsyncImagePainter(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use drawable resource ID
-                                    .build()
-                            )
-                            Image(
-                                painter = painter,
-                                contentDescription = "Enable Cursor",
-                                modifier = Modifier.size(24.dp), // Adjust size as needed
-                                colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                            )
-                        }
-                        if (UIStateManager.editMode) {
-                            IconButton(onClick = { gridVisible.value = !gridVisible.value }) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.grid_3x3_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                        .build()
-                                )
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Toggle Grid Visibility",
-                                    modifier = Modifier.size(24.dp), // Adjust size as needed
-                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                                )
-                            }
-                            // Change Grid Size Icon
-                            IconButton(onClick = { gridSize.intValue = (gridSize.intValue % 100) + 10 }) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.grid_4x4_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                        .build()
-                                )
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Change Grid Size",
-                                    modifier = Modifier.size(24.dp), // Adjust size as needed
-                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                                )
-                            }
-                            // Change Grid Alpha Icon
-                            IconButton(onClick = { gridAlpha.floatValue = if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f }) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.light_mode_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                        .build()
-                                )
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Change Grid Alpha",
-                                    modifier = Modifier.size(24.dp), // Adjust size as needed
-                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                                )
-                            }
                         }
                         AnimatedVisibility(
-                            visible = visible,
-                            enter = slideInVertically(
-                                initialOffsetY = { with(density) { -20.dp.roundToPx() } },
-                                animationSpec = tween(durationMillis = 1000)
-                            ) + expandVertically(
-                                expandFrom = Alignment.Bottom,
-                                animationSpec = tween(durationMillis = 1000)
-                            ) + fadeIn(
-                                initialAlpha = 0.3f,
-                                animationSpec = tween(durationMillis = 1000)
-                            ),
-                            exit = slideOutVertically(
-                                targetOffsetY = { with(density) { -20.dp.roundToPx() } },
-                                animationSpec = tween(durationMillis = 1000)
-                            ) + shrinkVertically(
-                                animationSpec = tween(durationMillis = 1000)
-                            ) + fadeOut(
-                                animationSpec = tween(durationMillis = 1000)
-                            )
+                            visible = expanded2,
+                            enter = expandHorizontally(animationSpec = tween(300)),
+                            exit = shrinkHorizontally(animationSpec = tween(300))
                         ) {
-                            DynamicButtonManager(
-                                context = context,
-                                onNewButtonAdded = { newButtonState ->
-                                    createdButtons.add(newButtonState)
-                                },
-                                createdButtons = createdButtons
-                            )
-                            // IconButton to toggle zoom and move buttons
-                            IconButton(
-                                onClick = {
-                                    isScaleView = !isScaleView
-                                    scaleView.scaleSdlView(isScaleView)
-                                    UIStateManager.isUIHidden = isScaleView
-                                    UIStateManager.visible = !UIStateManager.isUIHidden
-                                    toggleScaleView(scaleView)
-                                    if (isScaleView) {
-                                        // Add exit button to the view
-                                        scaleView.addExitButton()
-                                    } else {
-                                        // Remove exit button from the view
-                                        scaleView.removeExitButton()
-                                    }
-                                },
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = Color.Transparent
-                                )
+                            Row(
+                                verticalAlignment = Alignment.Top
                             ) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                        .build()
+                                DynamicButtonManager(
+                                    context = context,
+                                    onNewButtonAdded = { newButtonState ->
+                                        createdButtons.add(newButtonState)
+                                    },
+                                    createdButtons = createdButtons
                                 )
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Toggle Zoom",
-                                    modifier = Modifier.size(30.dp), // Adjust size as needed
-                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
-                                )
+                                IconButton(
+                                    onClick = { showKeyboard(context) }
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                            .build()
+                                    )
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Show Keyboard",
+                                        modifier = Modifier.size(24.dp),
+                                        colorFilter = ColorFilter.tint(Color.Black)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        isCursorEnabled = !isCursorEnabled
+                                        UIStateManager.isUIHidden = true
+                                        UIStateManager.visible = false
+                                    }
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                            .build()
+                                    )
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Enable Cursor",
+                                        modifier = Modifier.size(24.dp),
+                                        colorFilter = ColorFilter.tint(Color.Black)
+                                    )
+                                }
+                                // IconButton to toggle zoom and move buttons
+                                IconButton(
+                                    onClick = {
+                                        isScaleView = !isScaleView
+                                        scaleView.scaleSdlView(isScaleView)
+                                        UIStateManager.isUIHidden = isScaleView
+                                        UIStateManager.visible = !UIStateManager.isUIHidden
+                                        toggleScaleView(scaleView)
+                                        if (isScaleView) {
+                                            // Add exit button to the view
+                                            scaleView.addExitButton()
+                                        } else {
+                                            // Remove exit button from the view
+                                            scaleView.removeExitButton()
+                                        }
+                                    },
+                                    colors = IconButtonDefaults.iconButtonColors(
+                                        containerColor = Color.Transparent
+                                    )
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                            .build()
+                                    )
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Toggle Zoom",
+                                        modifier = Modifier.size(30.dp), // Adjust size as needed
+                                        colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                                    )
+                                }
+
+
+                                if (editMode) {
+                                    IconButton(onClick = {
+                                        gridVisible.value = !gridVisible.value
+                                    }) {
+                                        val painter = rememberAsyncImagePainter(
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(R.drawable.grid_3x3_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                .build()
+                                        )
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Toggle Grid Visibility",
+                                            modifier = Modifier.size(24.dp),
+                                            colorFilter = ColorFilter.tint(Color.Black)
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        gridSize.intValue = (gridSize.intValue % 100) + 10
+                                    }) {
+                                        val painter = rememberAsyncImagePainter(
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(R.drawable.grid_4x4_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                .build()
+                                        )
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Change Grid Size",
+                                            modifier = Modifier.size(24.dp),
+                                            colorFilter = ColorFilter.tint(Color.Black)
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        gridAlpha.floatValue =
+                                            if (gridAlpha.floatValue == 0.25f) 0.5f else 0.25f
+                                    }) {
+                                        val painter = rememberAsyncImagePainter(
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(R.drawable.light_mode_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                .build()
+                                        )
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Change Grid Alpha",
+                                            modifier = Modifier.size(24.dp),
+                                            colorFilter = ColorFilter.tint(Color.Black)
+                                        )
+                                    }
+                                }
                             }
+                        }
+
+                        IconButton(
+                            onClick = { expanded2 = !expanded2 }
+                        ) {
+                            @Suppress("DEPRECATION")
+                            Icon(
+                                imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                                contentDescription = if (expanded2) "Collapse" else "Expand",
+                                modifier = Modifier.size(30.dp)
+                            )
                         }
                     }
                 }
             }
-        }
-        // Information display
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            if (UIStateManager.isMemoryInfoEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
-                    Text(
-                        text = UIStateManager.memoryInfoText,
-                        color = textColor,
-                        fontSize = fontSize.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+
+            // Information display
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                if (UIStateManager.isMemoryInfoEnabled) {
+                    DraggableBox() { fontSize, textColor ->
+                        Text(
+                            text = UIStateManager.memoryInfoText,
+                            color = textColor,
+                            fontSize = fontSize.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
-            }
-            if (UIStateManager.isBatteryStatusEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
-                    Text(
-                        text = UIStateManager.batteryStatus,
-                        color = textColor,
-                        fontSize = fontSize.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                if (UIStateManager.isBatteryStatusEnabled) {
+                    DraggableBox() { fontSize, textColor ->
+                        Text(
+                            text = UIStateManager.batteryStatus,
+                            color = textColor,
+                            fontSize = fontSize.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
-            }
-            if (UIStateManager.isLoggingEnabled) {
-                DraggableBox(editMode = UIStateManager.editMode) { fontSize, textColor ->
-                    Text(
-                        text = logMessages.value,
-                        color = textColor,
-                        fontSize = fontSize.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                if (UIStateManager.isLoggingEnabled) {
+                    DraggableBox() { fontSize, textColor ->
+                        Text(
+                            text = logMessages.value,
+                            color = textColor,
+                            fontSize = fontSize.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
             }
         }
     }
-}
 
 @Suppress("DEPRECATION")
 fun showKeyboard(context: Context) {
@@ -387,7 +414,6 @@ fun showKeyboard(context: Context) {
 
 @Composable
 fun DraggableBox(
-    editMode: Boolean,
     content: @Composable (Float, Color) -> Unit // Accept color as a parameter
 ) {
     var offsetX by remember { mutableFloatStateOf(0f) }
@@ -418,7 +444,7 @@ fun DraggableBox(
                     Modifier.pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { isDragging = true },
-                            onDrag = { change, dragAmount ->
+                            onDrag = { _, dragAmount ->
                                 offsetX += dragAmount.x
                                 offsetY += dragAmount.y
                             },
@@ -490,7 +516,7 @@ fun DraggableBox(
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = { isResizing = true },
-                            onDrag = { change, dragAmount ->
+                            onDrag = { _, dragAmount ->
                                 boxWidth += dragAmount.x
                                 boxHeight += dragAmount.y
                             },

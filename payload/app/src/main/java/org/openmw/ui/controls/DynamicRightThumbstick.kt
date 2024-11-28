@@ -81,7 +81,7 @@ fun ResizableDraggableRightThumbstick(
     val initialOffset = with(LocalDensity.current) { Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2) }
     var touchOffset by remember { mutableStateOf(initialOffset) }
     var showControlsPopup by remember { mutableStateOf(false) }
-    val RightThumbColor = if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(alpha = buttonAlpha)
+    val rightThumbColor = if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(alpha = buttonAlpha)
     var saveState = {
         var updatedState = buttonState.copy(
             size = buttonSize.value,
@@ -145,13 +145,13 @@ fun ResizableDraggableRightThumbstick(
                             }
                         } else Modifier
                     )
-                    .border(2.dp, if (isDragging.value) Color.Red else RightThumbColor, shape = CircleShape)
+                    .border(2.dp, if (isDragging.value) Color.Red else rightThumbColor, shape = CircleShape)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .border(2.dp, RightThumbColor, CircleShape)
+                        .border(2.dp, rightThumbColor, CircleShape)
                         .then(
                             if (!configureControls) {
                                 Modifier.pointerInput(Unit) {
@@ -218,7 +218,7 @@ fun ResizableDraggableRightThumbstick(
                                 IntOffset(offsetX, offsetY)
                             }
                             .background(
-                                RightThumbColor,
+                                rightThumbColor,
                                 shape = CircleShape
                             )
                     )

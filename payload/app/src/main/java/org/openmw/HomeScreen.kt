@@ -144,8 +144,8 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                     ) {
                         Text(text = buttonText, color = Color.White)
                     }
-
                     ModValuesList(modValues)
+
                 }
             }
         }, bottomBar = {

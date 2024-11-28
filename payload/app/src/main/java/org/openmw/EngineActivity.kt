@@ -201,19 +201,18 @@ class EngineActivity : SDLActivity() {
                     GridOverlay(gridSize = UIStateManager.gridSize.intValue, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
                 }
 
-                OverlayUI(
-                    context = this,
-                    createdButtons = createdButtons,
-                    scaleView = scaleView,
-                    sdlView = sdlView
-                )
-
                 if (isCursorEnabled) {
                     Mouse(
                         context = this,
                         sdlView = sdlView
                     )
                 }
+
+                OverlayUI(
+                    context = this,
+                    createdButtons = createdButtons,
+                    scaleView = scaleView
+                )
 
                 createdButtons.forEach { button ->
                     ResizableDraggableButton(
@@ -294,7 +293,7 @@ class EngineActivity : SDLActivity() {
                                         Modifier.pointerInput(Unit) {
                                             detectDragGestures(
                                                 onDragStart = { isThumbDragging = true },
-                                                onDrag = { change, dragAmount ->
+                                                onDrag = { _, dragAmount ->
                                                     offsetX.value += dragAmount.x
                                                     offsetY.value += dragAmount.y
                                                     // Update layout parameters dynamically

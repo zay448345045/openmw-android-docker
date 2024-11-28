@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -34,7 +36,6 @@ fun Mouse(context: Context, sdlView: View) {
     var startX = SDLActivity.getMouseX().toFloat()
     var startY = SDLActivity.getMouseY().toFloat()
     val mouseScalingFactor = 1500f
-
     if (isCursorEnabled) {
         Box(
             modifier = Modifier
@@ -116,7 +117,11 @@ fun Mouse(context: Context, sdlView: View) {
                             UIStateManager.isUIHidden = false
                             UIStateManager.visible = true
                         },
-                        modifier = Modifier.padding(end = 8.dp) // Add space between buttons
+                        modifier = Modifier.padding(end = 8.dp), // Add space between buttons
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black.copy(alpha = 0.3f), // Almost transparent black
+                        contentColor = Color.White // White text for contrast
+                    )
                     ) {
                         Text(text = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor")
                     }
@@ -133,7 +138,6 @@ fun Mouse(context: Context, sdlView: View) {
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventDown)
-                            //SDLActivity.sendMouseButton(1, 1)
 
                             val eventUp = MotionEvent.obtain(
                                 SystemClock.uptimeMillis(),
@@ -144,10 +148,13 @@ fun Mouse(context: Context, sdlView: View) {
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventUp)
-                            //SDLActivity.sendMouseButton(0, 1)
-                        }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black.copy(alpha = 0.3f), // Almost transparent black
+                            contentColor = Color.White // White text for contrast
+                        )
                     ) {
-                        Text(text = "Primary Click")
+                        Text(text = "Button 1")
                     }
                     /*
                     // Vertical rectangle for scroll detection
@@ -168,14 +175,14 @@ fun Mouse(context: Context, sdlView: View) {
                                                 SystemClock.uptimeMillis(),
                                                 SystemClock.uptimeMillis(),
                                                 MotionEvent.ACTION_SCROLL,
-                                                lastX,
-                                                lastY,
+                                                startX,
+                                                startY,
                                                 0
                                             )
                                             eventScrollUp.addBatch(
                                                 SystemClock.uptimeMillis(),
-                                                lastX,
-                                                lastY,
+                                                startX,
+                                                startY,
                                                 0f,
                                                 1.0f, // Positive value for scrolling up
                                                 0
@@ -187,14 +194,14 @@ fun Mouse(context: Context, sdlView: View) {
                                                 SystemClock.uptimeMillis(),
                                                 SystemClock.uptimeMillis(),
                                                 MotionEvent.ACTION_SCROLL,
-                                                lastX,
-                                                lastY,
+                                                startX,
+                                                startY,
                                                 0
                                             )
                                             eventScrollDown.addBatch(
                                                 SystemClock.uptimeMillis(),
-                                                lastX,
-                                                lastY,
+                                                startX,
+                                                startY,
                                                 0f,
                                                 -1.0f, // Negative value for scrolling down
                                                 0
@@ -205,6 +212,7 @@ fun Mouse(context: Context, sdlView: View) {
                                 )
                             }
                     )
+
                     Button(
                         onClick = {
                             val eventDown = MotionEvent.obtain(

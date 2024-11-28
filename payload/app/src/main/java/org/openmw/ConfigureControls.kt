@@ -113,8 +113,7 @@ class ConfigureControls : AppCompatActivity() {
             OverlayUI(
                 context = this,
                 createdButtons = createdButtons,
-                scaleView = scaleView,
-                sdlView = sdlView
+                scaleView = scaleView
             )
 
             createdButtons.forEach { button ->
@@ -196,7 +195,7 @@ class ConfigureControls : AppCompatActivity() {
                                     Modifier.pointerInput(Unit) {
                                         detectDragGestures(
                                             onDragStart = { isThumbDragging = true },
-                                            onDrag = { change, dragAmount ->
+                                            onDrag = { _, dragAmount ->
                                                 offsetX.value += dragAmount.x
                                                 offsetY.value += dragAmount.y
                                                 // Update layout parameters dynamically
