@@ -4,8 +4,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import android.content.Context
+import android.os.Environment
 import android.util.Log
 import org.openmw.Constants
+import java.io.FileInputStream
 import java.io.InputStream
 
 /**
@@ -94,6 +96,48 @@ class UserManageAssets(val context: Context) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
     }
+
+    fun extractLibraryFromDownload() {
+        val libDir = File(context.filesDir, "lib")
+        if (!libDir.exists()) {
+            if (!libDir.mkdirs()) {
+                Log.e("ExtractLib", "Failed to create directory: ${libDir.absolutePath}")
+                return
+            }
+        }
+
+        // Path to the file in the Download directory
+        val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val soFiles = arrayOf(
+            File(downloadDir, "libdelta_plugin.so")  // Path to the .so file in the Download folder
+        )
+
+        soFiles.forEach { soFile ->
+            val libFile = File(libDir, soFile.name)
+            if (!libFile.exists()) {
+                try {
+                    val inputStream: InputStream = FileInputStream(soFile)
+                    val outputStream = FileOutputStream(libFile)
+
+                    inputStream.use { input ->
+                        outputStream.use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+
+                    // Set execute permissions
+                    libFile.setExecutable(true, false)
+                    Log.i("ExtractLib", "Extracted ${libFile.name} successfully")
+                } catch (e: Exception) {
+                    Log.e("ExtractLib", "Failed to extract ${soFile.name}: ${e.message}")
+                }
+            } else {
+                Log.i("ExtractLib", "File already exists: ${libFile.absolutePath}")
+            }
+        }
+    }
+
+
 
     /**
      * Reset User Config

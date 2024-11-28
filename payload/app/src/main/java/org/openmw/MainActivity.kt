@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 UserManageAssets(applicationContext).onFirstLaunch()
+                //UserManageAssets(applicationContext).extractLibraryFromDownload()
             }.join()
         }
         if (!folder.exists()) {
