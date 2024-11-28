@@ -31,10 +31,9 @@ import kotlin.math.roundToInt
 fun Mouse(context: Context, sdlView: View) {
     // State to hold the icon's offset
     var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
-    var lastX by remember { mutableFloatStateOf(SDLActivity.getMouseX().toFloat()) }
-    var lastY by remember { mutableFloatStateOf(SDLActivity.getMouseY().toFloat()) }
-
-    val movementScalingFactor = 0.3f
+    var startX = SDLActivity.getMouseX().toFloat()
+    var startY = SDLActivity.getMouseY().toFloat()
+    val mouseScalingFactor = 1500f
 
     if (isCursorEnabled) {
         Box(
@@ -46,15 +45,16 @@ fun Mouse(context: Context, sdlView: View) {
                         val screenWidth = displayMetrics.widthPixels.toFloat()
                         val screenHeight = displayMetrics.heightPixels.toFloat()
 
-                        var draggingStarted = false
+                        var initialX = 0f
+                        var initialY = 0f
 
                         while (true) {
                             val event = awaitPointerEvent()
                             val down = event.changes.firstOrNull()?.pressed == true
 
                             if (down) {
-                                val initialX = event.changes.firstOrNull()?.position?.x ?: 0f
-                                val initialY = event.changes.firstOrNull()?.position?.y ?: 0f
+                                initialX = event.changes.firstOrNull()?.position?.x ?: 0f
+                                initialY = event.changes.firstOrNull()?.position?.y ?: 0f
 
                                 while (true) {
                                     val dragEvent = awaitPointerEvent()
@@ -64,27 +64,25 @@ fun Mouse(context: Context, sdlView: View) {
                                         val newX = dragChange.position.x
                                         val newY = dragChange.position.y
 
-                                        if (!draggingStarted) {
-                                            draggingStarted = true
-                                        }
-
-                                        val movementX = (newX - initialX) * movementScalingFactor
-                                        val movementY = (newY - initialY) * movementScalingFactor
+                                        val movementX = (newX - initialX) * mouseScalingFactor / screenWidth
+                                        val movementY = (newY - initialY) * mouseScalingFactor / screenHeight
 
                                         SDLActivity.sendRelativeMouseMotion(
                                             movementX.roundToInt().toInt(),
                                             movementY.roundToInt().toInt()
                                         )
 
-                                        lastX = (lastX + movementX).coerceIn(0f, screenWidth)
-                                        lastY = (lastY + movementY).coerceIn(0f, screenHeight)
+                                        startX = (startX + movementX).coerceIn(0f, screenWidth)
+                                        startY = (startY + movementY).coerceIn(0f, screenHeight)
 
                                         iconOffset = IntOffset(
-                                            lastX.roundToInt(),
-                                            lastY.roundToInt()
+                                            (startX - 16.dp.toPx()).roundToInt(),
+                                            (startY - 16.dp.toPx()).roundToInt()
                                         )
+
+                                        initialX = newX
+                                        initialY = newY
                                     } else {
-                                        draggingStarted = false
                                         break
                                     }
                                 }
@@ -130,23 +128,23 @@ fun Mouse(context: Context, sdlView: View) {
                                 SystemClock.uptimeMillis(),
                                 SystemClock.uptimeMillis(),
                                 MotionEvent.ACTION_DOWN,
-                                lastX,
-                                lastY,
+                                startX,
+                                startY,
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventDown)
-                            SDLActivity.sendMouseButton(1, 1)
+                            //SDLActivity.sendMouseButton(1, 1)
 
                             val eventUp = MotionEvent.obtain(
                                 SystemClock.uptimeMillis(),
                                 SystemClock.uptimeMillis(),
                                 MotionEvent.ACTION_UP,
-                                lastX,
-                                lastY,
+                                startX,
+                                startY,
                                 0
                             )
                             sdlView.dispatchTouchEvent(eventUp)
-                            SDLActivity.sendMouseButton(0, 1)
+                            //SDLActivity.sendMouseButton(0, 1)
                         }
                     ) {
                         Text(text = "Primary Click")
