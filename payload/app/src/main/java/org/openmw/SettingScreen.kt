@@ -71,10 +71,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.delay
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import org.openmw.GameFilesPreferences.exportDataStore
-import org.openmw.GameFilesPreferences.importDataStore
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
@@ -272,7 +270,6 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
         }
     }
 }
-
 
 @Composable
 fun OpenLogcatLogFileDialogButton() {
@@ -782,8 +779,8 @@ fun ToggleFeatureSwitch(context: Context) {
 @Composable
 fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File) -> Unit) {
     val files = directory.listFiles()?.toList() ?: listOf()
-
     val sortedFiles = files.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+    val imageExtensions = listOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(sortedFiles) { file ->
@@ -805,11 +802,19 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                         modifier = Modifier.size(24.dp)
                     )
                 } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                        contentDescription = "File",
-                        modifier = Modifier.size(24.dp)
-                    )
+                    if (file.extension.lowercase() in imageExtensions) {
+                        AsyncImage(
+                            model = file,
+                            contentDescription = file.name,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                            contentDescription = "File",
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = formatFileSize(file.length()))
                 }
@@ -942,7 +947,6 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
         )
     }
 }
-
 
 @SuppressLint("Range")
 fun Context.getFileName(uri: Uri): String {
