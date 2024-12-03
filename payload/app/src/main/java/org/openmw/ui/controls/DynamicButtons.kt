@@ -272,6 +272,7 @@ fun ResizableDraggableButton(
         val density = LocalDensity.current
         val visible = UIStateManager.visible
         var isDragging = remember { mutableStateOf(false) }
+        var isToggle = remember { mutableStateOf(false) }
         var offsetX = remember { mutableFloatStateOf(state.offsetX) }
         var offsetY = remember { mutableFloatStateOf(state.offsetY) }
         var snapX = remember { mutableStateOf<Float?>(null) }
@@ -408,15 +409,17 @@ fun ResizableDraggableButton(
                                                 val down = event.changes.firstOrNull()?.pressed == true
 
                                                 if (down) {
-
                                                     // Handle the onPress event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
+                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
                                                     ) {
                                                         isPressed = !isPressed
                                                         if (isPressed) {
                                                             onNativeKeyDown(keyCode)
+                                                            isToggle.value = true
                                                         } else {
+                                                            isToggle.value = false
                                                             onNativeKeyUp(keyCode)
                                                         }
                                                     } else {
@@ -488,7 +491,8 @@ fun ResizableDraggableButton(
 
                                                     // End the press event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
+                                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
+                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
                                                     ) {
                                                         // Do nothing for SHIFT or ALT keys as they toggle
                                                     } else {
@@ -506,10 +510,17 @@ fun ResizableDraggableButton(
                                 Image(
                                     painter = painter,
                                     contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().alpha(buttonAlpha),
-                                    colorFilter = ColorFilter.tint(buttonColor.value)
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .alpha(buttonAlpha),
+                                    colorFilter = if (isToggle.value) {
+                                        ColorFilter.tint(buttonColor.value.copy(alpha = 1.0f))
+                                    } else {
+                                        ColorFilter.tint(buttonColor.value.copy(alpha = buttonAlpha))
+                                    }
                                 )
-                            } else if (true) {
+                            }
+                            else if (true) {
                                 Text(
                                     text = keyCodeToChar(keyCode),
                                     color = Color.White,
