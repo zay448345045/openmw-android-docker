@@ -48,6 +48,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ga
 object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
+    val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
 
     suspend fun saveUIState(context: Context, isHidden: Boolean) {
         context.dataStore.edit { preferences ->
@@ -58,6 +59,17 @@ object GameFilesPreferences {
     suspend fun loadUIState(context: Context): Boolean {
         val preferences = context.dataStore.data.first()
         return preferences[UI_HIDDEN_STATE_KEY]?.toBoolean() ?: false
+    }
+
+    suspend fun saveMatchIconColorState(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[MATCH_ICON_COLOR_KEY] = isEnabled.toString()
+        }
+    }
+
+    suspend fun loadMatchIconColorState(context: Context): Boolean {
+        val preferences = context.dataStore.data.first()
+        return preferences[MATCH_ICON_COLOR_KEY]?.toBoolean() ?: false
     }
 
     suspend fun getAllPreferences(context: Context): Map<String, String> {

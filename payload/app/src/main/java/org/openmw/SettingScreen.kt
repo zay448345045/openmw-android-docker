@@ -784,7 +784,7 @@ fun InitialDirectorySelection(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Button for External Storage
-                Button(onClick = { onSelect(File(Environment.getExternalStorageDirectory().toString())) }) {
+                Button(onClick = { onSelect(File(Constants.USER_FILE_STORAGE)) }) {
                     Text(text = "External Storage")
                 }
             }
@@ -797,31 +797,57 @@ fun InitialDirectorySelection(
 fun ToggleFeatureSwitch(context: Context) {
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
+    var matchIconColorChecked by remember { mutableStateOf(UIStateManager.matchIconColorToThumbstick) }
 
     LaunchedEffect(Unit) {
         scope.launch {
             UIStateManager.loadUIState(context)
             isChecked = UIStateManager.isUIHidden
+            UIStateManager.loadMatchIconColorState(context)
+            matchIconColorChecked = UIStateManager.matchIconColorToThumbstick
         }
     }
 
-    Row(
-        modifier = Modifier
-        .fillMaxWidth()
-        .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically, // Aligns the elements vertically
-        horizontalArrangement = Arrangement.SpaceBetween // Distributes the space evenly between the elements
-    ) {
-        Text(if (UIStateManager.isUIHidden) "UI Hidden" else "UI Visible")
-        Switch(
-            checked = isChecked,
-            onCheckedChange = { checked ->
-                isChecked = checked
-                scope.launch {
-                    UIStateManager.saveUIState(context, checked)
+    Column(modifier = Modifier.padding(16.dp)) {
+        // Existing UI Hidden switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(if (UIStateManager.isUIHidden) "UI Hidden" else "UI Visible", color = Color.White)
+            Switch(
+                checked = isChecked,
+                onCheckedChange = { checked ->
+                    isChecked = checked
+                    scope.launch {
+                        UIStateManager.saveUIState(context, checked)
+                    }
                 }
-            }
-        )
+            )
+        }
+
+        // New Match Icon Color to Thumbstick switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Match Icon Color to Thumbstick", color = Color.White)
+            Switch(
+                checked = matchIconColorChecked,
+                onCheckedChange = { checked ->
+                    matchIconColorChecked = checked
+                    scope.launch {
+                        UIStateManager.saveMatchIconColorState(context, checked)
+                    }
+                }
+            )
+        }
     }
 }
 

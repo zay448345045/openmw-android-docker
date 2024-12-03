@@ -61,6 +61,8 @@ import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
+import org.openmw.ui.controls.UIStateManager.menuAlpha
+import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -85,6 +87,9 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
             if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(
                 alpha = buttonAlpha
             )
+
+        menuColor = state.color.toColor()
+        menuAlpha = state.alpha
 
         val saveState = {
             val updatedState = state.copy(
@@ -128,7 +133,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                             Modifier.pointerInput(Unit) {
                                 detectDragGestures(
                                     onDragStart = { isThumbDragging = true },
-                                    onDrag = { change, dragAmount ->
+                                    onDrag = { _, dragAmount ->
                                         offsetX.value += dragAmount.x
                                         offsetY.value += dragAmount.y
                                     },
@@ -216,15 +221,15 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                         modifier = Modifier
                             .size(25.dp)
                             .offset {
-                                val offsetX = (touchState.x / density.density).coerceIn(
+                                val offsetXx = (touchState.x / density.density).coerceIn(
                                     -radiusPx / density.density,
                                     radiusPx / density.density
                                 ).dp
-                                val offsetY = (touchState.y / density.density).coerceIn(
+                                val offsetYy = (touchState.y / density.density).coerceIn(
                                     -radiusPx / density.density,
                                     radiusPx / density.density
                                 ).dp
-                                IntOffset(offsetX.roundToPx(), offsetY.roundToPx())
+                                IntOffset(offsetXx.roundToPx(), offsetYy.roundToPx())
                             }
                             .background(
                                 thumbColor,

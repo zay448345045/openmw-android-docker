@@ -59,6 +59,8 @@ import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.GameFilesPreferences
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
+import org.openmw.ui.controls.UIStateManager.menuAlpha
+import org.openmw.ui.controls.UIStateManager.menuColor
 import java.io.File
 
 data class ButtonState(
@@ -97,6 +99,10 @@ object UIStateManager {
     val createdButtons = mutableStateListOf<ButtonState>()
     const val REQUEST_CODE_PICK_IMAGE = 1001
     var configureControls by mutableStateOf(false)
+    var menuAlpha by mutableFloatStateOf(1f)
+    var menuColor by mutableStateOf(Color.Blue)
+
+    var matchIconColorToThumbstick by mutableStateOf(false)
 
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
@@ -109,11 +115,13 @@ object UIStateManager {
         }
     }
 
-    fun getOrPutButtonState(id: Int, initialState: ButtonState): StateFlow<ButtonState> {
-        return _buttonStates.value[id]?.let { MutableStateFlow(it) }
-            ?: MutableStateFlow(initialState).apply {
-                _buttonStates.update { it + (id to initialState) }
-            }
+    suspend fun saveMatchIconColorState(context: Context, isEnabled: Boolean) {
+        GameFilesPreferences.saveMatchIconColorState(context, isEnabled)
+        matchIconColorToThumbstick = isEnabled
+    }
+
+    suspend fun loadMatchIconColorState(context: Context) {
+        matchIconColorToThumbstick = GameFilesPreferences.loadMatchIconColorState(context)
     }
 
     fun updateButtonState(id: Int, state: ButtonState) {
@@ -498,7 +506,11 @@ fun DynamicButtonManager(
                     imageVector = Icons.Default.Build,
                     contentDescription = "Button Menu",
                     modifier = Modifier.offset(x = if (UIStateManager.editMode) offsetX else 0.dp),
-                    tint = Color.Black
+                    tint = if (UIStateManager.matchIconColorToThumbstick) {
+                        menuColor.copy(alpha = menuAlpha)
+                    } else {
+                        Color.Black
+                    }
                 )
             }
         }

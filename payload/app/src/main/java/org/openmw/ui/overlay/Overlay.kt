@@ -80,6 +80,9 @@ import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
+import org.openmw.ui.controls.UIStateManager.menuAlpha
+import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.controls.toColor
 import org.openmw.utils.*
 import kotlin.math.roundToInt
 
@@ -217,7 +220,11 @@ fun OverlayUI(
                             modifier = Modifier
                                 .size(30.dp)
                                 .rotate(rotationAngle),
-                            tint = Color.Black
+                            tint = if (UIStateManager.matchIconColorToThumbstick) {
+                                menuColor.copy(alpha = menuAlpha)
+                            } else {
+                                Color.Black
+                            }
                         )
                     }
                     AnimatedVisibility(
@@ -247,15 +254,19 @@ fun OverlayUI(
                                     painter = painter,
                                     contentDescription = "Show Keyboard",
                                     modifier = Modifier.size(24.dp),
-                                    colorFilter = ColorFilter.tint(Color.Black)
+                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                    } else {
+                                        ColorFilter.tint(Color.Black)
+                                    }
                                 )
                             }
 
                             IconButton(
                                 onClick = {
                                     isCursorEnabled = !isCursorEnabled
-                                    UIStateManager.isUIHidden = true
-                                    UIStateManager.visible = false
+                                    UIStateManager.isUIHidden = isCursorEnabled
+                                    UIStateManager.visible = !isCursorEnabled
                                 }
                             ) {
                                 val painter = rememberAsyncImagePainter(
@@ -267,7 +278,11 @@ fun OverlayUI(
                                     painter = painter,
                                     contentDescription = "Enable Cursor",
                                     modifier = Modifier.size(24.dp),
-                                    colorFilter = ColorFilter.tint(Color.Black)
+                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                    } else {
+                                        ColorFilter.tint(Color.Black)
+                                    }
                                 )
                             }
                             // IconButton to toggle zoom and move buttons
@@ -299,7 +314,11 @@ fun OverlayUI(
                                     painter = painter,
                                     contentDescription = "Toggle Zoom",
                                     modifier = Modifier.size(30.dp), // Adjust size as needed
-                                    colorFilter = ColorFilter.tint(Color.Black) // Change this to the desired color
+                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                    } else {
+                                        ColorFilter.tint(Color.Black)
+                                    }
                                 )
                             }
 
@@ -317,7 +336,11 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Toggle Grid Visibility",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = ColorFilter.tint(Color.Black)
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
                                 IconButton(onClick = {
@@ -332,7 +355,11 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Change Grid Size",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = ColorFilter.tint(Color.Black)
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
                                 IconButton(onClick = {
@@ -348,7 +375,11 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Change Grid Alpha",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = ColorFilter.tint(Color.Black)
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
                             }
@@ -362,7 +393,12 @@ fun OverlayUI(
                         Icon(
                             imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
                             contentDescription = if (expanded2) "Collapse" else "Expand",
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(30.dp),
+                            tint = if (UIStateManager.matchIconColorToThumbstick) {
+                                menuColor.copy(alpha = menuAlpha)
+                            } else {
+                                Color.Black
+                            }
                         )
                     }
                 }

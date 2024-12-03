@@ -53,7 +53,7 @@ fun Mouse(context: Context, sdlView: View) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .border(2.dp, Color.Red)
+                //.border(2.dp, Color.Red)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         val displayMetrics = context.resources.displayMetrics

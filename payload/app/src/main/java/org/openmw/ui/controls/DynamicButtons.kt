@@ -391,7 +391,7 @@ fun ResizableDraggableButton(
                                 )
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
-                                        if (!configureControls && !editMode) {
+                                        if (!configureControls) {
                                             val displayMetrics = context.resources.displayMetrics
                                             val screenWidth = displayMetrics.widthPixels.toFloat()
                                             val screenHeight = displayMetrics.heightPixels.toFloat()
@@ -399,17 +399,16 @@ fun ResizableDraggableButton(
                                             var startX = SDLActivity.getMouseX().toFloat()
                                             var startY = SDLActivity.getMouseY().toFloat()
 
-                                            val mouseScalingFactor =
-                                                900f // This can be configurable
+                                            val mouseScalingFactor = 900f // This can be configurable
                                             var curX = startX
                                             var curY = startY
                                             var draggingStarted = false
                                             while (true) {
                                                 val event = awaitPointerEvent()
-                                                val down =
-                                                    event.changes.firstOrNull()?.pressed == true
+                                                val down = event.changes.firstOrNull()?.pressed == true
 
                                                 if (down) {
+
                                                     // Handle the onPress event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                         keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT
@@ -443,8 +442,7 @@ fun ResizableDraggableButton(
                                                     }
                                                     while (true) {
                                                         val dragEvent = awaitPointerEvent()
-                                                        val dragChange =
-                                                            dragEvent.changes.firstOrNull()
+                                                        val dragChange = dragEvent.changes.firstOrNull()
 
                                                         if (dragChange?.pressed == true) {
                                                             val newX = dragChange.position.x
@@ -474,6 +472,15 @@ fun ResizableDraggableButton(
 
                                                             //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                                         } else {
+                                                            // Consider it a tap if dragging did not start
+                                                            if (!draggingStarted) {
+                                                                Log.d(
+                                                                    "TapEvent",
+                                                                    "Tap detected at x: $startX, y: $startY"
+                                                                )
+                                                            }
+
+                                                            // End the drag event if the pointer is released
                                                             draggingStarted = false
                                                             break
                                                         }
@@ -492,6 +499,7 @@ fun ResizableDraggableButton(
                                         }
                                     }
                                 },
+
                             contentAlignment = Alignment.Center
                         ) {
                             if (painter != null) {
