@@ -101,26 +101,6 @@ class MainActivity : ComponentActivity() {
         PermissionHelper.getInternetPermission(this@MainActivity)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
 
-        val folder = File(Constants.USER_CONFIG)
-        if (!folder.exists()) {
-            Toast.makeText(applicationContext, "Copying Assets...", Toast.LENGTH_LONG).show()
-        }
-        runBlocking {
-            launch(Dispatchers.IO) {
-
-                val configDir = File(filesDir, "config")
-                if (!configDir.exists()) {
-                    configDir.mkdirs()
-                }
-
-                UserManageAssets(applicationContext).onFirstLaunch()
-                //UserManageAssets(applicationContext).extractLibraryFromDownload()
-            }.join()
-        }
-        if (!folder.exists()) {
-            Toast.makeText(applicationContext, "Completed Copying Assets!", Toast.LENGTH_SHORT).show()
-        }
-
         val (width, height) = getScreenWidthAndHeight(applicationContext)
         updateResolutionInConfig(width, height)
         val modValues = readModValues()

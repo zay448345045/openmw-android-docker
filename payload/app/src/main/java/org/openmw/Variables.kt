@@ -2,6 +2,10 @@ package org.openmw
 
 import android.app.Application
 import android.os.Environment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.openmw.utils.UserManageAssets
 import java.io.File
 
 val jniLibsArray = arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
@@ -40,8 +44,8 @@ class MyApp : Application() {
         app = this
 
         // Set up global paths
-        //Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
-        Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/OMW/"
+        Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
+        //Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/OMW/"
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"
@@ -59,7 +63,18 @@ class MyApp : Application() {
         Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
 
+        runBlocking {
+            launch(Dispatchers.IO) {
 
+                val configDir = File(filesDir, "config")
+                if (!configDir.exists()) {
+                    configDir.mkdirs()
+                }
+
+                UserManageAssets(applicationContext).onFirstLaunch()
+                //UserManageAssets(applicationContext).extractLibraryFromDownload()
+            }.join()
+        }
     }
 
     companion object {

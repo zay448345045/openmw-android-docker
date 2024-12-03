@@ -5,41 +5,55 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.libsdl.app.SDLActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Mouse(context: Context, sdlView: View) {
     // State to hold the icon's offset
     var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
     var startX = SDLActivity.getMouseX().toFloat()
     var startY = SDLActivity.getMouseY().toFloat()
-    val mouseScalingFactor = 1500f
+    var mouseScalingFactor by remember { mutableFloatStateOf(5000f) }
+
     if (isCursorEnabled) {
+        Text(text = "${mouseScalingFactor.roundToInt()}", fontSize = 24.sp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .border(2.dp, Color.Red)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         val displayMetrics = context.resources.displayMetrics
@@ -91,6 +105,8 @@ fun Mouse(context: Context, sdlView: View) {
                         }
                     }
                 }
+
+            //.absoluteOffset { iconOffset }
         ) {
             // Pointer icon with dynamic offset
             Image(
@@ -156,6 +172,22 @@ fun Mouse(context: Context, sdlView: View) {
                     ) {
                         Text(text = "Button 1")
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Slider(
+                        value = mouseScalingFactor,
+                        onValueChange = { mouseScalingFactor = it },
+                        valueRange = 1000f..10000f,
+                        steps = 49,
+                        modifier = Modifier.width(150.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.Black, // Color of the thumb
+                            activeTrackColor = Color.Black, // Color of the active track
+                            inactiveTrackColor = Color.Black, // Color of the inactive track
+                            activeTickColor = Color.Red, // Color of the active ticks
+                            inactiveTickColor = Color.Red // Color of the inactive ticks
+                        )
+                    )
+
                     /*
                     // Vertical rectangle for scroll detection
                     Box(

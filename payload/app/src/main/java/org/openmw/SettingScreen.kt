@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -65,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -248,7 +250,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                     value = textContent,
                     onValueChange = { textContent = it },
                     modifier = Modifier.fillMaxWidth().height(400.dp),
-                          textStyle = MaterialTheme.typography.bodySmall
+                    textStyle = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -393,6 +395,7 @@ fun ActionCardGrid(context: Context) {
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var showPopup by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) }
+    var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -492,14 +495,28 @@ fun ActionCardGrid(context: Context) {
                         DataStoreContentPopup(context = context, onDismiss = { showPopup = false })
                     }
 
-                    Button(onClick = { showFileBrowser = true }) {
+                    Button(onClick = {
+                        selectedInitialDirectory = null
+                        showFileBrowser = true
+                    }) {
                         Text("Open File Browser")
                     }
 
-                    if (showFileBrowser) {
-                        FileBrowserPopup(
-                            initialDirectory = context.filesDir,
+                    if (showFileBrowser && selectedInitialDirectory == null) {
+                        InitialDirectorySelection(
+                            onSelect = { directory ->
+                                selectedInitialDirectory = directory
+                                showFileBrowser = true
+                            },
                             onDismiss = { showFileBrowser = false }
+                        )
+                    }
+
+                    if (showFileBrowser && selectedInitialDirectory != null) {
+                        FileBrowserPopup(
+                            initialDirectory = selectedInitialDirectory!!,
+                            onDismiss = { showFileBrowser = false }
+
                         )
                     }
 
@@ -745,6 +762,38 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun InitialDirectorySelection(
+    onSelect: (File) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.wrapContentHeight()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Select Initial Directory", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Button for context.filesDir
+                Button(onClick = { onSelect(context.filesDir) }) {
+                    Text(text = "Internal Storage")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Button for External Storage
+                Button(onClick = { onSelect(File(Environment.getExternalStorageDirectory().toString())) }) {
+                    Text(text = "External Storage")
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
 fun ToggleFeatureSwitch(context: Context) {
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
@@ -794,29 +843,32 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(file.name, modifier = Modifier.weight(1f))
+                Text(file.name, modifier = Modifier.weight(1f), color = Color.White)
                 if (file.isDirectory) {
                     Image(
                         painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                         contentDescription = "Folder",
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(Color.White)
                     )
                 } else {
                     if (file.extension.lowercase() in imageExtensions) {
                         AsyncImage(
                             model = file,
                             contentDescription = file.name,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(48.dp),
+                            colorFilter = ColorFilter.tint(Color.White)
                         )
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                             contentDescription = "File",
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
+                            colorFilter = ColorFilter.tint(Color.White)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = formatFileSize(file.length()))
+                    Text(text = formatFileSize(file.length()), color = Color.White)
                 }
             }
             HorizontalDivider()
@@ -838,14 +890,16 @@ fun formatFileSize(size: Long): String {
 }
 
 @Composable
-fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
+fun FileBrowserPopup(
+    initialDirectory: File,
+    onDismiss: () -> Unit
+) {
     var currentDirectory by remember { mutableStateOf(initialDirectory) }
     val navigationHistory = remember { mutableStateListOf<File>() }
     var selectedFile by remember { mutableStateOf<File?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showTextEditor by remember { mutableStateOf(false) }
-
     val context = LocalContext.current
 
     Dialog(onDismissRequest = { onDismiss() }) {
@@ -874,7 +928,6 @@ fun FileBrowserPopup(initialDirectory: File, onDismiss: () -> Unit) {
                 Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall)
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Back Button
                 if (navigationHistory.isNotEmpty()) {
                     Button(onClick = {
                         val previousDirectory = navigationHistory.removeLastOrNull()

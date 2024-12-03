@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Environment
 import android.util.Log
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -77,6 +77,7 @@ import org.openmw.utils.vibrate
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.Locale
 import kotlin.math.roundToInt
 
 fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
@@ -178,18 +179,26 @@ fun CustomIconPickerButton(
     }
 }
 
+@Suppress("DEPRECATION")
+fun isImageFile(file: File): Boolean {
+    val imageExtensions = listOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
+    return file.extension.toLowerCase(Locale.getDefault()) in imageExtensions
+}
+
 @Composable
 fun FileBrowserPopup(
     onDismiss: () -> Unit,
     onFileSelected: (File) -> Unit
 ) {
-    val initialDirectory = File("/storage/emulated/0/")
+    val initialDirectory = File(Environment.getExternalStorageDirectory().toString())
     var currentDirectory by remember { mutableStateOf(initialDirectory) }
     val navigationHistory = remember { mutableStateListOf<File>() }
+    val context = LocalContext.current
 
     Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
-            shape = MaterialTheme.shapes.medium
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.wrapContentHeight(), color = Color.Black
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -197,15 +206,15 @@ fun FileBrowserPopup(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall)
+                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall, color = Color.White)
                     IconButton(onClick = { onDismiss() }) {
-                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Close")
+                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Close", tint = Color.White)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Current Directory Path
-                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall)
+                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall, color = Color.White)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Back Button
@@ -224,8 +233,12 @@ fun FileBrowserPopup(
                 FileBrowser(
                     directory = currentDirectory,
                     onFileClick = { file ->
-                        onFileSelected(file)
-                        onDismiss()
+                        if (isImageFile(file)) {
+                            onFileSelected(file)
+                            onDismiss()
+                        } else {
+                            Toast.makeText(context, "Please select an image file", Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onNavigate = { newDirectory ->
                         navigationHistory.add(currentDirectory)
@@ -304,12 +317,14 @@ fun ResizableDraggableButton(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Transparent)
+                    //.border(2.dp, Color.Blue)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(buttonSize.value)
                         .background(Color.Transparent)
+                        //.border(2.dp, Color.Yellow)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,

@@ -16,25 +16,18 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
-import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -48,13 +41,6 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
-import org.openmw.ui.controls.UIStateManager.isThumbDragging
-import org.openmw.ui.controls.UIStateManager.logAllButtonStates
-import org.openmw.ui.controls.UIStateManager.updateButtonState
-import org.openmw.ui.controls.loadButtonState
-import org.openmw.ui.controls.saveButtonState
-import org.openmw.ui.controls.toColor
-import org.openmw.ui.controls.toColorString
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.enableLogcat
@@ -64,6 +50,8 @@ class EngineActivity : SDLActivity() {
     private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
     private var isScaled = false
+    private val offsetX = mutableFloatStateOf(0f)
+    private val offsetY = mutableFloatStateOf(0f)
 
     init {
         if (UIStateManager.useNavmesh) {
@@ -135,7 +123,6 @@ class EngineActivity : SDLActivity() {
         super.onCreate(savedInstanceState)
         UIStateManager.configureControls = false
 
-
         if (UIStateManager.useNavmesh) {
             // Log the start of the Navmesh operations
             Log.d("EngineActivity", "Running Navmesh Operations")
@@ -158,20 +145,29 @@ class EngineActivity : SDLActivity() {
             // from the UI.cfg file and create a duplicate as a button
             // Clear previously created buttons and state
             createdButtons.clear()
-            UIStateManager.buttonStates.clear()
-            val allButtons = loadButtonState(this@EngineActivity)
-            val thumbstick = allButtons.find { it.id in listOf(99, 98) }
-            createdButtons.addAll(allButtons.filter { it.id !in listOf(99, 98) })
+            // Load button states into UIStateManager
+            UIStateManager.loadButtonState(this)
+
+            // Collect the latest state of buttonStates from UIStateManager
+            val buttonStates = UIStateManager.buttonStates.value
+            val thumbstick = buttonStates.values.find { it.id in listOf(99, 98) }
+
+            // Add other buttons to createdButtons
+            createdButtons.addAll(
+                buttonStates.values
+                    .filter { it.id !in listOf(99, 98) }
+            )
 
             // Add SDL view programmatically
             val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
-            sdlContainer.addView(sdlView, 0)
+            sdlContainer.addView(sdlView)
 
             // Remove sdlView from its parent if necessary
             (sdlView.parent as? ViewGroup)?.removeView(sdlView)
             sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
             (scaleView.parent as? ViewGroup)?.removeView(scaleView)
             sdlContainer.addView(scaleView)
+
 
             WindowCompat.setDecorFitsSystemWindows(window, false)
             // Hide the system bars
@@ -190,7 +186,7 @@ class EngineActivity : SDLActivity() {
             // Setup Compose overlay for buttons
             val composeViewUI = findViewById<ComposeView>(R.id.compose_overlayUI)
             (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
-            sdlContainer.addView(composeViewUI, 2)
+            sdlContainer.addView(composeViewUI)
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
@@ -198,7 +194,12 @@ class EngineActivity : SDLActivity() {
                 val snapY = remember { mutableStateOf<Float?>(null) }
 
                 if (editMode && gridVisible.value) {
-                    GridOverlay(gridSize = UIStateManager.gridSize.intValue, snapX = snapX.value, snapY = snapY.value, alpha = gridAlpha.floatValue)
+                    GridOverlay(
+                        gridSize = UIStateManager.gridSize.intValue,
+                        snapX = snapX.value,
+                        snapY = snapY.value,
+                        alpha = gridAlpha.floatValue
+                    )
                 }
 
                 if (isCursorEnabled) {
@@ -219,117 +220,60 @@ class EngineActivity : SDLActivity() {
                         context = this,
                         id = button.id,
                         keyCode = button.keyCode,
-                        onDelete = { deleteButton(button.id) },
+                        onDelete = {
+                            UIStateManager.removeButtonState(
+                                button.id,
+                                this@EngineActivity
+                            )
+                        },
                     )
                 }
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
-                        context = this,
-                        id = 98,
+                        context = this
                     )
                 }
             }
 
-            thumbstick?.let {
-                val buttonState = UIStateManager.buttonStates.getOrPut(it.id) {
-                    mutableStateOf(
-                        ButtonState(
-                            it.id,
-                            it.size,
-                            it.offsetX,
-                            it.offsetY,
-                            it.isLocked,
-                            it.keyCode,
-                            it.color,
-                            it.alpha
-                        )
-                    )
-                }.value
+            val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
+            (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
 
-                val thumbstickView = ComposeView(this).apply {
-                    id = View.generateViewId() // Ensure unique ID
-                    var layoutParams = FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        leftMargin = buttonState.offsetX.roundToInt()
-                        topMargin = buttonState.offsetY.roundToInt()
-                    }
-                    this.layoutParams = layoutParams
+            initializeOffsetsFromStateFlow()
 
-                    setContent {
-                        var offsetX = remember { mutableFloatStateOf(buttonState.offsetX) }
-                        var offsetY = remember { mutableFloatStateOf(buttonState.offsetY) }
-                        var buttonSize = remember { mutableStateOf(buttonState.size.dp) }
-                        var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
-                        var buttonAlpha = remember { mutableFloatStateOf(buttonState.alpha) }
+            composeViewLeftThumb.setContent {
+                ResizableDraggableThumbstick(
+                    context = this@EngineActivity,
+                    offsetX = offsetX,
+                    offsetY = offsetY
+                )
+            }
 
-                        val saveState = {
-                            val updatedState = buttonState.copy(
-                                size = buttonSize.value.value,
-                                offsetX = offsetX.floatValue,
-                                offsetY = offsetY.floatValue,
-                                color = buttonColor.value.toColorString(),
-                                alpha = buttonAlpha.floatValue
-                            )
+            sdlContainer.addView(composeViewLeftThumb)
+            updateComposeViewPosition(composeViewLeftThumb)
+        }
+    }
 
-                            UIStateManager.buttonStates[buttonState.id]?.value = updatedState
-                            updateButtonState(buttonState.id, updatedState)
-                            saveButtonState(
-                                context,
-                                UIStateManager.buttonStates.values.map { it.value })
-                            logAllButtonStates()
-                        }
-
-                        Box(
-                            contentAlignment = Alignment.TopStart,
-                            modifier = Modifier
-                                .size(buttonSize.value + 30.dp)
-                                .background(Color.Transparent)
-                                //.border(2.dp, Color.Black)
-                                .then(
-                                    if (editMode) {
-                                        Modifier.pointerInput(Unit) {
-                                            detectDragGestures(
-                                                onDragStart = { isThumbDragging = true },
-                                                onDrag = { _, dragAmount ->
-                                                    offsetX.value += dragAmount.x
-                                                    offsetY.value += dragAmount.y
-                                                    // Update layout parameters dynamically
-                                                    layoutParams.leftMargin =
-                                                        offsetX.floatValue.roundToInt()
-                                                    layoutParams.topMargin =
-                                                        offsetY.floatValue.roundToInt()
-                                                    this@apply.layoutParams = layoutParams
-                                                },
-                                                onDragEnd = {
-                                                    isThumbDragging = false
-                                                    saveState()
-                                                },
-                                                onDragCancel = {
-                                                    isThumbDragging = false
-                                                }
-                                            )
-                                        }
-                                    } else Modifier
-                                )
-                        ) {
-                            ResizableDraggableThumbstick(
-                                context = this@EngineActivity,
-                                id = buttonState.id
-                            )
-                        }
-                    }
-                }
-                sdlContainer.addView(thumbstickView)
+    private fun initializeOffsetsFromStateFlow() {
+        lifecycleScope.launch {
+            val buttonStates = UIStateManager.buttonStates.value
+            buttonStates[99]?.let { state ->
+                offsetX.floatValue = state.offsetX
+                offsetY.floatValue = state.offsetY
             }
         }
     }
 
-    private fun deleteButton(buttonId: Int) {
-        createdButtons.removeIf { it.id == buttonId }
-        saveButtonState(this, createdButtons + loadButtonState(this).filter { it.id in listOf(99, 98) })
+    private fun updateComposeViewPosition(composeViewLeftThumb: ComposeView) {
+        lifecycleScope.launch {
+            while (true) {
+                delay(16) // Update position every frame (~60fps)
+                val params = composeViewLeftThumb.layoutParams as FrameLayout.LayoutParams
+                params.leftMargin = offsetX.floatValue.roundToInt()
+                params.topMargin = offsetY.floatValue.roundToInt()
+                composeViewLeftThumb.layoutParams = params
+            }
+        }
     }
 
     private fun setupInitialScaleState() {
@@ -368,3 +312,4 @@ class EngineActivity : SDLActivity() {
         super.onDestroy()
     }
 }
+

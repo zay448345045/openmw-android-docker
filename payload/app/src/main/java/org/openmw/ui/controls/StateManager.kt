@@ -4,13 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +38,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,6 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.GameFilesPreferences
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -80,7 +82,6 @@ object UIStateManager {
     var enableRightThumb by mutableStateOf(false)
     var useNavmesh by mutableStateOf(false)
 
-
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
     var batteryStatus by mutableStateOf("")
@@ -90,7 +91,6 @@ object UIStateManager {
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
     var isThumbDragging by mutableStateOf(false)
-    var buttonStates = mutableMapOf<Int, MutableState<ButtonState>>()
     val gridSize = mutableIntStateOf(50)
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)
@@ -98,24 +98,50 @@ object UIStateManager {
     const val REQUEST_CODE_PICK_IMAGE = 1001
     var configureControls by mutableStateOf(false)
 
+    private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
+    val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
+
     fun saveImageUri(id: Int, uri: Uri) {
-        buttonStates[id]?.value = buttonStates[id]?.value?.copy(uri = uri)!!
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply {
+            this[id]?.let { existingState ->
+                put(id, existingState.copy(uri = uri))
+            }
+        }
+    }
+
+    fun getOrPutButtonState(id: Int, initialState: ButtonState): StateFlow<ButtonState> {
+        return _buttonStates.value[id]?.let { MutableStateFlow(it) }
+            ?: MutableStateFlow(initialState).apply {
+                _buttonStates.update { it + (id to initialState) }
+            }
     }
 
     fun updateButtonState(id: Int, state: ButtonState) {
-        if (false) {
-            buttonStates.remove(id)
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply { put(id, state) }
+    }
+
+    fun removeButtonState(id: Int, context: Context) {
+        // Remove the button state
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(id) }
+        saveButtonState(context)
+
+        // Delete the associated image file
+        val imageFile = File(Constants.USER_UI, "$id.png")
+        if (imageFile.exists()) {
+            if (imageFile.delete()) {
+                Log.d("RemoveButtonState", "Image file deleted: ${imageFile.absolutePath}")
+            } else {
+                Log.e("RemoveButtonState", "Failed to delete image file: ${imageFile.absolutePath}")
+            }
         } else {
-            // Update the state in the map
-            buttonStates[id]?.value = state
+            Log.d("RemoveButtonState", "Image file does not exist: ${imageFile.absolutePath}")
         }
-        // Log the state update for debugging
-        Log.d("UpdateButtonState", "Updated state for button ID: $id, State: $state")
     }
 
     fun logAllButtonStates() {
-        buttonStates.forEach { (id, state) ->
-            Log.d("ButtonState", "Button ID: $id, State: ${state.value}")
+        val uniqueButtonStates = _buttonStates.value.values.toSet()
+        uniqueButtonStates.forEach { state ->
+            Log.d("ButtonState", "Button ID: ${state.id}, State: $state")
         }
     }
 
@@ -129,74 +155,63 @@ object UIStateManager {
         isUIHidden = GameFilesPreferences.loadUIState(context)
         visible = !isUIHidden
     }
-}
 
-fun saveButtonState(context: Context, state: List<ButtonState>) {
-    val file = File("${Constants.USER_UI}/UI.cfg")
-    if (!file.exists()) {
-        file.createNewFile()
+    fun getUsedKeys(): List<Int> {
+        val buttonStates = _buttonStates.value
+        return buttonStates.values.map { it.keyCode }
     }
 
-    // Include only the default thumbstick 99 if it's not already in the list
-    val thumbsticks = state.filter { it.id == 99 }
+    fun saveButtonState(context: Context) {
+        CoroutineScope(Dispatchers.IO).launch {
+            val file = File("${Constants.USER_UI}/UI.cfg")
+            if (!file.exists()) {
+                file.createNewFile()
+            }
 
-    // Check if enableRightThumb is true, then consider the thumbstick 98
-    val optionalThumbstick = if (enableRightThumb) state.find { it.id == 98 } else null
-
-    // Filter out 98 only if enableRightThumb is false, otherwise include it in the filtering
-    val existingStates = state.filterNot {
-        (it.id == 99) || (it.id == 98 && !enableRightThumb)
-    }.toMutableList()
-
-    // Add default thumbstick 99 only if it doesn't already exist in existingStates
-    if (thumbsticks.isNotEmpty() && existingStates.none { it.id == 99 }) {
-        existingStates.addAll(thumbsticks)
-    }
-
-    // Add optional thumbstick 98 if it exists
-    optionalThumbstick?.let { existingStates.add(it) }
-
-    file.printWriter().use { out ->
-        existingStates.forEach { button ->
-            val uriString = button.uri?.let { uri ->
-                // Ensure the URI string always points to the file in the USER_UI directory with the button ID and appropriate extension
-                val extension = uri.toString().substringAfterLast(".")
-                "File(\"${Constants.USER_UI}/${button.id}.$extension"
-            } ?: "null"
-            out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString})")
+            val buttonStateMap = _buttonStates.value
+            file.printWriter().use { out ->
+                buttonStateMap.values.forEach { button ->
+                    val uriString = button.uri?.let { uri ->
+                        // Ensure the URI string always points to the file in the USER_UI directory with the button ID and appropriate extension
+                        val extension = uri.toString().substringAfterLast(".")
+                        "File(\"${Constants.USER_UI}/${button.id}.$extension"
+                    } ?: "null"
+                    out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString})")
+                }
+            }
+            logAllButtonStates()
         }
     }
-}
 
 
-fun loadButtonState(context: Context): List<ButtonState> {
-    val file = File("${Constants.USER_UI}/UI.cfg")
-    if (!file.exists()) {
-        println("File does not exist: ${file.absolutePath}")
-        return emptyList()
-    }
-
-    val lines = file.readLines()
-    println("File content: $lines")
-    if (lines.isEmpty()) {
-        println("File is empty")
-        return emptyList()
-    }
-
-    var foundButton98 = false
-
-    val buttonStates = lines.mapNotNull { line ->
-        val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+)\)""".toRegex()
-        val matchResult = regex.find(line)
-        println("Processing line: $line")
-        if (matchResult == null) {
-            println("No match for line: $line")
-            return@mapNotNull null
+    fun loadButtonState(context: Context) {
+        val file = File("${Constants.USER_UI}/UI.cfg")
+        if (!file.exists()) {
+            println("File does not exist: ${file.absolutePath}")
+            return
         }
 
-        matchResult.let {
-            val buttonId = it.groupValues[1].toInt()
-            val uriString = it.groupValues[9]
+        val lines = file.readLines()
+        println("File content: $lines")
+        if (lines.isEmpty()) {
+            println("File is empty")
+            return
+        }
+
+        val buttonStateMap = mutableMapOf<Int, ButtonState>()
+        var foundButton98 = false
+
+        lines.forEach { line ->
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+)\)""".toRegex()
+            val matchResult = regex.find(line)
+            println("Processing line: $line")
+            if (matchResult == null) {
+                println("No match for line: $line")
+                return@forEach
+            }
+
+            val buttonId = matchResult.groupValues[1].toInt()
+            val uriString = matchResult.groupValues[9]
             val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
 
             if (buttonId == 98) {
@@ -205,14 +220,14 @@ fun loadButtonState(context: Context): List<ButtonState> {
 
             val buttonState = ButtonState(
                 id = buttonId,
-                size = it.groupValues[2].toFloat(),
-                offsetX = it.groupValues[3].toFloat(),
-                offsetY = it.groupValues[4].toFloat(),
-                isLocked = it.groupValues[5].toBoolean(),
-                keyCode = it.groupValues[6].toInt(),
-                color = it.groupValues[7],  // Parse color as string
-                alpha = it.groupValues[8].toFloat(),  // Parse alpha
-                uri = uri  // Parse uri
+                size = matchResult.groupValues[2].toFloat(),
+                offsetX = matchResult.groupValues[3].toFloat(),
+                offsetY = matchResult.groupValues[4].toFloat(),
+                isLocked = matchResult.groupValues[5].toBoolean(),
+                keyCode = matchResult.groupValues[6].toInt(),
+                color = matchResult.groupValues[7],
+                alpha = matchResult.groupValues[8].toFloat(),
+                uri = uri
             )
 
             if (uri != null) {
@@ -221,16 +236,16 @@ fun loadButtonState(context: Context): List<ButtonState> {
 
             println("Loaded button state: $buttonState")
 
-            // Update UIStateManager with the loaded button state
-            UIStateManager.buttonStates[buttonState.id] = mutableStateOf(buttonState)
-            buttonState
+            // Update the map with the loaded button state
+            buttonStateMap[buttonId] = buttonState
         }
+
+        // Update the StateFlow with the loaded button states
+        _buttonStates.value = buttonStateMap
+
+        // Set enableRightThumb to true if ButtonID_98 is found
+        enableRightThumb = foundButton98
     }
-
-    // Set enableRightThumb to true if ButtonID_98 is found
-    enableRightThumb = foundButton98
-
-    return buttonStates
 }
 
 @Composable
@@ -410,11 +425,9 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         checked = enableRightThumb,
                         onCheckedChange = { isChecked ->
                             enableRightThumb = isChecked
-                            UIStateManager.enableRightThumb = isChecked
+
                             if (isChecked) {
                                 // Logic to add ButtonID_98
-                                val allButtons = loadButtonState(context)
-                                val otherButtons = allButtons.filterNot { it.id in listOf(98, 99) }
                                 val newButtonState = ButtonState(
                                     id = 98,
                                     size = 160f,
@@ -426,19 +439,23 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     alpha = 0.25f,
                                     uri = null
                                 )
-                                saveButtonState(context, otherButtons + newButtonState)
+
+                                // Update UIStateManager with the new button state
+                                UIStateManager.updateButtonState(newButtonState.id, newButtonState)
                             } else {
                                 // Logic to remove ButtonID_98
-                                val allButtons = loadButtonState(context)
-                                val otherButtons = allButtons.filterNot { it.id == 98 }
-                                saveButtonState(context, otherButtons)
+                                UIStateManager.removeButtonState(98, context)
                             }
+
+                            // Save the updated button states to the file
+                            UIStateManager.saveButtonState(context)
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.Green,
                             uncheckedThumbColor = Color.Gray
                         )
                     )
+
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = {
@@ -488,11 +505,11 @@ fun DynamicButtonManager(
         if (showDialog) {
             KeySelectionMenu(
                 onKeySelected = { keyCode ->
-                    val allButtons = loadButtonState(context)
-                    val thumbsticks = allButtons.filter { it.id == 99 } + allButtons.filterNot { it.id == 98 }  // Ensure 98 is optional
-                    val otherButtons = allButtons.filterNot { it.id in listOf(98, 99) }
-                    val maxExistingId = otherButtons.maxOfOrNull { it.id } ?: 0
+                    // Generate a new ID for the button
+                    val maxExistingId = UIStateManager.buttonStates.value.keys.maxOrNull() ?: 0
                     val newId = maxExistingId + 1
+
+                    // Create a new ButtonState
                     val newButtonState = ButtonState(
                         id = newId,
                         size = 60f,
@@ -504,16 +521,25 @@ fun DynamicButtonManager(
                         alpha = 0.25f,
                         uri = null
                     )
-                    val updatedButtons = otherButtons + newButtonState
-                    val finalUpdatedButtons = updatedButtons + thumbsticks
-                    saveButtonState(context, finalUpdatedButtons)
+
+                    // Update the UIStateManager with the new button state
+                    UIStateManager.updateButtonState(newButtonState.id, newButtonState)
+
+                    // Save the updated button states to the file
+                    UIStateManager.saveButtonState(context)
+
+                    // Notify that a new button has been added
                     onNewButtonAdded(newButtonState)
+
+                    // Close the dialog
                     showDialog = false
                 },
-                usedKeys = createdButtons.map { it.keyCode },
+                usedKeys = UIStateManager.getUsedKeys(),
                 context = context
             )
         }
+
+
     }
 }
 

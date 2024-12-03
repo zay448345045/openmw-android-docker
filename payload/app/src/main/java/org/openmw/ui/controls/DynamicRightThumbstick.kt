@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,296 +63,361 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ResizableDraggableRightThumbstick(
-    context: Context,
-    id: Int
+    context: Context
 ) {
-    var buttonState = UIStateManager.buttonStates.getOrPut(id) {
-        mutableStateOf(ButtonState(id, 200f, 300f, 300f, false, 98, "Black", 0.25f))
-    }.value
-    var buttonSize by remember { mutableStateOf(buttonState.size.dp) }
-    var buttonColor = remember { mutableStateOf(buttonState.color.toColor()) }
-    var buttonAlpha by remember { mutableFloatStateOf(buttonState.alpha) }
-    var offsetX by remember { mutableFloatStateOf(buttonState.offsetX) }
-    var offsetY by remember { mutableFloatStateOf(buttonState.offsetY) }
-    var offset by remember { mutableStateOf(IntOffset.Zero) }
-    val visible = UIStateManager.visible
-    val density = LocalDensity.current
-    val radiusPx = with(density) { (buttonSize / 2).toPx() }
-    var isDragging = remember { mutableStateOf(false) }
-    val initialOffset = with(LocalDensity.current) { Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2) }
-    var touchOffset by remember { mutableStateOf(initialOffset) }
-    var showControlsPopup by remember { mutableStateOf(false) }
-    val rightThumbColor = if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(alpha = buttonAlpha)
-    var saveState = {
-        var updatedState = buttonState.copy(
-            size = buttonSize.value,
-            offsetX = offsetX,
-            offsetY = offsetY,
-            color = buttonColor.value.toColorString(),
-            alpha = buttonAlpha
-        )
-        UIStateManager.buttonStates[id]?.value = updatedState
-        // Update the global state
-        updateButtonState(buttonState.id, updatedState)
-        saveButtonState(context, UIStateManager.buttonStates.values.map { it.value })
-        logAllButtonStates()
-    }
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(
-            initialOffsetY = { with(density) { -20.dp.roundToPx() } },
-            animationSpec = tween(durationMillis = 1000)
-        ) + expandVertically(
-            expandFrom = Alignment.Bottom,
-            animationSpec = tween(durationMillis = 1000)
-        ) + fadeIn(
-            initialAlpha = 0.3f,
-            animationSpec = tween(durationMillis = 1000)
-        ),
-        exit = slideOutVertically(
-            targetOffsetY = { with(density) { -20.dp.roundToPx() } },
-            animationSpec = tween(durationMillis = 1000)
-        ) + shrinkVertically(
-            animationSpec = tween(durationMillis = 1000)
-        ) + fadeOut(
-            animationSpec = tween(durationMillis = 1000)
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
+    val buttonStates by UIStateManager.buttonStates.collectAsState()
+    val buttonState = buttonStates[98]
+
+    buttonState?.let { state ->
+        var buttonSize by remember { mutableStateOf(state.size.dp) }
+        var buttonColor = remember { mutableStateOf(state.color.toColor()) }
+        var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val offsetX = remember { mutableFloatStateOf(state.offsetX) }
+        val offsetY = remember { mutableFloatStateOf(state.offsetY) }
+        var offset by remember { mutableStateOf(IntOffset.Zero) }
+        val visible = UIStateManager.visible
+        val density = LocalDensity.current
+        val radiusPx = with(density) { (buttonSize / 2).toPx() }
+        var isDragging = remember { mutableStateOf(false) }
+        val initialOffset =
+            with(LocalDensity.current) { Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2) }
+        var touchOffset by remember { mutableStateOf(initialOffset) }
+        var showControlsPopup by remember { mutableStateOf(false) }
+        val rightThumbColor =
+            if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(
+                alpha = buttonAlpha
+            )
+
+        val saveState = {
+            val updatedState = state.copy(
+                size = buttonSize.value,
+                offsetX = offsetX.floatValue,
+                offsetY = offsetY.floatValue,
+                color = buttonColor.value.toColorString(),
+                alpha = buttonAlpha
+            )
+            updateButtonState(98, updatedState)
+            UIStateManager.saveButtonState(context)
+        }
+        AnimatedVisibility(
+            visible = visible,
+            enter = slideInVertically(
+                initialOffsetY = { with(density) { -20.dp.roundToPx() } },
+                animationSpec = tween(durationMillis = 1000)
+            ) + expandVertically(
+                expandFrom = Alignment.Bottom,
+                animationSpec = tween(durationMillis = 1000)
+            ) + fadeIn(
+                initialAlpha = 0.3f,
+                animationSpec = tween(durationMillis = 1000)
+            ),
+            exit = slideOutVertically(
+                targetOffsetY = { with(density) { -20.dp.roundToPx() } },
+                animationSpec = tween(durationMillis = 1000)
+            ) + shrinkVertically(
+                animationSpec = tween(durationMillis = 1000)
+            ) + fadeOut(
+                animationSpec = tween(durationMillis = 1000)
+            )
         ) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(buttonSize)
-                    .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
                     .background(Color.Transparent)
-                    .then(
-                        if (editMode) {
-                            Modifier.pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = { isDragging.value = true },
-                                    onDrag = { change, dragAmount ->
-                                        offsetX += dragAmount.x
-                                        offsetY += dragAmount.y
-                                    },
-                                    onDragEnd = {
-                                        isDragging.value = false
-                                        saveState()
-                                    }
-                                )
-                            }
-                        } else Modifier
-                    )
-                    .border(2.dp, if (isDragging.value) Color.Red else rightThumbColor, shape = CircleShape)
+                    //.border(2.dp, Color.Red)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .border(2.dp, rightThumbColor, CircleShape)
+                        .size(buttonSize)
+                        .offset {
+                            IntOffset(
+                                offsetX.floatValue.roundToInt(),
+                                offsetY.floatValue.roundToInt()
+                            )
+                        }
+                        .background(Color.Transparent)
                         .then(
-                            if (!configureControls) {
+                            if (editMode) {
                                 Modifier.pointerInput(Unit) {
-                                    awaitPointerEventScope {
-                                        val displayMetrics = context.resources.displayMetrics
-                                        val screenWidth = displayMetrics.widthPixels.toFloat()
-                                        val screenHeight = displayMetrics.heightPixels.toFloat()
-                                        var startX = SDLActivity.getMouseX().toFloat()
-                                        var startY = SDLActivity.getMouseY().toFloat()
-                                        val mouseScalingFactor = 900f // This can be configurable
-                                        var curX = startX
-                                        var curY = startY
-                                        var draggingStarted = false
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            val down = event.changes.firstOrNull()?.pressed == true
-                                            if (down) {
-                                                while (true) {
-                                                    val dragEvent = awaitPointerEvent()
-                                                    val dragChange = dragEvent.changes.firstOrNull()
-                                                    if (dragChange?.pressed == true) {
-                                                        val newX = dragChange.position.x
-                                                        val newY = dragChange.position.y
-                                                        if (!draggingStarted) {
+                                    detectDragGestures(
+                                        onDragStart = { isDragging.value = true },
+                                        onDrag = { change, dragAmount ->
+                                            offsetX.floatValue += dragAmount.x
+                                            offsetY.floatValue += dragAmount.y
+                                        },
+                                        onDragEnd = {
+                                            isDragging.value = false
+                                            saveState()
+                                        }
+                                    )
+                                }
+                            } else Modifier
+                        )
+                        .border(
+                            2.dp,
+                            if (isDragging.value) Color.Red else rightThumbColor,
+                            shape = CircleShape
+                        )
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .border(2.dp, rightThumbColor, CircleShape)
+                            .then(
+                                if (!configureControls && !editMode) {
+                                    Modifier.pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            val displayMetrics = context.resources.displayMetrics
+                                            val screenWidth = displayMetrics.widthPixels.toFloat()
+                                            val screenHeight = displayMetrics.heightPixels.toFloat()
+                                            var startX = SDLActivity.getMouseX().toFloat()
+                                            var startY = SDLActivity.getMouseY().toFloat()
+                                            val mouseScalingFactor =
+                                                900f // This can be configurable
+                                            var curX = startX
+                                            var curY = startY
+                                            var draggingStarted = false
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val down =
+                                                    event.changes.firstOrNull()?.pressed == true
+                                                if (down) {
+                                                    while (true) {
+                                                        val dragEvent = awaitPointerEvent()
+                                                        val dragChange =
+                                                            dragEvent.changes.firstOrNull()
+                                                        if (dragChange?.pressed == true) {
+                                                            val newX = dragChange.position.x
+                                                            val newY = dragChange.position.y
+                                                            if (!draggingStarted) {
+                                                                curX = newX
+                                                                curY = newY
+                                                                draggingStarted = true
+                                                            }
+                                                            val movementX =
+                                                                (newX - curX) * mouseScalingFactor / screenWidth
+                                                            val movementY =
+                                                                (newY - curY) * mouseScalingFactor / screenHeight
+                                                            touchOffset = Offset(newX, newY)
+
+                                                            // Call the native function with updated coordinates
+                                                            SDLActivity.sendRelativeMouseMotion(
+                                                                movementX.roundToInt().toInt(),
+                                                                movementY.roundToInt()
+                                                                    .toInt()
+                                                            )
+                                                            // Update current positions
                                                             curX = newX
                                                             curY = newY
-                                                            draggingStarted = true
+                                                            //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
+                                                        } else {
+                                                            draggingStarted = false
+                                                            touchOffset = Offset(
+                                                                buttonSize.toPx() / 2,
+                                                                buttonSize.toPx() / 2
+                                                            )
+                                                            break
                                                         }
-                                                        val movementX = (newX - curX) * mouseScalingFactor / screenWidth
-                                                        val movementY = (newY - curY) * mouseScalingFactor / screenHeight
-                                                        touchOffset = Offset(newX, newY)
-
-                                                        // Call the native function with updated coordinates
-                                                        SDLActivity.sendRelativeMouseMotion(
-                                                            movementX.roundToInt().toInt(), movementY.roundToInt()
-                                                                .toInt()
-                                                        )
-                                                        // Update current positions
-                                                        curX = newX
-                                                        curY = newY
-                                                        //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
-                                                    } else {
-                                                        draggingStarted = false
-                                                        touchOffset = Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2)
-                                                        break
                                                     }
                                                 }
                                             }
                                         }
                                     }
+                                } else {
+                                    Modifier
                                 }
-                            } else {
-                                Modifier
-                            }
-                        ),
-                ) {
-                    val density = LocalDensity.current.density
-                    Box(
-                        modifier = Modifier
-                            .size(25.dp)
-                            .offset {
-                                val offsetX = ((touchOffset.x - (buttonSize.toPx() / 2)) / density).coerceIn(-radiusPx, radiusPx).dp.roundToPx()
-                                val offsetY = ((touchOffset.y - (buttonSize.toPx() / 2)) / density).coerceIn(-radiusPx, radiusPx).dp.roundToPx()
-                                IntOffset(offsetX, offsetY)
-                            }
-                            .background(
-                                rightThumbColor,
-                                shape = CircleShape
-                            )
-                    )
-                }
-                if (editMode) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .size(30.dp)
-                            .background(Color.Gray, shape = CircleShape)
-                            .clickable { showControlsPopup = true }
-                            .border(2.dp, Color.White, shape = CircleShape),
-                        contentAlignment = Alignment.Center
+                            ),
                     ) {
-                        Icon(imageVector = Icons.Default.Edit, contentDescription = "More", tint = Color.White)
+                        val density = LocalDensity.current.density
+                        Box(
+                            modifier = Modifier
+                                .size(25.dp)
+                                .offset {
+                                    val offsetX =
+                                        ((touchOffset.x - (buttonSize.toPx() / 2)) / density).coerceIn(
+                                            -radiusPx,
+                                            radiusPx
+                                        ).dp.roundToPx()
+                                    val offsetY =
+                                        ((touchOffset.y - (buttonSize.toPx() / 2)) / density).coerceIn(
+                                            -radiusPx,
+                                            radiusPx
+                                        ).dp.roundToPx()
+                                    IntOffset(offsetX, offsetY)
+                                }
+                                .background(
+                                    rightThumbColor,
+                                    shape = CircleShape
+                                )
+                                .border(2.dp, if (isDragging.value) Color.Red else rightThumbColor, CircleShape)
+                        )
                     }
-                    if (showControlsPopup) {
-                        Popup(
-                            alignment = Alignment.Center
+                    if (editMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .size(30.dp)
+                                .background(Color.Gray, shape = CircleShape)
+                                .clickable { showControlsPopup = true }
+                                .border(2.dp, Color.White, shape = CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize()
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "More",
+                                tint = Color.White
+                            )
+                        }
+                        if (showControlsPopup) {
+                            Popup(
+                                alignment = Alignment.Center
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(300.dp)
-                                        .offset { offset }
-                                        .background(Color.Black.copy(alpha = 0.8f))
-                                        .border(2.dp, Color.White, shape = RoundedCornerShape(8.dp))
-                                        .pointerInput(Unit) {
-                                            detectDragGestures { change, dragAmount ->
-                                                change.consume()
-                                                offset = IntOffset(
-                                                    offset.x + dragAmount.x.roundToInt(),
-                                                    offset.y + dragAmount.y.roundToInt()
-                                                )
-                                            }
-                                        }
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(300.dp)
+                                            .offset { offset }
+                                            .background(Color.Black.copy(alpha = 0.8f))
+                                            .border(
+                                                2.dp,
+                                                Color.White,
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .pointerInput(Unit) {
+                                                detectDragGestures { change, dragAmount ->
+                                                    change.consume()
+                                                    offset = IntOffset(
+                                                        offset.x + dragAmount.x.roundToInt(),
+                                                        offset.y + dragAmount.y.roundToInt()
+                                                    )
+                                                }
+                                            }
                                     ) {
-                                        Text(text = "ID: $id", color = Color.White)
-                                        Text(text = "Size: ${buttonSize.value}", color = Color.White)
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Column(
+                                            modifier = Modifier.padding(16.dp)
                                         ) {
-                                            // + button
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .background(Color.Black, shape = CircleShape)
-                                                    .clickable {
-                                                        buttonSize += 20.dp
-                                                        saveState()
-                                                    }
-                                                    .border(2.dp, Color.White, shape = CircleShape),
-                                                contentAlignment = Alignment.Center
+                                            Text(text = "ID: 98", color = Color.White)
+                                            Text(
+                                                text = "Size: ${buttonSize.value}",
+                                                color = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(text = "+", color = Color.White, fontWeight = FontWeight.Bold)
-                                            }
-
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .background(Color.Black, shape = CircleShape)
-                                                    .clickable {
-                                                        buttonSize -= 20.dp
-                                                        if (buttonSize < 50.dp) buttonSize = 50.dp
-                                                        saveState()
-                                                    }
-                                                    .border(2.dp, Color.White, shape = CircleShape),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(text = "-", color = Color.White, fontWeight = FontWeight.Bold)
-                                            }
-
-                                        }
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Text("Pick a color and set alpha", color = Color.White)
-                                        LazyRow(
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            items(
-                                                listOf(
-                                                    Color.Black,
-                                                    Color.Gray,
-                                                    Color.White,
-                                                    Color.Red,
-                                                    Color.Green,
-                                                    Color.Blue,
-                                                    Color.Yellow,
-                                                    Color.Magenta,
-                                                    Color.Cyan
-                                                )
-                                            ) { color ->
+                                                // + button
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(50.dp)
-                                                        .background(color, shape = CircleShape)
+                                                        .size(30.dp)
+                                                        .background(
+                                                            Color.Black,
+                                                            shape = CircleShape
+                                                        )
                                                         .clickable {
-                                                            buttonColor.value = color
+                                                            buttonSize += 20.dp
+                                                            saveState()
                                                         }
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Slider(
-                                            value = buttonAlpha,
-                                            onValueChange = { alpha ->
-                                                buttonAlpha = alpha
-                                            },
-                                            valueRange = 0f..1f,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        Text(
-                                            text = "Alpha: ${"%.2f".format(buttonAlpha)}",
-                                            color = Color.White
-                                        )
-                                        Row {
-                                            Button(onClick = {
-                                                showControlsPopup = false
-                                                saveState()
-                                            }) {
-                                                Text("OK", color = Color.White)
-                                            }
+                                                        .border(
+                                                            2.dp,
+                                                            Color.White,
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "+",
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
 
-                                            Spacer(modifier = Modifier.width(16.dp))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(30.dp)
+                                                        .background(
+                                                            Color.Black,
+                                                            shape = CircleShape
+                                                        )
+                                                        .clickable {
+                                                            buttonSize -= 20.dp
+                                                            if (buttonSize < 50.dp) buttonSize =
+                                                                50.dp
+                                                            saveState()
+                                                        }
+                                                        .border(
+                                                            2.dp,
+                                                            Color.White,
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "-",
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
 
-                                            Button(onClick = { showControlsPopup = false }) {
-                                                Text("Cancel", color = Color.White)
+                                            }
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Text("Pick a color and set alpha", color = Color.White)
+                                            LazyRow(
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                items(
+                                                    listOf(
+                                                        Color.Black,
+                                                        Color.Gray,
+                                                        Color.White,
+                                                        Color.Red,
+                                                        Color.Green,
+                                                        Color.Blue,
+                                                        Color.Yellow,
+                                                        Color.Magenta,
+                                                        Color.Cyan
+                                                    )
+                                                ) { color ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(50.dp)
+                                                            .background(color, shape = CircleShape)
+                                                            .clickable {
+                                                                buttonColor.value = color
+                                                            }
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Slider(
+                                                value = buttonAlpha,
+                                                onValueChange = { alpha ->
+                                                    buttonAlpha = alpha
+                                                },
+                                                valueRange = 0f..1f,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            Text(
+                                                text = "Alpha: ${"%.2f".format(buttonAlpha)}",
+                                                color = Color.White
+                                            )
+                                            Row {
+                                                Button(onClick = {
+                                                    showControlsPopup = false
+                                                    saveState()
+                                                }) {
+                                                    Text("OK", color = Color.White)
+                                                }
+
+                                                Spacer(modifier = Modifier.width(16.dp))
+
+                                                Button(onClick = { showControlsPopup = false }) {
+                                                    Text("Cancel", color = Color.White)
+                                                }
                                             }
                                         }
                                     }
