@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
@@ -388,6 +390,8 @@ fun OpenOpenMWLogFileDialogButton() {
 @Composable
 fun ActionCardGrid(context: Context) {
     val (expandedIndex, setExpandedIndex) = remember { mutableIntStateOf(-1) }
+    var resolutionX by remember { mutableStateOf("") }
+    var resolutionY by remember { mutableStateOf("") }
     val showDialog = remember { mutableStateOf(false) }
     var showDialog2 = remember { mutableStateOf(false) }
     val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
@@ -482,11 +486,40 @@ fun ActionCardGrid(context: Context) {
                         scope.launch {
                             UIStateManager.loadUIState(context)
                             isChecked = UIStateManager.isUIHidden
+
+                            // Load stored resolution values
+                            resolutionX = GameFilesPreferences.loadResolutionX(context).toString()
+                            resolutionY = GameFilesPreferences.loadResolutionY(context).toString()
                         }
                     }
 
                     Text("Toggle UI Feature")
                     ToggleFeatureSwitch(context)
+
+                    TextField(
+                        value = resolutionX,
+                        onValueChange = { resolutionX = it },
+                        label = { Text("Set desired Width") },
+                        keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number)
+                    )
+
+                    TextField(
+                        value = resolutionY,
+                        onValueChange = { resolutionY = it },
+                        label = { Text("Set desired Height") },
+                        keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number)
+                    )
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                GameFilesPreferences.saveResolutionX(context, resolutionX.toIntOrNull() ?: 0)
+                                GameFilesPreferences.saveResolutionY(context, resolutionY.toIntOrNull() ?: 0)
+                            }
+                        }
+                    ) {
+                        Text("Save Resolutions")
+                    }
 
                     Button(onClick = { showPopup = true }) {
                         Text("Show DataStore Content")

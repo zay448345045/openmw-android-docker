@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,14 +33,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -59,8 +63,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
@@ -78,6 +84,7 @@ fun ResizableDraggableRightThumbstick(
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[98]
     val infiniteTransition = rememberInfiniteTransition(label = "")
+    var motionScalingFactor by remember { mutableFloatStateOf(5000f) }
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -193,8 +200,6 @@ fun ResizableDraggableRightThumbstick(
                                             val screenHeight = displayMetrics.heightPixels.toFloat()
                                             var startX = SDLActivity.getMouseX().toFloat()
                                             var startY = SDLActivity.getMouseY().toFloat()
-                                            val mouseScalingFactor =
-                                                900f // This can be configurable
                                             var curX = startX
                                             var curY = startY
                                             var draggingStarted = false
@@ -216,9 +221,9 @@ fun ResizableDraggableRightThumbstick(
                                                                 draggingStarted = true
                                                             }
                                                             val movementX =
-                                                                (newX - curX) * mouseScalingFactor / screenWidth
+                                                                (newX - curX) * motionScalingFactor / screenWidth
                                                             val movementY =
-                                                                (newY - curY) * mouseScalingFactor / screenHeight
+                                                                (newY - curY) * motionScalingFactor / screenHeight
                                                             touchOffset = Offset(newX, newY)
 
                                                             // Call the native function with updated coordinates
@@ -318,6 +323,7 @@ fun ResizableDraggableRightThumbstick(
                                                     )
                                                 }
                                             }
+                                            .verticalScroll(rememberScrollState())
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(16.dp)
@@ -423,6 +429,34 @@ fun ResizableDraggableRightThumbstick(
                                                         checkedThumbColor = Color.Green,
                                                         uncheckedThumbColor = Color.Gray
                                                     )
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Text("Adjust Sensitivity", color = Color.White)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Slider(
+                                                    value = motionScalingFactor,
+                                                    onValueChange = { motionScalingFactor = it },
+                                                    valueRange = 1000f..10000f,
+                                                    steps = 49,
+                                                    modifier = Modifier.width(150.dp),
+                                                    colors = SliderDefaults.colors(
+                                                        thumbColor = Color.White, // Color of the thumb
+                                                        activeTrackColor = Color.Black, // Color of the active track
+                                                        inactiveTrackColor = Color.Black, // Color of the inactive track
+                                                        activeTickColor = Color.Red, // Color of the active ticks
+                                                        inactiveTickColor = Color.Red // Color of the inactive ticks
+                                                    )
+                                                )
+                                                Text(
+                                                    text = "${motionScalingFactor.roundToInt()}",
+                                                    fontSize = 24.sp,
+                                                    color = Color.White
                                                 )
                                             }
                                             Spacer(modifier = Modifier.height(16.dp))

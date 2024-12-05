@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
+import org.openmw.MainActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
@@ -48,8 +49,9 @@ import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
-import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.enableLogcat
+import org.openmw.utils.getScreenWidthAndHeight
+import org.openmw.utils.updateResolutionInConfig
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
@@ -68,6 +70,19 @@ class EngineActivity : SDLActivity() {
 
         var resolutionX = 0
         var resolutionY = 0
+
+        // Initialize from DataStore
+        suspend fun initResolutions(context: Context) {
+            val resolutionX = GameFilesPreferences.loadResolutionX(context)
+            val resolutionY = GameFilesPreferences.loadResolutionY(context)
+
+            if (resolutionX != 0) {
+                this.resolutionX = resolutionX
+            }
+            if (resolutionY != 0) {
+                this.resolutionY = resolutionY
+            }
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -127,6 +142,14 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         UIStateManager.configureControls = false
+
+        val (width, height) = getScreenWidthAndHeight(applicationContext)
+        updateResolutionInConfig(width, height)
+
+        lifecycleScope.launch {
+            EngineActivity.initResolutions(this@EngineActivity)
+
+        }
 
         if (UIStateManager.useNavmesh) {
             // Log the start of the Navmesh operations
@@ -340,4 +363,3 @@ class EngineActivity : SDLActivity() {
         }
     }
 }
-

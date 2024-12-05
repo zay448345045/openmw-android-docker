@@ -164,9 +164,8 @@ fun updateResolutionInConfig(width: Int, height: Int) {
     }
     file.writeText(lines.joinToString("\n"))
 
-    // Update the companion object values
-    EngineActivity.resolutionX = adjustedWidth
-    EngineActivity.resolutionY = adjustedHeight
+    //EngineActivity.resolutionX = adjustedWidth
+    //EngineActivity.resolutionY = adjustedHeight
 }
 
 fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {

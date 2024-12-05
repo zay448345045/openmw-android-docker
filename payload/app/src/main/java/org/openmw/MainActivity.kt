@@ -3,7 +3,6 @@ package org.openmw
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,9 +18,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -29,17 +30,15 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.openmw.EngineActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
-import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getScreenWidthAndHeight
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
-import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 
@@ -49,6 +48,30 @@ object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
+    val RESOLUTION_X_KEY = intPreferencesKey("resolution_x")
+    val RESOLUTION_Y_KEY = intPreferencesKey("resolution_y")
+
+    suspend fun saveResolutionX(context: Context, resolutionX: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[RESOLUTION_X_KEY] = resolutionX
+        }
+    }
+
+    suspend fun loadResolutionX(context: Context): Int {
+        val preferences = context.dataStore.data.first()
+        return preferences[RESOLUTION_X_KEY] ?: 0
+    }
+
+    suspend fun saveResolutionY(context: Context, resolutionY: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[RESOLUTION_Y_KEY] = resolutionY
+        }
+    }
+
+    suspend fun loadResolutionY(context: Context): Int {
+        val preferences = context.dataStore.data.first()
+        return preferences[RESOLUTION_Y_KEY] ?: 0
+    }
 
     suspend fun saveUIState(context: Context, isHidden: Boolean) {
         context.dataStore.edit { preferences ->
@@ -97,7 +120,6 @@ object GameFilesPreferences {
             }
         }
     }
-
 }
 
 @ExperimentalMaterial3Api
@@ -116,6 +138,10 @@ class MainActivity : ComponentActivity() {
         val (width, height) = getScreenWidthAndHeight(applicationContext)
         updateResolutionInConfig(width, height)
         val modValues = readModValues()
+
+        lifecycleScope.launch {
+            EngineActivity.initResolutions(this@MainActivity)
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Hide the system bars
