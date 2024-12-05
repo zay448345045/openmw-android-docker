@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
@@ -190,42 +191,52 @@ fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
     return Pair(width, height)
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val progressFlow = remember { MutableStateFlow(0f) }
     val navmeshStatus = remember { MutableStateFlow("0.0") }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier
+            .size(200.dp),
+        contentAlignment = Alignment.Center
     ) {
-        val progress by progressFlow.collectAsState()
-        val status by navmeshStatus.collectAsState()
+        Column(
+            modifier = Modifier
+                .size(200.dp)
+                .padding(16.dp)
+                .background(Color.Black, shape = RoundedCornerShape(8.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val progress by progressFlow.collectAsState()
 
-        if (progress < 1f) {
-            CircularProgressIndicator(
-                progress = progress,
-                trackColor = ProgressIndicatorDefaults.circularIndeterminateTrackColor,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "Processing... ${(progress * 100).toInt()}%")
-        } else {
-            Text(text = "Processing complete!")
-            onComplete()
+            if (progress < 1f) {
+                CircularProgressIndicator(
+                    progress = progress,
+                    trackColor = ProgressIndicatorDefaults.circularIndeterminateTrackColor,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Building Navmesh... ${(progress * 100).toInt()}%", color = Color.White)
+            } else {
+                Text(text = "Navmesh complete!", color = Color.White)
+                onComplete()
+            }
         }
     }
 
     LaunchedEffect(Unit) {
         Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
-        CoroutineScope(Dispatchers.IO).launch {
+        launch(Dispatchers.IO) {
             while (navmeshStatus.value != "Done") {
                 val statusMessage = Os.getenv("NAVMESHTOOL_MESSAGE")
                 if (statusMessage != null) {
                     navmeshStatus.value = statusMessage
                     progressFlow.value = statusMessage.toFloat() / 100.0f
                 }
-                delay(50) // Using delay from kotlinx.coroutines
+                delay(50)
             }
             progressFlow.value = 1f
         }

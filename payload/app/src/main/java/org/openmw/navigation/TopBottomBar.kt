@@ -3,6 +3,7 @@ package org.openmw.navigation
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import android.system.Os
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -10,9 +11,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
 import org.openmw.R
@@ -59,6 +63,7 @@ import org.openmw.fragments.containsMorrowindFolder
 import org.openmw.fragments.getGameFilesUri
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.theme.transparentBlack
+import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.UnzipWithProgress
 import org.openmw.utils.UserManageAssets
 import java.io.File
@@ -124,19 +129,28 @@ fun MyTopBar(context: Context) {
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Build Navmesh", color = Color.White) },
+                    text = {
+                        val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
+                        if (navmeshFile.exists()) {
+                            val fileSize = navmeshFile.length()
+                            Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
+                        } else {
+                            Text("Generate Navmesh", color = Color.White)
+                        }
+                    },
                     onClick = {
-                        //Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                        // Set environment variable to start navmesh generation
                         UIStateManager.useNavmesh = true
+                        Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
 
+                        // Start the navmesh activity
                         val intent = Intent(context, EngineActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         context.startActivity(intent)
-
-
                     }
                 )
+
                 DropdownMenuItem(
                     text = { Text("Reset Settings", color = Color.White) },
                     onClick = {
@@ -306,6 +320,16 @@ fun MyTopBar(context: Context) {
         },
         modifier = Modifier.height(60.dp)
     )
+}
+
+@Composable
+fun NavmeshScreen(onComplete: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        ProgressWithNavmesh(onComplete = onComplete)
+    }
 }
 
 @ExperimentalMaterial3Api

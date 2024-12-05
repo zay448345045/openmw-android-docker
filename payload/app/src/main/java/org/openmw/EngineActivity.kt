@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,9 +26,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
+import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -43,6 +47,8 @@ import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
+import org.openmw.utils.BouncingBackground
+import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.enableLogcat
 import kotlin.math.roundToInt
 
@@ -54,9 +60,6 @@ class EngineActivity : SDLActivity() {
     private val offsetY = mutableFloatStateOf(0f)
 
     init {
-        if (UIStateManager.useNavmesh) {
-            Os.getenv("OPENMW_GENERATE_NAVMESH_CACHE") == "1"
-        }
         setEnvironmentVariables()
     }
 
@@ -95,7 +98,8 @@ class EngineActivity : SDLActivity() {
 
     override fun getLibraries(): Array<String> {
         return if (UIStateManager.useNavmesh) {
-            jniLibsArrayNavmesh
+            jniLibsArray
+            //jniLibsArrayNavmesh
         } else {
             try {
                 Log.d("EngineActivity", "Loading libraries: ${jniLibsArray.joinToString(", ")}")
@@ -109,7 +113,8 @@ class EngineActivity : SDLActivity() {
 
     override fun getMainSharedObject(): String {
         return if (UIStateManager.useNavmesh) {
-            OPENMW_NAVMESH_LIB
+            OPENMW_MAIN_LIB
+            //OPENMW_NAVMESH_LIB
         } else {
             OPENMW_MAIN_LIB
         }
@@ -129,6 +134,14 @@ class EngineActivity : SDLActivity() {
 
             // Run JNI path retrieval
             getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
+
+            setContent {
+                BouncingBackground()
+                NavmeshScreen(onComplete = { /* Handle completion logic */ })
+            }
+
+            generateNavmesh()
+
         } else {
             setContentView(R.layout.engine_activity)
             sdlView = getContentView()
@@ -293,6 +306,9 @@ class EngineActivity : SDLActivity() {
 
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
+        if (UIStateManager.useNavmesh) {
+            Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
+        }
 
         try {
             Os.setenv("OPENMW_GLES_VERSION", "2", true)
@@ -309,6 +325,19 @@ class EngineActivity : SDLActivity() {
         finish()
         Process.killProcess(Process.myPid())
         super.onDestroy()
+    }
+
+    private fun generateNavmesh() {
+        CoroutineScope(Dispatchers.IO).launch {
+            // Simulate navmesh generation process
+            var progress = 0
+            while (progress < 100) {
+                Os.setenv("NAVMESHTOOL_MESSAGE", progress.toString(), true)
+                progress += 1
+                delay(100) // Simulating processing time
+            }
+            Os.setenv("NAVMESHTOOL_MESSAGE", "Done", true)
+        }
     }
 }
 
