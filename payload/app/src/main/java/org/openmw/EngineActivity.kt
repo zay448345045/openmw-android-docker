@@ -150,7 +150,6 @@ class EngineActivity : SDLActivity() {
 
             // Collect the latest state of buttonStates from UIStateManager
             val buttonStates = UIStateManager.buttonStates.value
-            val thumbstick = buttonStates.values.find { it.id in listOf(99, 98) }
 
             // Add other buttons to createdButtons
             createdButtons.addAll(
@@ -223,9 +222,9 @@ class EngineActivity : SDLActivity() {
                         onDelete = {
                             UIStateManager.removeButtonState(
                                 button.id,
-                                this@EngineActivity
+                                context = this
                             )
-                        },
+                        }
                     )
                 }
 
@@ -243,7 +242,7 @@ class EngineActivity : SDLActivity() {
 
             composeViewLeftThumb.setContent {
                 ResizableDraggableThumbstick(
-                    context = this@EngineActivity,
+                    context = this,
                     offsetX = offsetX,
                     offsetY = offsetY
                 )

@@ -27,6 +27,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.openmw.EngineActivity
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -84,13 +85,12 @@ class ConfigureControls : AppCompatActivity() {
         // Load UI saved buttons, 99 and 98 is the Thumbstick. Without these 3 lines the button loader will read 99
         // from the UI.cfg file and create a duplicate as a button
         // Clear previously created buttons and state
-        //createdButtons.clear()
+        createdButtons.clear()
         // Load button states into UIStateManager
-        UIStateManager.loadButtonState(context = this)
+        UIStateManager.loadButtonState(this)
 
         // Collect the latest state of buttonStates from UIStateManager
         val buttonStates = UIStateManager.buttonStates.value
-        val thumbstick = buttonStates.values.find { it.id in listOf(99, 98) }
 
         // Add other buttons to createdButtons
         createdButtons.addAll(
@@ -122,22 +122,29 @@ class ConfigureControls : AppCompatActivity() {
             }
 
             OverlayUI(
-                context = this@ConfigureControls,
+                context = this,
                 createdButtons = createdButtons,
                 scaleView = scaleView
             )
 
             createdButtons.forEach { button ->
                 ResizableDraggableButton(
-                    context = this@ConfigureControls,
+                    context = this,
                     id = button.id,
                     keyCode = button.keyCode,
-                    onDelete = { UIStateManager.removeButtonState(button.id, this@ConfigureControls) },
+                    onDelete = {
+                        UIStateManager.removeButtonState(
+                            button.id,
+                            context = this
+                        )
+                    }
                 )
             }
 
             if (enableRightThumb) {
-                ResizableDraggableRightThumbstick(context = this@ConfigureControls)
+                ResizableDraggableRightThumbstick(
+                    context = this
+                )
             }
         }
 
@@ -148,7 +155,7 @@ class ConfigureControls : AppCompatActivity() {
 
         composeViewLeftThumb.setContent {
             ResizableDraggableThumbstick(
-                context = this@ConfigureControls,
+                context = this,
                 offsetX = offsetX,
                 offsetY = offsetY
             )

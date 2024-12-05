@@ -4,20 +4,27 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -28,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -47,9 +53,10 @@ fun Mouse(context: Context, sdlView: View) {
     var startX = SDLActivity.getMouseX().toFloat()
     var startY = SDLActivity.getMouseY().toFloat()
     var mouseScalingFactor by remember { mutableFloatStateOf(5000f) }
+    var expanded by remember { mutableStateOf(false) }
 
     if (isCursorEnabled) {
-        Text(text = "${mouseScalingFactor.roundToInt()}", fontSize = 24.sp)
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -79,8 +86,10 @@ fun Mouse(context: Context, sdlView: View) {
                                         val newX = dragChange.position.x
                                         val newY = dragChange.position.y
 
-                                        val movementX = (newX - initialX) * mouseScalingFactor / screenWidth
-                                        val movementY = (newY - initialY) * mouseScalingFactor / screenHeight
+                                        val movementX =
+                                            (newX - initialX) * mouseScalingFactor / screenWidth
+                                        val movementY =
+                                            (newY - initialY) * mouseScalingFactor / screenHeight
 
                                         SDLActivity.sendRelativeMouseMotion(
                                             movementX.roundToInt().toInt(),
@@ -126,7 +135,7 @@ fun Mouse(context: Context, sdlView: View) {
                 Row(
                     modifier = Modifier.padding(16.dp) // Add padding to position it properly
                 ) {
-                    Button(
+                    IconButton(
                         onClick = {
                             isCursorEnabled = !isCursorEnabled
 
@@ -134,13 +143,18 @@ fun Mouse(context: Context, sdlView: View) {
                             UIStateManager.visible = true
                         },
                         modifier = Modifier.padding(end = 8.dp), // Add space between buttons
-                        colors = ButtonDefaults.buttonColors(
+                        colors = IconButtonDefaults.iconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.3f), // Almost transparent black
-                        contentColor = Color.White // White text for contrast
-                    )
+                            contentColor = Color.White // White icon for contrast
+                        )
                     ) {
-                        Text(text = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor")
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor",
+                            tint = Color.White // White icon for contrast
+                        )
                     }
+
 
                     // Trigger MotionEvent Button
                     Button(
@@ -151,7 +165,7 @@ fun Mouse(context: Context, sdlView: View) {
                                 MotionEvent.ACTION_DOWN,
                                 startX,
                                 startY,
-                                0
+                                1
                             )
                             sdlView.dispatchTouchEvent(eventDown)
 
@@ -172,23 +186,33 @@ fun Mouse(context: Context, sdlView: View) {
                     ) {
                         Text(text = "Button 1")
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Slider(
-                        value = mouseScalingFactor,
-                        onValueChange = { mouseScalingFactor = it },
-                        valueRange = 1000f..10000f,
-                        steps = 49,
-                        modifier = Modifier.width(150.dp),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.Black, // Color of the thumb
-                            activeTrackColor = Color.Black, // Color of the active track
-                            inactiveTrackColor = Color.Black, // Color of the inactive track
-                            activeTickColor = Color.Red, // Color of the active ticks
-                            inactiveTickColor = Color.Red // Color of the inactive ticks
-                        )
-                    )
 
-                    /*
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandHorizontally(animationSpec = tween(300)),
+                        exit = shrinkHorizontally(animationSpec = tween(300))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Slider(
+                                value = mouseScalingFactor,
+                                onValueChange = { mouseScalingFactor = it },
+                                valueRange = 1000f..10000f,
+                                steps = 49,
+                                modifier = Modifier.width(150.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.Black, // Color of the thumb
+                                    activeTrackColor = Color.Black, // Color of the active track
+                                    inactiveTrackColor = Color.Black, // Color of the inactive track
+                                    activeTickColor = Color.Red, // Color of the active ticks
+                                    inactiveTickColor = Color.Red // Color of the inactive ticks
+                                )
+                            )
+                            Text(text = "${mouseScalingFactor.roundToInt()}", fontSize = 24.sp)
+
+
+                            /*
                     // Vertical rectangle for scroll detection
                     Box(
                         modifier = Modifier
@@ -271,6 +295,18 @@ fun Mouse(context: Context, sdlView: View) {
                         Text(text = "Secondary Click")
                     }
                     */
+                        }
+                    }
+                    IconButton(
+                        onClick = { expanded = !expanded }
+                    ) {
+                        @Suppress("DEPRECATION")
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                            contentDescription = if (expanded) "Collapse" else "Expand",
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
                 }
             }
         }

@@ -90,6 +90,9 @@ class UserManageAssets(val context: Context) {
         Log.d("ManageAssets", "Copying global config to ${Constants.GLOBAL_CONFIG}")
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 
+        Log.d("ManageAssets", "Copying resources to ${Constants.UI}")
+        assetCopier.copy("libopenmw/ui", Constants.UI)
+
         // set up user config (if not present)
         File(Constants.USER_CONFIG).mkdirs()
         if (!File(Constants.USER_OPENMW_CFG).exists()) {
@@ -208,37 +211,26 @@ class UserManageAssets(val context: Context) {
     }
 
     fun createUI() {
-        // Create default UI
-        File(Constants.USER_UI).mkdirs()
-        val file = File("${Constants.USER_UI}/UI.cfg")
-        if (!file.exists()) {
-            file.createNewFile()
-            file.appendText("""
-                ButtonID_1(60.0;2054.6936;18.942787;false;111;Color.Black;0.25;null)
-                ButtonID_2(60.0;1805.0613;700.42505;false;54;Color.Black;0.25;null)
-                ButtonID_3(60.0;1942.9843;561.5578;false;30;Color.Black;0.25;null)
-                ButtonID_4(60.0;1805.0613;422.69055;false;33;Color.Black;0.25;null)
-                ButtonID_5(60.0;1668.5325;561.5578;false;52;Color.Black;0.25;null)
-                ButtonID_6(60.0;1335.1458;770.3131;false;62;Color.Black;0.25;null)
-                ButtonID_7(60.0;750.73267;770.3131;false;66;Color.Black;0.25;null)
-                ButtonID_99(160.0;1241.0547;123.55542;false;98;Color.Green;0.25;null)
-                ButtonID_98(160.0;1241.0547;123.55542;false;98;Color.Green;0.25;null)
-            """.trimIndent())
+        if (!File(Constants.USER_UI).isDirectory) {
+            File(Constants.USER_UI).mkdirs()
+            val src = File(Constants.UI)
+            val dst = File(Constants.USER_UI)
+            dst.mkdirs()
+            src.copyRecursively(dst, true)
         }
     }
 
     fun resetUI() {
         val uiDir = File(Constants.USER_UI)
-        val file = File(uiDir, "UI.cfg")
 
-        // Delete the UI.cfg file if it exists
-        if (file.exists()) {
-            file.delete()
+        // Recursively delete all files and subdirectories in the uiDir
+        uiDir.deleteRecursively()
+
+        // Check if the directory still exists and delete it
+        if (uiDir.exists()) {
+            uiDir.delete()
         }
-
-        // Delete all .png files in the directory
-        uiDir.listFiles { _, name -> name.endsWith(".png") }?.forEach { it.delete() }
-
+        
         // Create a new UI configuration
         createUI()
     }

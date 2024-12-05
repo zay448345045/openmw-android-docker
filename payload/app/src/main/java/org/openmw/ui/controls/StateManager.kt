@@ -38,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +55,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.GameFilesPreferences
@@ -64,16 +64,20 @@ import org.openmw.ui.controls.UIStateManager.menuColor
 import java.io.File
 
 data class ButtonState(
-    var id: Int,
-    var size: Float,
-    var offsetX: Float,
-    var offsetY: Float,
-    var isLocked: Boolean,
-    var keyCode: Int,
-    var color: String,
-    var alpha: Float,
-    var uri: Uri? = null
-)
+    val id: Int,
+    val size: Float,
+    val offsetX: Float,
+    val offsetY: Float,
+    val isLocked: Boolean,
+    val keyCode: Int,
+    val color: String,
+    val alpha: Float,
+    val uri: Uri?
+){
+    override fun toString(): String {
+        return "Single ButtonState(id=$id, size=$size, offsetX=$offsetX, offsetY=$offsetY, isLocked=$isLocked, keyCode=$keyCode, color=$color, alpha=$alpha, uri=$uri)"
+    }
+}
 
 object UIStateManager {
     var isUIHidden by mutableStateOf(false)
@@ -124,17 +128,19 @@ object UIStateManager {
         matchIconColorToThumbstick = GameFilesPreferences.loadMatchIconColorState(context)
     }
 
-    fun updateButtonState(id: Int, state: ButtonState) {
-        _buttonStates.value = _buttonStates.value.toMutableMap().apply { put(id, state) }
+    fun updateButtonState(buttonId: Int, buttonState: ButtonState) {
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply {
+            this[buttonId] = buttonState
+        }
+        //saveButtonState()
     }
 
-    fun removeButtonState(id: Int, context: Context) {
-        // Remove the button state
-        _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(id) }
-        saveButtonState(context)
+    fun removeButtonState(buttonId: Int, context: Context) {
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(buttonId) }
+        saveButtonState()
 
         // Delete the associated image file
-        val imageFile = File(Constants.USER_UI, "$id.png")
+        val imageFile = File(Constants.USER_UI, "$buttonId.png")
         if (imageFile.exists()) {
             if (imageFile.delete()) {
                 Log.d("RemoveButtonState", "Image file deleted: ${imageFile.absolutePath}")
@@ -149,7 +155,7 @@ object UIStateManager {
     fun logAllButtonStates() {
         val uniqueButtonStates = _buttonStates.value.values.toSet()
         uniqueButtonStates.forEach { state ->
-            Log.d("ButtonState", "Button ID: ${state.id}, State: $state")
+            Log.d("ButtonState", "logAllButtonStates - Button ID: ${state.id}, State: $state")
         }
     }
 
@@ -164,12 +170,7 @@ object UIStateManager {
         visible = !isUIHidden
     }
 
-    fun getUsedKeys(): List<Int> {
-        val buttonStates = _buttonStates.value
-        return buttonStates.values.map { it.keyCode }
-    }
-
-    fun saveButtonState(context: Context) {
+    fun saveButtonState() {
         CoroutineScope(Dispatchers.IO).launch {
             val file = File("${Constants.USER_UI}/UI.cfg")
             if (!file.exists()) {
@@ -271,9 +272,15 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         val keyCode = KeyEvent.KEYCODE_A + key.minus('A')
         keyCode !in allUsedKeys
     }
-    val fKeys = (KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12).filter { keyCode ->
+    val fKeys = listOf(
+        KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F2, KeyEvent.KEYCODE_F3,
+        KeyEvent.KEYCODE_F4, KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_F6,
+        KeyEvent.KEYCODE_F7, KeyEvent.KEYCODE_F8, KeyEvent.KEYCODE_F9,
+        KeyEvent.KEYCODE_F10, KeyEvent.KEYCODE_F11, KeyEvent.KEYCODE_F12
+    ).filter { keyCode ->
         keyCode !in allUsedKeys
     }
+
     val additionalKeys = listOf(
         KeyEvent.KEYCODE_SHIFT_LEFT,
         KeyEvent.KEYCODE_SHIFT_RIGHT,
@@ -318,7 +325,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
-                    letterKeys.chunked(6).forEach { rowKeys ->
+                    letterKeys.chunked(5).forEach { rowKeys ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -351,18 +358,20 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
-                    fKeys.chunked(6).forEach { rowKeys ->
+                    fKeys.chunked(5).forEach { rowKeys ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowKeys.forEach { keyCode ->
                                 val key = "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
+                                Log.d("DisplayKey", "Processing key: $key with keyCode: $keyCode") // Log each key
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .background(Color.LightGray, shape = CircleShape)
                                         .clickable {
+                                            Log.d("FKeyClick", "Clicked on key: $key with keyCode: $keyCode")
                                             onKeySelected(keyCode)
                                             showDialog = false
                                         },
@@ -384,7 +393,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
-                    additionalKeys.chunked(4).forEach { rowKeys ->
+                    additionalKeys.chunked(5).forEach { rowKeys ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -433,7 +442,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         checked = enableRightThumb,
                         onCheckedChange = { isChecked ->
                             enableRightThumb = isChecked
-
                             if (isChecked) {
                                 // Logic to add ButtonID_98
                                 val newButtonState = ButtonState(
@@ -443,7 +451,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     offsetY = 216.80106f,
                                     isLocked = false,
                                     keyCode = 98,
-                                    color = "Green",
+                                    color = "White",
                                     alpha = 0.25f,
                                     uri = null
                                 )
@@ -456,7 +464,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                             }
 
                             // Save the updated button states to the file
-                            UIStateManager.saveButtonState(context)
+                            UIStateManager.saveButtonState()
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.Green,
@@ -482,10 +490,10 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
 @Composable
 fun DynamicButtonManager(
     context: Context,
-    onNewButtonAdded: (ButtonState) -> Unit,
-    createdButtons: List<ButtonState>
+    onNewButtonAdded: (ButtonState) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val buttonStates by UIStateManager.buttonStates.collectAsState()
     val offsetX by animateDpAsState(
         targetValue = if (UIStateManager.editMode) 2.dp else 0.dp,
         animationSpec = infiniteRepeatable(
@@ -496,6 +504,7 @@ fun DynamicButtonManager(
             if (!UIStateManager.editMode) 0.dp else it
         }, label = ""
     )
+
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
@@ -518,8 +527,8 @@ fun DynamicButtonManager(
             KeySelectionMenu(
                 onKeySelected = { keyCode ->
                     // Generate a new ID for the button
-                    val maxExistingId = UIStateManager.buttonStates.value.keys.maxOrNull() ?: 0
-                    val newId = maxExistingId + 1
+                    val existingIds = UIStateManager.buttonStates.value.keys.filter { it !in listOf(98, 99) }
+                    val newId = (1..Int.MAX_VALUE).first { it !in existingIds }
 
                     // Create a new ButtonState
                     val newButtonState = ButtonState(
@@ -534,26 +543,20 @@ fun DynamicButtonManager(
                         uri = null
                     )
 
-                    // Update the UIStateManager with the new button state
-                    UIStateManager.updateButtonState(newButtonState.id, newButtonState)
-
-                    // Save the updated button states to the file
-                    UIStateManager.saveButtonState(context)
-
-                    // Notify that a new button has been added
                     onNewButtonAdded(newButtonState)
 
-                    // Close the dialog
+                    // Update the UIStateManager with the new button state
+                    UIStateManager.updateButtonState(newButtonState.id, newButtonState)
+                    UIStateManager.saveButtonState()
                     showDialog = false
                 },
-                usedKeys = UIStateManager.getUsedKeys(),
+                usedKeys = buttonStates.values.map { it.keyCode },
                 context = context
             )
         }
-
-
     }
 }
+
 
 // Helper function to convert string to Color
 fun String.toColor(): Color = when (this) {

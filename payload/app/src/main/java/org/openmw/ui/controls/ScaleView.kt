@@ -105,7 +105,7 @@ class ScaleView(
         sdlView?.apply {
             centerX = width / 2f
             centerY = height / 2f
-            Log.d("ScaleView", "Scale Factor: $scaleFactor, Center: X=$centerX, Y=$centerY, Position: X=$translationX, Y=$translationY")
+            //Log.d("ScaleView", "Scale Factor: $scaleFactor, Center: X=$centerX, Y=$centerY, Position: X=$translationX, Y=$translationY")
         }
     }
 

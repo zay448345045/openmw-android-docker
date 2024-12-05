@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,10 +83,11 @@ import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
-import org.openmw.utils.exportFile
 import org.openmw.utils.exportFilesAndDirectories
+import org.openmw.utils.exportUIFolder
 import org.openmw.utils.importFilesAndDirectories
 import org.openmw.utils.importSpecificFile
+import org.openmw.utils.importUIFolder
 import java.io.File
 
 @ExperimentalMaterial3Api
@@ -653,11 +653,11 @@ fun ActionCardGrid(context: Context) {
                     Button(onClick = { importSpecificFile(context, "settings.cfg") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Import settings.cfg", color = Color.White)
                     }
-                    Button(onClick = { importSpecificFile(context, "UI.cfg") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Import Controls Layout", color = Color.White)
+                    Button(onClick = { importUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                        Text(text = "Import UI", color = Color.White)
                     }
-                    Button(onClick = { exportFile(context, "UI.cfg") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Export Controls Layout", color = Color.White)
+                    Button(onClick = { exportUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                        Text(text = "Export UI", color = Color.White)
                     }
                     Button(onClick = { importSpecificFile(context, """.*\.omwsave$""") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Import save game", color = Color.White)
@@ -791,7 +791,6 @@ fun InitialDirectorySelection(
         }
     }
 }
-
 
 @Composable
 fun ToggleFeatureSwitch(context: Context) {

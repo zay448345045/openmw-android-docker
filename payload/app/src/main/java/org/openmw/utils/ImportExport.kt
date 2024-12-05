@@ -173,6 +173,44 @@ fun exportFile(context: Context, fileName: String) {
     }
 }
 
+fun exportUIFolder(context: Context) {
+    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
+    val date = dateFormat.format(Date())
+    val zipFile = File(downloadFolder, "ui_export_$date.zip")
+    val rootDirectory = File(Constants.USER_FILE_STORAGE)
+
+    try {
+        val directoriesToZip = listOf(File("${Constants.USER_FILE_STORAGE}/ui"))
+        zipFilesAndDirectories(rootDirectory, emptyList(), directoriesToZip, zipFile)
+        Toast.makeText(context, "UI folder zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+fun importUIFolder(context: Context) {
+    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val targetDirectory = File(Constants.USER_FILE_STORAGE)
+
+    try {
+        val newestZipFile = downloadFolder.listFiles { _, name ->
+            name.startsWith("ui_export_") && name.endsWith(".zip")
+        }?.maxByOrNull { it.lastModified() }
+
+        if (newestZipFile != null) {
+            unzipFiles(newestZipFile, targetDirectory)
+            Toast.makeText(context, "UI folder imported successfully", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "No UI export zip files found for import", Toast.LENGTH_SHORT).show()
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_SHORT).show()
+    }
+}
+
 
 fun exportFilesAndDirectories(context: Context) {
     val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)

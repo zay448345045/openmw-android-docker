@@ -450,13 +450,16 @@ RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin}.so /root
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
 ENV DST=/root/payload/app/src/main/assets/libopenmw/
 ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
-RUN mkdir -p ${DST}/{openmw,resources}
+RUN mkdir -p ${DST}/{openmw,resources,ui}
 
 # Copy over Resources
 RUN cp -r "${SRC}/resources" "${DST}"
 
 # Copy over Mods
 RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
+
+# Copy over UI
+RUN cp -r "${HOME}/payload/app/ui" "${DST}"
 
 # Global Config
 RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"

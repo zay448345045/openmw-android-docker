@@ -3,6 +3,11 @@ package org.openmw.ui.controls
 import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -49,6 +54,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +78,15 @@ import kotlin.math.roundToInt
 fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>, offsetY: MutableState<Float>) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[99]
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
     buttonState?.let { state ->
         var buttonSize by remember { mutableStateOf(state.size.dp) }
         var buttonColor = remember { mutableStateOf(state.color.toColor()) }
@@ -100,7 +115,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                 alpha = buttonAlpha
             )
             updateButtonState(buttonState.id, updatedState)
-            UIStateManager.saveButtonState(context)
+            UIStateManager.saveButtonState()
         }
 
         AnimatedVisibility(
@@ -243,15 +258,18 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .size(30.dp)
-                                .background(Color.Gray, shape = CircleShape)
+                                .background(Color.Black, shape = CircleShape)
                                 .clickable { showControlsPopup = true }
-                                .border(2.dp, Color.White, shape = CircleShape),
+                                .border(2.dp, Color.DarkGray, shape = CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "More",
-                                tint = Color.White
+                                tint = Color.Red,
+                                modifier = Modifier.graphicsLayer(
+                                    rotationZ = rotation
+                                )
                             )
                         }
                         if (showControlsPopup) {

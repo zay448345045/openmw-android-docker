@@ -26,6 +26,7 @@ object Constants {
     var OPENMW_BASE_CFG = ""
     var OPENMW_FALLBACK_CFG = ""
     var RESOURCES = ""
+    var UI = ""
     var GLOBAL_CONFIG = ""
     var USER_CONFIG = ""
     var USER_UI = ""
@@ -60,21 +61,17 @@ class MyApp : Application() {
         Constants.OPENMW_BASE_CFG = File(filesDir, "config/openmw.base.cfg").absolutePath
         Constants.OPENMW_FALLBACK_CFG = File(filesDir, "config/openmw.fallback.cfg").absolutePath
         Constants.RESOURCES = File(filesDir, "resources").absolutePath
+        Constants.UI = File(filesDir, "ui").absolutePath
         Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
 
-        runBlocking {
-            launch(Dispatchers.IO) {
-
-                val configDir = File(filesDir, "config")
-                if (!configDir.exists()) {
-                    configDir.mkdirs()
-                }
-
-                UserManageAssets(applicationContext).onFirstLaunch()
-                //UserManageAssets(applicationContext).extractLibraryFromDownload()
-            }.join()
+        val configDir = File(filesDir, "config")
+        if (!configDir.exists()) {
+            configDir.mkdirs()
         }
+
+        UserManageAssets(applicationContext).onFirstLaunch()
+        //UserManageAssets(applicationContext).extractLibraryFromDownload()
     }
 
     companion object {

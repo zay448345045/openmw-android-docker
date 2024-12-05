@@ -3,6 +3,11 @@ package org.openmw.ui.controls
 import android.content.Context
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,9 +36,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +55,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +65,7 @@ import androidx.compose.ui.window.Popup
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.roundToInt
@@ -67,6 +77,15 @@ fun ResizableDraggableRightThumbstick(
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[98]
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
 
     buttonState?.let { state ->
         var buttonSize by remember { mutableStateOf(state.size.dp) }
@@ -97,7 +116,7 @@ fun ResizableDraggableRightThumbstick(
                 alpha = buttonAlpha
             )
             updateButtonState(98, updatedState)
-            UIStateManager.saveButtonState(context)
+            UIStateManager.saveButtonState()
         }
         AnimatedVisibility(
             visible = visible,
@@ -259,15 +278,18 @@ fun ResizableDraggableRightThumbstick(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .size(30.dp)
-                                .background(Color.Gray, shape = CircleShape)
+                                .background(Color.Black, shape = CircleShape)
                                 .clickable { showControlsPopup = true }
-                                .border(2.dp, Color.White, shape = CircleShape),
+                                .border(2.dp, Color.DarkGray, shape = CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Edit,
+                                imageVector = Icons.Default.MoreVert,
                                 contentDescription = "More",
-                                tint = Color.White
+                                tint = Color.Red,
+                                modifier = Modifier.graphicsLayer(
+                                    rotationZ = rotation
+                                )
                             )
                         }
                         if (showControlsPopup) {
@@ -362,7 +384,46 @@ fun ResizableDraggableRightThumbstick(
                                                         fontWeight = FontWeight.Bold
                                                     )
                                                 }
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = "Disable Right Thumbstick",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Switch(
+                                                    checked = enableRightThumb,
+                                                    onCheckedChange = { isChecked ->
+                                                        enableRightThumb = isChecked
+                                                        if (isChecked) {
+                                                            // Logic to add ButtonID_98
+                                                            val newButtonState = ButtonState(
+                                                                id = 98,
+                                                                size = 160f,
+                                                                offsetX = 1199.7069f,
+                                                                offsetY = 216.80106f,
+                                                                isLocked = false,
+                                                                keyCode = 98,
+                                                                color = "White",
+                                                                alpha = 0.25f,
+                                                                uri = null
+                                                            )
 
+                                                            // Update UIStateManager with the new button state
+                                                            updateButtonState(newButtonState.id, newButtonState)
+                                                        } else {
+                                                            // Logic to remove ButtonID_98
+                                                            UIStateManager.removeButtonState(98, context)
+                                                        }
+
+                                                        // Save the updated button states to the file
+                                                        UIStateManager.saveButtonState()
+                                                    },
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedThumbColor = Color.Green,
+                                                        uncheckedThumbColor = Color.Gray
+                                                    )
+                                                )
                                             }
                                             Spacer(modifier = Modifier.height(16.dp))
                                             Text("Pick a color and set alpha", color = Color.White)

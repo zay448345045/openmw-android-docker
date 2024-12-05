@@ -9,6 +9,11 @@ import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
@@ -54,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +77,7 @@ import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.Constants
 import org.openmw.FileBrowser
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.utils.vibrate
@@ -79,6 +86,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.Locale
 import kotlin.math.roundToInt
+
 
 fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
     val contentResolver = context.contentResolver
@@ -131,7 +139,7 @@ fun CustomIconPickerButton(
                 buttonUri.value = null
                 val updatedState = buttonState.copy(uri = null)
                 updateButtonState(buttonId, updatedState)
-                UIStateManager.saveButtonState(context)
+                UIStateManager.saveButtonState()
             }
         }
 
@@ -261,6 +269,15 @@ fun ResizableDraggableButton(
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[id]
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
 
     buttonState?.let { state ->
         var buttonSize = remember { mutableStateOf(state.size.dp) }
@@ -290,7 +307,7 @@ fun ResizableDraggableButton(
                 uri = buttonUri.value
             )
             updateButtonState(buttonState.id, updatedState)
-            UIStateManager.saveButtonState(context)
+            UIStateManager.saveButtonState()
         }
 
         AnimatedVisibility(
@@ -316,7 +333,7 @@ fun ResizableDraggableButton(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .size(buttonSize.value)
                     .background(Color.Transparent)
                     //.border(2.dp, Color.Blue)
             ) {
@@ -539,15 +556,18 @@ fun ResizableDraggableButton(
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .size(30.dp)
-                                    .background(Color.Gray, shape = CircleShape)
+                                    .background(Color.Black, shape = CircleShape)
                                     .clickable { showControlsPopup = true }
-                                    .border(2.dp, Color.White, shape = CircleShape),
+                                    .border(2.dp, Color.DarkGray, shape = CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Edit,
+                                    imageVector = Icons.Default.MoreVert,
                                     contentDescription = "More",
-                                    tint = Color.White
+                                    tint = Color.Red,
+                                    modifier = Modifier.graphicsLayer(
+                                        rotationZ = rotation
+                                    )
                                 )
                             }
 
@@ -652,7 +672,9 @@ fun ResizableDraggableButton(
                                                                 shape = CircleShape
                                                             )
                                                             .clickable {
-                                                                onDelete(id)
+                                                                //onDelete(id)
+                                                                UIStateManager.removeButtonState(buttonState.id, context)
+                                                                createdButtons.removeIf { it.id == buttonState.id }
                                                             }
                                                             .border(
                                                                 2.dp,
