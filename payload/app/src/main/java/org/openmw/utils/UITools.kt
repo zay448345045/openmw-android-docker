@@ -195,6 +195,7 @@ fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
 fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val progressFlow = remember { MutableStateFlow(0f) }
     val navmeshStatus = remember { MutableStateFlow("0.0") }
+    val fileSizeFlow = remember { MutableStateFlow(0L) }
 
     Box(
         modifier = Modifier
@@ -211,6 +212,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val progress by progressFlow.collectAsState()
+            val fileSize by fileSizeFlow.collectAsState()
 
             if (progress < 1f) {
                 CircularProgressIndicator(
@@ -219,6 +221,8 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(text = "Building Navmesh... ${(progress * 100).toInt()}%", color = Color.White)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = "File size: ${fileSize / 1024} KB", color = Color.White)
             } else {
                 Text(text = "Navmesh complete!", color = Color.White)
                 onComplete()
@@ -235,6 +239,13 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     navmeshStatus.value = statusMessage
                     progressFlow.value = statusMessage.toFloat() / 100.0f
                 }
+
+                // Update file size
+                val file = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
+                if (file.exists()) {
+                    fileSizeFlow.value = file.length()
+                }
+
                 delay(50)
             }
             progressFlow.value = 1f

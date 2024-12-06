@@ -1,6 +1,8 @@
 package org.openmw
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,6 +16,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -30,8 +33,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
-import org.openmw.MainActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
@@ -40,6 +43,7 @@ import org.openmw.ui.controls.ResizableDraggableThumbstick
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
+import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -63,26 +67,6 @@ class EngineActivity : SDLActivity() {
 
     init {
         setEnvironmentVariables()
-    }
-
-    companion object {
-        private const val TAG = "OpenMW-Launcher"
-
-        var resolutionX = 0
-        var resolutionY = 0
-
-        // Initialize from DataStore
-        suspend fun initResolutions(context: Context) {
-            val resolutionX = GameFilesPreferences.loadResolutionX(context)
-            val resolutionY = GameFilesPreferences.loadResolutionY(context)
-
-            if (resolutionX != 0) {
-                this.resolutionX = resolutionX
-            }
-            if (resolutionY != 0) {
-                this.resolutionY = resolutionY
-            }
-        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -112,27 +96,11 @@ class EngineActivity : SDLActivity() {
     }
 
     override fun getLibraries(): Array<String> {
-        return if (UIStateManager.useNavmesh) {
-            jniLibsArray
-            //jniLibsArrayNavmesh
-        } else {
-            try {
-                Log.d("EngineActivity", "Loading libraries: ${jniLibsArray.joinToString(", ")}")
-                jniLibsArray
-            } catch (e: Exception) {
-                Log.e("EngineActivity", "Error loading libraries", e)
-                emptyArray()
-            }
-        }
+        return jniLibsArray
     }
 
     override fun getMainSharedObject(): String {
-        return if (UIStateManager.useNavmesh) {
-            OPENMW_MAIN_LIB
-            //OPENMW_NAVMESH_LIB
-        } else {
-            OPENMW_MAIN_LIB
-        }
+        return OPENMW_MAIN_LIB
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -141,92 +109,85 @@ class EngineActivity : SDLActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        UIStateManager.configureControls = false
 
         val (width, height) = getScreenWidthAndHeight(applicationContext)
         updateResolutionInConfig(width, height)
 
         lifecycleScope.launch {
-            EngineActivity.initResolutions(this@EngineActivity)
-
+            initResolutions(this@EngineActivity)
         }
 
-        if (UIStateManager.useNavmesh) {
-            // Log the start of the Navmesh operations
-            Log.d("EngineActivity", "Running Navmesh Operations")
+        setContentView(R.layout.engine_activity)
 
-            // Run JNI path retrieval
-            getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
-
-            setContent {
-                BouncingBackground()
-                NavmeshScreen(onComplete = { /* Handle completion logic */ })
-            }
-
-            generateNavmesh()
-
-        } else {
-            setContentView(R.layout.engine_activity)
+        if (!configureControls) {
             sdlView = getContentView()
-
-            // Set sdlView in scaleView and scale it
-            scaleView = findViewById(R.id.scaleView)
-            scaleView.sdlView = sdlView
-            scaleView.scaleSdlView(isScaled)
-
-            // Ensure the correct initial state of the cursor
-            setupInitialScaleState()
-
-            // Load UI saved buttons, 99 and 98 is the Thumbstick. Without these 3 lines the button loader will read 99
-            // from the UI.cfg file and create a duplicate as a button
-            // Clear previously created buttons and state
-            createdButtons.clear()
-            // Load button states into UIStateManager
-            UIStateManager.loadButtonState(this)
-
-            // Collect the latest state of buttonStates from UIStateManager
-            val buttonStates = UIStateManager.buttonStates.value
-
-            // Add other buttons to createdButtons
-            createdButtons.addAll(
-                buttonStates.values
-                    .filter { it.id !in listOf(99, 98) }
-            )
-
-            // Add SDL view programmatically
-            val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
-            sdlContainer.addView(sdlView)
-
-            // Remove sdlView from its parent if necessary
-            (sdlView.parent as? ViewGroup)?.removeView(sdlView)
-            sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
-            (scaleView.parent as? ViewGroup)?.removeView(scaleView)
-            sdlContainer.addView(scaleView)
-
-
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            // Hide the system bars
-            WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else if (configureControls) {
+            sdlView = View(this).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             }
+        }
 
-            getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
+        // Set sdlView in scaleView and scale it
+        scaleView = findViewById(R.id.scaleView)
+        scaleView.sdlView = sdlView
+        scaleView.scaleSdlView(isScaled)
 
-            if (UIStateManager.isLogcatEnabled) {
-                enableLogcat()
-            }
+        // Ensure the correct initial state of the cursor
+        setupInitialScaleState()
 
-            // Setup Compose overlay for buttons
-            val composeViewUI = findViewById<ComposeView>(R.id.compose_overlayUI)
-            (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
-            sdlContainer.addView(composeViewUI)
+        // Clear previously created buttons and state
+        createdButtons.clear()
+        // Load button states into UIStateManager
+        UIStateManager.loadButtonState(this)
+        // Collect the latest state of buttonStates from UIStateManager
+        val buttonStates = UIStateManager.buttonStates.value
+        // Add other buttons to createdButtons
+        createdButtons.addAll(
+            buttonStates.values
+                .filter { it.id !in listOf(99, 98) }
+        )
+
+        // Add SDL view programmatically
+        val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
+        sdlContainer.addView(sdlView)
+        (sdlView.parent as? ViewGroup)?.removeView(sdlView)
+        sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
+        (scaleView.parent as? ViewGroup)?.removeView(scaleView)
+        sdlContainer.addView(scaleView)
+
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Hide the system bars
+        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
+
+        if (UIStateManager.isLogcatEnabled) {
+            enableLogcat()
+        }
+
+        // Setup Compose overlay for buttons
+        val composeViewUI = findViewById<ComposeView>(R.id.compose_overlayUI)
+        (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
+        sdlContainer.addView(composeViewUI)
+
+        if (!UIStateManager.useNavmesh) {
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
+
+                if (configureControls) {
+                    BouncingBackground()
+                }
 
                 if (editMode && gridVisible.value) {
                     GridOverlay(
@@ -286,7 +247,18 @@ class EngineActivity : SDLActivity() {
 
             sdlContainer.addView(composeViewLeftThumb)
             updateComposeViewPosition(composeViewLeftThumb)
+        } else if (UIStateManager.useNavmesh) {
+            composeViewUI.setContent {
+                BouncingBackground()
+                NavmeshScreen(onComplete = { navigateToLauncher() })
+            }
         }
+    }
+
+    private fun navigateToLauncher() {
+        val intent = Intent(this, LauncherActivity::class.java)
+        startActivity(intent)
+        finish()
     }
 
     private fun initializeOffsetsFromStateFlow() {
@@ -329,9 +301,6 @@ class EngineActivity : SDLActivity() {
 
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
-        if (UIStateManager.useNavmesh) {
-            Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
-        }
 
         try {
             Os.setenv("OPENMW_GLES_VERSION", "2", true)
@@ -350,16 +319,23 @@ class EngineActivity : SDLActivity() {
         super.onDestroy()
     }
 
-    private fun generateNavmesh() {
-        CoroutineScope(Dispatchers.IO).launch {
-            // Simulate navmesh generation process
-            var progress = 0
-            while (progress < 100) {
-                Os.setenv("NAVMESHTOOL_MESSAGE", progress.toString(), true)
-                progress += 1
-                delay(100) // Simulating processing time
+    companion object {
+        private const val TAG = "OpenMW-Launcher"
+
+        var resolutionX = 0
+        var resolutionY = 0
+
+        // Initialize from DataStore
+        suspend fun initResolutions(context: Context) {
+            val resolutionX = GameFilesPreferences.loadResolutionX(context)
+            val resolutionY = GameFilesPreferences.loadResolutionY(context)
+
+            if (resolutionX != 0) {
+                this.resolutionX = resolutionX
             }
-            Os.setenv("NAVMESHTOOL_MESSAGE", "Done", true)
+            if (resolutionY != 0) {
+                this.resolutionY = resolutionY
+            }
         }
     }
 }

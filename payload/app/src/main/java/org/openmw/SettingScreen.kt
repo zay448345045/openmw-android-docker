@@ -580,7 +580,8 @@ fun ActionCardGrid(context: Context) {
                     Text("Expanding Card: Configure Controls", color = Color.White)
                     Spacer(modifier = Modifier.height(2.dp))
                     Button(onClick = {
-                        val intent = Intent(context, ConfigureControls::class.java).apply {
+                        UIStateManager.configureControls = true
+                        val intent = Intent(context, EngineActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         context.startActivity(intent)

@@ -139,9 +139,16 @@ fun MyTopBar(context: Context) {
                         }
                     },
                     onClick = {
+                        // Delete the navmesh file if it exists
+                        val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
+                        if (navmeshFile.exists()) {
+                            navmeshFile.delete()
+                        }
+
                         // Set environment variable to start navmesh generation
-                        UIStateManager.useNavmesh = true
                         Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
+
+                        UIStateManager.useNavmesh = true
 
                         // Start the navmesh activity
                         val intent = Intent(context, EngineActivity::class.java).apply {
@@ -150,7 +157,6 @@ fun MyTopBar(context: Context) {
                         context.startActivity(intent)
                     }
                 )
-
                 DropdownMenuItem(
                     text = { Text("Reset Settings", color = Color.White) },
                     onClick = {
