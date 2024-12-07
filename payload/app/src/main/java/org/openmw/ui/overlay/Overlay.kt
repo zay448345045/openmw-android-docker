@@ -30,17 +30,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
+import androidx.compose.material3.FloatingActionButtonDefaults.elevation
+import androidx.compose.material3.FloatingActionButtonDefaults.shape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,12 +72,12 @@ import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -96,7 +103,10 @@ fun toggleScaleView(scaleView: ScaleView) {
 fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,
-    scaleView: ScaleView
+    scaleView: ScaleView,
+    blurRadius: Dp = 6.dp,
+    shadowColor: Color = Color.White.copy(alpha = 0.6f),
+    scaleFactor:Float = 1.2f,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
@@ -206,6 +216,17 @@ fun OverlayUI(
                     Box(
                         modifier = Modifier.padding(top = 10.dp, start = 20.dp)
                     ) {
+                        if (iconGlow) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .scale(scaleFactor)
+                                    .blur(blurRadius),
+                                tint = shadowColor,
+                            )
+                        }
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = "Settings",
@@ -242,6 +263,17 @@ fun OverlayUI(
                                         .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                         .build()
                                 )
+                                if (iconGlow) {
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Show Keyboard",
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .scale(scaleFactor)
+                                            .blur(blurRadius),
+                                        colorFilter = ColorFilter.tint(shadowColor)
+                                    )
+                                }
                                 Image(
                                     painter = painter,
                                     contentDescription = "Show Keyboard",
@@ -253,6 +285,9 @@ fun OverlayUI(
                                     }
                                 )
                             }
+
+                            //MouseClickButton(keyCode = 1, buttonText = "Click Me")
+                            //MouseClickButton3(keyCode = 0, buttonText = "Click Me3")
 
                             IconButton(
                                 onClick = {
@@ -266,6 +301,17 @@ fun OverlayUI(
                                         .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                         .build()
                                 )
+                                if (iconGlow) {
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Enable Cursor",
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .scale(scaleFactor)
+                                            .blur(blurRadius),
+                                        colorFilter = ColorFilter.tint(shadowColor)
+                                    )
+                                }
                                 Image(
                                     painter = painter,
                                     contentDescription = "Enable Cursor",
@@ -302,6 +348,17 @@ fun OverlayUI(
                                         .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
                                         .build()
                                 )
+                                if (iconGlow) {
+                                    Image(
+                                        painter = painter,
+                                        contentDescription = "Toggle Zoom",
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .scale(scaleFactor)
+                                            .blur(blurRadius),
+                                        colorFilter = ColorFilter.tint(shadowColor)
+                                    )
+                                }
                                 Image(
                                     painter = painter,
                                     contentDescription = "Toggle Zoom",
@@ -314,7 +371,6 @@ fun OverlayUI(
                                 )
                             }
 
-
                             if (editMode) {
                                 IconButton(onClick = {
                                     gridVisible.value = !gridVisible.value
@@ -324,6 +380,17 @@ fun OverlayUI(
                                             .data(R.drawable.grid_3x3_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Toggle Grid Visibility",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
+                                    }
                                     Image(
                                         painter = painter,
                                         contentDescription = "Toggle Grid Visibility",
@@ -343,6 +410,17 @@ fun OverlayUI(
                                             .data(R.drawable.grid_4x4_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Change Grid Size",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
+                                    }
                                     Image(
                                         painter = painter,
                                         contentDescription = "Change Grid Size",
@@ -363,6 +441,17 @@ fun OverlayUI(
                                             .data(R.drawable.light_mode_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Change Grid Alpha",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
+                                    }
                                     Image(
                                         painter = painter,
                                         contentDescription = "Change Grid Alpha",
@@ -381,6 +470,18 @@ fun OverlayUI(
                     IconButton(
                         onClick = { expanded2 = !expanded2 }
                     ) {
+                        if (iconGlow) {
+                            @Suppress("DEPRECATION")
+                            Icon(
+                                imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .scale(scaleFactor)
+                                    .blur(blurRadius),
+                                tint = shadowColor,
+                            )
+                        }
                         @Suppress("DEPRECATION")
                         Icon(
                             imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,

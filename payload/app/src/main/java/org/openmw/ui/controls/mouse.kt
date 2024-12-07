@@ -39,6 +39,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
@@ -312,3 +316,40 @@ fun Mouse(context: Context, sdlView: View) {
         }
     }
 }
+/*
+@Composable
+fun MouseClickButton(keyCode: Int, buttonText: String) {
+    Button(
+        onClick = {
+            handleMouseClick(1, keyCode)
+        },
+        modifier = Modifier.padding(16.dp)
+    ) {
+        Text(text = buttonText)
+    }
+}
+
+@Composable
+fun MouseClickButton3(keyCode: Int, buttonText: String) {
+    Button(
+        onClick = {
+            handleMouseClick(3, keyCode) // Here 3 represents mouse button 3
+        },
+        modifier = Modifier.padding(16.dp)
+    ) {
+        Text(text = buttonText)
+    }
+}
+
+fun handleMouseClick(buttonNumber: Int, keyCode: Int) {
+    // Simulate mouse down
+    SDLActivity.sendMouseButton(buttonNumber, keyCode)
+    // Simulate a slight delay to mimic holding the button down
+    CoroutineScope(Dispatchers.IO).launch {
+        delay(100) // Adjust delay as necessary
+        // Simulate mouse up
+        SDLActivity.sendMouseButton(0, keyCode)
+    }
+}
+
+ */

@@ -3,6 +3,7 @@ package org.openmw
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +18,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.EngineActivity
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ModValue
@@ -50,6 +53,7 @@ object GameFilesPreferences {
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
     val RESOLUTION_X_KEY = intPreferencesKey("resolution_x")
     val RESOLUTION_Y_KEY = intPreferencesKey("resolution_y")
+    val ICON_GLOW_KEY = booleanPreferencesKey("icon_glow")
 
     suspend fun saveResolutionX(context: Context, resolutionX: Int) {
         context.dataStore.edit { preferences ->
@@ -120,6 +124,20 @@ object GameFilesPreferences {
             }
         }
     }
+
+    suspend fun saveIconGlow(context: Context, iconGlow: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[ICON_GLOW_KEY] = iconGlow
+            Log.d("DataStore", "Saved iconGlow: $iconGlow")
+        }
+    }
+
+    suspend fun loadIconGlow(context: Context): Boolean {
+        val preferences = context.dataStore.data.first()
+        val iconGlow = preferences[ICON_GLOW_KEY] ?: false
+        Log.d("DataStore", "Loaded iconGlow: $iconGlow")
+        return iconGlow
+    }
 }
 
 @ExperimentalMaterial3Api
@@ -141,6 +159,8 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             EngineActivity.initResolutions(this@MainActivity)
+            UIStateManager.saveIconGlow(this@MainActivity)
+            UIStateManager.loadIconGlow(this@MainActivity)
         }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)

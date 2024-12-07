@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,7 +50,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +64,7 @@ import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.GameFilesPreferences
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
+import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import java.io.File
@@ -105,11 +111,24 @@ object UIStateManager {
     var configureControls by mutableStateOf(false)
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
+    var iconGlow by mutableStateOf(true)
 
     var matchIconColorToThumbstick by mutableStateOf(false)
 
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
+
+    // Function to load iconGlow state
+    suspend fun loadIconGlow(context: Context) {
+        iconGlow = GameFilesPreferences.loadIconGlow(context)
+        Log.d("UIStateManager", "Loaded iconGlow: $iconGlow")
+    }
+
+    // Function to save iconGlow state
+    suspend fun saveIconGlow(context: Context) {
+        GameFilesPreferences.saveIconGlow(context, iconGlow)
+        Log.d("UIStateManager", "Saved iconGlow: $iconGlow")
+    }
 
     fun saveImageUri(id: Int, uri: Uri) {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply {
@@ -490,7 +509,10 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
 @Composable
 fun DynamicButtonManager(
     context: Context,
-    onNewButtonAdded: (ButtonState) -> Unit
+    onNewButtonAdded: (ButtonState) -> Unit,
+    blurRadius: Dp = 6.dp,
+    shadowColor: Color = Color.White.copy(alpha = 0.6f),
+    scaleFactor:Float = 1.2f,
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val buttonStates by UIStateManager.buttonStates.collectAsState()
@@ -511,6 +533,17 @@ fun DynamicButtonManager(
                 showDialog = !showDialog
                 UIStateManager.editMode = showDialog
             }) {
+                if (iconGlow) {
+                    Icon(
+                        imageVector = Icons.Default.Build,
+                        contentDescription = "Button Menu",
+                        modifier = Modifier
+                            .size(30.dp)
+                            .scale(scaleFactor)
+                            .blur(blurRadius),
+                        tint = shadowColor,
+                    )
+                }
                 Icon(
                     imageVector = Icons.Default.Build,
                     contentDescription = "Button Menu",

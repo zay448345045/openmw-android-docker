@@ -1,7 +1,6 @@
 package org.openmw
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
@@ -16,8 +15,6 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.Toast
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,12 +26,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
+import org.openmw.MainActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton

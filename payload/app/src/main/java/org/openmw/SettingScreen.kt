@@ -76,10 +76,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import org.openmw.EngineActivity
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ReadAndDisplayIniValues
@@ -831,6 +833,7 @@ fun ToggleFeatureSwitch(context: Context) {
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var matchIconColorChecked by remember { mutableStateOf(UIStateManager.matchIconColorToThumbstick) }
+    var iconGlowChecked by remember { mutableStateOf(UIStateManager.iconGlow) }
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -838,6 +841,8 @@ fun ToggleFeatureSwitch(context: Context) {
             isChecked = UIStateManager.isUIHidden
             UIStateManager.loadMatchIconColorState(context)
             matchIconColorChecked = UIStateManager.matchIconColorToThumbstick
+            UIStateManager.loadIconGlow(context)
+            iconGlowChecked = UIStateManager.iconGlow
         }
     }
 
@@ -862,7 +867,7 @@ fun ToggleFeatureSwitch(context: Context) {
             )
         }
 
-        // New Match Icon Color to Thumbstick switch
+        // Existing Match Icon Color to Thumbstick switch
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -877,6 +882,27 @@ fun ToggleFeatureSwitch(context: Context) {
                     matchIconColorChecked = checked
                     scope.launch {
                         UIStateManager.saveMatchIconColorState(context, checked)
+                    }
+                }
+            )
+        }
+
+        // New Icon Glow switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Icon Glow", color = Color.White)
+            Switch(
+                checked = iconGlowChecked,
+                onCheckedChange = { checked ->
+                    iconGlowChecked = checked
+                    UIStateManager.iconGlow = checked  // Update UIStateManager state
+                    scope.launch {
+                        UIStateManager.saveIconGlow(context)
                     }
                 }
             )
