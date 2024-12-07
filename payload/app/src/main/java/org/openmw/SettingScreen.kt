@@ -76,12 +76,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import org.openmw.EngineActivity
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.iconGlow
+import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ReadAndDisplayIniValues
@@ -158,6 +157,7 @@ fun OpenLogFileDialogButton() {
     val showDialog = remember { mutableStateOf(false) }
     val logContent = remember { mutableStateOf("") }
 
+
     if (showDialog.value) {
         logContent.value = readLogFile(Constants.CRASH_FILE)
         AlertDialog(
@@ -181,8 +181,9 @@ fun OpenLogFileDialogButton() {
                                 Text("OK")
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Button(onClick = {
-                                copyToClipboard(context, logContent.value)
+                            Button(
+                                onClick = {
+                                    copyToClipboard(context, logContent.value)
                             }) {
                                 Text("Copy")
                             }
@@ -261,15 +262,33 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.End,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(onClick = {
-                        file.writeText(textContent)
-                        onDismiss()
-                    }) {
-                        Text("Save")
+                    Button(
+                        onClick = {
+                            file.writeText(textContent)
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            Color.Transparent
+                        ),
+                        modifier = Modifier.background(
+                            brush = Brush.horizontalGradient(gradientColors)
+                        )
+                    ) {
+                        Text("Save", color = Color.White)
                     }
+
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onDismiss() }) {
-                        Text("Cancel")
+
+                    Button(
+                        onClick = { onDismiss() },
+                        colors = ButtonDefaults.buttonColors(
+                            Color.Transparent
+                        ),
+                        modifier = Modifier.background(
+                            brush = Brush.horizontalGradient(gradientColors)
+                        )
+                    ) {
+                        Text("Cancel", color = Color.White)
                     }
                 }
             }
@@ -302,7 +321,9 @@ fun OpenLogcatLogFileDialogButton() {
                     },
                     confirmButton = {
                         Row {
-                            Button(onClick = { showDialog.value = false }) {
+                            Button(
+                                onClick = { showDialog.value = false }
+                            ) {
                                 Text("OK")
                             }
                             Spacer(modifier = Modifier.width(8.dp))

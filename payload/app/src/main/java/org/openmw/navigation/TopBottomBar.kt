@@ -88,7 +88,7 @@ fun MyTopBar(context: Context) {
         ),
         title = {
             Text(
-                "Openmw for Android",
+                "Alpha-3 Launcher",
                 maxLines = 1,
                 color = Color.White,
                 overflow = TextOverflow.Ellipsis
@@ -114,6 +114,7 @@ fun MyTopBar(context: Context) {
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
+                /*
                 DropdownMenuItem(
                     text = {
                         if (directoryExists) {
@@ -128,6 +129,8 @@ fun MyTopBar(context: Context) {
                         showDialog2 = true
                     }
                 )
+
+                 */
                 DropdownMenuItem(
                     text = {
                         val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
@@ -178,12 +181,15 @@ fun MyTopBar(context: Context) {
                     },
                     onClick = { /* Handle click if necessary */ }
                 )
+                /*
                 DropdownMenuItem(
                     text = { Text("Profile Management", color = Color.White) },
                     onClick = {
                         showProfileDialog = true  // Show profile dialog
                     }
                 )
+
+                 */
                 if (showDialog) {
                     AlertDialog(
                         onDismissRequest = { showDialog = false },

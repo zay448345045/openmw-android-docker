@@ -13,6 +13,7 @@ import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -27,8 +28,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -62,7 +68,9 @@ import org.openmw.R
 import org.openmw.ui.overlay.MemoryInfo
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 import java.io.InputStreamReader
+import java.io.RandomAccessFile
 import kotlin.math.ln
 import kotlin.math.pow
 
@@ -82,10 +90,6 @@ fun getAvailableStorageSpace(context: Context): String {
     val availableBytes = stat.availableBytes
     return humanReadableByteCountBin(availableBytes)
 }
-
-// Get storage space
-//val availableSpace = getAvailableStorageSpace(this)
-//println("Available storage space: $availableSpace bytes")
 
 fun getMemoryInfo(context: Context): MemoryInfo {
     val memoryInfo = ActivityManager.MemoryInfo()
@@ -168,8 +172,9 @@ fun updateResolutionInConfig(width: Int, height: Int) {
     //EngineActivity.resolutionY = adjustedHeight
 }
 
+@Suppress("DEPRECATION")
 fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
-    val windowMetrics: WindowMetrics = WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(context)
+    val windowMetrics = WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(context)
     val bounds = windowMetrics.bounds
     var width = bounds.width()
     var height = bounds.height()
@@ -179,7 +184,10 @@ fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
         val windowInsets: WindowInsets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             windowManager.currentWindowMetrics.windowInsets
         } else {
-            TODO("VERSION.SDK_INT < R")
+            // Handle versions below Android R
+            val displayMetrics = DisplayMetrics()
+            windowManager.defaultDisplay.getMetrics(displayMetrics)
+            return Pair(displayMetrics.widthPixels, displayMetrics.heightPixels)
         }
         val displayCutout = windowInsets.displayCutout
         if (displayCutout != null) {
@@ -190,21 +198,47 @@ fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
     return Pair(width, height)
 }
 
+@Composable
+fun CustomProgressIndicator(progress: Float) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(100.dp)
+    ) {
+        CircularProgressIndicator(
+            progress = progress,
+            strokeWidth = 8.dp,
+            modifier = Modifier.size(100.dp),
+            trackColor = ProgressIndicatorDefaults.circularIndeterminateTrackColor,
+        )
+
+        // Checkmark Image with Dynamic Alpha
+        Icon(
+            imageVector = Icons.Default.Check,
+            contentDescription = "Checkmark",
+            tint = Color.Green.copy(alpha = progress),
+            modifier = Modifier.size(60.dp) // Adjust size as needed
+        )
+    }
+}
+
 @Suppress("DEPRECATION")
 @Composable
 fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val progressFlow = remember { MutableStateFlow(0f) }
     val navmeshStatus = remember { MutableStateFlow("0.0") }
     val fileSizeFlow = remember { MutableStateFlow(0L) }
+    val memoryInfoFlow = remember { MutableStateFlow(MemoryInfo("", "", "")) }
+    val context = LocalContext.current
+    val availableSpace = getAvailableStorageSpace(context)
 
     Box(
         modifier = Modifier
-            .size(200.dp),
+            .wrapContentSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .size(200.dp)
+                .wrapContentSize()
                 .padding(16.dp)
                 .background(Color.Black, shape = RoundedCornerShape(8.dp))
                 .padding(16.dp),
@@ -213,16 +247,14 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
         ) {
             val progress by progressFlow.collectAsState()
             val fileSize by fileSizeFlow.collectAsState()
+            val memoryInfo by memoryInfoFlow.collectAsState()
 
             if (progress < 1f) {
-                CircularProgressIndicator(
-                    progress = progress,
-                    trackColor = ProgressIndicatorDefaults.circularIndeterminateTrackColor,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                CustomProgressIndicator(progress = progress)
+                Spacer(modifier = Modifier.height(32.dp))
                 Text(text = "Building Navmesh... ${(progress * 100).toInt()}%", color = Color.White)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "File size: ${fileSize / 1024} KB", color = Color.White)
+                Text(text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}", color = Color.White)
             } else {
                 Text(text = "Navmesh complete!", color = Color.White)
                 onComplete()
@@ -245,6 +277,9 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 if (file.exists()) {
                     fileSizeFlow.value = file.length()
                 }
+
+                // Update memory info
+                memoryInfoFlow.value = getMemoryInfo(context)
 
                 delay(50)
             }
