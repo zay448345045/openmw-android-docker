@@ -8,7 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.openmw"
+        applicationId = "com.alpha3.launcher"
         minSdk = 24
 
         targetSdk = 35
