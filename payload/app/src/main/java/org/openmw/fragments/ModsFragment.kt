@@ -31,7 +31,7 @@ class ModsFragment {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             CoroutineScope(Dispatchers.IO).launch {
                 val ignoreList = listOf("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
-                val extensions = arrayOf("bsa", "esm", "esp", "omwaddon", "omwgame", "omwscripts")
+                val extensions = arrayOf("bsa", "esm", "esp", "esl", "ESL", "omwaddon", "omwgame", "omwscripts", "BSA", "ESM", "ESP")
                 val selectedDirectory = DocumentFile.fromTreeUri(context, uri)
                 val files = findFilesWithExtensions(selectedDirectory, extensions)
                 val modPath = getAbsolutePathFromUri(context, uri)
