@@ -62,12 +62,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
-import org.openmw.GameFilesPreferences
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.utils.GameFilesPreferences
 import java.io.File
+import kotlin.math.abs
 
 data class ButtonState(
     val id: Int,
@@ -79,11 +80,7 @@ data class ButtonState(
     val color: String,
     val alpha: Float,
     val uri: Uri?
-){
-    override fun toString(): String {
-        return "Single ButtonState(id=$id, size=$size, offsetX=$offsetX, offsetY=$offsetY, isLocked=$isLocked, keyCode=$keyCode, color=$color, alpha=$alpha, uri=$uri)"
-    }
-}
+)
 
 object UIStateManager {
     var isUIHidden by mutableStateOf(false)
@@ -151,12 +148,11 @@ object UIStateManager {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply {
             this[buttonId] = buttonState
         }
-        //saveButtonState()
     }
 
     fun removeButtonState(buttonId: Int, context: Context) {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(buttonId) }
-        saveButtonState()
+        createdButtons.removeIf { it.id == buttonId }
 
         // Delete the associated image file
         val imageFile = File(Constants.USER_UI, "$buttonId.png")
@@ -169,6 +165,8 @@ object UIStateManager {
         } else {
             Log.d("RemoveButtonState", "Image file does not exist: ${imageFile.absolutePath}")
         }
+
+        saveButtonState()
     }
 
     fun logAllButtonStates() {
@@ -199,12 +197,17 @@ object UIStateManager {
             val buttonStateMap = _buttonStates.value
             file.printWriter().use { out ->
                 buttonStateMap.values.forEach { button ->
+                    // Ensure offsetX and offsetY are non-negative
+                    val validOffsetX = if (button.offsetX < 0) 0f else button.offsetX
+                    val validOffsetY = if (button.offsetY < 0) 0f else button.offsetY
+
                     val uriString = button.uri?.let { uri ->
                         // Ensure the URI string always points to the file in the USER_UI directory with the button ID and appropriate extension
                         val extension = uri.toString().substringAfterLast(".")
                         "File(\"${Constants.USER_UI}/${button.id}.$extension"
                     } ?: "null"
-                    out.println("ButtonID_${button.id}(${button.size};${button.offsetX};${button.offsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString})")
+
+                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString})")
                 }
             }
             logAllButtonStates()
@@ -291,6 +294,12 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         val keyCode = KeyEvent.KEYCODE_A + key.minus('A')
         keyCode !in allUsedKeys
     }
+
+    val numericKeys = ('0'..'9').toList().filter { key ->
+        val keyCode = KeyEvent.KEYCODE_0 + key.minus('0')
+        keyCode !in allUsedKeys
+    }
+
     val fKeys = listOf(
         KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F2, KeyEvent.KEYCODE_F3,
         KeyEvent.KEYCODE_F4, KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_F6,
@@ -337,6 +346,44 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         .widthIn(min = 300.dp, max = 400.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    /*
+                    Text(
+                        text = "Select a Numeric Key",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(bottom = 16.dp, top = 16.dp)
+                    )
+                    numericKeys.chunked(5).forEach { rowKeys ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowKeys.forEach { key ->
+                                val keyCode = KeyEvent.KEYCODE_0 + key.minus('0')
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(Color.LightGray, shape = CircleShape)
+                                        .clickable {
+                                            onKeySelected(keyCode)
+                                            showDialog = false
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = key.toString(),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                     */
+                    HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
                         text = "Select a Key",
                         style = MaterialTheme.typography.titleMedium,

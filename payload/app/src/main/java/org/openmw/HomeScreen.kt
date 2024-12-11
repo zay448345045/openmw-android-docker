@@ -1,12 +1,8 @@
 package org.openmw
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,20 +40,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import org.openmw.fragments.SettingsFragment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.FileBrowserMode
+import org.openmw.utils.FileBrowserPopup
+import org.openmw.utils.GameFilesPreferences.getGameFilesUri
+import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
+import org.openmw.utils.readModValues
+import java.io.File
 
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
@@ -64,9 +65,13 @@ import org.openmw.utils.ModValuesList
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: () -> Unit) {
+    var showFileBrowser by remember { mutableStateOf(false) }
+    var persistedPath by remember { mutableStateOf<String?>(null) }
+    var selectedFolderPath by remember { mutableStateOf<String?>(null) }
+    var savedPath by remember { mutableStateOf<String?>(null) }
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-    val currentContext = LocalContext.current
     val infiniteTransition = rememberInfiniteTransition(label = "")
+    var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
     val pulse by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.2f,
@@ -77,31 +82,11 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             repeatMode = RepeatMode.Reverse
         ), label = ""
     )
-    var savedPath by remember { mutableStateOf<String?>(null) }
-    val buttonText = if (savedPath.isNullOrEmpty() || savedPath == "Game Files: ") {
-        "Select Games Files"
-    } else {
-        "Game Files: $savedPath"
-    }
 
     LaunchedEffect(Unit) {
-        val dataStoreKey = stringPreferencesKey("game_files_uri")
-        val uriString = context.dataStore.data.map { preferences ->
-            preferences[dataStoreKey]
-        }.first()
-        savedPath = uriString?.let { getAbsolutePathFromUri(context, Uri.parse(it)) }
+        savedPath = getGameFilesUri(context)
     }
 
-    val openDocumentTreeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.also { uri ->
-                val settingsFragment = SettingsFragment()
-                settingsFragment.handleDocumentTreeSelection(currentContext, uri) { newPath ->
-                    savedPath = newPath
-                }
-            }
-        }
-    }
     Scaffold(
         topBar = {
             MyTopBar(context)
@@ -110,7 +95,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 40.dp, bottom = 80.dp),
+                    .padding(top = 40.dp, bottom = 40.dp),
             ) {
                 Column(
                     modifier = Modifier
@@ -121,10 +106,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                 ) {
                     Button(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                            }
-                            openDocumentTreeLauncher.launch(intent)
+                            showFileBrowser = true
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -142,7 +124,48 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                             containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
                         )
                     ) {
-                        Text(text = buttonText, color = Color.White)
+                        Text(text = if (savedPath.isNullOrEmpty() || savedPath == "Game Files:  ") {
+                            "Select Games Files"
+                        } else {
+                            "Game Files: $savedPath"
+                        }, color = Color.White)
+                    }
+                    selectedFolderPath?.let { path ->
+                        if (path != lastProcessedFolder) {
+                            lastProcessedFolder = path
+                            processSelectedFolder(context, File(path), onUriPersisted = { newPath ->
+                                persistedPath = newPath
+                            })
+                        }
+                    }
+                    if (showFileBrowser) {
+                        FileBrowserPopup(
+                            onDismiss = { showFileBrowser = false },
+                            onFolderSelected = { folder ->
+                                val selectedDirectory = DocumentFile.fromFile(folder)
+                                val iniFile = selectedDirectory.findFile("Morrowind.ini")
+                                val dataFilesFolder = selectedDirectory.findFile("Data Files")
+
+                                if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
+                                    savedPath = folder.absolutePath
+                                    showFileBrowser = false
+                                    Toast.makeText(context, "Selected Folder: ${folder.name}", Toast.LENGTH_SHORT).show()
+
+                                    // Save to DataStore
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        storeGameFilesPath(context, folder.absolutePath)
+                                    }
+
+                                    // Re-trigger processing
+                                    processSelectedFolder(context, folder, onUriPersisted = { persistedPath = it })
+
+                                } else {
+                                    savedPath = ""
+                                    Toast.makeText(context, "Please select a folder with Morrowind.ini and Data Files.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            mode = FileBrowserMode.FOLDER
+                        )
                     }
                     ModValuesList(modValues)
                 }
@@ -176,16 +199,4 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             )
         }
     )
-}
-
-suspend fun storeGameFilesUri(context: Context, uri: Uri) {
-    context.dataStore.edit { preferences ->
-        preferences[GameFilesPreferences.GAME_FILES_URI_KEY] = uri.toString()
-    }
-}
-
-fun getAbsolutePathFromUri(context: Context, uri: Uri): String? {
-    val documentFile = DocumentFile.fromTreeUri(context, uri)
-    val path = documentFile?.uri?.path?.replace("/tree/primary:", "/storage/emulated/0/")
-    return path?.substringBeforeLast("document")
 }

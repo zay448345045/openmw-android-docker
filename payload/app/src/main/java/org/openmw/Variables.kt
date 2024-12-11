@@ -71,7 +71,6 @@ class MyApp : Application() {
         }
 
         UserManageAssets(applicationContext).onFirstLaunch()
-        //UserManageAssets(applicationContext).extractLibraryFromDownload()
     }
 
     companion object {

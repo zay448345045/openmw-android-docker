@@ -5,13 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,17 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
@@ -50,9 +41,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -66,15 +55,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
@@ -83,6 +68,9 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
+import org.openmw.utils.FileBrowserPopup
+import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
@@ -240,61 +228,7 @@ fun readLogFile(logFilePath: String): String {
     }
 }
 
-@Composable
-fun TextEditor(file: File, onDismiss: () -> Unit) {
-    var textContent by remember { mutableStateOf(file.readText()) }
 
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Editing: ${file.name}", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                TextField(
-                    value = textContent,
-                    onValueChange = { textContent = it },
-                    modifier = Modifier.fillMaxWidth().height(400.dp),
-                    textStyle = MaterialTheme.typography.bodySmall
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(
-                        onClick = {
-                            file.writeText(textContent)
-                            onDismiss()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            Color.Transparent
-                        ),
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(gradientColors)
-                        )
-                    ) {
-                        Text("Save", color = Color.White)
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = { onDismiss() },
-                        colors = ButtonDefaults.buttonColors(
-                            Color.Transparent
-                        ),
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(gradientColors)
-                        )
-                    ) {
-                        Text("Cancel", color = Color.White)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun OpenLogcatLogFileDialogButton() {
@@ -417,7 +351,6 @@ fun ActionCardGrid(context: Context) {
     var resolutionY by remember { mutableStateOf("") }
     val showDialog = remember { mutableStateOf(false) }
     var showDialog2 = remember { mutableStateOf(false) }
-    val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var showPopup by remember { mutableStateOf(false) }
@@ -673,10 +606,11 @@ fun ActionCardGrid(context: Context) {
                     .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Settings", color = Color.White)
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     ReadAndDisplayIniValues()
+                    Spacer(modifier = Modifier.height(4.dp))
                     ExpandableBox(expanded = remember { mutableStateOf(false) })
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Button(onClick = { setExpandedIndex(-1) }) {
                         Text("Close", color = Color.White)
                     }
@@ -818,36 +752,6 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
     )
 }
 
-@Composable
-fun InitialDirectorySelection(
-    onSelect: (File) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.wrapContentHeight()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Select Initial Directory", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Button for context.filesDir
-                Button(onClick = { onSelect(context.filesDir) }) {
-                    Text(text = "Internal Storage")
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Button for External Storage
-                Button(onClick = { onSelect(File(Constants.USER_FILE_STORAGE)) }) {
-                    Text(text = "External Storage")
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun ToggleFeatureSwitch(context: Context) {
@@ -927,258 +831,6 @@ fun ToggleFeatureSwitch(context: Context) {
                     }
                 }
             )
-        }
-    }
-}
-
-@Composable
-fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File) -> Unit) {
-    val files = directory.listFiles()?.toList() ?: listOf()
-    val sortedFiles = files.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
-    val imageExtensions = listOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
-
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(sortedFiles) { file ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
-                    .clickable {
-                        if (file.isDirectory) onNavigate(file) else onFileClick(file)
-                    },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(file.name, modifier = Modifier.weight(1f), color = Color.White)
-                if (file.isDirectory) {
-                    Image(
-                        painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                        contentDescription = "Folder",
-                        modifier = Modifier.size(24.dp),
-                        colorFilter = ColorFilter.tint(Color.White)
-                    )
-                } else {
-                    if (file.extension.lowercase() in imageExtensions) {
-                        AsyncImage(
-                            model = file,
-                            contentDescription = file.name,
-                            modifier = Modifier.size(48.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                            contentDescription = "File",
-                            modifier = Modifier.size(24.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = formatFileSize(file.length()), color = Color.White)
-                }
-            }
-            HorizontalDivider()
-        }
-    }
-}
-
-@SuppressLint("DefaultLocale")
-fun formatFileSize(size: Long): String {
-    val kb = 1024
-    val mb = kb * 1024
-    val gb = mb * 1024
-    return when {
-        size >= gb -> String.format("%.2f GB", size.toFloat() / gb)
-        size >= mb -> String.format("%.2f MB", size.toFloat() / mb)
-        size >= kb -> String.format("%.2f KB", size.toFloat() / kb)
-        else -> String.format("%d B", size)
-    }
-}
-
-@Composable
-fun FileBrowserPopup(
-    initialDirectory: File,
-    onDismiss: () -> Unit
-) {
-    var currentDirectory by remember { mutableStateOf(initialDirectory) }
-    val navigationHistory = remember { mutableStateListOf<File>() }
-    var selectedFile by remember { mutableStateOf<File?>(null) }
-    var showExportDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var showTextEditor by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall)
-                    Row {
-                        IconButton(onClick = { showImportDialog = true }) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = "Import File")
-                        }
-                        IconButton(onClick = { onDismiss() }) {
-                            Icon(imageVector = Icons.Default.Clear, contentDescription = "Close")
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Current Directory Path
-                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (navigationHistory.isNotEmpty()) {
-                    Button(onClick = {
-                        val previousDirectory = navigationHistory.removeLastOrNull()
-                        if (previousDirectory != null) {
-                            currentDirectory = previousDirectory
-                        }
-                    }) {
-                        Text("Back")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                FileBrowser(
-                    directory = currentDirectory,
-                    onFileClick = { file ->
-                        if (file.extension == "cfg" || file.extension == "yaml" || file.extension == "txt" || file.extension == "lua" || file.extension == "omwscripts") {
-                            selectedFile = file
-                            showTextEditor = true
-                        } else {
-                            selectedFile = file
-                            showExportDialog = true
-                        }
-
-                    },
-                    onNavigate = { newDirectory ->
-                        navigationHistory.add(currentDirectory)
-                        currentDirectory = newDirectory
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-
-    if (showTextEditor && selectedFile != null) {
-        TextEditor(
-            file = selectedFile!!,
-            onDismiss = { showTextEditor = false }
-        )
-    }
-
-    if (showExportDialog && selectedFile != null) {
-        ExportFileDialog(
-            file = selectedFile!!,
-            onDismiss = { showExportDialog = false },
-            onExport = { uri ->
-                // Handle file export
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    selectedFile!!.inputStream().use { inputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                }
-                showExportDialog = false
-            }
-        )
-    }
-
-    if (showImportDialog) {
-        ImportFileDialog(
-            directory = currentDirectory,
-            onDismiss = { showImportDialog = false },
-            onImport = { uri ->
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    File(currentDirectory, context.getFileName(uri)).outputStream().use { outputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                }
-                showImportDialog = false
-            }
-        )
-    }
-}
-
-@SuppressLint("Range")
-fun Context.getFileName(uri: Uri): String {
-    var fileName = ""
-    val cursor = contentResolver.query(uri, null, null, null, null)
-    cursor?.use {
-        if (it.moveToFirst()) {
-            fileName = it.getString(it.getColumnIndex(OpenableColumns.DISPLAY_NAME))
-        }
-    }
-    return fileName
-}
-
-@Composable
-fun ExportFileDialog(file: File, onDismiss: () -> Unit, onExport: (Uri) -> Unit) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
-        uri?.let { onExport(it) }
-    }
-
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Export File", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(file.name, modifier = Modifier.padding(8.dp))
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(onClick = { launcher.launch(file.name) }) {
-                        Text("Export")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onDismiss() }) {
-                        Text("Cancel")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ImportFileDialog(directory: File, onDismiss: () -> Unit, onImport: (Uri) -> Unit) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { onImport(it) }
-    }
-
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Import File", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Target Directory: ${directory.path}", modifier = Modifier.padding(8.dp))
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(onClick = { launcher.launch("*/*") }) {
-                        Text("Import")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = { onDismiss() }) {
-                        Text("Cancel")
-                    }
-                }
-            }
         }
     }
 }

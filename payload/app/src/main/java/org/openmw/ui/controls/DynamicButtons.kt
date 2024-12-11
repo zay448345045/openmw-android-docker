@@ -1,13 +1,8 @@
 package org.openmw.ui.controls
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Environment
 import android.util.Log
 import android.view.KeyEvent
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -39,18 +34,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,202 +54,23 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
-import coil.compose.rememberAsyncImagePainter
 import coil.compose.rememberImagePainter
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.openmw.Constants
-import org.openmw.FileBrowser
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.vibrate
-import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.util.Locale
 import kotlin.math.roundToInt
 
-
-fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
-    val contentResolver = context.contentResolver
-    val inputStream: InputStream? = contentResolver.openInputStream(sourceUri)
-
-    val destinationFile = File(destinationDir, "$buttonId.png")
-
-    return if (inputStream != null) {
-        val bitmap = BitmapFactory.decodeStream(inputStream)
-        inputStream.close()
-
-        if (!destinationDir.exists()) {
-            destinationDir.mkdirs()
-        }
-
-        val outputStream = FileOutputStream(destinationFile)
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-        outputStream.close()
-
-        destinationFile
-    } else {
-        null
-    }
-}
-
-@Composable
-fun CustomIconPickerButton(
-    context: Context,
-    buttonId: Int,
-    buttonUri: MutableState<Uri?> // Accepting buttonUri as a parameter
-) {
-    var showFileBrowser by remember { mutableStateOf(false) }
-    val buttonStates by UIStateManager.buttonStates.collectAsState()
-    val buttonState = buttonStates[buttonId]
-
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val buttonAction = if (buttonState?.uri == null) {
-            {
-                showFileBrowser = true
-            }
-        } else {
-            {
-                buttonState.uri?.let { uri ->
-                    val file = File(uri.path ?: "")
-                    if (file.exists()) {
-                        file.delete()
-                        Log.d("ImageDelete", "Image deleted from: ${file.absolutePath}")
-                    }
-                }
-                buttonUri.value = null
-                val updatedState = buttonState.copy(uri = null)
-                updateButtonState(buttonId, updatedState)
-                UIStateManager.saveButtonState()
-            }
-        }
-
-        val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
-        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
-
-        Button(onClick = { buttonAction() }) {
-            Text(buttonText, color = buttonTextColor)
-        }
-
-        buttonState?.uri?.let { uri ->
-            val painter = rememberAsyncImagePainter(model = uri)
-            Image(
-                painter = painter,
-                contentDescription = "Selected Image",
-                modifier = Modifier
-                    .size(100.dp)
-                    .padding(8.dp)
-            )
-        }
-    }
-
-    if (showFileBrowser) {
-        FileBrowserPopup(
-            onDismiss = { showFileBrowser = false },
-            onFileSelected = { file ->
-                val destinationDir = File(Constants.USER_UI)
-                if (!destinationDir.exists()) {
-                    destinationDir.mkdirs()
-                }
-                val copiedFile = copyAndRenameImage(context, Uri.fromFile(file), destinationDir, buttonId)
-                if (copiedFile != null) {
-                    Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
-                    UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
-                    buttonUri.value = Uri.parse(copiedFile.absolutePath)
-                    val updatedState = UIStateManager.buttonStates.value[buttonId]?.copy(uri = buttonUri.value)
-                    updatedState?.let {
-                        updateButtonState(buttonId, it)
-                    }
-                } else {
-                    Log.e("ImageCopy", "Failed to copy image")
-                }
-            }
-        )
-    }
-}
-
-@Suppress("DEPRECATION")
-fun isImageFile(file: File): Boolean {
-    val imageExtensions = listOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
-    return file.extension.toLowerCase(Locale.getDefault()) in imageExtensions
-}
-
-@Composable
-fun FileBrowserPopup(
-    onDismiss: () -> Unit,
-    onFileSelected: (File) -> Unit
-) {
-    val initialDirectory = File(Environment.getExternalStorageDirectory().toString())
-    var currentDirectory by remember { mutableStateOf(initialDirectory) }
-    val navigationHistory = remember { mutableStateListOf<File>() }
-    val context = LocalContext.current
-
-    Dialog(onDismissRequest = { onDismiss() }) {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.wrapContentHeight(), color = Color.Black
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                    IconButton(onClick = { onDismiss() }) {
-                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Close", tint = Color.White)
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Current Directory Path
-                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall, color = Color.White)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Back Button
-                if (navigationHistory.isNotEmpty()) {
-                    Button(onClick = {
-                        val previousDirectory = navigationHistory.removeLastOrNull()
-                        if (previousDirectory != null) {
-                            currentDirectory = previousDirectory
-                        }
-                    }) {
-                        Text("Back")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                FileBrowser(
-                    directory = currentDirectory,
-                    onFileClick = { file ->
-                        if (isImageFile(file)) {
-                            onFileSelected(file)
-                            onDismiss()
-                        } else {
-                            Toast.makeText(context, "Please select an image file", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onNavigate = { newDirectory ->
-                        navigationHistory.add(currentDirectory)
-                        currentDirectory = newDirectory
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-}
 
 @Suppress("DEPRECATION")
 @Composable
@@ -603,6 +416,7 @@ fun ResizableDraggableButton(
                                                 modifier = Modifier.padding(16.dp)
                                             ) {
                                                 Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}", color = Color.White)
+                                                Text(text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}", color = Color.White)
                                                 Text(
                                                     text = "Size: ${buttonSize.value}",
                                                     color = Color.White
@@ -672,9 +486,9 @@ fun ResizableDraggableButton(
                                                                 shape = CircleShape
                                                             )
                                                             .clickable {
-                                                                //onDelete(id)
-                                                                UIStateManager.removeButtonState(buttonState.id, context)
-                                                                createdButtons.removeIf { it.id == buttonState.id }
+                                                                onDelete(id)
+                                                                //UIStateManager.removeButtonState(buttonState.id, context)
+                                                                //createdButtons.removeIf { it.id == buttonState.id }
                                                             }
                                                             .border(
                                                                 2.dp,

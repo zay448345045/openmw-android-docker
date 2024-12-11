@@ -1,0 +1,428 @@
+package org.openmw.utils
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Environment
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.documentfile.provider.DocumentFile
+import coil.compose.AsyncImage
+import coil.compose.rememberAsyncImagePainter
+import org.openmw.Constants
+import org.openmw.R
+import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.updateButtonState
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+
+enum class FileBrowserMode {
+    FILE, FOLDER
+}
+
+fun findFilesWithExtensions(directory: DocumentFile?, extensions: Array<String>): List<DocumentFile> {
+    val lowerCaseExtensions = extensions.map { it.lowercase() }
+    return directory?.listFiles()?.filter { file ->
+        val fileName = file.name ?: return@filter false
+        val fileExtension = fileName.substringAfterLast(".", "").lowercase()
+        lowerCaseExtensions.contains(fileExtension)
+    } ?: emptyList()
+}
+
+@Composable
+fun InitialDirectorySelection(
+    onSelect: (File) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.wrapContentHeight()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Select Initial Directory", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Button for context.filesDir
+                Button(onClick = { onSelect(context.filesDir) }) {
+                    Text(text = "Internal Storage")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Button for External Storage
+                Button(onClick = { onSelect(File(Constants.USER_FILE_STORAGE)) }) {
+                    Text(text = "External Storage")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File) -> Unit) {
+    val files = directory.listFiles()?.toList() ?: listOf()
+    val sortedFiles = files.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+    val imageExtensions = listOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
+
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(sortedFiles) { file ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
+                    .clickable {
+                        if (file.isDirectory) onNavigate(file) else onFileClick(file)
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(file.name, modifier = Modifier.weight(1f), color = Color.White)
+                if (file.isDirectory) {
+                    Image(
+                        painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                        contentDescription = "Folder",
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(Color.White)
+                    )
+                } else {
+                    if (file.extension.lowercase() in imageExtensions) {
+                        AsyncImage(
+                            model = file,
+                            contentDescription = file.name,
+                            modifier = Modifier.size(48.dp),
+                            colorFilter = ColorFilter.tint(Color.White)
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                            contentDescription = "File",
+                            modifier = Modifier.size(24.dp),
+                            colorFilter = ColorFilter.tint(Color.White)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = formatFileSize(file.length()), color = Color.White)
+                }
+            }
+            HorizontalDivider()
+        }
+    }
+}
+
+@SuppressLint("DefaultLocale")
+fun formatFileSize(size: Long): String {
+    val kb = 1024
+    val mb = kb * 1024
+    val gb = mb * 1024
+    return when {
+        size >= gb -> String.format("%.2f GB", size.toFloat() / gb)
+        size >= mb -> String.format("%.2f MB", size.toFloat() / mb)
+        size >= kb -> String.format("%.2f KB", size.toFloat() / kb)
+        else -> String.format("%d B", size)
+    }
+}
+
+fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
+    val contentResolver = context.contentResolver
+    val inputStream: InputStream? = contentResolver.openInputStream(sourceUri)
+
+    val destinationFile = File(destinationDir, "$buttonId.png")
+
+    return if (inputStream != null) {
+        val bitmap = BitmapFactory.decodeStream(inputStream)
+        inputStream.close()
+
+        if (!destinationDir.exists()) {
+            destinationDir.mkdirs()
+        }
+
+        val outputStream = FileOutputStream(destinationFile)
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+        outputStream.close()
+
+        destinationFile
+    } else {
+        null
+    }
+}
+
+@Composable
+fun CustomIconPickerButton(
+    context: Context,
+    buttonId: Int,
+    buttonUri: MutableState<Uri?>
+) {
+    var showFileBrowser by remember { mutableStateOf(false) }
+    val buttonStates by UIStateManager.buttonStates.collectAsState()
+    val buttonState = buttonStates[buttonId]
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val buttonAction = if (buttonState?.uri == null) {
+            {
+                showFileBrowser = true
+            }
+        } else {
+            {
+                buttonState.uri?.let { uri ->
+                    val file = File(uri.path ?: "")
+                    if (file.exists()) {
+                        file.delete()
+                        Log.d("ImageDelete", "Image deleted from: ${file.absolutePath}")
+                    }
+                }
+                buttonUri.value = null
+                val updatedState = buttonState.copy(uri = null)
+                updateButtonState(buttonId, updatedState)
+                UIStateManager.saveButtonState()
+            }
+        }
+
+        val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
+        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
+
+        Button(onClick = { buttonAction() }) {
+            Text(buttonText, color = buttonTextColor)
+        }
+
+        buttonState?.uri?.let { uri ->
+            val painter = rememberAsyncImagePainter(model = uri)
+            Image(
+                painter = painter,
+                contentDescription = "Selected Image",
+                modifier = Modifier
+                    .size(100.dp)
+                    .padding(8.dp)
+            )
+        }
+    }
+
+    if (showFileBrowser) {
+        FileBrowserPopup(
+            onDismiss = { showFileBrowser = false },
+            onFileSelected = { file ->
+                val destinationDir = File(Constants.USER_UI)
+                if (!destinationDir.exists()) {
+                    destinationDir.mkdirs()
+                }
+                val copiedFile = copyAndRenameImage(context, Uri.fromFile(file), destinationDir, buttonId)
+                if (copiedFile != null) {
+                    Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
+                    UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
+                    buttonUri.value = Uri.parse(copiedFile.absolutePath)
+                    val updatedState = UIStateManager.buttonStates.value[buttonId]?.copy(uri = buttonUri.value)
+                    updatedState?.let {
+                        updateButtonState(buttonId, it)
+                    }
+                } else {
+                    Log.e("ImageCopy", "Failed to copy image")
+                }
+            },
+            mode = FileBrowserMode.FILE
+        )
+    }
+}
+
+@Composable
+fun FileBrowserPopup(
+    initialDirectory: File = File(Environment.getExternalStorageDirectory().toString()),
+    onDismiss: () -> Unit,
+    onFileSelected: ((File) -> Unit)? = null,
+    onFolderSelected: ((File) -> Unit)? = null,
+    mode: FileBrowserMode = FileBrowserMode.FILE // Default to file mode
+) {
+    var currentDirectory by remember { mutableStateOf(initialDirectory) }
+    val navigationHistory = remember { mutableStateListOf<File>() }
+    var selectedFile by remember { mutableStateOf<File?>(null) }
+    var showTextEditor by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.wrapContentHeight(),
+            color = Color.Black
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    IconButton(onClick = { onDismiss() }) {
+                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Close", tint = Color.White)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Current Directory Path
+                Text(text = "Current Directory: ${currentDirectory.path}", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Back Button
+                    if (navigationHistory.isNotEmpty()) {
+                        Button(onClick = {
+                            val previousDirectory = navigationHistory.removeLastOrNull()
+                            if (previousDirectory != null) {
+                                currentDirectory = previousDirectory
+                            }
+                        }) {
+                            Text("Back")
+                        }
+                    }
+
+                    if (mode == FileBrowserMode.FOLDER) {
+                        // Select Folder Button
+                        Button(
+                            onClick = {
+                                onFolderSelected?.invoke(currentDirectory)
+                                onDismiss()
+                            }
+                        ) {
+                            Text("Select This Folder")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FileBrowser(
+                    directory = currentDirectory,
+                    onFileClick = { file ->
+                        if (file.isDirectory) {
+                            navigationHistory.add(currentDirectory)
+                            currentDirectory = file
+                        } else if (mode == FileBrowserMode.FILE) {
+                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log")) {
+                                selectedFile = file
+                                showTextEditor = true
+                            } else if (onFileSelected != null) {
+                                onFileSelected(file)
+                                onDismiss()
+                            } else {
+                                Toast.makeText(context, "Please select a valid file", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onNavigate = { newDirectory ->
+                        navigationHistory.add(currentDirectory)
+                        currentDirectory = newDirectory
+                    }
+                )
+                if (showTextEditor && selectedFile != null) {
+                    TextEditor(
+                        file = selectedFile!!,
+                        onDismiss = { showTextEditor = false }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TextEditor(file: File, onDismiss: () -> Unit) {
+    var textContent by remember { mutableStateOf(file.readText()) }
+
+    Dialog(onDismissRequest = { onDismiss() }) {
+        Surface(
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Editing: ${file.name}", style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                TextField(
+                    value = textContent,
+                    onValueChange = { textContent = it },
+                    modifier = Modifier.fillMaxWidth().height(400.dp),
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(
+                        onClick = {
+                            file.writeText(textContent)
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            Color.Transparent
+                        ),
+                        modifier = Modifier.background(
+                            brush = Brush.horizontalGradient(listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA)))
+                        )
+                    ) {
+                        Text("Save", color = Color.White)
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Button(
+                        onClick = { onDismiss() },
+                        colors = ButtonDefaults.buttonColors(
+                            Color.Transparent
+                        ),
+                        modifier = Modifier.background(
+                            brush = Brush.horizontalGradient(listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA)))
+                        )
+                    ) {
+                        Text("Cancel", color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}

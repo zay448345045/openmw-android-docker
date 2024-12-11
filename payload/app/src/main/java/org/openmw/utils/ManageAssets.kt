@@ -189,6 +189,10 @@ class UserManageAssets(val context: Context) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
 
+        if (!File(Constants.USER_DELTA).isDirectory) {
+            File(Constants.USER_DELTA).mkdirs()
+        }
+
         createUI()
 
         // copy user settings file

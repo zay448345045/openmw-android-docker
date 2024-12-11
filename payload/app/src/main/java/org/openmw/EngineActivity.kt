@@ -29,7 +29,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
-import org.openmw.MainActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
@@ -48,6 +47,7 @@ import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.getScreenWidthAndHeight
 import org.openmw.utils.updateResolutionInConfig
@@ -105,8 +105,10 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val (width, height) = getScreenWidthAndHeight(applicationContext)
-        updateResolutionInConfig(width, height)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val (width, height) = getScreenWidthAndHeight(applicationContext)
+            updateResolutionInConfig(width, height)
+        }
 
         lifecycleScope.launch {
             initResolutions(this@EngineActivity)
@@ -134,11 +136,13 @@ class EngineActivity : SDLActivity() {
         setupInitialScaleState()
 
         // Clear previously created buttons and state
-        createdButtons.clear()
+        //createdButtons.clear()
+        //Log.d("ButtonState", "Initial createdButtons: $createdButtons")
         // Load button states into UIStateManager
         UIStateManager.loadButtonState(this)
         // Collect the latest state of buttonStates from UIStateManager
         val buttonStates = UIStateManager.buttonStates.value
+
         // Add other buttons to createdButtons
         createdButtons.addAll(
             buttonStates.values
@@ -152,7 +156,6 @@ class EngineActivity : SDLActivity() {
         sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
         (scaleView.parent as? ViewGroup)?.removeView(scaleView)
         sdlContainer.addView(scaleView)
-
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Hide the system bars
@@ -207,15 +210,15 @@ class EngineActivity : SDLActivity() {
                 )
 
                 createdButtons.forEach { button ->
+                    //Log.d("AddButton", "Creating button ID: ${button.id}, State: $button")
                     ResizableDraggableButton(
                         context = this,
                         id = button.id,
                         keyCode = button.keyCode,
                         onDelete = {
-                            UIStateManager.removeButtonState(
-                                button.id,
-                                context = this
-                            )
+                            //Log.d("ButtonState", "Before deletion of ID: ${button.id}, createdButtons: $createdButtons")
+                            UIStateManager.removeButtonState(button.id, this)
+                            //Log.d("ButtonState", "After deletion of ID: ${button.id}, createdButtons: $createdButtons")
                         }
                     )
                 }

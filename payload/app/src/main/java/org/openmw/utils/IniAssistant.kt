@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -52,7 +53,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.openmw.Constants
+import org.openmw.ui.theme.gradientColors
 import java.io.File
+
+class IniConverter(private val data: String) {
+    fun convert(): String {
+        return data
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith(";") }
+            .fold(Pair("", "")) { acc, line ->
+                if (line.startsWith("[") && line.endsWith("]")) {
+                    acc.copy(first = line.substring(1, line.length - 1).replace(" ", "_"))
+                } else if (line.contains("=")) {
+                    val converted = convertLine(line)
+                    if (converted.isNotEmpty()) {
+                        acc.copy(second = acc.second + "fallback=${acc.first}_$converted\n")
+                    } else acc
+                } else acc
+            }.second
+    }
+
+    private fun convertLine(line: String): String {
+        val (key, value) = line.split("=", limit = 2)
+        if (key.isBlank() || value.isBlank()) return ""
+        return "${key.replace(" ", "_")},$value"
+    }
+}
 
 private fun readIniValues(): Map<String, List<Triple<String, Any, String?>>> {
     val settings = mutableMapOf<String, MutableList<Triple<String, Any, String?>>>()
@@ -174,6 +201,7 @@ fun ReadAndDisplayIniValues() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(brush = Brush.horizontalGradient(colors = gradientColors))
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -433,7 +461,6 @@ fun ReadAndDisplayIniValues() {
 @Composable
 fun ExpandableBox(expanded: MutableState<Boolean>) {
     val settings = remember { mutableStateOf(readIniValues()) }
-    val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val darkGray = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val lightGray = Color(alpha = 0.4f, red = 0f, green = 0f, blue = 0f)
     val view = LocalView.current
@@ -445,7 +472,7 @@ fun ExpandableBox(expanded: MutableState<Boolean>) {
                 BorderStroke(width = 3.dp, color = Color.Black)
             )
             .fillMaxWidth()
-            .background(color = transparentBlack)
+            .background(brush = Brush.horizontalGradient(colors = gradientColors))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null

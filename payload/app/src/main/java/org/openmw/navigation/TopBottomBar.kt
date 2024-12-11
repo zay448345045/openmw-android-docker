@@ -59,10 +59,9 @@ import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
 import org.openmw.R
-import org.openmw.fragments.containsMorrowindFolder
-import org.openmw.fragments.getGameFilesUri
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.theme.transparentBlack
+import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.UnzipWithProgress
 import org.openmw.utils.UserManageAssets
@@ -302,11 +301,14 @@ fun MyTopBar(context: Context) {
                                     if (!zipFile.exists()) {
                                         Toast.makeText(context, "Zip file does not exist.", Toast.LENGTH_LONG).show()
                                     } else {
+                                        /*
                                         if (containsMorrowindFolder(zipFilePath)) {
                                             showUnzipProgress = true
                                         } else {
                                             Toast.makeText(context, "Zip file does not contain a Morrowind folder.", Toast.LENGTH_LONG).show()
                                         }
+                                         */
+                                        TODO()
                                     }
                                 }
                             }
@@ -348,10 +350,9 @@ fun NavmeshScreen(onComplete: () -> Unit) {
 @Composable
 fun MyFloatingActionButton(context: Context) {
 
-    var gameFilesUri by remember { mutableStateOf<String?>(null) }
-
+    var savedPath by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        gameFilesUri = getGameFilesUri(context)
+        savedPath = getGameFilesUri(context)
     }
 
     FloatingActionButton(

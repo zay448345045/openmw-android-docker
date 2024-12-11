@@ -55,22 +55,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.window.layout.WindowMetrics
 import androidx.window.layout.WindowMetricsCalculator
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
-import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.overlay.MemoryInfo
 import java.io.BufferedReader
 import java.io.File
-import java.io.IOException
 import java.io.InputStreamReader
-import java.io.RandomAccessFile
 import kotlin.math.ln
 import kotlin.math.pow
 

@@ -1,12 +1,10 @@
 package org.openmw.utils
 
-import android.app.Activity
+import android.content.Context
 import android.os.Build
 import android.util.Log
 import android.widget.LinearLayout
 import android.widget.NumberPicker
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +47,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,10 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
+import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.*
 import org.openmw.Constants
-import org.openmw.fragments.LaunchDocumentTree
-import org.openmw.fragments.ModsFragment
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
@@ -84,6 +81,38 @@ data class ModValue(
     val isChecked: Boolean,
     var originalIndex: Int
 )
+
+fun modPathSelection(context: Context, directory: File, onPathPersisted: (String?) -> Unit) {
+    try {
+        CoroutineScope(Dispatchers.IO).launch {
+            val ignoreList = listOf("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
+            val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
+            val selectedDirectory = DocumentFile.fromFile(directory)
+            val files = findFilesWithExtensions(selectedDirectory, extensions)
+            val modPath = directory.absolutePath
+
+            val modValues = files.mapIndexed { index, file ->
+                val fileName = file.name ?: ""
+                val nameWithoutExtension = fileName.substringBeforeLast(".")
+                val extension = fileName.substringAfterLast(".")
+                ModValue(index, "content", "$nameWithoutExtension.$extension", isChecked = true, originalIndex = index + 1) // Set isChecked as needed
+            }.toMutableList()
+
+            modValues.add(ModValue(modValues.size, "data", modPath ?: "", isChecked = true, originalIndex = modValues.size + 1)) // Set isChecked as needed
+
+            writeModValuesToFile(modValues, Constants.USER_OPENMW_CFG, ignoreList)
+
+            if (files.isNotEmpty()) {
+                onPathPersisted(modPath)
+            } else {
+                onPathPersisted("")
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        onPathPersisted(null)
+    }
+}
 
 fun readModValues(): List<ModValue> {
     val values = mutableListOf<ModValue>()
@@ -148,7 +177,6 @@ fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList
     file.writeText(finalLines.joinToString("\n"))
 }
 
-
 fun searchMods(query: String, modValues: List<ModValue>, category: String?): List<ModValue> {
     return modValues.filter {
         (category == null || it.category == category) && it.value.contains(query, ignoreCase = true)
@@ -174,13 +202,13 @@ fun navigateToMod(
     }
 }
 
-
-
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @Composable
 fun ModValuesList(modValues: List<ModValue>) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var showFileBrowser by remember { mutableStateOf(false) }
+    var selectedModPath by remember { mutableStateOf<String?>(null) }
     val categories = listOf("data", "content", "groundcover")
     var categorizedModValues by remember {
         mutableStateOf(categories.map { category ->
@@ -190,11 +218,11 @@ fun ModValuesList(modValues: List<ModValue>) {
     val lazyListState = rememberLazyListState()
     val context = LocalContext.current
     var showDialog by remember { mutableStateOf(false) }
-    var ModPath by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var deltaDialog by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
     var isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -207,22 +235,12 @@ fun ModValuesList(modValues: List<ModValue>) {
             this[selectedTabIndex] = currentList
         }
     }
-    val openDocumentTreeLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                result.data?.data?.also { uri ->
-                    val modsFragment = ModsFragment()
-                    modsFragment.modDocumentTreeSelection(context, uri) { modPath ->
-                        ModPath = modPath
-                    }
-                }
-            }
-            // Reload the mod values and update the UI
-            val newModValues = readModValues()
-            categorizedModValues = categories.map { category ->
-                newModValues.filter { it.category == category }
-            }
-        }
+
+    // Reload the mod values and update the UI
+    val newModValues = readModValues()
+    categorizedModValues = categories.map { category ->
+        newModValues.filter { it.category == category }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "")
     val pulse by infiniteTransition.animateFloat(
@@ -235,6 +253,7 @@ fun ModValuesList(modValues: List<ModValue>) {
             repeatMode = RepeatMode.Reverse
         ), label = ""
     )
+
     Column {
         ScrollableTabRow(selectedTabIndex = selectedTabIndex) {
             categories.forEachIndexed { index, category ->
@@ -246,12 +265,13 @@ fun ModValuesList(modValues: List<ModValue>) {
             }
             Tab(
                 selected = selectedTabIndex == categories.size,
-                onClick = {
-                    LaunchDocumentTree(openDocumentTreeLauncher, context) { modPath ->
-                        ModPath = modPath
-                    }
-                },
+                onClick = { showFileBrowser = true },
                 text = { Text("Add Mod") }
+            )
+            Tab(
+                selected = false,
+                onClick = { deltaDialog = true },
+                text = { Text("Delta_Plugin") }
             )
             Tab(
                 selected = selectedTabIndex == categories.size,
@@ -262,6 +282,24 @@ fun ModValuesList(modValues: List<ModValue>) {
                 selected = false,
                 onClick = { showSearchDialog = true },
                 icon = { Icon(Icons.Default.Search, contentDescription = "Search Mods") }
+            )
+        }
+        if (showFileBrowser) {
+            FileBrowserPopup(
+                onDismiss = { showFileBrowser = false },
+                onFolderSelected = { folder ->
+                    modPathSelection(context, folder) { modPath ->
+                        selectedModPath = modPath
+
+                        // Reload the mod values
+                        val newModValues = readModValues() // Assuming readModValues is defined elsewhere
+                        categorizedModValues = categories.map { category ->
+                            newModValues.filter { it.category == category }
+                        }
+                    }
+                    showFileBrowser = false
+                },
+                mode = FileBrowserMode.FOLDER
             )
         }
         fun handleSearchResult(modValue: ModValue) {
@@ -347,7 +385,40 @@ fun ModValuesList(modValues: List<ModValue>) {
                 }
             }
         }
-
+        if (deltaDialog) {
+            Dialog(onDismissRequest = { deltaDialog = false }) {
+                Card(
+                    modifier = Modifier.background(color = Color.Transparent)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            DeltaScreen()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.BottomEnd
+                            ) {
+                                Button(
+                                    onClick = { deltaDialog = false }
+                                ) {
+                                    Text("Close")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Show dialog when showDialog is true
         if (showDialog) {
             Dialog(onDismissRequest = { showDialog = false }) {
