@@ -522,7 +522,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                                 }
                             )
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(16.dp).weight(1f)) {
                                 Text(
                                     text = modValue.value,
                                     style = MaterialTheme.typography.bodyMedium
@@ -533,9 +533,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 )
                             }
                             Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
+                                modifier = Modifier,                               
                                 contentAlignment = Alignment.CenterEnd
                             ) {
                                 IconButton(
