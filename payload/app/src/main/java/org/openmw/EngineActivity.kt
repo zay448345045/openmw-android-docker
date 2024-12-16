@@ -1,19 +1,20 @@
 package org.openmw
 
+import CommandlineParser
 import android.annotation.SuppressLint
 import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
-import android.provider.MediaStore
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -27,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
@@ -36,7 +38,7 @@ import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.REQUEST_CODE_PICK_IMAGE
+import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
@@ -50,6 +52,7 @@ import org.openmw.utils.BouncingBackground
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.getScreenWidthAndHeight
+import org.openmw.utils.startMouseStateChecker
 import org.openmw.utils.updateResolutionInConfig
 import kotlin.math.roundToInt
 
@@ -61,33 +64,7 @@ class EngineActivity : SDLActivity() {
     private val offsetY = mutableFloatStateOf(0f)
 
     init {
-        setEnvironmentVariables()
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_CODE_PICK_IMAGE && resultCode == RESULT_OK) {
-            val imageUri = data?.data
-            if (imageUri != null) {
-                val filePath = getRealPathFromURI(this, imageUri)
-                Log.d("ImagePicker", "Selected Image URI: $imageUri")
-                Log.d("ImagePicker", "Selected Image Path: $filePath")
-            }
-        }
-    }
-
-    fun getRealPathFromURI(context: Context, uri: Uri): String? {
-        var result: String? = null
-        val cursor = context.contentResolver.query(uri, null, null, null, null)
-        if (cursor != null) {
-            cursor.moveToFirst()
-            val idx = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATA)
-            if (idx >= 0) {
-                result = cursor.getString(idx)
-            }
-            cursor.close()
-        }
-        return result
+        setEnvironmentVariables(this@EngineActivity)
     }
 
     override fun getLibraries(): Array<String> {
@@ -105,13 +82,13 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val (width, height) = getScreenWidthAndHeight(applicationContext)
-            updateResolutionInConfig(width, height)
-        }
-
         lifecycleScope.launch {
             initResolutions(this@EngineActivity)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val (width, height) = getScreenWidthAndHeight(applicationContext)
+                updateResolutionInConfig(width, height)
+            }
         }
 
         setContentView(R.layout.engine_activity)
@@ -127,6 +104,14 @@ class EngineActivity : SDLActivity() {
             }
         }
 
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Hide the system bars
+        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
         // Set sdlView in scaleView and scale it
         scaleView = findViewById(R.id.scaleView)
         scaleView.sdlView = sdlView
@@ -134,6 +119,10 @@ class EngineActivity : SDLActivity() {
 
         // Ensure the correct initial state of the cursor
         setupInitialScaleState()
+
+        if (autoMouseMode) {
+            startMouseStateChecker()
+        }
 
         // Clear previously created buttons and state
         //createdButtons.clear()
@@ -156,14 +145,6 @@ class EngineActivity : SDLActivity() {
         sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
         (scaleView.parent as? ViewGroup)?.removeView(scaleView)
         sdlContainer.addView(scaleView)
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        // Hide the system bars
-        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
 
         getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
 
@@ -206,7 +187,8 @@ class EngineActivity : SDLActivity() {
                 OverlayUI(
                     context = this,
                     createdButtons = createdButtons,
-                    scaleView = scaleView
+                    scaleView = scaleView,
+                    onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
                 createdButtons.forEach { button ->
@@ -289,7 +271,11 @@ class EngineActivity : SDLActivity() {
         }
     }
 
-    private fun setEnvironmentVariables() {
+    private suspend fun getCommandLine(context: Context): String {
+        return GameFilesPreferences.getCommandLine(context).first() ?: ""
+    }
+
+    private fun setEnvironmentVariables(context: Context) {
         try {
             Os.setenv("OSG_TEXT_SHADER_TECHNIQUE", "ALL", true)
         } catch (e: ErrnoException) {
@@ -307,6 +293,18 @@ class EngineActivity : SDLActivity() {
             Log.e("OpenMW", "Failed setting environment variables.")
             e.printStackTrace()
         }
+        /*
+        val commandLine = getCommandLine(context)
+        if (commandLine.isNotEmpty()) {
+            val envs = commandLine.split(" ", "\n")
+            for (env in envs) {
+                val keyValue = env.split("=")
+                if (keyValue.size == 2) {
+                    Os.setenv(keyValue[0], keyValue[1], true)
+                }
+            }
+        }
+         */
         Log.d("EngineActivity", "Environment variables set")
     }
     private external fun getPathToJni(path_global: String, path_user: String)
@@ -315,6 +313,14 @@ class EngineActivity : SDLActivity() {
         finish()
         Process.killProcess(Process.myPid())
         super.onDestroy()
+    }
+
+    private fun handleKeyEvent(keyCode: Int) {
+        val keyEventDown = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
+        val keyEventUp = KeyEvent(KeyEvent.ACTION_UP, keyCode)
+        dispatchKeyEvent(keyEventDown)
+        dispatchKeyEvent(keyEventUp)
+        Log.d(TAG, "Sent key event: $keyCode")
     }
 
     companion object {
@@ -335,5 +341,13 @@ class EngineActivity : SDLActivity() {
                 this.resolutionY = resolutionY
             }
         }
+    }
+
+
+
+    private suspend fun getArguments(context: Context): Array<String> {
+        val cmd = GameFilesPreferences.getCommandLine(context).first() ?: ""
+        val commandlineParser = CommandlineParser("--resources ${Constants.USER_FILE_STORAGE}/resources $cmd")
+        return commandlineParser.argv
     }
 }

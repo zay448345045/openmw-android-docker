@@ -28,8 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,7 +66,6 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
 import java.io.File
-import kotlin.math.abs
 
 data class ButtonState(
     val id: Int,
@@ -104,14 +101,12 @@ object UIStateManager {
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)
     val createdButtons = mutableStateListOf<ButtonState>()
-    const val REQUEST_CODE_PICK_IMAGE = 1001
     var configureControls by mutableStateOf(false)
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
     var iconGlow by mutableStateOf(true)
-
+    var autoMouseMode by mutableStateOf(false)
     var matchIconColorToThumbstick by mutableStateOf(false)
-
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 
@@ -213,7 +208,6 @@ object UIStateManager {
             logAllButtonStates()
         }
     }
-
 
     fun loadButtonState(context: Context) {
         val file = File("${Constants.USER_UI}/UI.cfg")
@@ -346,7 +340,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         .widthIn(min = 300.dp, max = 400.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    /*
                     Text(
                         text = "Select a Numeric Key",
                         style = MaterialTheme.typography.titleMedium,
@@ -381,8 +374,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                             }
                         }
                     }
-
-                     */
                     HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
                         text = "Select a Key",

@@ -39,11 +39,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
@@ -58,8 +55,31 @@ fun Mouse(context: Context, sdlView: View) {
     var startY = SDLActivity.getMouseY().toFloat()
     var mouseScalingFactor by remember { mutableFloatStateOf(5000f) }
     var expanded by remember { mutableStateOf(false) }
+    /*
+    if (isMouseShown() != 0) {
+        isCursorEnabled = true
+        UIStateManager.isUIHidden = true
+        UIStateManager.visible = false
 
-    if (isCursorEnabled) {
+        // Log for debugging
+        //Log.d("MouseStateChecker", "Mouse is shown. isCursorEnabled=$isCursorEnabled, isUIHidden=${UIStateManager.isUIHidden}, visible=${UIStateManager.visible}")
+    } else {
+        isCursorEnabled = false
+        UIStateManager.isUIHidden = false
+        UIStateManager.visible = true
+
+        isMouseShown() == 0
+        // Log if mouse is not shown
+        //Log.d("MouseStateChecker", "Mouse is not shown.")
+    }
+
+ */
+
+    //if (isCursorEnabled) {
+    if (isMouseShown() != 0) {
+        isCursorEnabled = true
+        UIStateManager.isUIHidden = true
+        UIStateManager.visible = false
 
         Box(
             modifier = Modifier
@@ -158,7 +178,6 @@ fun Mouse(context: Context, sdlView: View) {
                             tint = Color.White // White icon for contrast
                         )
                     }
-
 
                     // Trigger MotionEvent Button
                     Button(
@@ -314,8 +333,16 @@ fun Mouse(context: Context, sdlView: View) {
                 }
             }
         }
+    } else {
+        isCursorEnabled = false
+        UIStateManager.isUIHidden = false
+        UIStateManager.visible = true
+
+        isMouseShown() == 0
     }
 }
+
+
 /*
 @Composable
 fun MouseClickButton(keyCode: Int, buttonText: String) {

@@ -3,6 +3,7 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
@@ -99,6 +100,7 @@ fun OverlayUI(
     context: Context,
     createdButtons: SnapshotStateList<ButtonState>,
     scaleView: ScaleView,
+    onKeyEvent: (Int) -> Unit,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
     scaleFactor:Float = 1.2f,
@@ -107,10 +109,17 @@ fun OverlayUI(
     var expanded2 by remember { mutableStateOf(false) }
     var isScaleView by remember { mutableStateOf(false) }
     val logMessages = remember { mutableStateOf("") }
+    var consoleOutput by remember { mutableStateOf("") }
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
     )
+
+    // Define the update functions and assign them to the lambdas
+    updateConsoleOutput = { newOutput ->
+        consoleOutput += newOutput
+    }
+    sendKeyEvent = onKeyEvent
 
     // Memory Info LaunchedEffect
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
@@ -280,10 +289,6 @@ fun OverlayUI(
                                     }
                                 )
                             }
-
-                            //MouseClickButton(keyCode = 1, buttonText = "Click Me")
-                            //MouseClickButton3(keyCode = 0, buttonText = "Click Me3")
-
                             IconButton(
                                 onClick = {
                                     isCursorEnabled = !isCursorEnabled
@@ -459,6 +464,14 @@ fun OverlayUI(
                                     )
                                 }
                             }
+
+                            Button(onClick = {
+                                Log.d("Overlay", "Run Commands button clicked")
+                                automateCommands("coc balmora")
+                            }) {
+                                Text("Balmora")
+                            }
+
                         }
                     }
 

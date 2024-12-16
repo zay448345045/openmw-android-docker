@@ -1,5 +1,6 @@
 package org.openmw
 
+import CommandLineInputScreen
 import android.annotation.SuppressLint
 import android.content.Context
 import android.widget.Toast
@@ -191,8 +192,10 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                             tint = Color.White
                         )
                     }
+                    CommandLineInputScreen(context)
 
                 },
+
                 floatingActionButton = {
                     MyFloatingActionButton(context)
                 }

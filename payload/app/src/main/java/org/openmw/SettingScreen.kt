@@ -1,5 +1,6 @@
 package org.openmw
 
+import CommandLineInputScreen
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -65,18 +66,20 @@ import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
+import org.openmw.utils.ExportDialog
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
 import org.openmw.utils.exportFilesAndDirectories
 import org.openmw.utils.exportUIFolder
-import org.openmw.utils.importFilesAndDirectories
 import org.openmw.utils.importSpecificFile
 import org.openmw.utils.importUIFolder
 import java.io.File
@@ -130,6 +133,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                              tint = Color.White
                         )
                     }
+                    CommandLineInputScreen(context)
                 },
                 floatingActionButton = {
                     MyFloatingActionButton(context)
@@ -227,8 +231,6 @@ fun readLogFile(logFilePath: String): String {
         "Failed to read log file: ${e.message}"
     }
 }
-
-
 
 @Composable
 fun OpenLogcatLogFileDialogButton() {
@@ -356,6 +358,8 @@ fun ActionCardGrid(context: Context) {
     var showPopup by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) }
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -417,7 +421,7 @@ fun ActionCardGrid(context: Context) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text("Icon Packs", color = Color.White)
                     DownloadButton()
-                    Button(onClick = { setExpandedIndex(-1) }) {
+                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
                 }
@@ -472,12 +476,12 @@ fun ActionCardGrid(context: Context) {
                                 GameFilesPreferences.saveResolutionX(context, resolutionX.toIntOrNull() ?: 0)
                                 GameFilesPreferences.saveResolutionY(context, resolutionY.toIntOrNull() ?: 0)
                             }
-                        }
+                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                     ) {
                         Text("Save Resolutions")
                     }
 
-                    Button(onClick = { showPopup = true }) {
+                    Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Show DataStore Content")
                     }
                     if (showPopup) {
@@ -487,7 +491,7 @@ fun ActionCardGrid(context: Context) {
                     Button(onClick = {
                         selectedInitialDirectory = null
                         showFileBrowser = true
-                    }) {
+                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Open File Browser")
                     }
 
@@ -523,35 +527,67 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 3) {
             Box(
                 modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-                    .align(Alignment.TopCenter)
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.Center)
                 ) {
-                    Text("Expanding Card: Configure Controls", color = Color.White)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Button(onClick = {
-                        UIStateManager.configureControls = true
-                        val intent = Intent(context, EngineActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                    }) {
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(
+                        onClick = {
+                            UIStateManager.configureControls = true
+                            val intent = Intent(context, EngineActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
                         Text("Configure Controls", color = Color.White)
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
-                    Button(onClick = {
-                        showDialog2.value = true
-                    }) {
+                    Button(
+                        onClick = {
+                            showDialog2.value = true
+                        },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
                         Text("Reset Controls", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
+                    Button(
+                        onClick = { importUIFolder(context) },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Text(text = "Import UI", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(
+                        onClick = { exportUIFolder(context) },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Text(text = "Export UI", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(
+                        onClick = { setExpandedIndex(-1) },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Text("Close", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     if (showDialog2.value) {
                         AlertDialog(
                             onDismissRequest = {
@@ -568,7 +604,7 @@ fun ActionCardGrid(context: Context) {
                                     onClick = {
                                         UserManageAssets(context).resetUI()
                                         showDialog2.value = false
-                                    }
+                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                                 ) {
                                     Text("Confirm")
                                 }
@@ -577,16 +613,12 @@ fun ActionCardGrid(context: Context) {
                                 Button(
                                     onClick = {
                                         showDialog2.value = false
-                                    }
+                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                                 ) {
                                     Text("Cancel")
                                 }
                             }
                         )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Button(onClick = { setExpandedIndex(-1) }) {
-                        Text("Close", color = Color.White)
                     }
                 }
             }
@@ -611,7 +643,7 @@ fun ActionCardGrid(context: Context) {
                     Spacer(modifier = Modifier.height(4.dp))
                     ExpandableBox(expanded = remember { mutableStateOf(false) })
                     Spacer(modifier = Modifier.height(4.dp))
-                    Button(onClick = { setExpandedIndex(-1) }) {
+                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
                 }
@@ -635,6 +667,7 @@ fun ActionCardGrid(context: Context) {
                 ) {
                     Text("Expanding Card: Imports/Exports", color = Color.White)
                     Spacer(modifier = Modifier.height(16.dp))
+
                     Button(onClick = { exportFilesAndDirectories(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Backup all saves, ui, config files and screenshots", color = Color.White)
                     }
@@ -644,21 +677,48 @@ fun ActionCardGrid(context: Context) {
                     Button(onClick = { importSpecificFile(context, "settings.cfg") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Import settings.cfg", color = Color.White)
                     }
+                    /*
                     Button(onClick = { importUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Import UI", color = Color.White)
                     }
                     Button(onClick = { exportUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Export UI", color = Color.White)
                     }
+
+                     */
                     Button(onClick = { importSpecificFile(context, """.*\.omwsave$""") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Import save game", color = Color.White)
                     }
+
+                    Button(
+                        onClick = { showExportDialog = true },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = ButtonDefaults.buttonColors(Color.Transparent)
+                    ) {
+                        Text(text = "Backup files and directories", color = Color.White)
+                    }
+
+                    Button(
+                        onClick = { showImportDialog = true },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = ButtonDefaults.buttonColors(Color.Transparent)
+                    ) {
+                        Text(text = "Restore files and directories", color = Color.White)
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { setExpandedIndex(-1) }) {
+                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
                 }
             }
+        }
+        if (showExportDialog) {
+            ExportDialog(context = context, onDismiss = { showExportDialog = false })
+        }
+
+        if (showImportDialog) {
+            ImportDialog(context = context, onDismiss = { showImportDialog = false })
         }
 
         // Full screen expanded view for the logs card
@@ -678,14 +738,14 @@ fun ActionCardGrid(context: Context) {
                 ) {
                     Text("Expanding Card: Export Logs", color = Color.White)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { exportCrashAndLogcatFiles(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    Button(onClick = { exportCrashAndLogcatFiles(context) }, colors = ButtonDefaults.buttonColors(Color.Transparent), modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                         Text(text = "Export all logs", color = Color.White)
                     }
                     OpenLogFileDialogButton()
                     OpenLogcatLogFileDialogButton()
                     OpenOpenMWLogFileDialogButton()
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { setExpandedIndex(-1) }) {
+                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
                 }
@@ -701,14 +761,14 @@ fun ActionCardGrid(context: Context) {
                     text = { Text("Are you sure you want to restore all saves, config files, and screenshots?") },
                     confirmButton = {
                         Button(onClick = {
-                            importFilesAndDirectories(context)
+                            //importFilesAndDirectories(context)
                             showDialog.value = false
-                        }) {
+                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                             Text("Yes")
                         }
                     },
                     dismissButton = {
-                        Button(onClick = { showDialog.value = false }) {
+                        Button(onClick = { showDialog.value = false }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                             Text("No")
                         }
                     }
@@ -745,13 +805,12 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { onDismiss() }) {
+                    Button(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close")
                     }
                 }
     )
 }
-
 
 @Composable
 fun ToggleFeatureSwitch(context: Context) {
@@ -768,6 +827,7 @@ fun ToggleFeatureSwitch(context: Context) {
             matchIconColorChecked = UIStateManager.matchIconColorToThumbstick
             UIStateManager.loadIconGlow(context)
             iconGlowChecked = UIStateManager.iconGlow
+            autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
         }
     }
 
@@ -828,6 +888,26 @@ fun ToggleFeatureSwitch(context: Context) {
                     UIStateManager.iconGlow = checked  // Update UIStateManager state
                     scope.launch {
                         UIStateManager.saveIconGlow(context)
+                    }
+                }
+            )
+        }
+
+        // New Auto MouseMode switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Auto MouseMode", color = Color.White)
+            Switch(
+                checked = autoMouseMode,
+                onCheckedChange = { checked ->
+                    autoMouseMode = checked
+                    scope.launch {
+                        GameFilesPreferences.saveAutoMouseMode(context, checked)
                     }
                 }
             )

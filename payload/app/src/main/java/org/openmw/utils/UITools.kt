@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -29,12 +30,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,12 +61,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.WindowMetricsCalculator
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
+import org.openmw.EngineActivity
 import org.openmw.R
+import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.MemoryInfo
 import java.io.BufferedReader
 import java.io.File
@@ -162,9 +173,6 @@ fun updateResolutionInConfig(width: Int, height: Int) {
         }
     }
     file.writeText(lines.joinToString("\n"))
-
-    //EngineActivity.resolutionX = adjustedWidth
-    //EngineActivity.resolutionY = adjustedHeight
 }
 
 @Suppress("DEPRECATION")
@@ -207,12 +215,15 @@ fun CustomProgressIndicator(progress: Float) {
         )
 
         // Checkmark Image with Dynamic Alpha
-        Icon(
-            imageVector = Icons.Default.Check,
-            contentDescription = "Checkmark",
-            tint = Color.Green.copy(alpha = progress),
-            modifier = Modifier.size(60.dp) // Adjust size as needed
-        )
+        if (progress >= 0.95f) {
+            val adjustedAlpha = (progress - 0.95f) / 0.05f
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "Checkmark",
+                tint = Color.Green.copy(alpha = adjustedAlpha),
+                modifier = Modifier.size(60.dp) // Adjust size as needed
+            )
+        }
     }
 }
 
@@ -225,38 +236,80 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val memoryInfoFlow = remember { MutableStateFlow(MemoryInfo("", "", "")) }
     val context = LocalContext.current
     val availableSpace = getAvailableStorageSpace(context)
+    val logLinesFlow = remember { MutableStateFlow<List<String>>(emptyList()) }
+    val scrollState = rememberScrollState()
+    val progress by progressFlow.collectAsState()
+    val fileSize by fileSizeFlow.collectAsState()
+    val memoryInfo by memoryInfoFlow.collectAsState()
+    val logLines by logLinesFlow.collectAsState()
+    var detailedLogs by remember { mutableStateOf(false) }
 
-    Box(
+    Row(
         modifier = Modifier
             .wrapContentSize(),
-        contentAlignment = Alignment.Center
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .wrapContentSize()
-                .padding(16.dp)
-                .background(Color.Black, shape = RoundedCornerShape(8.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .wrapContentSize(),
+            contentAlignment = Alignment.Center
         ) {
-            val progress by progressFlow.collectAsState()
-            val fileSize by fileSizeFlow.collectAsState()
-            val memoryInfo by memoryInfoFlow.collectAsState()
-
-            if (progress < 1f) {
-                CustomProgressIndicator(progress = progress)
-                Spacer(modifier = Modifier.height(32.dp))
-                Text(text = "Building Navmesh... ${(progress * 100).toInt()}%", color = Color.White)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}", color = Color.White)
-            } else {
-                Text(text = "Navmesh complete!", color = Color.White)
-                onComplete()
+            Column(
+                modifier = Modifier
+                    .wrapContentSize()
+                    .padding(16.dp)
+                    .background(Color.Black, shape = RoundedCornerShape(8.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (progress < 1f) {
+                    CustomProgressIndicator(progress = progress)
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Text(
+                        text = "Building Navmesh... ${(progress * 100).toInt()}%",
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = "Navmesh Details", color = Color.White)
+                        Switch(
+                            checked = detailedLogs,
+                            onCheckedChange = { detailedLogs = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Green)
+                        )
+                    }
+                } else {
+                    Text(text = "Navmesh complete!", color = Color.White)
+                    onComplete()
+                }
+            }
+        }
+        if (detailedLogs) {
+            Box(
+                modifier = Modifier
+                    .wrapContentSize()
+                    .verticalScroll(scrollState)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .background(Color.Black, shape = RoundedCornerShape(8.dp))
+                ) {
+                    logLines.forEach { line ->
+                        Text(text = line, color = Color.White)
+                    }
+                }
             }
         }
     }
-
     LaunchedEffect(Unit) {
         Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
         launch(Dispatchers.IO) {
@@ -276,9 +329,43 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 // Update memory info
                 memoryInfoFlow.value = getMemoryInfo(context)
 
+                // Read navmeshtool.log
+                val logFile = File("${Constants.USER_CONFIG}/navmeshtool.log")
+                if (logFile.exists()) {
+                    val lines = logFile.readLines()
+                    Log.d("LogLines", "Read ${lines.size} lines from navmeshtool.log")
+                    logLinesFlow.value = lines
+                }
+
                 delay(50)
             }
             progressFlow.value = 1f
+        }
+    }
+    LaunchedEffect(logLines.size) { scrollState.animateScrollTo(scrollState.maxValue) }
+}
+
+@OptIn(DelicateCoroutinesApi::class)
+fun startMouseStateChecker() {
+    GlobalScope.launch(Dispatchers.IO) {
+        while (true) {
+            delay(100) // Check every 100 ms
+
+            if (isMouseShown() != 0) {
+                isCursorEnabled = true
+                UIStateManager.isUIHidden = true
+                UIStateManager.visible = false
+
+                // Log for debugging
+                //Log.d("MouseStateChecker", "Mouse is shown. isCursorEnabled=$isCursorEnabled, isUIHidden=${UIStateManager.isUIHidden}, visible=${UIStateManager.visible}")
+            } else {
+                isCursorEnabled = false
+                UIStateManager.isUIHidden = false
+                UIStateManager.visible = true
+
+                // Log if mouse is not shown
+                //Log.d("MouseStateChecker", "Mouse is not shown.")
+            }
         }
     }
 }

@@ -533,7 +533,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 )
                             }
                             Box(
-                                modifier = Modifier,                               
+                                modifier = Modifier,
                                 contentAlignment = Alignment.CenterEnd
                             ) {
                                 IconButton(

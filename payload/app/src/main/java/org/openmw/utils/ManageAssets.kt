@@ -216,11 +216,22 @@ class UserManageAssets(val context: Context) {
 
     fun createUI() {
         if (!File(Constants.USER_UI).isDirectory) {
+            // Create USER_UI directory if it doesn't exist
             File(Constants.USER_UI).mkdirs()
             val src = File(Constants.UI)
             val dst = File(Constants.USER_UI)
             dst.mkdirs()
             src.copyRecursively(dst, true)
+        }
+
+        // Copy input_v3.xml to USER_CONFIG directory
+        val inputFile = File(Constants.USER_UI, "input_v3.xml")
+        val configFolder = File(Constants.USER_CONFIG)
+
+        if (inputFile.exists()) {
+            configFolder.mkdirs() // Ensure USER_CONFIG directory exists
+            val configFile = File(configFolder, "input_v3.xml")
+            inputFile.copyTo(configFile, overwrite = true)
         }
     }
 

@@ -50,17 +50,18 @@ class MainActivity : ComponentActivity() {
             updateResolutionInConfig(width, height)
         }
 
-        lifecycleScope.launch {
-            EngineActivity.initResolutions(this@MainActivity)
-            UIStateManager.saveIconGlow(this@MainActivity)
-            UIStateManager.loadIconGlow(this@MainActivity)
-        }
-
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Hide the system bars
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        lifecycleScope.launch {
+            EngineActivity.initResolutions(this@MainActivity)
+            UIStateManager.saveIconGlow(this@MainActivity)
+            UIStateManager.loadIconGlow(this@MainActivity)
         }
 
         setContent {

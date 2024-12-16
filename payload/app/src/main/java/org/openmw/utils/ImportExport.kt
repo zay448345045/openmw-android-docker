@@ -9,13 +9,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -181,6 +189,13 @@ fun exportUIFolder(context: Context) {
     val rootDirectory = File(Constants.USER_FILE_STORAGE)
 
     try {
+        // Copy input_v3.xml from config to UI folder
+        val configFile = File(Constants.USER_CONFIG, "input_v3.xml")
+        val uiFile = File(Constants.USER_UI, "input_v3.xml")
+        if (configFile.exists()) {
+            configFile.copyTo(uiFile, overwrite = true)
+        }
+
         val directoriesToZip = listOf(File("${Constants.USER_FILE_STORAGE}/ui"))
         zipFilesAndDirectories(rootDirectory, emptyList(), directoriesToZip, zipFile)
         Toast.makeText(context, "UI folder zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
@@ -201,6 +216,13 @@ fun importUIFolder(context: Context) {
 
         if (newestZipFile != null) {
             unzipFiles(newestZipFile, targetDirectory)
+
+            // Copy input_v3.xml from UI folder to config folder
+            val uiFile = File(Constants.USER_UI, "input_v3.xml")
+            val configFile = File(Constants.USER_CONFIG, "input_v3.xml")
+            if (uiFile.exists()) {
+                uiFile.copyTo(configFile, overwrite = true)
+            }
             Toast.makeText(context, "UI folder imported successfully", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(context, "No UI export zip files found for import", Toast.LENGTH_SHORT).show()
@@ -284,7 +306,6 @@ fun importFilesAndDirectories(context: Context) {
 
 fun importSpecificFile(context: Context, filePattern: String) {
     val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-    val targetDirectory = File(Constants.USER_FILE_STORAGE)
     val regex = Regex(filePattern)
 
     try {
@@ -362,3 +383,233 @@ fun exportCrashAndLogcatFiles(context: Context) {
     }
 }
 
+@Composable
+fun ImportDialog(context: Context, onDismiss: () -> Unit) {
+    var showDialog by remember { mutableStateOf(true) }
+    var step by remember { mutableIntStateOf(1) }
+    val backupFiles = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        .listFiles { _, name -> name.startsWith("openmw_") && name.endsWith(".zip") }
+        ?.sortedByDescending { it.lastModified() }
+        ?.toList() ?: emptyList()
+    var selectedBackup by remember { mutableStateOf<File?>(null) }
+    val directoriesToImport = listOf(
+        "saves" to "saves",
+        "config" to "config",
+        "ui" to "ui",
+        "screenshots" to "screenshots"
+    )
+    val selectedDirectories = remember { mutableStateListOf<String>() }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showDialog = false
+                onDismiss()
+            },
+            title = { Text(text = if (step == 1) "Select Backup File" else "Select Directories to Import") },
+            text = {
+                if (step == 1) {
+                    Column {
+                        backupFiles.forEach { file ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = selectedBackup == file,
+                                    onClick = { selectedBackup = file }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = file.name)
+                            }
+                        }
+                    }
+                } else {
+                    Column {
+                        directoriesToImport.forEach { (name, path) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = selectedDirectories.contains(path),
+                                    onCheckedChange = {
+                                        if (selectedDirectories.contains(path)) {
+                                            selectedDirectories.remove(path)
+                                        } else {
+                                            selectedDirectories.add(path)
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = name)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (step == 1) {
+                            step = 2
+                        } else {
+                            if (selectedBackup != null) {
+                                val targetDirectory = File(Constants.USER_FILE_STORAGE)
+                                try {
+                                    ZipInputStream(FileInputStream(selectedBackup)).use { zis ->
+                                        var entry: ZipEntry?
+                                        while (zis.nextEntry.also { entry = it } != null) {
+                                            val newFile = File(targetDirectory, entry!!.name)
+                                            if (selectedDirectories.any { entry!!.name.startsWith(it) }) {
+                                                if (entry!!.isDirectory) {
+                                                    newFile.mkdirs()
+                                                } else {
+                                                    FileOutputStream(newFile).use { fos ->
+                                                        val buffer = ByteArray(1024)
+                                                        var len: Int
+                                                        while (zis.read(buffer).also { len = it } > 0) {
+                                                            fos.write(buffer, 0, len)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            zis.closeEntry()
+                                        }
+                                    }
+                                    Toast.makeText(context, "Selected directories imported successfully", Toast.LENGTH_SHORT).show()
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                    Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                Toast.makeText(context, "Please select a backup file", Toast.LENGTH_SHORT).show()
+                            }
+                            showDialog = false
+                            onDismiss()
+                        }
+                    }
+                ) {
+                    Text(if (step == 1) "Next" else "Import")
+                }
+            },
+            dismissButton = {
+                Button(onClick = {
+                    showDialog = false
+                    onDismiss()
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun ExportDialog(context: Context, onDismiss: () -> Unit) {
+    var showDialog by remember { mutableStateOf(true) }
+    val directoriesToZip = listOf(
+        "saves" to "${Constants.USER_FILE_STORAGE}/saves",
+        "config" to "${Constants.USER_FILE_STORAGE}/config",
+        "ui" to "${Constants.USER_FILE_STORAGE}/ui",
+        "screenshots" to "${Constants.USER_FILE_STORAGE}/screenshots"
+    )
+    val selectedDirectories = remember { mutableStateListOf<String>() }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showDialog = false
+                onDismiss()
+            },
+            title = { Text(text = "Select Directories to Export") },
+            text = {
+                Column {
+                    directoriesToZip.forEach { (name, path) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = selectedDirectories.contains(path),
+                                onCheckedChange = {
+                                    if (selectedDirectories.contains(path)) {
+                                        selectedDirectories.remove(path)
+                                    } else {
+                                        selectedDirectories.add(path)
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val rootDirectory = File(Constants.USER_FILE_STORAGE)
+                        val zipFile = File(
+                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                            "openmw_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())}.zip"
+                        )
+                        val directoriesToZipFiles = selectedDirectories.map { File(it) }
+                        try {
+                            zipFilesAndDirectories2(rootDirectory, emptyList(), directoriesToZipFiles, zipFile)
+                            Toast.makeText(context, "Selected directories zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                            Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                        showDialog = false
+                        onDismiss()
+                    }
+                ) {
+                    Text("Export")
+                }
+            },
+            dismissButton = {
+                Button(onClick = {
+                    showDialog = false
+                    onDismiss()
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+fun zipFilesAndDirectories2(rootDirectory: File, filesToZip: List<File>, directoriesToZip: List<File>, zipFile: File) {
+    try {
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+            // Function to add a file to the zip
+            fun addFileToZip(file: File) {
+                FileInputStream(file).use { fis ->
+                    val zipEntry = ZipEntry(file.relativeTo(rootDirectory).path)
+                    zos.putNextEntry(zipEntry)
+                    val buffer = ByteArray(1024)
+                    var length: Int
+                    while (fis.read(buffer).also { length = it } > 0) {
+                        zos.write(buffer, 0, length)
+                    }
+                    zos.closeEntry()
+                }
+            }
+
+            // Add selected files to the zip
+            filesToZip.forEach { file ->
+                if (file.exists()) {
+                    addFileToZip(file)
+                } else {
+                    println("File does not exist: ${file.absolutePath}")
+                }
+            }
+
+            // Add selected directories to the zip
+            directoriesToZip.forEach { dir ->
+                if (dir.exists()) {
+                    dir.walkTopDown().filter { it.isFile }.forEach { file ->
+                        addFileToZip(file)
+                    }
+                } else {
+                    println("Directory does not exist: ${dir.absolutePath}")
+                }
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}
