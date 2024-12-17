@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
@@ -158,6 +159,7 @@ fun OverlayUI(
             color = Color.Transparent,
             onClick = { expanded = !expanded }
         ) {
+
             AnimatedContent(
                 targetState = expanded,
                 transitionSpec = {
@@ -214,6 +216,9 @@ fun OverlayUI(
                         )
                     }
                 }
+
+
+
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {
@@ -258,117 +263,120 @@ fun OverlayUI(
                                     createdButtons.add(newButtonState)
                                 }
                             )
+                            if (!editMode) {
 
-                            IconButton(
-                                onClick = { showKeyboard(context) }
-                            ) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
-                                        .build()
-                                )
-                                if (iconGlow) {
+                                IconButton(
+                                    onClick = { showKeyboard(context) }
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                            .build()
+                                    )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Show Keyboard",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
+                                    }
                                     Image(
                                         painter = painter,
                                         contentDescription = "Show Keyboard",
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .scale(scaleFactor)
-                                            .blur(blurRadius),
-                                        colorFilter = ColorFilter.tint(shadowColor)
+                                        modifier = Modifier.size(24.dp),
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Show Keyboard",
-                                    modifier = Modifier.size(24.dp),
-                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
-                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                    } else {
-                                        ColorFilter.tint(Color.Black)
+                                IconButton(
+                                    onClick = {
+                                        isCursorEnabled = !isCursorEnabled
+                                        UIStateManager.isUIHidden = isCursorEnabled
+                                        UIStateManager.visible = !isCursorEnabled
                                     }
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    isCursorEnabled = !isCursorEnabled
-                                    UIStateManager.isUIHidden = isCursorEnabled
-                                    UIStateManager.visible = !isCursorEnabled
-                                }
-                            ) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
-                                        .build()
-                                )
-                                if (iconGlow) {
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                            .build()
+                                    )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Enable Cursor",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
+                                    }
                                     Image(
                                         painter = painter,
                                         contentDescription = "Enable Cursor",
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .scale(scaleFactor)
-                                            .blur(blurRadius),
-                                        colorFilter = ColorFilter.tint(shadowColor)
+                                        modifier = Modifier.size(24.dp),
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Enable Cursor",
-                                    modifier = Modifier.size(24.dp),
-                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
-                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                    } else {
-                                        ColorFilter.tint(Color.Black)
+                                TravelMenuPopup(onKeyEvent = onKeyEvent)
+                                // IconButton to toggle zoom and move buttons
+                                IconButton(
+                                    onClick = {
+                                        isScaleView = !isScaleView
+                                        scaleView.scaleSdlView(isScaleView)
+                                        UIStateManager.isUIHidden = isScaleView
+                                        UIStateManager.visible = !UIStateManager.isUIHidden
+                                        toggleScaleView(scaleView)
+                                        if (isScaleView) {
+                                            // Add exit button to the view
+                                            scaleView.addExitButton()
+                                        } else {
+                                            // Remove exit button from the view
+                                            scaleView.removeExitButton()
+                                        }
+                                    },
+                                    colors = IconButtonDefaults.iconButtonColors(
+                                        containerColor = Color.Transparent
+                                    )
+                                ) {
+                                    val painter = rememberAsyncImagePainter(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
+                                            .build()
+                                    )
+                                    if (iconGlow) {
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Toggle Zoom",
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .scale(scaleFactor)
+                                                .blur(blurRadius),
+                                            colorFilter = ColorFilter.tint(shadowColor)
+                                        )
                                     }
-                                )
-                            }
-                            // IconButton to toggle zoom and move buttons
-                            IconButton(
-                                onClick = {
-                                    isScaleView = !isScaleView
-                                    scaleView.scaleSdlView(isScaleView)
-                                    UIStateManager.isUIHidden = isScaleView
-                                    UIStateManager.visible = !UIStateManager.isUIHidden
-                                    toggleScaleView(scaleView)
-                                    if (isScaleView) {
-                                        // Add exit button to the view
-                                        scaleView.addExitButton()
-                                    } else {
-                                        // Remove exit button from the view
-                                        scaleView.removeExitButton()
-                                    }
-                                },
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = Color.Transparent
-                                )
-                            ) {
-                                val painter = rememberAsyncImagePainter(
-                                    model = ImageRequest.Builder(LocalContext.current)
-                                        .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                        .build()
-                                )
-                                if (iconGlow) {
                                     Image(
                                         painter = painter,
                                         contentDescription = "Toggle Zoom",
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .scale(scaleFactor)
-                                            .blur(blurRadius),
-                                        colorFilter = ColorFilter.tint(shadowColor)
+                                        modifier = Modifier.size(30.dp), // Adjust size as needed
+                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                        } else {
+                                            ColorFilter.tint(Color.Black)
+                                        }
                                     )
                                 }
-                                Image(
-                                    painter = painter,
-                                    contentDescription = "Toggle Zoom",
-                                    modifier = Modifier.size(30.dp), // Adjust size as needed
-                                    colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
-                                        ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                    } else {
-                                        ColorFilter.tint(Color.Black)
-                                    }
-                                )
                             }
 
                             if (editMode) {
@@ -464,14 +472,6 @@ fun OverlayUI(
                                     )
                                 }
                             }
-
-                            Button(onClick = {
-                                Log.d("Overlay", "Run Commands button clicked")
-                                automateCommands("coc balmora")
-                            }) {
-                                Text("Balmora")
-                            }
-
                         }
                     }
 
