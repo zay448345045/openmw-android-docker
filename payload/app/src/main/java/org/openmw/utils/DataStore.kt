@@ -25,6 +25,8 @@ object GameFilesPreferences {
     val COMMAND_LINE_KEY = stringPreferencesKey("commandLine")
     val USER_OPTIONS_KEY = stringPreferencesKey("userOptions")
     val AUTO_MOUSE_MODE_KEY = booleanPreferencesKey("auto_mouse_mode")
+    val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
+    val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -145,5 +147,31 @@ object GameFilesPreferences {
     suspend fun loadAutoMouseMode(context: Context): Boolean {
         val preferences = context.dataStore.data.first()
         return preferences[AUTO_MOUSE_MODE_KEY] ?: false
+    }
+
+    fun readAvoid16Bits(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[AVOID_16_BITS_KEY] ?: false // Default value is true
+            }
+    }
+
+    suspend fun writeAvoid16Bits(context: Context, avoid16bits: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[AVOID_16_BITS_KEY] = avoid16bits
+        }
+    }
+
+    fun readTextureShrinkingOption(context: Context): Flow<String> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[TEXTURE_SHRINKING_KEY] ?: ""
+            }
+    }
+
+    suspend fun writeTextureShrinkingOption(context: Context, option: String) {
+        context.dataStore.edit { preferences ->
+            preferences[TEXTURE_SHRINKING_KEY] = option
+        }
     }
 }

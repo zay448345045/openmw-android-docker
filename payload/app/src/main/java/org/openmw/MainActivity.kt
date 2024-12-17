@@ -20,13 +20,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.openmw.EngineActivity.Companion.resolutionX
+import org.openmw.EngineActivity.Companion.resolutionY
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.getScreenWidthAndHeight
+import org.openmw.utils.readAndSaveResolutionFromConfig
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
 
@@ -45,6 +53,14 @@ class MainActivity : ComponentActivity() {
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
         val modValues = readModValues()
 
+        if (!launchedActivity) {
+            fetchResolution()
+            lifecycleScope.launch {
+                UIStateManager.saveIconGlow(this@MainActivity)
+                UIStateManager.loadIconGlow(this@MainActivity)
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val (width, height) = getScreenWidthAndHeight(applicationContext)
             updateResolutionInConfig(width, height)
@@ -58,17 +74,23 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        lifecycleScope.launch {
-            EngineActivity.initResolutions(this@MainActivity)
-            UIStateManager.saveIconGlow(this@MainActivity)
-            UIStateManager.loadIconGlow(this@MainActivity)
-        }
-
         setContent {
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     App(applicationContext, modValues)
                 }
+            }
+        }
+    }
+
+    private fun fetchResolution() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                readAndSaveResolutionFromConfig(this@MainActivity)
+                val (width, height) = readAndSaveResolutionFromConfig(this@MainActivity)
+                resolutionX = width
+                resolutionY = height
+                delay(1000) // Run the task every second (adjust as needed)
             }
         }
     }
@@ -106,3 +128,4 @@ sealed class Screen(val route: String) {
     object Setting: Screen(Route.SETTINGS)
     object Home: Screen(Route.HOME)
 }
+

@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -439,7 +440,7 @@ fun ActionCardGrid(context: Context) {
                     modifier = Modifier
                     .fillMaxSize()
                     .padding(2.dp)
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
                 ) {
 
                     LaunchedEffect(Unit) {
@@ -448,13 +449,15 @@ fun ActionCardGrid(context: Context) {
                             isChecked = UIStateManager.isUIHidden
 
                             // Load stored resolution values
-                            resolutionX = GameFilesPreferences.loadResolutionX(context).toString()
-                            resolutionY = GameFilesPreferences.loadResolutionY(context).toString()
+                            //resolutionX = GameFilesPreferences.loadResolutionX(context).toString()
+                            //resolutionY = GameFilesPreferences.loadResolutionY(context).toString()
                         }
                     }
 
                     Text("Toggle UI Feature")
                     ToggleFeatureSwitch(context)
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    /*
 
                     TextField(
                         value = resolutionX,
@@ -478,21 +481,23 @@ fun ActionCardGrid(context: Context) {
                             }
                         }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                     ) {
-                        Text("Save Resolutions")
+                        Text("Save Resolutions", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
+                     */
                     Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Show DataStore Content")
+                        Text("Show DataStore Content", color = Color.White)
                     }
                     if (showPopup) {
                         DataStoreContentPopup(context = context, onDismiss = { showPopup = false })
                     }
-
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Button(onClick = {
                         selectedInitialDirectory = null
                         showFileBrowser = true
                     }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Open File Browser")
+                        Text("Open File Browser", color = Color.White)
                     }
 
                     if (showFileBrowser && selectedInitialDirectory == null) {
@@ -512,6 +517,7 @@ fun ActionCardGrid(context: Context) {
 
                         )
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                     Button(
                         onClick = { setExpandedIndex(-1) },
@@ -744,7 +750,6 @@ fun ActionCardGrid(context: Context) {
                     OpenLogFileDialogButton()
                     OpenLogcatLogFileDialogButton()
                     OpenOpenMWLogFileDialogButton()
-                    Spacer(modifier = Modifier.height(16.dp))
                     Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
@@ -818,6 +823,7 @@ fun ToggleFeatureSwitch(context: Context) {
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var matchIconColorChecked by remember { mutableStateOf(UIStateManager.matchIconColorToThumbstick) }
     var iconGlowChecked by remember { mutableStateOf(UIStateManager.iconGlow) }
+    var avoid16BitsChecked by remember { mutableStateOf(true) } // Initial value
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -828,6 +834,11 @@ fun ToggleFeatureSwitch(context: Context) {
             UIStateManager.loadIconGlow(context)
             iconGlowChecked = UIStateManager.iconGlow
             autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
+
+            // Load the avoid16bits preference
+            GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
+                avoid16BitsChecked = avoid16bits
+            }
         }
     }
 
@@ -851,6 +862,28 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+
+        // Avoid 16 bits switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Avoid 16 Bits", color = Color.White)
+            Switch(
+                checked = avoid16BitsChecked,
+                onCheckedChange = { checked ->
+                    avoid16BitsChecked = checked
+                    scope.launch {
+                        GameFilesPreferences.writeAvoid16Bits(context, checked)
+                    }
+                }
+            )
+        }
+
+        //TextureShrinkingOptionSelector(context)
 
         // Existing Match Icon Color to Thumbstick switch
         Row(
@@ -911,6 +944,77 @@ fun ToggleFeatureSwitch(context: Context) {
                     }
                 }
             )
+        }
+    }
+}
+
+@Composable
+fun TextureShrinkingOptionSelector(context: Context) {
+    val scope = rememberCoroutineScope()
+    var textureShrinkingOption by remember { mutableStateOf("none") }
+    var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        scope.launch {
+            GameFilesPreferences.readTextureShrinkingOption(context).collect { option ->
+                textureShrinkingOption = option
+            }
+        }
+    }
+
+    Column(modifier = Modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Texture Shrinking Option", color = Color.White)
+            Box {
+                Text(textureShrinkingOption, modifier = Modifier.clickable { expanded = true }, color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None", color = Color.White) },
+                        onClick = {
+                            textureShrinkingOption = "none"
+                            scope.launch {
+                                GameFilesPreferences.writeTextureShrinkingOption(context, "none")
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Low", color = Color.White) },
+                        onClick = {
+                            textureShrinkingOption = "low"
+                            scope.launch {
+                                GameFilesPreferences.writeTextureShrinkingOption(context, "low")
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Medium", color = Color.White) },
+                        onClick = {
+                            textureShrinkingOption = "medium"
+                            scope.launch {
+                                GameFilesPreferences.writeTextureShrinkingOption(context, "medium")
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("High", color = Color.White) },
+                        onClick = {
+                            textureShrinkingOption = "high"
+                            scope.launch {
+                                GameFilesPreferences.writeTextureShrinkingOption(context, "high")
+                            }
+                            expanded = false
+                        })
+                }
+            }
         }
     }
 }

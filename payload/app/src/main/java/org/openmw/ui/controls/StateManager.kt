@@ -106,6 +106,7 @@ object UIStateManager {
     var menuColor by mutableStateOf(Color.Blue)
     var iconGlow by mutableStateOf(true)
     var autoMouseMode by mutableStateOf(false)
+    var launchedActivity by mutableStateOf(false)
     var matchIconColorToThumbstick by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates

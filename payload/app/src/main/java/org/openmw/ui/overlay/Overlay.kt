@@ -159,7 +159,6 @@ fun OverlayUI(
             color = Color.Transparent,
             onClick = { expanded = !expanded }
         ) {
-
             AnimatedContent(
                 targetState = expanded,
                 transitionSpec = {
@@ -216,9 +215,6 @@ fun OverlayUI(
                         )
                     }
                 }
-
-
-
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) {

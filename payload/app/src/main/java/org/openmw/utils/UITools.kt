@@ -67,6 +67,7 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
 import org.openmw.EngineActivity
@@ -74,6 +75,8 @@ import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.utils.GameFilesPreferences.saveResolutionX
+import org.openmw.utils.GameFilesPreferences.saveResolutionY
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -173,6 +176,31 @@ fun updateResolutionInConfig(width: Int, height: Int) {
         }
     }
     file.writeText(lines.joinToString("\n"))
+}
+
+suspend fun readAndSaveResolutionFromConfig(context: Context): Pair<Int, Int> {
+    val file = File(Constants.SETTINGS_FILE)
+    var width = 0
+    var height = 0
+
+    file.forEachLine { line ->
+        when {
+            line.startsWith("resolution x = ") -> {
+                width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+            }
+            line.startsWith("resolution y = ") -> {
+                height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+            }
+        }
+    }
+
+    // Save the extracted values to DataStore
+    withContext(Dispatchers.IO) {
+        saveResolutionX(context, width)
+        saveResolutionY(context, height)
+    }
+
+    return Pair(width, height)
 }
 
 @Suppress("DEPRECATION")

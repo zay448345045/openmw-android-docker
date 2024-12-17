@@ -60,6 +60,7 @@ import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.transparentBlack
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import org.openmw.utils.ProgressWithNavmesh
@@ -364,6 +365,7 @@ fun MyFloatingActionButton(context: Context) {
                     val intent = Intent(context, EngineActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
+                    launchedActivity = true
                     context.startActivity(intent)
                 } else {
                     Toast.makeText(

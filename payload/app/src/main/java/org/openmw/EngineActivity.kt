@@ -3,6 +3,7 @@ package org.openmw
 import CommandlineParser
 import android.annotation.SuppressLint
 import android.app.LauncherActivity
+import android.content.ContentValues.TAG
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -27,6 +28,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
@@ -81,15 +85,7 @@ class EngineActivity : SDLActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        lifecycleScope.launch {
-            initResolutions(this@EngineActivity)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val (width, height) = getScreenWidthAndHeight(applicationContext)
-                updateResolutionInConfig(width, height)
-            }
-        }
+        launchedActivity = true
 
         setContentView(R.layout.engine_activity)
 
@@ -286,6 +282,28 @@ class EngineActivity : SDLActivity() {
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
+        CoroutineScope(Dispatchers.IO).launch {
+            GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
+                if (avoid16bits) {
+                    Os.setenv("LIBGL_AVOID16BITS", "1", true)
+                } else {
+                    Os.setenv("LIBGL_AVOID16BITS", "0", true)
+                }
+            }
+            /*
+            // Set LIBGL_SHRINK based on preference
+            GameFilesPreferences.readTextureShrinkingOption(context)
+                .collect { textureShrinkingOption ->
+                    when (textureShrinkingOption) {
+                        "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
+                        "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
+                        "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
+                        else -> Os.setenv("LIBGL_SHRINK", "0", true) // Default value
+                    }
+                }
+ */
+        }
+
         try {
             Os.setenv("OPENMW_GLES_VERSION", "2", true)
             Os.setenv("LIBGL_ES", "2", true)
@@ -328,22 +346,7 @@ class EngineActivity : SDLActivity() {
 
         var resolutionX = 0
         var resolutionY = 0
-
-        // Initialize from DataStore
-        suspend fun initResolutions(context: Context) {
-            val resolutionX = GameFilesPreferences.loadResolutionX(context)
-            val resolutionY = GameFilesPreferences.loadResolutionY(context)
-
-            if (resolutionX != 0) {
-                this.resolutionX = resolutionX
-            }
-            if (resolutionY != 0) {
-                this.resolutionY = resolutionY
-            }
-        }
     }
-
-
 
     private suspend fun getArguments(context: Context): Array<String> {
         val cmd = GameFilesPreferences.getCommandLine(context).first() ?: ""
