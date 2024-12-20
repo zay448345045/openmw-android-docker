@@ -31,7 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,7 @@ import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
-import org.openmw.utils.readModValues
+import org.openmw.utils.SystemInfoApp
 import java.io.File
 
 @DelicateCoroutinesApi
@@ -168,6 +167,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                             mode = FileBrowserMode.FOLDER
                         )
                     }
+                    //SystemInfoApp()
                     ModValuesList(modValues)
                 }
             }

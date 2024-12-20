@@ -3,8 +3,6 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.util.Log
-import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
@@ -126,13 +124,21 @@ fun OverlayUI(
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
-            UIStateManager.memoryInfoText = "Total memory: ${memoryInfo.totalMemory}\n" +
-                    "Available memory: ${memoryInfo.availableMemory}\n" +
-                    "Used memory: ${memoryInfo.usedMemory}"
+            val cpuUsage = getCpuProcessUsage() // CPU Usage: $cpuUsage%
+            val extendedMemoryInfo = getExtendedMemoryInfo(context)
+
+            UIStateManager.memoryInfoText = """            
+            Total Device Memory: ${memoryInfo.totalMemory}
+            Available Memory: ${memoryInfo.availableMemory}
+            Total Used Memory: ${memoryInfo.usedMemory}
+            Memory Used By OpenMW: ${extendedMemoryInfo.appMemory}            
+        """.trimIndent()
+
             delay(1000)
         }
         UIStateManager.memoryInfoText = ""
     }
+
 
     // Battery Status LaunchedEffect
     LaunchedEffect(UIStateManager.isBatteryStatusEnabled) {

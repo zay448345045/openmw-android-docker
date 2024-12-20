@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.EngineActivity
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -181,6 +182,61 @@ object UIStateManager {
     suspend fun loadUIState(context: Context) {
         isUIHidden = GameFilesPreferences.loadUIState(context)
         visible = !isUIHidden
+    }
+
+    fun correctButtonOffsets(context: Context) {
+        val file = File("${Constants.USER_UI}/UI.cfg")
+        if (!file.exists()) {
+            println("File does not exist: ${file.absolutePath}")
+            return
+        }
+
+        val lines = file.readLines()
+        println("File content: $lines")
+        if (lines.isEmpty()) {
+            println("File is empty")
+            return
+        }
+
+        val correctedLines = mutableListOf<String>()
+
+        lines.forEach { line ->
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+)\)""".toRegex()
+            val matchResult = regex.find(line)
+            println("Processing line: $line")
+            if (matchResult == null) {
+                println("No match for line: $line")
+                correctedLines.add(line)
+                return@forEach
+            }
+
+            val buttonId = matchResult.groupValues[1].toInt()
+            val size = matchResult.groupValues[2].toFloat()
+            var offsetX = matchResult.groupValues[3].toFloat()
+            var offsetY = matchResult.groupValues[4].toFloat()
+            val isLocked = matchResult.groupValues[5].toBoolean()
+            val keyCode = matchResult.groupValues[6].toInt()
+            val color = matchResult.groupValues[7]
+            val alpha = matchResult.groupValues[8].toFloat()
+            val uriString = matchResult.groupValues[9]
+            val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
+
+            // Check and adjust offsets based on resolution
+            val maxX = EngineActivity.resolutionX.toFloat() - 200f
+            val maxY = EngineActivity.resolutionY.toFloat() - 200f
+
+            if (offsetX > maxX) offsetX = maxX
+            if (offsetY > maxY) offsetY = maxY
+
+            // Create the corrected line
+            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};Color.${color};${alpha};${uriString})"
+            correctedLines.add(correctedLine)
+        }
+
+        // Write the corrected content back to the file
+        file.writeText(correctedLines.joinToString("\n"))
+
+        println("Corrected file content: $correctedLines")
     }
 
     fun saveButtonState() {

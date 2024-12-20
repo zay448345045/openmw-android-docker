@@ -100,6 +100,7 @@ fun DeltaScreen() {
             }) {
                 Text("Delta")
             }
+            /*
             Button(onClick = {
                 CoroutineScope(Dispatchers.IO).launch {
                     groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
@@ -112,6 +113,8 @@ fun DeltaScreen() {
             }) {
                 Text("Groundcoverify")
             }
+
+             */
         }
 
         Button(onClick = {

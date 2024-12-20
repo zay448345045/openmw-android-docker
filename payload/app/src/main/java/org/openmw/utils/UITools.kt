@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Debug
 import android.os.Environment
 import android.os.StatFs
 import android.os.VibrationEffect
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -46,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.WindowMetricsCalculator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -70,7 +74,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
-import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
@@ -83,6 +86,78 @@ import java.io.InputStreamReader
 import kotlin.math.ln
 import kotlin.math.pow
 
+data class ExtendedMemoryInfo(
+    val totalMemory: String,
+    val availableMemory: String,
+    val usedMemory: String,
+    val appMemory: String,
+    val memoryClass: Int,
+    val largeMemoryClass: Int,
+    val runningAppProcesses: List<ActivityManager.RunningAppProcessInfo>
+)
+
+@Composable
+fun SystemInfoApp() {
+    var topOutput by remember { mutableStateOf("Fetching data...") }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val output = withContext(Dispatchers.IO) { getTopOutput() }
+            topOutput = output
+            delay(1000)  // Update every second
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            //.fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                //.fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(16.dp)
+                //.background(MaterialTheme.colorScheme.background, shape = MaterialTheme.shapes.medium)
+                .padding(16.dp)
+        ) {
+            Text(
+                text = topOutput,
+                style = MaterialTheme.typography.bodySmall, color = Color.White
+            )
+        }
+    }
+}
+
+fun getExtendedMemoryInfo(context: Context): ExtendedMemoryInfo {
+    val memoryInfo = ActivityManager.MemoryInfo()
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    activityManager.getMemoryInfo(memoryInfo)
+
+    val totalMemory = humanReadableByteCountBin(memoryInfo.totalMem)
+    val availableMemory = humanReadableByteCountBin(memoryInfo.availMem)
+    val usedMemory = humanReadableByteCountBin(memoryInfo.totalMem - memoryInfo.availMem)
+
+    val appMemory = Debug.MemoryInfo()
+    Debug.getMemoryInfo(appMemory)
+    val appMemoryUsage = humanReadableByteCountBin(appMemory.totalPss.toLong() * 1024) // Convert from KB to bytes
+
+    val memoryClass = activityManager.memoryClass
+    val largeMemoryClass = activityManager.largeMemoryClass
+    val runningAppProcesses = activityManager.runningAppProcesses
+
+    return ExtendedMemoryInfo(
+        totalMemory = totalMemory,
+        availableMemory = availableMemory,
+        usedMemory = usedMemory,
+        appMemory = appMemoryUsage,
+        memoryClass = memoryClass,
+        largeMemoryClass = largeMemoryClass,
+        runningAppProcesses = runningAppProcesses
+    )
+}
+
 @Suppress("DEPRECATION")
 fun vibrate(context: Context) {
     val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
@@ -90,6 +165,39 @@ fun vibrate(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
         }
+    }
+}
+
+fun getCpuProcessUsage(): Int {
+    try {
+        val pid = android.os.Process.myPid().toString()
+        val cores = Runtime.getRuntime().availableProcessors()
+        val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
+        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+        var line = bufferedReader.readLine()
+        while (line != null) {
+            if (line.contains(pid)) {
+                val rawCpu = line.split(" ").last().toInt()
+                return rawCpu / cores
+            }
+            line = bufferedReader.readLine()
+        }
+    } catch (e: Exception) {
+        return 0
+    }
+    return 0
+}
+
+fun getTopOutput(): String {
+    return try {
+        val process = Runtime.getRuntime().exec("top -n 1 -H -b")
+        val reader = BufferedReader(InputStreamReader(process.inputStream))
+        val output = reader.readText()
+        reader.close()
+        output
+    } catch (e: Exception) {
+        e.printStackTrace()
+        "Error fetching data"
     }
 }
 
@@ -271,6 +379,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val memoryInfo by memoryInfoFlow.collectAsState()
     val logLines by logLinesFlow.collectAsState()
     var detailedLogs by remember { mutableStateOf(false) }
+    var cpuUsage by remember { mutableIntStateOf(0) }
 
     Row(
         modifier = Modifier
@@ -290,7 +399,9 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+
                 if (progress < 1f) {
+                    Text("CPU Usage: $cpuUsage%", color = Color.White)
                     CustomProgressIndicator(progress = progress)
                     Spacer(modifier = Modifier.height(32.dp))
                     Text(
@@ -298,6 +409,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+
                     Text(
                         text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
                         color = Color.White
@@ -341,6 +453,8 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     LaunchedEffect(Unit) {
         Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
         launch(Dispatchers.IO) {
+
+
             while (navmeshStatus.value != "Done") {
                 val statusMessage = Os.getenv("NAVMESHTOOL_MESSAGE")
                 if (statusMessage != null) {
@@ -365,9 +479,16 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     logLinesFlow.value = lines
                 }
 
+                // Update CPU usage
+                val usage = getCpuProcessUsage()
+                withContext(Dispatchers.Main) {
+                    cpuUsage = usage
+                }
+
                 delay(50)
             }
             progressFlow.value = 1f
+
         }
     }
     LaunchedEffect(logLines.size) { scrollState.animateScrollTo(scrollState.maxValue) }

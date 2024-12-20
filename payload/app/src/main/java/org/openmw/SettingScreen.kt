@@ -68,6 +68,7 @@ import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.autoMouseMode
+import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.ExpandableBox
@@ -350,10 +351,9 @@ fun OpenOpenMWLogFileDialogButton() {
 @Composable
 fun ActionCardGrid(context: Context) {
     val (expandedIndex, setExpandedIndex) = remember { mutableIntStateOf(-1) }
-    var resolutionX by remember { mutableStateOf("") }
-    var resolutionY by remember { mutableStateOf("") }
     val showDialog = remember { mutableStateOf(false) }
     var showDialog2 = remember { mutableStateOf(false) }
+    var showDialog3 = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var showPopup by remember { mutableStateOf(false) }
@@ -447,45 +447,12 @@ fun ActionCardGrid(context: Context) {
                         scope.launch {
                             UIStateManager.loadUIState(context)
                             isChecked = UIStateManager.isUIHidden
-
-                            // Load stored resolution values
-                            //resolutionX = GameFilesPreferences.loadResolutionX(context).toString()
-                            //resolutionY = GameFilesPreferences.loadResolutionY(context).toString()
                         }
                     }
 
                     Text("Toggle UI Feature")
                     ToggleFeatureSwitch(context)
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    /*
-
-                    TextField(
-                        value = resolutionX,
-                        onValueChange = { resolutionX = it },
-                        label = { Text("Set desired Width") },
-                        keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number)
-                    )
-
-                    TextField(
-                        value = resolutionY,
-                        onValueChange = { resolutionY = it },
-                        label = { Text("Set desired Height") },
-                        keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number)
-                    )
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                GameFilesPreferences.saveResolutionX(context, resolutionX.toIntOrNull() ?: 0)
-                                GameFilesPreferences.saveResolutionY(context, resolutionY.toIntOrNull() ?: 0)
-                            }
-                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                    ) {
-                        Text("Save Resolutions", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                     */
                     Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Show DataStore Content", color = Color.White)
                     }
@@ -571,6 +538,17 @@ fun ActionCardGrid(context: Context) {
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                     Button(
+                        onClick = {
+                            showDialog3.value = true
+                        },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp)
+                    ) {
+                        Text("Fix Offsets", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                    Button(
                         onClick = { importUIFolder(context) },
                         colors = ButtonDefaults.buttonColors(Color.Transparent),
                         modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -600,10 +578,10 @@ fun ActionCardGrid(context: Context) {
                                 showDialog2.value = false
                             },
                             title = {
-                                Text(text = "Confirm Reset")
+                                Text(text = "Confirm Reset", color = Color.White)
                             },
                             text = {
-                                Text("Are you sure you want to reset the controls and icons? This action cannot be undone.")
+                                Text("Are you sure you want to reset the controls and icons? This action cannot be undone.", color = Color.White)
                             },
                             confirmButton = {
                                 Button(
@@ -612,7 +590,7 @@ fun ActionCardGrid(context: Context) {
                                         showDialog2.value = false
                                     }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                                 ) {
-                                    Text("Confirm")
+                                    Text("Confirm", color = Color.White)
                                 }
                             },
                             dismissButton = {
@@ -621,7 +599,39 @@ fun ActionCardGrid(context: Context) {
                                         showDialog2.value = false
                                     }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                                 ) {
-                                    Text("Cancel")
+                                    Text("Cancel", color = Color.White)
+                                }
+                            }
+                        )
+                    }
+                    if (showDialog3.value) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showDialog3.value = false
+                            },
+                            title = {
+                                Text(text = "Confirm Reset", color = Color.White)
+                            },
+                            text = {
+                                Text("Are you sure you want to reset the controls and icons? This action cannot be undone.")
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        correctButtonOffsets(context)
+                                        showDialog3.value = false
+                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                ) {
+                                    Text("Confirm", color = Color.White)
+                                }
+                            },
+                            dismissButton = {
+                                Button(
+                                    onClick = {
+                                        showDialog3.value = false
+                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                ) {
+                                    Text("Cancel", color = Color.White)
                                 }
                             }
                         )

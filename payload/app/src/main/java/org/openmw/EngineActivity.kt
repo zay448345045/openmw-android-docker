@@ -3,7 +3,6 @@ package org.openmw
 import CommandlineParser
 import android.annotation.SuppressLint
 import android.app.LauncherActivity
-import android.content.ContentValues.TAG
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -15,7 +14,6 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -33,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
@@ -55,9 +54,7 @@ import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.enableLogcat
-import org.openmw.utils.getScreenWidthAndHeight
 import org.openmw.utils.startMouseStateChecker
-import org.openmw.utils.updateResolutionInConfig
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
@@ -283,6 +280,20 @@ class EngineActivity : SDLActivity() {
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
         CoroutineScope(Dispatchers.IO).launch {
+
+            val commandLine = getCommandLine(this@EngineActivity)
+            withContext(Dispatchers.Main) {
+                if (commandLine.isNotEmpty()) {
+                    val envs = commandLine.split(" ", "\n")
+                    for (env in envs) {
+                        val keyValue = env.split("=")
+                        if (keyValue.size == 2) {
+                            Os.setenv(keyValue[0], keyValue[1], true)
+                        }
+                    }
+                }
+            }
+
             GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
                 if (avoid16bits) {
                     Os.setenv("LIBGL_AVOID16BITS", "1", true)
@@ -290,7 +301,6 @@ class EngineActivity : SDLActivity() {
                     Os.setenv("LIBGL_AVOID16BITS", "0", true)
                 }
             }
-            /*
             // Set LIBGL_SHRINK based on preference
             GameFilesPreferences.readTextureShrinkingOption(context)
                 .collect { textureShrinkingOption ->
@@ -301,7 +311,6 @@ class EngineActivity : SDLActivity() {
                         else -> Os.setenv("LIBGL_SHRINK", "0", true) // Default value
                     }
                 }
- */
         }
 
         try {
@@ -311,18 +320,7 @@ class EngineActivity : SDLActivity() {
             Log.e("OpenMW", "Failed setting environment variables.")
             e.printStackTrace()
         }
-        /*
-        val commandLine = getCommandLine(context)
-        if (commandLine.isNotEmpty()) {
-            val envs = commandLine.split(" ", "\n")
-            for (env in envs) {
-                val keyValue = env.split("=")
-                if (keyValue.size == 2) {
-                    Os.setenv(keyValue[0], keyValue[1], true)
-                }
-            }
-        }
-         */
+
         Log.d("EngineActivity", "Environment variables set")
     }
     private external fun getPathToJni(path_global: String, path_user: String)
