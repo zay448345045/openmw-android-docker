@@ -104,9 +104,7 @@ fun DeltaScreen() {
             }
 
 
-            Button(onClick = {
-                Toast.makeText(context, "Still working on this.", Toast.LENGTH_SHORT).show()
-                /*
+            Button(onClick = { 
                 CoroutineScope(Dispatchers.IO).launch {
                     groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
                         withContext(Dispatchers.Main) {
@@ -115,8 +113,6 @@ fun DeltaScreen() {
                         }
                     })
                 }
-
-                 */
             }) {
                 Text("Groundcoverify")
             }
@@ -208,6 +204,8 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
 
             baseRules(context)
 
+            appendFallbackArchives(context)
+
             val lines2 = configFile.readLines().toMutableList().apply {
                 removeAll { it.contains("data=\"$gamePath/Data Files\"") }
             }
@@ -238,6 +236,11 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
             val paths = modelLines.map { it.substringAfter("model: \"grass").replace("\\\\", "/").trim().replace("\"", "") }
             File(Constants.USER_CONFIG + "/groundcoverify.log").writeText(output)
             File(Constants.USER_CONFIG + "/paths.log").writeText(paths.toString())
+
+            // Total number of files to process
+            val totalFiles = paths.size
+            var processedFiles = 0
+
             paths.forEach { path ->
                 val filename = path.substringAfterLast("/")
                 val correctedPath = path.substringBeforeLast("/").trim()
@@ -259,11 +262,24 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
                 }
                 // Execute the command and log output
                 shellExec(context, command2.toString(), stringOutputUpdate)
+
+                // Update processed file count
+                processedFiles++
+
+                // Calculate and print progress percentage
+                val progressPercentage = (processedFiles.toDouble() / totalFiles.toDouble()) * 100
+                withContext(Dispatchers.Main) {
+                    onOutputUpdate(greenText("Progress: ${progressPercentage.toInt()}%"))
+                }
             }
 
             lines.add("content=output_deleted.omwaddon")
             lines.add("groundcover=output_groundcover.omwaddon")
             configFile.writeText(lines.joinToString("\n"))
+
+            withContext(Dispatchers.Main) {
+                onOutputUpdate(greenText("Groundcoverify Complete!"))
+            }
 
         } catch (e: Exception) {
             val sw = StringWriter()
@@ -373,5 +389,43 @@ fun greenText(text: String): AnnotatedString {
         withStyle(style = SpanStyle(color = Color.Green, fontWeight = FontWeight.Bold, fontSize = 20.sp)) {
             append(text)
         }
+    }
+}
+
+fun appendFallbackArchives(context: Context) {
+    val configFile = File("${Constants.USER_CONFIG}/openmw.cfg")
+
+    // Get game files URI
+    val gameFilesUri = getGameFilesUri(context)
+    val gamePath = "$gameFilesUri/Data Files"
+
+    // List of BSA files to check
+    val bsaFiles = listOf("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
+
+    // Search for existing BSA files in the specified directory
+    val existingBsaFiles = bsaFiles.filter { bsaFile ->
+        File("$gamePath/$bsaFile").exists()
+    }.map { bsaFile ->
+        "fallback-archive=$bsaFile"
+    }
+
+    if (configFile.exists()) {
+        // Read the current content of the config file
+        val currentConfigContent = configFile.readText()
+
+        // Filter out the fallback archive lines that already exist in the config file
+        val newFallbackArchiveLines = existingBsaFiles.filterNot { line ->
+            currentConfigContent.contains(line)
+        }
+
+        // Append only the new fallback archive lines to the config file
+        if (newFallbackArchiveLines.isNotEmpty()) {
+            configFile.appendText("\n" + newFallbackArchiveLines.joinToString("\n"))
+        } else {
+            println("All fallback-archive lines already exist.")
+        }
+    } else {
+        // Handle the case where the file does not exist
+        println("Configuration file not found.")
     }
 }

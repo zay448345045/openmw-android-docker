@@ -11,6 +11,8 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
@@ -31,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +56,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.documentfile.provider.DocumentFile
@@ -62,6 +71,7 @@ import org.openmw.ui.controls.UIStateManager.updateButtonState
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+
 
 enum class FileBrowserMode {
     FILE, FOLDER
@@ -374,52 +384,156 @@ fun FileBrowserPopup(
 @Composable
 fun TextEditor(file: File, onDismiss: () -> Unit) {
     var textContent by remember { mutableStateOf(file.readText()) }
+    var searchText by remember { mutableStateOf("") }
+
+    val lines = textContent.split("\n")
+    val horizontalScrollState = rememberScrollState()
+    val verticalScrollState = rememberScrollState()
 
     Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
             shape = MaterialTheme.shapes.medium
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "Editing: ${file.name}", style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(8.dp))
-                TextField(
-                    value = textContent,
-                    onValueChange = { textContent = it },
-                    modifier = Modifier.fillMaxWidth().height(400.dp),
-                    textStyle = MaterialTheme.typography.bodySmall
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(
-                        onClick = {
-                            file.writeText(textContent)
-                            onDismiss()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            Color.Transparent
-                        ),
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA)))
-                        )
+            Box(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Text(text = "Editing: ${file.name}", style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Row with Search Input and Buttons
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Save", color = Color.White)
+                        TextField(
+                            value = searchText,
+                            onValueChange = { searchText = it },
+                            placeholder = { Text("Search...") },
+                            modifier = Modifier
+                                .width(200.dp)
+                                //.height(40.dp)  // Adjust the height to make it thinner
+                                .padding(4.dp),  // Adjust padding for a more compact look
+                            textStyle = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = MaterialTheme.typography.bodySmall.fontSize
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Button(
-                        onClick = { onDismiss() },
-                        colors = ButtonDefaults.buttonColors(
-                            Color.Transparent
-                        ),
-                        modifier = Modifier.background(
-                            brush = Brush.horizontalGradient(listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA)))
-                        )
+                    // Text Content Area with Scroll
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .horizontalScroll(horizontalScrollState)
+                            .verticalScroll(verticalScrollState)
                     ) {
-                        Text("Cancel", color = Color.White)
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            // Line Numbers
+                            Column(modifier = Modifier.padding(end = 8.dp)) {
+                                lines.forEachIndexed { index, _ ->
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = LocalContentColor.current
+                                    )
+                                }
+                            }
+
+                            // Text Content with Search Highlight
+                            BasicTextField(
+                                value = textContent,
+                                onValueChange = { textContent = it },
+                                modifier = Modifier.fillMaxSize(),
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                    color = LocalContentColor.current,
+                                    background = Color.Transparent
+                                ),
+                                visualTransformation = VisualTransformation.None,
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        Modifier
+                                            .background(Color.Transparent)
+                                            .fillMaxSize()
+                                    ) {
+                                        val annotatedText = buildAnnotatedString {
+                                            append(textContent)
+                                            if (searchText.isNotEmpty()) {
+                                                var startIndex = textContent.indexOf(
+                                                    searchText,
+                                                    ignoreCase = true
+                                                )
+                                                while (startIndex != -1) {
+                                                    val endIndex = startIndex + searchText.length
+                                                    addStyle(
+                                                        style = SpanStyle(
+                                                            color = Color.Red,
+                                                            background = Color.Yellow
+                                                        ),
+                                                        start = startIndex,
+                                                        end = endIndex
+                                                    )
+                                                    startIndex = textContent.indexOf(
+                                                        searchText,
+                                                        startIndex + 1,
+                                                        ignoreCase = true
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        BasicText(
+                                            text = annotatedText,
+                                            modifier = Modifier.fillMaxSize(),
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = LocalContentColor.current
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Buttons at the Bottom
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = {
+                                file.writeText(textContent)
+                                onDismiss()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent
+                            ),
+                            modifier = Modifier.background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
+                                )
+                            )
+                        ) {
+                            Text("Save", color = Color.White)
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Button(
+                            onClick = { onDismiss() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent
+                            ),
+                            modifier = Modifier.background(
+                                brush = Brush.horizontalGradient(
+                                    listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
+                                )
+                            )
+                        ) {
+                            Text("Cancel", color = Color.White)
+                        }
                     }
                 }
             }
