@@ -2,6 +2,7 @@ package org.openmw.utils
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,18 +39,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
+import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 
-fun baseRules() {
-    // Add the new line at the very top of the file
+fun baseRules(context: Context) {
     val openmwCfgFile = File("${Constants.USER_CONFIG}/openmw.cfg")
     if (openmwCfgFile.exists()) {
         val lines = openmwCfgFile.readLines().toMutableList()
-        val lineToAdd = "data = /storage/emulated/0/Morrowind/Data Files/"
-        if (!lines.contains(lineToAdd)) {
+        val gameFilesUri = getGameFilesUri(context)
+        val lineToAdd = "data = ${gameFilesUri}/Data Files/"
+        if (gameFilesUri != null && !lines.contains(lineToAdd)) {
             lines.add(0, lineToAdd)
             openmwCfgFile.writeText(lines.joinToString("\n"))
         }
@@ -100,8 +102,11 @@ fun DeltaScreen() {
             }) {
                 Text("Delta")
             }
-            /*
+
+
             Button(onClick = {
+                Toast.makeText(context, "Still working on this.", Toast.LENGTH_SHORT).show()
+                /*
                 CoroutineScope(Dispatchers.IO).launch {
                     groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
                         withContext(Dispatchers.Main) {
@@ -110,11 +115,13 @@ fun DeltaScreen() {
                         }
                     })
                 }
+
+                 */
             }) {
                 Text("Groundcoverify")
             }
 
-             */
+
         }
 
         Button(onClick = {
@@ -155,34 +162,20 @@ fun DeltaScreen() {
 }
 
 fun executeQueryCommand(context: Context, commandInput: String, onOutputUpdate: suspend (AnnotatedString) -> Unit) {
-    val command = "./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg query $commandInput"
-
+    val command = "./libdelta_plugin.so -v --verbose -c ${Constants.USER_OPENMW_CFG} query $commandInput"
     CoroutineScope(Dispatchers.IO).launch {
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(greenText("### Starting Query Command ###"))
-        }
-
-        // Wrapper for converting String to AnnotatedString
-        val stringOutputUpdate: suspend (String) -> Unit = { line ->
-            withContext(Dispatchers.Main) {
-                onOutputUpdate(AnnotatedString(line))
-            }
-        }
-
         // Execute the command with real-time updates
         shellExec(context, command, onOutputUpdate)
-
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(greenText("### Query Command Complete ###"))
-        }
     }
 }
 
 fun delta(context: Context, commandInput: String, onOutputUpdate: suspend (AnnotatedString) -> Unit) {
-    val gamePath = "/storage/emulated/0/Morrowind"
+    val gameFilesUri = getGameFilesUri(context)
+    val gamePath = "$gameFilesUri"
 
-    baseRules()
-    val configFile = File("${Constants.USER_CONFIG}/openmw.cfg")
+    baseRules(context)
+
+    val configFile = File(Constants.USER_OPENMW_CFG)
 
     val lines = configFile.readLines().toMutableList().apply {
         removeAll { it.contains("content=delta-merged.omwaddon") || it.contains("data=${Constants.USER_DELTA}") || it.contains("data=\"$gamePath/Data Files\"") }
@@ -192,9 +185,6 @@ fun delta(context: Context, commandInput: String, onOutputUpdate: suspend (Annot
     val command = "./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg merge --skip-cells $commandInput ${Constants.USER_DELTA}/delta-merged.omwaddon"
 
     CoroutineScope(Dispatchers.IO).launch {
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(greenText("### Beginning Step 1: Merging Delta ###"))
-        }
         // Execute the command with real-time updates
         shellExec(context, command) { outputLine ->
             withContext(Dispatchers.Main) {
@@ -202,32 +192,21 @@ fun delta(context: Context, commandInput: String, onOutputUpdate: suspend (Annot
             }
         }
 
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(greenText("### Step 1 Complete: Merged Delta ###"))
-            onOutputUpdate(greenText("### Starting Step 2: Appending Data ###"))
-        }
-
         // Append the lines after the command execution
         val deltaMergeOutput = "content=delta-merged.omwaddon"
         val deltaPath = "data=${Constants.USER_DELTA}"
-        configFile.appendText("\n$deltaPath\n$deltaMergeOutput")
-
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(greenText("### Step 2 Complete: Data Appended ###"))
-        }
+        configFile.appendText("\n$deltaPath\n$deltaMergeOutput\n")
     }
 }
+
 fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: suspend (AnnotatedString) -> Unit) {
+    val gameFilesUri = getGameFilesUri(context)
+    val gamePath = "$gameFilesUri"
     CoroutineScope(Dispatchers.IO).launch {
         try {
-            withContext(Dispatchers.Main) {
-                onOutputUpdate(greenText("### Starting Groundcoverify ###"))
-            }
-
             val configFile = File("${Constants.USER_CONFIG}/openmw.cfg")
-            val gamePath = "/storage/emulated/0/Morrowind"
 
-            baseRules()
+            baseRules(context)
 
             val lines2 = configFile.readLines().toMutableList().apply {
                 removeAll { it.contains("data=\"$gamePath/Data Files\"") }
@@ -244,15 +223,14 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
             val exteriorCellRegex = "^[0-9\\-]+x[0-9\\-]+$"
 
             val command = StringBuilder("./libdelta_plugin.so -v --verbose -c ")
-                .append("${Constants.USER_CONFIG}/openmw.cfg filter --all --output ")
+                .append("$configFile filter --all --output ")
                 .append("${Constants.USER_DELTA}/output_groundcover.omwaddon --desc \"Generated groundcover plugin\" match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" match Static --id \"$ids_expr\" --modify model \"^\" \"grass\\\\\"")
             if (!pretend) {
                 command.append(" && ")
-                    .append("./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg filter --all --output ${Constants.USER_DELTA}/output_deleted.omwaddon match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" --delete")
+                    .append("./libdelta_plugin.so -v --verbose -c $configFile filter --all --output ${Constants.USER_DELTA}/output_deleted.omwaddon match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" --delete")
             }
             command.append(" && ")
-                .append("./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg query --input ${Constants.USER_DELTA}/output_groundcover.omwaddon --ignore ${Constants.USER_DELTA}/deleted_groundcover.omwaddon match Static")
-
+                .append("./libdelta_plugin.so -v --verbose -c $configFile query --input ${Constants.USER_DELTA}/output_groundcover.omwaddon --ignore ${Constants.USER_DELTA}/deleted_groundcover.omwaddon match Static")
 
             val output = shellExec(context, command.toString(), onOutputUpdate)
             val outputlines = output.split("\n")
@@ -268,8 +246,8 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
                 command2.append(Constants.USER_DELTA + "/Meshes/grass/$correctedPath")
                 command2.append(" && ")
                 command2.append("./libdelta_plugin.so -v --verbose -c ")
-                command2.append("${Constants.USER_CONFIG}/openmw.cfg vfs-extract \"Meshes$correctedPath/$filename\" ")
-                command2.append("${Constants.USER_CONFIG}/Meshes/grass/$correctedPath/$filename")
+                command2.append("$configFile vfs-extract \"Meshes$correctedPath/$filename\" ")
+                command2.append(Constants.USER_DELTA + "/Meshes/grass/$correctedPath/$filename")
 
                 Log.d("Groundcoverify", "Executing command: $command2")
 
@@ -281,10 +259,6 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
                 }
                 // Execute the command and log output
                 shellExec(context, command2.toString(), stringOutputUpdate)
-            }
-
-            withContext(Dispatchers.Main) {
-                onOutputUpdate(greenText("### Groundcoverify Complete ###"))
             }
 
             lines.add("content=output_deleted.omwaddon")
@@ -349,6 +323,8 @@ suspend fun shellExec(context: Context, cmd: String, onOutputUpdate: suspend (An
 }
 
 fun revertChanges(context: Context, onOutputUpdate: suspend (String) -> Unit) {
+    val gameFilesUri = getGameFilesUri(context)
+    val gamePath = "$gameFilesUri"
     CoroutineScope(Dispatchers.IO).launch {
         try {
             val configFile = File("${Constants.USER_CONFIG}/openmw.cfg")
@@ -356,7 +332,7 @@ fun revertChanges(context: Context, onOutputUpdate: suspend (String) -> Unit) {
                 removeAll {
                     it.contains("content=delta-merged.omwaddon") ||
                             it.contains("data=${Constants.USER_DELTA}") ||
-                            it.contains("data=\"/storage/emulated/0/Morrowind/Data Files\"") ||
+                            it.contains("data=\"$gamePath/Data Files\"") ||
                             it.contains("groundcover=output_groundcover.omwaddon") ||
                             it.contains("content=output_deleted.omwaddon")
                 }
@@ -367,10 +343,16 @@ fun revertChanges(context: Context, onOutputUpdate: suspend (String) -> Unit) {
             val deltaMergedFile = File("${Constants.USER_DELTA}/delta-merged.omwaddon")
             val outputGroundcoverFile = File("${Constants.USER_DELTA}/output_groundcover.omwaddon")
             val outputDeletedFile = File("${Constants.USER_DELTA}/output_deleted.omwaddon")
+            val meshesFolder = File("${Constants.USER_DELTA}/Meshes")
 
             if (deltaMergedFile.exists()) deltaMergedFile.delete()
             if (outputGroundcoverFile.exists()) outputGroundcoverFile.delete()
             if (outputDeletedFile.exists()) outputDeletedFile.delete()
+
+            // Delete the Meshes folder and its contents
+            if (meshesFolder.exists()) {
+                meshesFolder.deleteRecursively()
+            }
 
             withContext(Dispatchers.Main) {
                 onOutputUpdate("Reverted changes successfully.")

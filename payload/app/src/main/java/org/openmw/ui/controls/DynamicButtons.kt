@@ -64,13 +64,11 @@ import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
-import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
-
 
 @Suppress("DEPRECATION")
 @Composable

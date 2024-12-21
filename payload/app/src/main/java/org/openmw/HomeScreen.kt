@@ -1,6 +1,6 @@
 package org.openmw
 
-import CommandLineInputScreen
+import org.openmw.utils.CommandLineInputScreen
 import android.annotation.SuppressLint
 import android.content.Context
 import android.widget.Toast
@@ -56,7 +56,6 @@ import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
-import org.openmw.utils.SystemInfoApp
 import java.io.File
 
 @DelicateCoroutinesApi
@@ -167,7 +166,6 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                             mode = FileBrowserMode.FOLDER
                         )
                     }
-                    //SystemInfoApp()
                     ModValuesList(modValues)
                 }
             }

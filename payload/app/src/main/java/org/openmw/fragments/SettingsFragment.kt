@@ -36,6 +36,10 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val extensions = arrayOf("esm", "bsa")
             val modDirectory = dataFilesFolder ?: selectedDirectory
             val files = findFilesWithExtensions(modDirectory, extensions)
+            val fileName = Constants.OPENMW_CFG
+            val file = File(fileName)
+            val regexData = Regex("""^data\s*=\s*".*?"""")
+            val replacementStringData = """data="${savedPath}/Data Files""""
 
             if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                 // The path is already absolute, no need for Uri conversion
@@ -59,14 +63,6 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 }.map { name ->
                     "fallback-archive=$name"
                 }
-
-                // Modify base_cfg file
-                val fileName = Constants.OPENMW_CFG
-                // Define the regex pattern to match any user-data value
-
-                val regexData = Regex("""^data\s*=\s*".*?"""")
-                val replacementStringData = """data="${savedPath}/Data Files""""
-                val file = File(fileName)
 
                 // Read and replace lines in the file
                 val lines = file.readLines().map { line ->

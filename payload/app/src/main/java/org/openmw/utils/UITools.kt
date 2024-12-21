@@ -130,34 +130,6 @@ fun SystemInfoApp() {
     }
 }
 
-fun getExtendedMemoryInfo(context: Context): ExtendedMemoryInfo {
-    val memoryInfo = ActivityManager.MemoryInfo()
-    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    activityManager.getMemoryInfo(memoryInfo)
-
-    val totalMemory = humanReadableByteCountBin(memoryInfo.totalMem)
-    val availableMemory = humanReadableByteCountBin(memoryInfo.availMem)
-    val usedMemory = humanReadableByteCountBin(memoryInfo.totalMem - memoryInfo.availMem)
-
-    val appMemory = Debug.MemoryInfo()
-    Debug.getMemoryInfo(appMemory)
-    val appMemoryUsage = humanReadableByteCountBin(appMemory.totalPss.toLong() * 1024) // Convert from KB to bytes
-
-    val memoryClass = activityManager.memoryClass
-    val largeMemoryClass = activityManager.largeMemoryClass
-    val runningAppProcesses = activityManager.runningAppProcesses
-
-    return ExtendedMemoryInfo(
-        totalMemory = totalMemory,
-        availableMemory = availableMemory,
-        usedMemory = usedMemory,
-        appMemory = appMemoryUsage,
-        memoryClass = memoryClass,
-        largeMemoryClass = largeMemoryClass,
-        runningAppProcesses = runningAppProcesses
-    )
-}
-
 @Suppress("DEPRECATION")
 fun vibrate(context: Context) {
     val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator

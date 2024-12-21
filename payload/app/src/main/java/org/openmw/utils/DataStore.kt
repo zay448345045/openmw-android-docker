@@ -49,20 +49,10 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun loadResolutionX(context: Context): Int {
-        val preferences = context.dataStore.data.first()
-        return preferences[RESOLUTION_X_KEY] ?: 0
-    }
-
     suspend fun saveResolutionY(context: Context, resolutionY: Int) {
         context.dataStore.edit { preferences ->
             preferences[RESOLUTION_Y_KEY] = resolutionY
         }
-    }
-
-    suspend fun loadResolutionY(context: Context): Int {
-        val preferences = context.dataStore.data.first()
-        return preferences[RESOLUTION_Y_KEY] ?: 0
     }
 
     suspend fun saveUIState(context: Context, isHidden: Boolean) {

@@ -125,20 +125,17 @@ fun OverlayUI(
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage() // CPU Usage: $cpuUsage%
-            val extendedMemoryInfo = getExtendedMemoryInfo(context)
 
             UIStateManager.memoryInfoText = """            
             Total Device Memory: ${memoryInfo.totalMemory}
             Available Memory: ${memoryInfo.availableMemory}
             Total Used Memory: ${memoryInfo.usedMemory}
-            Memory Used By OpenMW: ${extendedMemoryInfo.appMemory}            
         """.trimIndent()
 
             delay(1000)
         }
         UIStateManager.memoryInfoText = ""
     }
-
 
     // Battery Status LaunchedEffect
     LaunchedEffect(UIStateManager.isBatteryStatusEnabled) {

@@ -1,3 +1,5 @@
+package org.openmw.utils
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,25 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.openmw.utils.GameFilesPreferences
-import java.util.Collections
-
-class CommandlineParser(data: String) {
-    private val args = ArrayList<String>()
-    val argv: Array<String>
-
-    val argc: Int
-        get() = args.size
-
-    init {
-        args.clear()
-        args.add("openmw")
-        if (data.contains("--")) {
-            Collections.addAll(args, *data.split(" ".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray())
-        }
-        argv = args.toTypedArray()
-    }
-}
 
 @Composable
 fun CommandLineInputScreen(context: Context) {
@@ -152,7 +135,6 @@ fun CommandLineInputScreen(context: Context) {
                                 // Save command line
                                 GameFilesPreferences.saveCommandLine(context, finalCommandLine)
 
-                                // Extract new options
                                 // Extract new options without leading/trailing spaces and avoid empty entries
                                 val newOptions = commandLine.split(" ").map { it.trim() }.filter { it.isNotEmpty() && it !in allOptions }.toSet()
                                 if (newOptions.isNotEmpty()) {

@@ -1,6 +1,5 @@
 package org.openmw
 
-import CommandlineParser
 import android.annotation.SuppressLint
 import android.app.LauncherActivity
 import android.content.Context
@@ -31,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
@@ -279,18 +279,23 @@ class EngineActivity : SDLActivity() {
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
+        //val envline: String = GameFilesPreferences.getCommandLine(this).getString("commandLine", "").toString()
+
         CoroutineScope(Dispatchers.IO).launch {
 
-            val commandLine = getCommandLine(this@EngineActivity)
+            val commandLine: String = getCommandLine(context).toString()
             withContext(Dispatchers.Main) {
                 if (commandLine.isNotEmpty()) {
-                    val envs = commandLine.split(" ", "\n")
-                    for (env in envs) {
-                        val keyValue = env.split("=")
-                        if (keyValue.size == 2) {
-                            Os.setenv(keyValue[0], keyValue[1], true)
-                        }
+                    val envs: List<String> = commandLine.split(" ", "\n")
+                    var i = 0
+
+                    repeat(envs.count())
+                    {
+                        val env: List<String> = envs[i].split("=")
+                        if (env.count() == 2) Os.setenv(env[0], env[1], true)
+                        i = i + 1
                     }
+
                 }
             }
 
@@ -346,9 +351,25 @@ class EngineActivity : SDLActivity() {
         var resolutionY = 0
     }
 
-    private suspend fun getArguments(context: Context): Array<String> {
-        val cmd = GameFilesPreferences.getCommandLine(context).first() ?: ""
-        val commandlineParser = CommandlineParser("--resources ${Constants.USER_FILE_STORAGE}/resources $cmd")
-        return commandlineParser.argv
+    override fun getArguments(): Array<String> {
+        val commandLineArgs = runBlocking {
+            GameFilesPreferences.getCommandLine(this@EngineActivity).first() ?: ""
+        }
+
+        if (commandLineArgs.isNullOrEmpty() || !commandLineArgs.contains("-")) {
+            return super.getArguments()
+        }
+
+        return try {
+            val args = arrayListOf<String>()
+            commandLineArgs.split(" ".toRegex()).forEach {
+                if (it.isNotEmpty()) {
+                    args.add(it)
+                }
+            }
+            args.toTypedArray()
+        } catch (e: Exception) {
+            super.getArguments()
+        }
     }
 }
