@@ -53,6 +53,7 @@ import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
@@ -68,7 +69,16 @@ class EngineActivity : SDLActivity() {
         setEnvironmentVariables(this@EngineActivity)
     }
 
+    @SuppressLint("UnsafeDynamicallyLoadedCode")
     override fun getLibraries(): Array<String> {
+        val customGlDriverPath = getCustomGlDriverPathSync(this)
+        val jniLibsArray = arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
+        // Dynamically load the custom GL driver if specified
+        if (customGlDriverPath != null) {
+            System.load(customGlDriverPath)
+        } else {
+            System.loadLibrary("GL")
+        }
         return jniLibsArray
     }
 
@@ -226,6 +236,14 @@ class EngineActivity : SDLActivity() {
                 NavmeshScreen(onComplete = { navigateToLauncher() })
             }
         }
+    }
+
+    private fun getCustomGlDriverPathSync(context: Context): String? {
+        var customGlDriverPath: String? = null
+        runBlocking {
+            customGlDriverPath = getCustomGLDriverPath(context).first()
+        }
+        return customGlDriverPath
     }
 
     private fun navigateToLauncher() {

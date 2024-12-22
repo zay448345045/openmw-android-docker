@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -223,6 +223,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var deltaDialog by remember { mutableStateOf(false) }
+    var s3LightsDialog by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
     var isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -267,6 +268,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                 selected = selectedTabIndex == categories.size,
                 onClick = { showFileBrowser = true },
                 text = { Text("Add Mod") }
+            )
+            Tab(
+                selected = false,
+                onClick = { s3LightsDialog = true },
+                text = { Text("S3LightFixes") }
             )
             Tab(
                 selected = false,
@@ -385,8 +391,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                 }
             }
         }
-        if (deltaDialog) {
-            Dialog(onDismissRequest = { deltaDialog = false }) {
+        if (s3LightsDialog) {
+            Dialog(onDismissRequest = { s3LightsDialog = false }) {
                 Card(
                     modifier = Modifier.background(color = Color.Transparent)
                 ) {
@@ -394,10 +400,45 @@ fun ModValuesList(modValues: List<ModValue>) {
                         modifier = Modifier
                             .padding(16.dp)
                             .fillMaxWidth()
-                            .fillMaxHeight()
+                            .wrapContentHeight()
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.wrapContentHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            S3LightFixes()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.BottomEnd
+                            ) {
+                                Button(
+                                    onClick = { s3LightsDialog = false }
+                                ) {
+                                    Text("Close")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (deltaDialog) {
+            Dialog(onDismissRequest = { deltaDialog = false }) {
+                Card(
+                    modifier = Modifier.background(color = Color.Transparent).wrapContentHeight()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .wrapContentHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier.wrapContentHeight(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {

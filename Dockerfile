@@ -337,6 +337,10 @@ RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSI
 RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
+# Setup S3LightFixes
+RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+
 # Install QT for android
 #RUN pip install aqtinstall
 #RUN aqt install-qt linux android 5.15.2 android --autodesktop
@@ -444,7 +448,7 @@ RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/lib{openmw,openmw-navmeshtool}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
-RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
@@ -480,9 +484,9 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk

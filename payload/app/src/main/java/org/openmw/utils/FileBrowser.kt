@@ -57,9 +57,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.documentfile.provider.DocumentFile
 import coil.compose.AsyncImage
@@ -386,7 +388,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     var textContent by remember { mutableStateOf(file.readText()) }
     var searchText by remember { mutableStateOf("") }
 
-    val lines = textContent.split("\n")
+    val lines = remember { mutableStateListOf(*textContent.split("\n").toTypedArray()) }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
 
@@ -411,8 +413,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                             placeholder = { Text("Search...") },
                             modifier = Modifier
                                 .width(200.dp)
-                                //.height(40.dp)  // Adjust the height to make it thinner
-                                .padding(4.dp),  // Adjust padding for a more compact look
+                                .padding(4.dp),
                             textStyle = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = MaterialTheme.typography.bodySmall.fontSize
                             )
@@ -430,71 +431,90 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                             .horizontalScroll(horizontalScrollState)
                             .verticalScroll(verticalScrollState)
                     ) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            // Line Numbers
-                            Column(modifier = Modifier.padding(end = 8.dp)) {
-                                lines.forEachIndexed { index, _ ->
-                                    Text(
-                                        text = "${index + 1}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = LocalContentColor.current
-                                    )
-                                }
-                            }
+                        Column(modifier = Modifier.fillMaxWidth()) {
 
-                            // Text Content with Search Highlight
-                            BasicTextField(
-                                value = textContent,
-                                onValueChange = { textContent = it },
-                                modifier = Modifier.fillMaxSize(),
-                                textStyle = MaterialTheme.typography.bodySmall.copy(
-                                    color = LocalContentColor.current,
-                                    background = Color.Transparent
-                                ),
-                                visualTransformation = VisualTransformation.None,
-                                decorationBox = { innerTextField ->
-                                    Box(
-                                        Modifier
-                                            .background(Color.Transparent)
-                                            .fillMaxSize()
-                                    ) {
-                                        val annotatedText = buildAnnotatedString {
-                                            append(textContent)
-                                            if (searchText.isNotEmpty()) {
-                                                var startIndex = textContent.indexOf(
-                                                    searchText,
-                                                    ignoreCase = true
-                                                )
-                                                while (startIndex != -1) {
-                                                    val endIndex = startIndex + searchText.length
-                                                    addStyle(
-                                                        style = SpanStyle(
-                                                            color = Color.Red,
-                                                            background = Color.Yellow
-                                                        ),
-                                                        start = startIndex,
-                                                        end = endIndex
-                                                    )
-                                                    startIndex = textContent.indexOf(
-                                                        searchText,
-                                                        startIndex + 1,
-                                                        ignoreCase = true
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        BasicText(
-                                            text = annotatedText,
-                                            modifier = Modifier.fillMaxSize(),
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                color = LocalContentColor.current
-                                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 8.dp)
+                            ) {
+                                // Line Numbers
+                                Column(modifier = Modifier.padding(end = 8.dp)) {
+                                    lines.forEachIndexed { index, _ ->
+                                        Text(
+                                            text = "${index + 1}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = LocalContentColor.current
                                         )
                                     }
                                 }
-                            )
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight()
+                                ) {
+                                    BasicTextField(
+                                        value = textContent,
+                                        onValueChange = { newText ->
+                                            textContent = newText
+                                            lines.clear()
+                                            lines.addAll(newText.split("\n"))
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        textStyle = TextStyle(
+                                            color = LocalContentColor.current,
+                                            fontSize = 14.sp
+                                        ),
+                                        visualTransformation = VisualTransformation.None,
+                                        decorationBox = { innerTextField ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .background(Color.Transparent)
+                                                    .fillMaxSize()
+                                            ) {
+                                                if (searchText.isNotEmpty()) {
+                                                    val annotatedText = buildAnnotatedString {
+                                                        append(textContent)
+                                                        var startIndex =
+                                                            textContent.indexOf(searchText, ignoreCase = true)
+                                                        while (startIndex != -1) {
+                                                            val endIndex =
+                                                                startIndex + searchText.length
+                                                            addStyle(
+                                                                style = TextStyle(
+                                                                    color = Color.Red,
+                                                                    background = Color.Yellow
+                                                                ).toSpanStyle(),
+                                                                start = startIndex,
+                                                                end = endIndex
+                                                            )
+                                                            startIndex = textContent.indexOf(
+                                                                searchText,
+                                                                startIndex + 1,
+                                                                ignoreCase = true
+                                                            )
+                                                        }
+                                                    }
+                                                    BasicText(
+                                                        text = annotatedText,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        style = TextStyle(
+                                                            color = LocalContentColor.current,
+                                                            fontSize = 14.sp
+                                                        )
+                                                    )
+                                                } else {
+                                                    innerTextField()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
+
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Buttons at the Bottom

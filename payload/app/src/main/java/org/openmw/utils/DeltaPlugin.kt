@@ -2,7 +2,6 @@ package org.openmw.utils
 
 import android.content.Context
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
-
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter

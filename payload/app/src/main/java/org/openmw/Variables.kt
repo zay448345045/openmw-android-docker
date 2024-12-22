@@ -1,10 +1,6 @@
 package org.openmw
 
 import android.app.Application
-import android.os.Environment
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.openmw.utils.UserManageAssets
 import java.io.File
 

@@ -1,11 +1,11 @@
 package org.openmw
 
-import org.openmw.utils.CommandLineInputScreen
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +39,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
@@ -68,10 +69,15 @@ import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ExportDialog
+import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.clearCustomGLDriverPath
+import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
+import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.ReadAndDisplayIniValues
@@ -788,6 +794,7 @@ fun ActionCardGrid(context: Context) {
     }
 }
 
+@SuppressLint("MutableCollectionMutableState")
 @Composable
 fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -799,30 +806,70 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
         }
     }
 
+    var updatedDataStoreContent by remember { mutableStateOf(dataStoreContent.toMutableMap()) }
+
     AlertDialog(
         onDismissRequest = { onDismiss() },
-                title = { Text("DataStore Content") },
-                text = {
-                    Column {
-                        dataStoreContent.forEach { (key, value) ->
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(text = "$key: $value")
-                            @Suppress("DEPRECATION")
-                            Divider(
-                                color = Color.Gray,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
+        title = { Text("DataStore Content") },
+        text = {
+            Column (
+                modifier = Modifier
+                    .fillMaxHeight(0.6f) // Adjust the height as needed
+                    .verticalScroll(rememberScrollState())
+            ) {
+                dataStoreContent.forEach { (key, value) ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(text = key)
+                    var textFieldValue by remember { mutableStateOf(value) }
+                    TextField(
+                        value = textFieldValue,
+                        onValueChange = { newValue ->
+                            textFieldValue = newValue
+                            updatedDataStoreContent[key] = newValue
+                        },
+                        modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                    )
+                    HorizontalDivider(
+                        color = Color.Gray,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                scope.launch {
+                    updatedDataStoreContent.forEach { (key, value) ->
+                        when (key) {
+                            GameFilesPreferences.GAME_FILES_URI_KEY.name -> GameFilesPreferences.storeGameFilesPath(context, value)
+                            GameFilesPreferences.UI_HIDDEN_STATE_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
+                            GameFilesPreferences.MATCH_ICON_COLOR_KEY.name -> GameFilesPreferences.saveMatchIconColorState(context, value.toBoolean())
+                            GameFilesPreferences.RESOLUTION_X_KEY.name -> GameFilesPreferences.saveResolutionX(context, value.toInt())
+                            GameFilesPreferences.RESOLUTION_Y_KEY.name -> GameFilesPreferences.saveResolutionY(context, value.toInt())
+                            GameFilesPreferences.ICON_GLOW_KEY.name -> GameFilesPreferences.saveIconGlow(context, value.toBoolean())
+                            GameFilesPreferences.COMMAND_LINE_KEY.name -> GameFilesPreferences.saveCommandLine(context, value)
+                            GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
+                            GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> GameFilesPreferences.saveAutoMouseMode(context, value.toBoolean())
+                            GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
+                            GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
+                            GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> GameFilesPreferences.setCustomGLDriverPath(context, value)
                         }
                     }
-                },
-                confirmButton = {
-                    Button(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Close")
-                    }
+                    onDismiss()
                 }
+            }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                Text("Save", color = Color.White)
+            }
+        },
+        dismissButton = {
+            Button(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                Text("Cancel", color = Color.White)
+            }
+        }
     )
 }
+
 
 @Composable
 fun ToggleFeatureSwitch(context: Context) {
@@ -831,6 +878,8 @@ fun ToggleFeatureSwitch(context: Context) {
     var matchIconColorChecked by remember { mutableStateOf(UIStateManager.matchIconColorToThumbstick) }
     var iconGlowChecked by remember { mutableStateOf(UIStateManager.iconGlow) }
     var avoid16BitsChecked by remember { mutableStateOf(true) } // Initial value
+    var customGlDriverPath by remember { mutableStateOf<String?>(null) }
+    var showFileBrowser by remember { mutableStateOf(false) } // Control visibility of file browser
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -841,6 +890,7 @@ fun ToggleFeatureSwitch(context: Context) {
             UIStateManager.loadIconGlow(context)
             iconGlowChecked = UIStateManager.iconGlow
             autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
+            customGlDriverPath = getCustomGLDriverPath(context).first()
 
             // Load the avoid16bits preference
             GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
@@ -858,7 +908,7 @@ fun ToggleFeatureSwitch(context: Context) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(if (UIStateManager.isUIHidden) "UI Hidden" else "UI Visible", color = Color.White)
+            Text(if (UIStateManager.isUIHidden) "UI is Hidden" else "UI is Visible", color = Color.White)
             Switch(
                 checked = isChecked,
                 onCheckedChange = { checked ->
@@ -950,6 +1000,66 @@ fun ToggleFeatureSwitch(context: Context) {
                         GameFilesPreferences.saveAutoMouseMode(context, checked)
                     }
                 }
+            )
+        }
+        // Custom GL Driver Selection
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (customGlDriverPath != null) {
+                        val displayPath = if (customGlDriverPath!!.length > 30) {
+                            customGlDriverPath!!.take(10) + "..." + customGlDriverPath!!.takeLast(10)
+                        } else {
+                            customGlDriverPath!!
+                        }
+                        displayPath
+                    } else {
+                        "Select Custom GL Driver"
+                    },
+                    color = Color.White,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+
+            Button(onClick = {
+                Toast.makeText(context, "This is broken for now, Clear driver to make work again", Toast.LENGTH_SHORT).show()
+                if (customGlDriverPath != null) {
+                    // Clear the custom GL driver
+                    customGlDriverPath = null
+                    scope.launch {
+                        clearCustomGLDriverPath(context)
+                    }
+                } else {
+                    // Show the file browser popup
+                    showFileBrowser = true
+                }
+            }) {
+                Text(if (customGlDriverPath != null) "Clear Driver" else "Select Driver")
+            }
+
+        }
+
+        // File Browser Popup
+        if (showFileBrowser) {
+            FileBrowserPopup(
+                initialDirectory = File(Environment.getExternalStorageDirectory().toString()),
+                onDismiss = { showFileBrowser = false },
+                onFileSelected = { file ->
+                    customGlDriverPath = file.path
+                    showFileBrowser = false
+                    scope.launch {
+                        setCustomGLDriverPath(context, customGlDriverPath!!)
+                    }
+                },
+                mode = FileBrowserMode.FILE
             )
         }
     }

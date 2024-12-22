@@ -27,6 +27,7 @@ object GameFilesPreferences {
     val AUTO_MOUSE_MODE_KEY = booleanPreferencesKey("auto_mouse_mode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
+    val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -40,6 +41,24 @@ object GameFilesPreferences {
     suspend fun storeGameFilesPath(context: Context, path: String) {
         context.dataStore.edit { preferences ->
             preferences[GAME_FILES_URI_KEY] = path
+        }
+    }
+
+    suspend fun setCustomGLDriverPath(context: Context, customGLDriverPath: String) {
+        context.dataStore.edit { preferences ->
+            preferences[CUSTOM_GL_DRIVER_KEY] = customGLDriverPath
+        }
+    }
+
+    fun getCustomGLDriverPath(context: Context): Flow<String?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[CUSTOM_GL_DRIVER_KEY]
+        }
+    }
+
+    suspend fun clearCustomGLDriverPath(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences.remove(CUSTOM_GL_DRIVER_KEY)
         }
     }
 
