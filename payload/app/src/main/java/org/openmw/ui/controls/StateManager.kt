@@ -203,7 +203,8 @@ object UIStateManager {
         val correctedLines = mutableListOf<String>()
 
         lines.forEach { line ->
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+)\)""".toRegex()
+            // Updated regex to include the group value
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+);(\d+)\)""".toRegex()
             val matchResult = regex.find(line)
             println("Processing line: $line")
             if (matchResult == null) {
@@ -221,6 +222,7 @@ object UIStateManager {
             val color = matchResult.groupValues[7]
             val alpha = matchResult.groupValues[8].toFloat()
             val uriString = matchResult.groupValues[9]
+            val group = matchResult.groupValues[10].toInt()
             val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
 
             // Check and adjust offsets based on resolution
@@ -230,8 +232,8 @@ object UIStateManager {
             if (offsetX > maxX) offsetX = maxX
             if (offsetY > maxY) offsetY = maxY
 
-            // Create the corrected line
-            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};Color.${color};${alpha};${uriString})"
+            // Create the corrected line including the group value
+            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};Color.${color};${alpha};${uriString};${group})"
             correctedLines.add(correctedLine)
         }
 
