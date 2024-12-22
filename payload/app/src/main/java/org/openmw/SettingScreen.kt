@@ -67,6 +67,7 @@ import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
+import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.CommandLineInputScreen
@@ -1066,6 +1067,7 @@ fun ToggleFeatureSwitch(context: Context) {
             }
 
         }
+        AnimationSettings(context, scope)
 
         // File Browser Popup
         if (showFileBrowser) {

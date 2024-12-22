@@ -8,12 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -65,11 +60,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import kotlinx.coroutines.flow.first
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.ui.overlay.getAnimations
+import org.openmw.utils.GameFilesPreferences
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -97,7 +95,6 @@ fun ResizableDraggableRightThumbstick(
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
         var offset by remember { mutableStateOf(IntOffset.Zero) }
-        val visible = UIStateManager.visible
         val density = LocalDensity.current
         val radiusPx = with(density) { (buttonSize / 2).toPx() }
         var isDragging = remember { mutableStateOf(false) }
@@ -122,26 +119,22 @@ fun ResizableDraggableRightThumbstick(
             updateButtonState(98, updatedState)
             UIStateManager.saveButtonState()
         }
+
+        // Fetch the selected animation from DataStore
+        var selectedAnimation by remember { mutableStateOf("Slide Vertically") }
+        LaunchedEffect(Unit) {
+            val storedAnimation = GameFilesPreferences.getSelectedAnimation(context).first()
+            selectedAnimation = storedAnimation
+        }
+
+        // Get current animations
+        val animations = getAnimations()
+        val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
+
         AnimatedVisibility(
-            visible = visible,
-            enter = slideInVertically(
-                initialOffsetY = { with(density) { -20.dp.roundToPx() } },
-                animationSpec = tween(durationMillis = 1000)
-            ) + expandVertically(
-                expandFrom = Alignment.Bottom,
-                animationSpec = tween(durationMillis = 1000)
-            ) + fadeIn(
-                initialAlpha = 0.3f,
-                animationSpec = tween(durationMillis = 1000)
-            ),
-            exit = slideOutVertically(
-                targetOffsetY = { with(density) { -20.dp.roundToPx() } },
-                animationSpec = tween(durationMillis = 1000)
-            ) + shrinkVertically(
-                animationSpec = tween(durationMillis = 1000)
-            ) + fadeOut(
-                animationSpec = tween(durationMillis = 1000)
-            )
+            visible = UIStateManager.visible,
+            enter = currentEnterAnimation,
+            exit = currentExitAnimation
         ) {
             Box(
                 modifier = Modifier

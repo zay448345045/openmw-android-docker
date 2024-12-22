@@ -29,6 +29,7 @@ object GameFilesPreferences {
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
+    val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -204,6 +205,18 @@ object GameFilesPreferences {
     suspend fun clearButtonGroupSwitch(context: Context) {
         context.dataStore.edit { preferences ->
             preferences.remove(BUTTON_GROUP_SWITCH_KEY)
+        }
+    }
+
+    fun getSelectedAnimation(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SELECTED_ANIMATION_KEY] ?: "Slide Vertically"
+        }
+    }
+
+    suspend fun setSelectedAnimation(context: Context, animation: String) {
+        context.dataStore.edit { preferences ->
+            preferences[SELECTED_ANIMATION_KEY] = animation
         }
     }
 }

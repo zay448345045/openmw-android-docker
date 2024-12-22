@@ -9,12 +9,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import kotlinx.coroutines.flow.first
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
@@ -70,6 +66,7 @@ import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -121,26 +118,21 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
             UIStateManager.saveButtonState()
         }
 
+        // Fetch the selected animation from DataStore
+        var selectedAnimation by remember { mutableStateOf("Slide Vertically") }
+        LaunchedEffect(Unit) {
+            val storedAnimation = GameFilesPreferences.getSelectedAnimation(context).first()
+            selectedAnimation = storedAnimation
+        }
+
+        // Get current animations
+        val animations = getAnimations()
+        val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
+
         AnimatedVisibility(
             visible = UIStateManager.visible,
-            enter = slideInVertically(
-                initialOffsetY = { with(density) { -20.dp.roundToPx() } },
-                animationSpec = tween(durationMillis = 1000)
-            ) + expandVertically(
-                expandFrom = Alignment.Bottom,
-                animationSpec = tween(durationMillis = 1000)
-            ) + fadeIn(
-                initialAlpha = 0.3f,
-                animationSpec = tween(durationMillis = 1000)
-            ),
-            exit = slideOutVertically(
-                targetOffsetY = { with(density) { -20.dp.roundToPx() } },
-                animationSpec = tween(durationMillis = 1000)
-            ) + shrinkVertically(
-                animationSpec = tween(durationMillis = 1000)
-            ) + fadeOut(
-                animationSpec = tween(durationMillis = 1000)
-            )
+            enter = currentEnterAnimation,
+            exit = currentExitAnimation
         ) {
             Box(
                 modifier = Modifier
