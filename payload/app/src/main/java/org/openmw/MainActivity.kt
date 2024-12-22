@@ -30,7 +30,6 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
-import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.getScreenWidthAndHeight
@@ -66,12 +65,13 @@ class MainActivity : ComponentActivity() {
             updateResolutionInConfig(width, height)
         }
 
+        // Set the activity to fullscreen
         WindowCompat.setDecorFitsSystemWindows(window, false)
+
         // Hide the system bars
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
         setContent {

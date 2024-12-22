@@ -113,7 +113,7 @@ fun ResizableDraggableButton(
                 color = buttonColor.value.toColorString(),
                 alpha = buttonAlpha,
                 uri = buttonUri.value,
-                group = state.group ?: 1 // Default to group 1 if not specified
+                group = state.group
             )
             updateButtonState(buttonState.id, updatedState)
             UIStateManager.saveButtonState()

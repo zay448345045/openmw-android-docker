@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.EngineActivity
+import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -258,17 +259,19 @@ object UIStateManager {
                     val validOffsetY = if (button.offsetY < 0) 0f else button.offsetY
 
                     val uriString = button.uri?.let { uri ->
-                        // Ensure the URI string always points to the file in the USER_UI directory with the button ID and appropriate extension
-                        val extension = uri.toString().substringAfterLast(".")
-                        "File(\"${Constants.USER_UI}/${button.id}.$extension\")"
+                        // Properly format the URI string
+                        val uriPath = uri.path
+                        val extension = uriPath?.substringAfterLast(".")
+                        "${Constants.USER_UI}/${button.id}.$extension"
                     } ?: "null"
 
-                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString};${button.group ?: 1})") // Default group to 1 if null
+                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString};${button.group})")
                 }
             }
             logAllButtonStates()
         }
     }
+
 
     fun loadButtonState(context: Context) {
         val file = File("${Constants.USER_UI}/UI.cfg")
@@ -578,7 +581,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     color = "White",
                                     alpha = 0.25f,
                                     uri = null,
-                                    group = 0
+                                    group = 1
                                 )
 
                                 // Update UIStateManager with the new button state
@@ -680,7 +683,7 @@ fun DynamicButtonManager(
                         color = "Black",
                         alpha = 0.25f,
                         uri = null,
-                        group = 0
+                        group = buttonsGroup
                     )
 
                     onNewButtonAdded(newButtonState)
