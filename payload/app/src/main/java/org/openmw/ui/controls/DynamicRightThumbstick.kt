@@ -1,7 +1,6 @@
 package org.openmw.ui.controls
 
 import android.content.Context
-import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -38,7 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -63,7 +61,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,7 +69,6 @@ import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
-import org.openmw.ui.controls.UIStateManager.logAllButtonStates
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import kotlin.math.roundToInt
 
@@ -120,7 +116,8 @@ fun ResizableDraggableRightThumbstick(
                 offsetX = offsetX.floatValue,
                 offsetY = offsetY.floatValue,
                 color = buttonColor.value.toColorString(),
-                alpha = buttonAlpha
+                alpha = buttonAlpha,
+                group = 1
             )
             updateButtonState(98, updatedState)
             UIStateManager.saveButtonState()
@@ -412,7 +409,8 @@ fun ResizableDraggableRightThumbstick(
                                                                 keyCode = 98,
                                                                 color = "White",
                                                                 alpha = 0.25f,
-                                                                uri = null
+                                                                uri = null,
+                                                                group = state.group ?: 1
                                                             )
 
                                                             // Update UIStateManager with the new button state

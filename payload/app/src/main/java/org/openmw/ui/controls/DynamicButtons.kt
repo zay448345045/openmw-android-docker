@@ -67,6 +67,7 @@ import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.utils.CustomIconPickerButton
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
 
@@ -81,6 +82,7 @@ fun ResizableDraggableButton(
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[id]
     val infiniteTransition = rememberInfiniteTransition(label = "")
+    val buttonGroupSwitch by remember { mutableStateOf(GameFilesPreferences.getButtonGroupSwitch(context)) }
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -115,14 +117,27 @@ fun ResizableDraggableButton(
                 offsetY = offsetY.floatValue,
                 color = buttonColor.value.toColorString(),
                 alpha = buttonAlpha,
-                uri = buttonUri.value
+                uri = buttonUri.value,
+                group = state.group ?: 1 // Default to group 1 if not specified
             )
             updateButtonState(buttonState.id, updatedState)
             UIStateManager.saveButtonState()
         }
 
+        // Separate function to save group changes
+        val saveGroup = { group: Int ->
+            val updatedState = state.copy(group = group)
+            updateButtonState(buttonState.id, updatedState)
+            UIStateManager.saveButtonState()
+        }
+
+        // Determine visibility based on group and specific button IDs (98, 99 always visible)
+        val isVisible = visible && (state.id == 98 || state.id == 99 || state.group == UIStateManager.buttonsGroup)
+
+        val finalVisible = if (buttonGroupSwitch) isVisible else visible
+
         AnimatedVisibility(
-            visible = visible,
+            visible = finalVisible,
             enter = slideInVertically(
                 initialOffsetY = { with(density) { -20.dp.roundToPx() } },
                 animationSpec = tween(durationMillis = 1000)
@@ -500,6 +515,40 @@ fun ResizableDraggableButton(
                                                             color = Color.White,
                                                             fontWeight = FontWeight.Bold
                                                         )
+                                                    }
+                                                }
+                                                if (buttonGroupSwitch) {
+                                                    // Group Assignment
+                                                    Text(
+                                                        text = "Assign to Group:",
+                                                        color = Color.White
+                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        RadioButton(
+                                                            selected = state.group == 1,
+                                                            onClick = {
+                                                                saveGroup(1)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "Group 1", color = Color.White)
+
+                                                        Spacer(modifier = Modifier.width(16.dp))
+
+                                                        RadioButton(
+                                                            selected = state.group == 2,
+                                                            onClick = {
+                                                                saveGroup(2)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "Group 2", color = Color.White)
                                                     }
                                                 }
                                                 Spacer(modifier = Modifier.height(16.dp))

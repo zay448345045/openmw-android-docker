@@ -77,7 +77,8 @@ data class ButtonState(
     val keyCode: Int,
     val color: String,
     val alpha: Float,
-    val uri: Uri?
+    val uri: Uri?,
+    val group: Int
 )
 
 object UIStateManager {
@@ -88,6 +89,7 @@ object UIStateManager {
     var isCursorEnabled by mutableStateOf(false)
     var enableRightThumb by mutableStateOf(false)
     var useNavmesh by mutableStateOf(false)
+    var buttonsGroup by mutableIntStateOf(1)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -256,10 +258,10 @@ object UIStateManager {
                     val uriString = button.uri?.let { uri ->
                         // Ensure the URI string always points to the file in the USER_UI directory with the button ID and appropriate extension
                         val extension = uri.toString().substringAfterLast(".")
-                        "File(\"${Constants.USER_UI}/${button.id}.$extension"
+                        "File(\"${Constants.USER_UI}/${button.id}.$extension\")"
                     } ?: "null"
 
-                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString})")
+                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString};${button.group ?: 1})") // Default group to 1 if null
                 }
             }
             logAllButtonStates()
@@ -282,9 +284,10 @@ object UIStateManager {
 
         val buttonStateMap = mutableMapOf<Int, ButtonState>()
         var foundButton98 = false
+        var foundButton99 = false
 
         lines.forEach { line ->
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+)\)""".toRegex()
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+);(\d+)\)""".toRegex()
             val matchResult = regex.find(line)
             println("Processing line: $line")
             if (matchResult == null) {
@@ -295,9 +298,13 @@ object UIStateManager {
             val buttonId = matchResult.groupValues[1].toInt()
             val uriString = matchResult.groupValues[9]
             val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
+            val group = matchResult.groupValues.getOrNull(10)?.toInt() ?: 1 // Default group to 1 if not specified
 
             if (buttonId == 98) {
                 foundButton98 = true
+            }
+            if (buttonId == 99) {
+                foundButton99 = true
             }
 
             val buttonState = ButtonState(
@@ -309,7 +316,8 @@ object UIStateManager {
                 keyCode = matchResult.groupValues[6].toInt(),
                 color = matchResult.groupValues[7],
                 alpha = matchResult.groupValues[8].toFloat(),
-                uri = uri
+                uri = uri,
+                group = group // Load group information
             )
 
             if (uri != null) {
@@ -325,8 +333,8 @@ object UIStateManager {
         // Update the StateFlow with the loaded button states
         _buttonStates.value = buttonStateMap
 
-        // Set enableRightThumb to true if ButtonID_98 is found
-        enableRightThumb = foundButton98
+        // Set enableRightThumb to true if ButtonID_98 or ButtonID_99 is found
+        enableRightThumb = foundButton98 || foundButton99
     }
 }
 
@@ -567,7 +575,8 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     keyCode = 98,
                                     color = "White",
                                     alpha = 0.25f,
-                                    uri = null
+                                    uri = null,
+                                    group = 0
                                 )
 
                                 // Update UIStateManager with the new button state
@@ -668,7 +677,8 @@ fun DynamicButtonManager(
                         keyCode = keyCode,
                         color = "Black",
                         alpha = 0.25f,
-                        uri = null
+                        uri = null,
+                        group = 0
                     )
 
                     onNewButtonAdded(newButtonState)

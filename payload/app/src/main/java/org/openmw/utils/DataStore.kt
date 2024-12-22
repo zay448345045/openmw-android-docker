@@ -28,6 +28,7 @@ object GameFilesPreferences {
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
+    val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -181,6 +182,28 @@ object GameFilesPreferences {
     suspend fun writeTextureShrinkingOption(context: Context, option: String) {
         context.dataStore.edit { preferences ->
             preferences[TEXTURE_SHRINKING_KEY] = option
+        }
+    }
+
+    // New functions for button group switch
+    fun getButtonGroupSwitch(context: Context): Boolean {
+        val dataStoreKey = BUTTON_GROUP_SWITCH_KEY
+        val dataStore = context.dataStore
+        return runBlocking {
+            val preferences = dataStore.data.first()
+            preferences[dataStoreKey] ?: false // Default to false if not set
+        }
+    }
+
+    suspend fun setButtonGroupSwitch(context: Context, value: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[BUTTON_GROUP_SWITCH_KEY] = value
+        }
+    }
+
+    suspend fun clearButtonGroupSwitch(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences.remove(BUTTON_GROUP_SWITCH_KEY)
         }
     }
 }

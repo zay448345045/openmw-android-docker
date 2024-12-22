@@ -365,7 +365,7 @@ fun ActionCardGrid(context: Context) {
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3), // Three columns per row
                          modifier = Modifier
@@ -879,6 +879,7 @@ fun ToggleFeatureSwitch(context: Context) {
     var iconGlowChecked by remember { mutableStateOf(UIStateManager.iconGlow) }
     var avoid16BitsChecked by remember { mutableStateOf(true) } // Initial value
     var customGlDriverPath by remember { mutableStateOf<String?>(null) }
+    var buttonGroupSwitch by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) } // Control visibility of file browser
 
     LaunchedEffect(Unit) {
@@ -891,6 +892,7 @@ fun ToggleFeatureSwitch(context: Context) {
             iconGlowChecked = UIStateManager.iconGlow
             autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
             customGlDriverPath = getCustomGLDriverPath(context).first()
+            buttonGroupSwitch = GameFilesPreferences.getButtonGroupSwitch(context)
 
             // Load the avoid16bits preference
             GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
@@ -998,6 +1000,24 @@ fun ToggleFeatureSwitch(context: Context) {
                     autoMouseMode = checked
                     scope.launch {
                         GameFilesPreferences.saveAutoMouseMode(context, checked)
+                    }
+                }
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Allow Button Groups", color = Color.White)
+            Switch(
+                checked = buttonGroupSwitch,
+                onCheckedChange = { checked ->
+                    buttonGroupSwitch = checked
+                    scope.launch {
+                        GameFilesPreferences.setButtonGroupSwitch(context, checked)
                     }
                 }
             )

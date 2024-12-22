@@ -13,7 +13,7 @@ android {
 
         targetSdk = 35
         versionCode = 2
-        versionName = "2.2"
+        versionName = "2.4"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

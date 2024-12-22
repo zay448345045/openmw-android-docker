@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -70,6 +70,7 @@ import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.utils.GameFilesPreferences
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -79,6 +80,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[99]
     val infiniteTransition = rememberInfiniteTransition(label = "")
+    val buttonGroupSwitch by remember { mutableStateOf(GameFilesPreferences.getButtonGroupSwitch(context)) }
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -112,7 +114,8 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                 offsetX = offsetX.value,
                 offsetY = offsetY.value,
                 color = buttonColor.value.toColorString(),
-                alpha = buttonAlpha
+                alpha = buttonAlpha,
+                group = 1
             )
             updateButtonState(buttonState.id, updatedState)
             UIStateManager.saveButtonState()
@@ -252,6 +255,32 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                             )
                             .border(2.dp, thumbColor, CircleShape)
                         )
+                    }
+                    // Small button at the top right outside the border, relative to buttonSize
+                    if (buttonGroupSwitch) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(
+                                    x = -(buttonSize / 20).value.dp,
+                                    y = (buttonSize / 20).value.dp
+                                )
+                                .size(20.dp)
+                                .background(Color.Transparent, shape = CircleShape)
+                                .clickable {
+                                    UIStateManager.buttonsGroup =
+                                        if (UIStateManager.buttonsGroup == 1) 2 else 1
+                                }
+                                .border(1.dp, thumbColor, shape = CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "Change Group",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
                     }
                     if (editMode) {
                         Box(
