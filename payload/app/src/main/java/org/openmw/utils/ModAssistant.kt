@@ -225,7 +225,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var deltaDialog by remember { mutableStateOf(false) }
     var s3LightsDialog by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
-    var isFlashing by remember { mutableStateOf(false) }
+    val isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         var currentList = categorizedModValues[selectedTabIndex].toMutableList()

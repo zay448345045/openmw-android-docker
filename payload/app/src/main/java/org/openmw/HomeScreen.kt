@@ -1,6 +1,5 @@
 package org.openmw
 
-import org.openmw.utils.CommandLineInputScreen
 import android.annotation.SuppressLint
 import android.content.Context
 import android.widget.Toast
@@ -50,6 +49,7 @@ import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri

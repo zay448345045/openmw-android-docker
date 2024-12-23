@@ -1,15 +1,36 @@
 package org.openmw.ui.overlay
 
 import android.content.Context
-import androidx.compose.animation.*
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -156,44 +177,50 @@ fun getAnimations(): Map<String, Pair<EnterTransition, ExitTransition>> {
 
 @Composable
 fun AnimationSettings(context: Context, scope: CoroutineScope) {
-    val animations = getAnimations()
-    var selectedAnimation by remember { mutableStateOf("Slide Vertically") }
+    val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
+    var selectedAnimation by remember { mutableStateOf("None") }
     var expanded by remember { mutableStateOf(false) }
 
+    // Initialize selected animation from DataStore
+    LaunchedEffect(Unit) {
+        scope.launch {
+            GameFilesPreferences.getSelectedAnimation(context).collect { animation ->
+                selectedAnimation = animation
+            }
+        }
+    }
+
     Column {
-        Text(
-            text = "Select Animation Style",
-            color = Color.White,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp)
-        )
-        Box(modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp)) {
-            Text(
-                text = selectedAnimation,
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = "Select Animation Style", color = Color.White)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = true },
-                color = Color.White
-            )
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
+                    .clickable { expanded = true }
             ) {
-                animations.keys.forEach { animation ->
-                    DropdownMenuItem(
-                        text = { Text(animation, color = Color.White) },
-                        onClick = {
-                            selectedAnimation = animation
-                            expanded = false
-                            scope.launch {
-                                // Save the selected animation to DataStore
-                                GameFilesPreferences.setSelectedAnimation(context, animation)
+                Text(text = selectedAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    animations.keys.forEach { animation ->
+                        DropdownMenuItem(
+                            text = { Text(animation, color = Color.White) },
+                            onClick = {
+                                selectedAnimation = animation
+                                expanded = false
+                                scope.launch {
+                                    // Save the selected animation to DataStore
+                                    GameFilesPreferences.setSelectedAnimation(context, animation)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

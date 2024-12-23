@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -15,23 +17,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.*
 import androidx.compose.material3.Button
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,8 +67,10 @@ import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
+import org.openmw.utils.ColorPickerWheel
 import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.fromHex
 import org.openmw.utils.vibrate
 import kotlin.math.roundToInt
 
@@ -92,25 +99,26 @@ fun ResizableDraggableButton(
         var buttonSize = remember { mutableStateOf(state.size.dp) }
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         var isPressed by remember { mutableStateOf(false) }
-        val buttonColor = remember { mutableStateOf(state.color.toColor()) }
-        var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
         var showControlsPopup by remember { mutableStateOf(false) }
         val visible = UIStateManager.visible
-        var isDragging = remember { mutableStateOf(false) }
-        var isToggle = remember { mutableStateOf(false) }
-        var offsetX = remember { mutableFloatStateOf(state.offsetX) }
-        var offsetY = remember { mutableFloatStateOf(state.offsetY) }
-        var snapX = remember { mutableStateOf<Float?>(null) }
-        var snapY = remember { mutableStateOf<Float?>(null) }
+        val isDragging = remember { mutableStateOf(false) }
+        val isToggle = remember { mutableStateOf(false) }
+        val offsetX = remember { mutableFloatStateOf(state.offsetX) }
+        val offsetY = remember { mutableFloatStateOf(state.offsetY) }
+        val snapX = remember { mutableStateOf<Float?>(null) }
+        val snapY = remember { mutableStateOf<Float?>(null) }
         val painter: Painter? = state.uri?.let { rememberImagePainter(it) }
-        val buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
+        var buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
+        var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
+        var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
+        var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
 
         val saveState = {
             val updatedState = state.copy(
                 size = buttonSize.value.value,
                 offsetX = offsetX.floatValue,
                 offsetY = offsetY.floatValue,
-                color = buttonColor.value.toColorString(),
+                color = hexCode, // Use the hex string conversion
                 alpha = buttonAlpha,
                 uri = buttonUri.value,
                 group = state.group
@@ -138,8 +146,7 @@ fun ResizableDraggableButton(
             selectedAnimation = storedAnimation
         }
 
-        // Get current animations
-        val animations = getAnimations()
+        val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
@@ -217,7 +224,7 @@ fun ResizableDraggableButton(
                                     if (painter != null) {
                                         Color.Transparent
                                     } else {
-                                        if (isPressed) buttonColor.value.copy(alpha = 1.0f) else buttonColor.value.copy(
+                                        if (isPressed) buttonColor.copy(alpha = 1.0f) else buttonColor.copy(
                                             alpha = buttonAlpha
                                         )
                                     },
@@ -230,8 +237,8 @@ fun ResizableDraggableButton(
                                             val screenWidth = displayMetrics.widthPixels.toFloat()
                                             val screenHeight = displayMetrics.heightPixels.toFloat()
 
-                                            var startX = SDLActivity.getMouseX().toFloat()
-                                            var startY = SDLActivity.getMouseY().toFloat()
+                                            val startX = SDLActivity.getMouseX().toFloat()
+                                            val startY = SDLActivity.getMouseY().toFloat()
 
                                             val mouseScalingFactor = 900f // This can be configurable
                                             var curX = startX
@@ -347,13 +354,13 @@ fun ResizableDraggableButton(
                                         .fillMaxSize()
                                         .alpha(buttonAlpha),
                                     colorFilter = if (isToggle.value) {
-                                        ColorFilter.tint(buttonColor.value.copy(alpha = 1.0f))
+                                        ColorFilter.tint(buttonColor.copy(alpha = 1.0f))
                                     } else {
-                                        ColorFilter.tint(buttonColor.value.copy(alpha = buttonAlpha))
+                                        ColorFilter.tint(buttonColor.copy(alpha = buttonAlpha))
                                     }
                                 )
                             }
-                            else if (true) {
+                            else {
                                 Text(
                                     text = keyCodeToChar(keyCode),
                                     color = Color.White,
@@ -398,6 +405,7 @@ fun ResizableDraggableButton(
                                             modifier = Modifier
                                                 .size(300.dp)
                                                 .offset { offset }
+                                                .padding(top = 5.dp)
                                                 .background(Color.Black.copy(alpha = 0.8f))
                                                 .border(
                                                     2.dp,
@@ -418,13 +426,8 @@ fun ResizableDraggableButton(
                                             Column(
                                                 modifier = Modifier.padding(16.dp)
                                             ) {
-                                                Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}", color = Color.White)
+                                                Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}, Size: ${buttonSize.value}", color = Color.White)
                                                 Text(text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}", color = Color.White)
-                                                Text(
-                                                    text = "Size: ${buttonSize.value}",
-                                                    color = Color.White
-                                                )
-                                                Spacer(modifier = Modifier.width(2.dp))
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -480,7 +483,36 @@ fun ResizableDraggableButton(
                                                             fontWeight = FontWeight.Bold
                                                         )
                                                     }
-                                                    Spacer(modifier = Modifier.width(60.dp))
+                                                    if (buttonGroupSwitch) {
+                                                        Spacer(modifier = Modifier.width(16.dp))
+                                                        Text(
+                                                            text = "Group:",
+                                                            color = Color.White
+                                                        )
+                                                        RadioButton(
+                                                            selected = state.group == 1,
+                                                            onClick = {
+                                                                saveGroup(1)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "1", color = Color.White)
+                                                        RadioButton(
+                                                            selected = state.group == 2,
+                                                            onClick = {
+                                                                saveGroup(2)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "2", color = Color.White)
+                                                        Spacer(modifier = Modifier.width(16.dp))
+                                                    } else {
+                                                        Spacer(modifier = Modifier.height(50.dp))
+                                                    }
                                                     Box(
                                                         modifier = Modifier
                                                             .size(30.dp)
@@ -507,76 +539,20 @@ fun ResizableDraggableButton(
                                                         )
                                                     }
                                                 }
-                                                if (buttonGroupSwitch) {
-                                                    // Group Assignment
-                                                    Text(
-                                                        text = "Assign to Group:",
-                                                        color = Color.White
-                                                    )
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        RadioButton(
-                                                            selected = state.group == 1,
-                                                            onClick = {
-                                                                saveGroup(1)
-                                                            },
-                                                            colors = RadioButtonDefaults.colors(
-                                                                selectedColor = Color.White
-                                                            )
-                                                        )
-                                                        Text(text = "Group 1", color = Color.White)
 
-                                                        Spacer(modifier = Modifier.width(16.dp))
+                                                Spacer(modifier = Modifier.height(4.dp))
 
-                                                        RadioButton(
-                                                            selected = state.group == 2,
-                                                            onClick = {
-                                                                saveGroup(2)
-                                                            },
-                                                            colors = RadioButtonDefaults.colors(
-                                                                selectedColor = Color.White
-                                                            )
-                                                        )
-                                                        Text(text = "Group 2", color = Color.White)
+                                                ColorPickerWheel(
+                                                    initialColor = buttonColor,
+                                                    onColorSelected = { color, hex, alphaValue ->
+                                                        hexCode = hex
+                                                        buttonAlpha = alphaValue
+                                                        buttonColor = color
+                                                        saveState()  // Save state whenever color changes
+                                                        Log.d("ColorWheel", "Selected Color: $color, Hex: $hex, Alpha: $alphaValue")
                                                     }
-                                                }
-                                                Spacer(modifier = Modifier.height(16.dp))
-                                                Text(
-                                                    "Pick a color and set alpha",
-                                                    color = Color.White
                                                 )
-                                                LazyRow(
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    items(
-                                                        listOf(
-                                                            Color.Black,
-                                                            Color.Gray,
-                                                            Color.White,
-                                                            Color.Red,
-                                                            Color.Green,
-                                                            Color.Blue,
-                                                            Color.Yellow,
-                                                            Color.Magenta,
-                                                            Color.Cyan
-                                                        )
-                                                    ) { color ->
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(50.dp)
-                                                                .background(
-                                                                    color,
-                                                                    shape = CircleShape
-                                                                )
-                                                                .clickable {
-                                                                    buttonColor.value = color
-                                                                }
-                                                        )
-                                                    }
-                                                }
-                                                Spacer(modifier = Modifier.height(16.dp))
-                                                Text("Select Custom Icon", color = Color.White)
+                                                Spacer(modifier = Modifier.height(2.dp))
                                                 CustomIconPickerButton(context = context, buttonId = id, buttonUri = buttonUri)
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 if (buttonState.uri != null) {
@@ -585,19 +561,7 @@ fun ResizableDraggableButton(
                                                         color = Color.White
                                                     )
                                                 }
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Slider(
-                                                    value = buttonAlpha,
-                                                    onValueChange = { alpha ->
-                                                        buttonAlpha = alpha
-                                                    },
-                                                    valueRange = 0f..1f,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                                Text(
-                                                    text = "Alpha: ${"%.2f".format(buttonAlpha)}",
-                                                    color = Color.White
-                                                )
+
                                                 Row {
                                                     Button(onClick = {
                                                         showControlsPopup = false

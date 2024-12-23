@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,15 +59,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.EngineActivity
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
-import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
+import org.openmw.utils.dataStore
 import java.io.File
 
 data class ButtonState(
@@ -108,24 +111,11 @@ object UIStateManager {
     var configureControls by mutableStateOf(false)
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
-    var iconGlow by mutableStateOf(true)
     var autoMouseMode by mutableStateOf(false)
     var launchedActivity by mutableStateOf(false)
     var matchIconColorToThumbstick by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
-
-    // Function to load iconGlow state
-    suspend fun loadIconGlow(context: Context) {
-        iconGlow = GameFilesPreferences.loadIconGlow(context)
-        Log.d("UIStateManager", "Loaded iconGlow: $iconGlow")
-    }
-
-    // Function to save iconGlow state
-    suspend fun saveIconGlow(context: Context) {
-        GameFilesPreferences.saveIconGlow(context, iconGlow)
-        Log.d("UIStateManager", "Saved iconGlow: $iconGlow")
-    }
 
     fun saveImageUri(id: Int, uri: Uri) {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply {
@@ -205,7 +195,7 @@ object UIStateManager {
 
         lines.forEach { line ->
             // Updated regex to include the group value
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+);(\d+)\)""".toRegex()
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);#([A-Fa-f0-9]+);([\d.]+);(.+);(\d+)\)""".toRegex()
             val matchResult = regex.find(line)
             println("Processing line: $line")
             if (matchResult == null) {
@@ -234,7 +224,7 @@ object UIStateManager {
             if (offsetY > maxY) offsetY = maxY
 
             // Create the corrected line including the group value
-            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};Color.${color};${alpha};${uriString};${group})"
+            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};#${color};${alpha};${uriString};${group})"
             correctedLines.add(correctedLine)
         }
 
@@ -265,7 +255,7 @@ object UIStateManager {
                         "${Constants.USER_UI}/${button.id}.$extension"
                     } ?: "null"
 
-                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};Color.${button.color};${button.alpha};${uriString};${button.group})")
+                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
                 }
             }
             logAllButtonStates()
@@ -292,7 +282,7 @@ object UIStateManager {
         var foundButton99 = false
 
         lines.forEach { line ->
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);Color\.(\w+);([\d.]+);(.+);(\d+)\)""".toRegex()
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);#([A-Fa-f0-9]+);([\d.]+);(.+);(\d+)\)""".toRegex()
             val matchResult = regex.find(line)
             println("Processing line: $line")
             if (matchResult == null) {
@@ -635,6 +625,11 @@ fun DynamicButtonManager(
             if (!UIStateManager.editMode) 0.dp else it
         }, label = ""
     )
+
+    val iconGlow by produceState(initialValue = false) {
+        val preferences = context.dataStore.data.first()
+        value = preferences[ICON_GLOW_KEY] ?: false
+    }
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

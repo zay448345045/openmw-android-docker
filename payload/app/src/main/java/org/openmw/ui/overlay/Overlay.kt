@@ -21,8 +21,18 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -33,9 +43,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +89,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import kotlinx.coroutines.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
@@ -72,12 +102,19 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.iconGlow
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
-import org.openmw.utils.*
+import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
+import org.openmw.utils.TravelMenuPopup
+import org.openmw.utils.dataStore
+import org.openmw.utils.getBatteryStatus
+import org.openmw.utils.getCpuProcessUsage
+import org.openmw.utils.getMemoryInfo
+import org.openmw.utils.getMessages
+import org.openmw.utils.sendKeyEvent
+import org.openmw.utils.updateConsoleOutput
 import kotlin.math.roundToInt
 
 data class MemoryInfo(
@@ -113,6 +150,11 @@ fun OverlayUI(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
     )
+
+    val iconGlow by produceState(initialValue = false) {
+        val preferences = context.dataStore.data.first()
+        value = preferences[ICON_GLOW_KEY] ?: false
+    }
 
     // Define the update functions and assign them to the lambdas
     updateConsoleOutput = { newOutput ->

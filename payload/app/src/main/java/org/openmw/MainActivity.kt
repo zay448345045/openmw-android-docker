@@ -26,7 +26,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.openmw.EngineActivity.Companion.resolutionX
 import org.openmw.EngineActivity.Companion.resolutionY
-import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
@@ -54,10 +53,6 @@ class MainActivity : ComponentActivity() {
 
         if (!launchedActivity) {
             fetchResolution()
-            lifecycleScope.launch {
-                UIStateManager.saveIconGlow(this@MainActivity)
-                UIStateManager.loadIconGlow(this@MainActivity)
-            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

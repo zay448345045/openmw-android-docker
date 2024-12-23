@@ -298,8 +298,6 @@ class EngineActivity : SDLActivity() {
         Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
         Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
-        //val envline: String = GameFilesPreferences.getCommandLine(this).getString("commandLine", "").toString()
-
         CoroutineScope(Dispatchers.IO).launch {
 
             val commandLine: String = getCommandLine(context).toString()

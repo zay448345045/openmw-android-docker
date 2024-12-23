@@ -1,8 +1,11 @@
 package org.openmw.ui.controls
 
 import android.content.Context
+import android.util.Log
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,22 +21,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +68,9 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
+import org.openmw.utils.ColorPickerWheel
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.fromHex
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -88,7 +91,8 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
     )
     buttonState?.let { state ->
         var buttonSize by remember { mutableStateOf(state.size.dp) }
-        var buttonColor = remember { mutableStateOf(state.color.toColor()) }
+        var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
+        var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
 
         var offset by remember { mutableStateOf(IntOffset.Zero) }
@@ -98,7 +102,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
         var showControlsPopup by remember { mutableStateOf(false) }
         val thumbColor =
-            if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.value.copy(
+            if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.copy(
                 alpha = buttonAlpha
             )
 
@@ -110,7 +114,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                 size = buttonSize.value,
                 offsetX = offsetX.value,
                 offsetY = offsetY.value,
-                color = buttonColor.value.toColorString(),
+                color = hexCode,
                 alpha = buttonAlpha,
                 group = 1
             )
@@ -125,8 +129,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
             selectedAnimation = storedAnimation
         }
 
-        // Get current animations
-        val animations = getAnimations()
+        val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
@@ -319,6 +322,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                                     )
                                                 }
                                             }
+                                            .verticalScroll(rememberScrollState())
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(16.dp)
@@ -385,45 +389,15 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                                 }
                                             }
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            Text("Pick a color and set alpha", color = Color.White)
-                                            LazyRow(
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                items(
-                                                    listOf(
-                                                        Color.Black,
-                                                        Color.Gray,
-                                                        Color.White,
-                                                        Color.Red,
-                                                        Color.Green,
-                                                        Color.Blue,
-                                                        Color.Yellow,
-                                                        Color.Magenta,
-                                                        Color.Cyan
-                                                    )
-                                                ) { color ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(50.dp)
-                                                            .background(color, shape = CircleShape)
-                                                            .clickable {
-                                                                buttonColor.value = color
-                                                            }
-                                                    )
+                                            ColorPickerWheel(
+                                                initialColor = buttonColor,
+                                                onColorSelected = { color, hex, alphaValue ->
+                                                    hexCode = hex
+                                                    buttonAlpha = alphaValue
+                                                    buttonColor = color
+                                                    saveState()  // Save state whenever color changes
+                                                    Log.d("ColorWheel", "Selected Color: $color, Hex: $hex, Alpha: $alphaValue")
                                                 }
-                                            }
-                                            Spacer(modifier = Modifier.height(16.dp))
-                                            Slider(
-                                                value = buttonAlpha,
-                                                onValueChange = { alpha ->
-                                                    buttonAlpha = alpha
-                                                },
-                                                valueRange = 0f..1f,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            Text(
-                                                text = "Alpha: ${"%.2f".format(buttonAlpha)}",
-                                                color = Color.White
                                             )
                                             Row {
                                                 Button(onClick = {

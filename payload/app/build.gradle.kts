@@ -104,6 +104,7 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.relinker)
     implementation(libs.androidx.window)
+    implementation(libs.colorpicker.compose)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
