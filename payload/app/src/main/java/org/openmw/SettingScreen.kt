@@ -886,7 +886,7 @@ fun ToggleFeatureSwitch(context: Context) {
     var buttonGroupSwitch by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) } // Control visibility of file browser
     val coroutineScope = rememberCoroutineScope()
-    var iconGlowChecked by remember { mutableStateOf(true) }
+    var iconGlowChecked by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         scope.launch {

@@ -400,14 +400,14 @@ fun ResizableDraggableButton(
                                     alignment = Alignment.Center
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize().background(Color.Transparent)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(250.dp)
+                                                .size(300.dp)
                                                 .offset { offset }
                                                 .padding(top = 5.dp)
-                                                .background(Color.Black.copy(alpha = 0.8f))
+                                                .background(Color.Black.copy(alpha = 0.8f),shape = RoundedCornerShape(8.dp))
                                                 .border(
                                                     2.dp,
                                                     Color.White,
@@ -433,7 +433,8 @@ fun ResizableDraggableButton(
                                                 Text(text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}", color = Color.White)
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.height(32.dp)
                                                 ) {
                                                     // + button
                                                     Box(
@@ -460,7 +461,6 @@ fun ResizableDraggableButton(
                                                             fontWeight = FontWeight.Bold
                                                         )
                                                     }
-                                                    Spacer(modifier = Modifier.width(8.dp))
                                                     Box(
                                                         modifier = Modifier
                                                             .size(30.dp)
@@ -487,37 +487,7 @@ fun ResizableDraggableButton(
                                                             fontWeight = FontWeight.Bold
                                                         )
                                                     }
-                                                    if (buttonGroupSwitch) {
-                                                        Spacer(modifier = Modifier.width(16.dp))
-                                                        Text(
-                                                            text = "Group:",
-                                                            color = Color.White
-                                                        )
-                                                        RadioButton(
-                                                            selected = state.group == 1,
-                                                            onClick = {
-                                                                saveGroup(1)
-                                                            },
-                                                            colors = RadioButtonDefaults.colors(
-                                                                selectedColor = Color.White
-                                                            )
-                                                        )
-                                                        Text(text = "1", color = Color.White)
-                                                        RadioButton(
-                                                            selected = state.group == 2,
-                                                            onClick = {
-                                                                saveGroup(2)
-                                                            },
-                                                            colors = RadioButtonDefaults.colors(
-                                                                selectedColor = Color.White
-                                                            )
-                                                        )
-                                                        Text(text = "2", color = Color.White)
-                                                        Spacer(modifier = Modifier.width(16.dp))
-                                                    } else {
-                                                        Spacer(modifier = Modifier.height(50.dp))
-                                                    }
-                                                    Spacer(modifier = Modifier.height(50.dp))
+                                                    Spacer(modifier = Modifier.weight(1f))
                                                     Text(
                                                         text = "Delete Button",
                                                         color = Color.White,
@@ -549,9 +519,40 @@ fun ResizableDraggableButton(
                                                         )
                                                     }
                                                 }
-
+                                                if (buttonGroupSwitch) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        modifier = Modifier.height(32.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "Select Button Group:",
+                                                            color = Color.White
+                                                        )
+                                                        Spacer(modifier = Modifier.weight(1f))
+                                                        RadioButton(
+                                                            selected = state.group == 1,
+                                                            onClick = {
+                                                                saveGroup(1)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "1", color = Color.White)
+                                                        RadioButton(
+                                                            selected = state.group == 2,
+                                                            onClick = {
+                                                                saveGroup(2)
+                                                            },
+                                                            colors = RadioButtonDefaults.colors(
+                                                                selectedColor = Color.White
+                                                            )
+                                                        )
+                                                        Text(text = "2", color = Color.White)
+                                                    }
+                                                }
                                                 Spacer(modifier = Modifier.height(4.dp))
-
                                                 ColorPickerWheel(
                                                     initialColor = buttonColor,
                                                     onColorSelected = { color, hex, alphaValue ->
