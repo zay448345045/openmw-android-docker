@@ -1,6 +1,7 @@
 package org.openmw.utils
 
 import android.content.Context
+import android.os.Environment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
-import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -89,11 +89,12 @@ fun S3LightFixes() {
 }
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
-    val gameFilesUri = getGameFilesUri(context)
+    val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
+
     val commands = listOf(
-        "OPENMW_OVERRIDE_DIR=\"$gameFilesUri\" ./libS3LightFixes.so",
-        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" ./libS3LightFixes.so",
-        "OPENMW_CONFIG_DIR=\"${Constants.USER_CONFIG}\" ./libS3LightFixes.so"
+        "OPENMW_CONFIG_DIR=\"${Constants.GLOBAL_CONFIG}\" ./libS3LightFixes.so",
+        "OPENMW_OVERRIDE_DIR=\"$overrideFolder\" ./libS3LightFixes.so",
+        "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" ./libS3LightFixes.so"
     )
 
     appendFallbackArchives(context)
@@ -101,15 +102,20 @@ fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) 
     CoroutineScope(Dispatchers.IO).launch {
         // Execute each command sequentially with real-time updates
         for (command in commands) {
+            withContext(Dispatchers.Main) {
+                onOutputUpdate("Starting command: $command")
+            }
             shellExec2(context, command) { outputLine ->
                 withContext(Dispatchers.Main) {
                     onOutputUpdate(outputLine)
                 }
             }
+            withContext(Dispatchers.Main) {
+                onOutputUpdate("Finished command: $command")
+            }
         }
     }
 }
-
 
 suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (String) -> Unit): String {
     val output = StringBuilder()

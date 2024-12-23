@@ -360,7 +360,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                                         fontWeight = FontWeight.Bold
                                                     )
                                                 }
-                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Spacer(modifier = Modifier.width(60.dp))
                                                 Box(
                                                     modifier = Modifier
                                                         .size(30.dp)

@@ -1,14 +1,12 @@
 package org.openmw.utils
 
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import android.content.Context
 import android.os.Environment
 import android.util.Log
 import org.openmw.Constants
-import java.io.FileInputStream
-import java.io.InputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * Helper class to handle copying assets to the storage
@@ -100,48 +98,6 @@ class UserManageAssets(val context: Context) {
         }
     }
 
-    fun extractLibraryFromDownload() {
-        val libDir = File(context.filesDir, "lib")
-        if (!libDir.exists()) {
-            if (!libDir.mkdirs()) {
-                Log.e("ExtractLib", "Failed to create directory: ${libDir.absolutePath}")
-                return
-            }
-        }
-
-        // Path to the file in the Download directory
-        val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val soFiles = arrayOf(
-            File(downloadDir, "libdelta_plugin.so")  // Path to the .so file in the Download folder
-        )
-
-        soFiles.forEach { soFile ->
-            val libFile = File(libDir, soFile.name)
-            if (!libFile.exists()) {
-                try {
-                    val inputStream: InputStream = FileInputStream(soFile)
-                    val outputStream = FileOutputStream(libFile)
-
-                    inputStream.use { input ->
-                        outputStream.use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-
-                    // Set execute permissions
-                    libFile.setExecutable(true, false)
-                    Log.i("ExtractLib", "Extracted ${libFile.name} successfully")
-                } catch (e: Exception) {
-                    Log.e("ExtractLib", "Failed to extract ${soFile.name}: ${e.message}")
-                }
-            } else {
-                Log.i("ExtractLib", "File already exists: ${libFile.absolutePath}")
-            }
-        }
-    }
-
-
-
     /**
      * Reset User Config
      */
@@ -170,6 +126,39 @@ class UserManageAssets(val context: Context) {
         deleteRecursive(File(Constants.RESOURCES))
     }
 
+    fun createFoldersInDownloads(): List<String> {
+        val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val openMwDir = File(downloadDir, "OpenMW")
+        val folders = listOf(
+            File(openMwDir, "Override"),
+            File(openMwDir, "Exports")
+        )
+
+        val createdFolders = mutableListOf<String>()
+
+        if (!openMwDir.exists()) {
+            if (openMwDir.mkdir()) {
+                createdFolders.add(openMwDir.absolutePath)
+            } else {
+                println("Error: Could not create folder: ${openMwDir.absolutePath}")
+            }
+        }
+
+        folders.forEach { folder ->
+            if (!folder.exists()) {
+                if (folder.mkdir()) {
+                    createdFolders.add(folder.absolutePath)
+                } else {
+                    println("Error: Could not create folder: ${folder.absolutePath}")
+                }
+            } else {
+                println("Folder already exists: ${folder.absolutePath}")
+            }
+        }
+
+        return createdFolders
+    }
+
     /**
      * First launch
      */
@@ -182,6 +171,8 @@ class UserManageAssets(val context: Context) {
             dst.mkdirs()
             src.copyRecursively(dst, true)
         }
+
+        createFoldersInDownloads()
 
         // set up user config (if not present)
         File(Constants.USER_CONFIG).mkdirs()

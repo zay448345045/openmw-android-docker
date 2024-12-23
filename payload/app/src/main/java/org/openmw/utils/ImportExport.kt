@@ -40,12 +40,12 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 
 @Composable
@@ -92,7 +92,7 @@ fun CfgImport() {
 
             Button(onClick = {
                 val downloadFolder =
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
                 val destinationFile = File(downloadFolder, "openmw.cfg")
                 try {
                     copyFile(
@@ -100,7 +100,7 @@ fun CfgImport() {
                         Uri.fromFile(File(Constants.USER_OPENMW_CFG)),
                         destinationFile
                     )
-                    Toast.makeText(context, "File exported to Downloads", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "File exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     e.printStackTrace()
                     Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT)
@@ -169,12 +169,12 @@ fun zipFilesAndDirectories(rootDirectory: File, files: List<File>, directories: 
 
 fun exportFile(context: Context, fileName: String) {
     val sourceFile = File(Constants.USER_CONFIG, fileName)
-    val targetDirectory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val targetDirectory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val targetFile = File(targetDirectory, fileName)
 
     try {
         sourceFile.copyTo(targetFile, overwrite = true)
-        Toast.makeText(context, "File exported to Downloads", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "File exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
     } catch (e: IOException) {
         e.printStackTrace()
         Toast.makeText(context, "Failed to export file", Toast.LENGTH_SHORT).show()
@@ -182,7 +182,7 @@ fun exportFile(context: Context, fileName: String) {
 }
 
 fun exportUIFolder(context: Context) {
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
     val date = dateFormat.format(Date())
     val zipFile = File(downloadFolder, "ui_export_$date.zip")
@@ -198,7 +198,7 @@ fun exportUIFolder(context: Context) {
 
         val directoriesToZip = listOf(File("${Constants.USER_FILE_STORAGE}/ui"))
         zipFilesAndDirectories(rootDirectory, emptyList(), directoriesToZip, zipFile)
-        Toast.makeText(context, "UI folder zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "UI folder zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
         e.printStackTrace()
         Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -206,7 +206,7 @@ fun exportUIFolder(context: Context) {
 }
 
 fun importUIFolder(context: Context) {
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val targetDirectory = File(Constants.USER_FILE_STORAGE)
 
     try {
@@ -235,7 +235,7 @@ fun importUIFolder(context: Context) {
 
 
 fun exportFilesAndDirectories(context: Context) {
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
     val date = dateFormat.format(Date())
     val zipFile = File(downloadFolder, "openmw_$date.zip")
@@ -253,7 +253,7 @@ fun exportFilesAndDirectories(context: Context) {
             File("${Constants.USER_FILE_STORAGE}/screenshots")
         )
         zipFilesAndDirectories(rootDirectory, filesToZip, directoriesToZip, zipFile)
-        Toast.makeText(context, "Files and directories zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Files and directories zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
         e.printStackTrace()
         Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -284,7 +284,7 @@ fun unzipFiles(zipFile: File, targetDirectory: File) {
 }
 
 fun importFilesAndDirectories(context: Context) {
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val targetDirectory = File(Constants.USER_FILE_STORAGE)
 
     try {
@@ -305,7 +305,7 @@ fun importFilesAndDirectories(context: Context) {
 }
 
 fun importSpecificFile(context: Context, filePattern: String) {
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
     val regex = Regex(filePattern)
 
     try {
@@ -356,7 +356,7 @@ fun exportCrashAndLogcatFiles(context: Context) {
     val crashFile = File(Constants.CRASH_FILE)
     val logcatFile = File(Constants.LOGCAT_FILE)
     val openmwlog = File(Constants.OPENMW_LOG)
-    val downloadFolder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
 
     try {
         if (crashFile.exists()) {
@@ -387,7 +387,7 @@ fun exportCrashAndLogcatFiles(context: Context) {
 fun ImportDialog(context: Context, onDismiss: () -> Unit) {
     var showDialog by remember { mutableStateOf(true) }
     var step by remember { mutableIntStateOf(1) }
-    val backupFiles = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+    val backupFiles = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
         .listFiles { _, name -> name.startsWith("openmw_") && name.endsWith(".zip") }
         ?.sortedByDescending { it.lastModified() }
         ?.toList() ?: emptyList()
@@ -542,13 +542,13 @@ fun ExportDialog(context: Context, onDismiss: () -> Unit) {
                     onClick = {
                         val rootDirectory = File(Constants.USER_FILE_STORAGE)
                         val zipFile = File(
-                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports"),
                             "openmw_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())}.zip"
                         )
                         val directoriesToZipFiles = selectedDirectories.map { File(it) }
                         try {
                             zipFilesAndDirectories2(rootDirectory, emptyList(), directoriesToZipFiles, zipFile)
-                            Toast.makeText(context, "Selected directories zipped and exported to Downloads", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Selected directories zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             e.printStackTrace()
                             Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()

@@ -111,7 +111,7 @@ object GameFilesPreferences {
 
     suspend fun loadIconGlow(context: Context): Boolean {
         val preferences = context.dataStore.data.first()
-        val iconGlow = preferences[ICON_GLOW_KEY] ?: false
+        val iconGlow = preferences[ICON_GLOW_KEY] ?: true
         return iconGlow
     }
 

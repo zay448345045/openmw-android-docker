@@ -161,7 +161,6 @@ fun OpenLogFileDialogButton() {
     val showDialog = remember { mutableStateOf(false) }
     val logContent = remember { mutableStateOf("") }
 
-
     if (showDialog.value) {
         logContent.value = readLogFile(Constants.CRASH_FILE)
         AlertDialog(

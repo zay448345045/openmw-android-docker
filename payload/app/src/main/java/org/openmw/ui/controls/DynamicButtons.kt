@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -403,7 +404,7 @@ fun ResizableDraggableButton(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(300.dp)
+                                                .size(250.dp)
                                                 .offset { offset }
                                                 .padding(top = 5.dp)
                                                 .background(Color.Black.copy(alpha = 0.8f))
@@ -421,15 +422,18 @@ fun ResizableDraggableButton(
                                                         )
                                                     }
                                                 }
-                                                .verticalScroll(rememberScrollState())
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(16.dp)
+                                                modifier = Modifier
+                                                    .padding(16.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}, Size: ${buttonSize.value}", color = Color.White)
                                                 Text(text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}", color = Color.White)
                                                 Row(
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     // + button
                                                     Box(
@@ -513,6 +517,12 @@ fun ResizableDraggableButton(
                                                     } else {
                                                         Spacer(modifier = Modifier.height(50.dp))
                                                     }
+                                                    Spacer(modifier = Modifier.height(50.dp))
+                                                    Text(
+                                                        text = "Delete Button",
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
                                                     Box(
                                                         modifier = Modifier
                                                             .size(30.dp)
@@ -588,6 +598,7 @@ fun ResizableDraggableButton(
         }
     }
 }
+
 
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {

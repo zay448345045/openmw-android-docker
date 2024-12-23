@@ -1,6 +1,7 @@
 package org.openmw.fragments
 
 import android.content.Context
+import android.os.Environment
 import android.widget.Toast
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -40,8 +41,9 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val file = File(fileName)
             val regexData = Regex("""^data\s*=\s*".*?"""")
             val replacementStringData = """data="${savedPath}/Data Files""""
+            val overridePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/OpenMW/Override"
 
-            if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
+                    if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                 // The path is already absolute, no need for Uri conversion
                 val uriString = context.dataStore.data.map { preferences ->
                     preferences[dataStoreKey]
@@ -117,8 +119,8 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 ).forEach { outputFileName ->
                     val outputFile = File(Constants.GLOBAL_CONFIG, outputFileName)
                     outputFile.appendText(convertedData + "\n")
+                    outputFile.appendText("data-local=$overridePath\n")
                 }
-
             } else {
                 context.dataStore.edit { preferences ->
                     preferences[dataStoreKey] = ""
