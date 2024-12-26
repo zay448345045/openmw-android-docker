@@ -81,6 +81,7 @@ import org.openmw.utils.ExportDialog
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
 import org.openmw.utils.GameFilesPreferences.clearCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.loadIconGlow
@@ -90,6 +91,7 @@ import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
+import org.openmw.utils.dataStore
 import org.openmw.utils.exportCrashAndLogcatFiles
 import org.openmw.utils.importSpecificFile
 import java.io.File
@@ -847,7 +849,7 @@ fun ToggleFeatureSwitch(context: Context) {
     var buttonGroupSwitch by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) } // Control visibility of file browser
     val coroutineScope = rememberCoroutineScope()
-    var iconGlowChecked by remember { mutableStateOf(false) }
+    var iconGlowChecked by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -858,7 +860,13 @@ fun ToggleFeatureSwitch(context: Context) {
             autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
             customGlDriverPath = getCustomGLDriverPath(context).first()
             buttonGroupSwitch = GameFilesPreferences.getButtonGroupSwitch(context)
-            iconGlowChecked = loadIconGlow(context)
+
+            // Load the initial state and ensure it's saved if not present
+            val initialIconGlow = loadIconGlow(context)
+            if (initialIconGlow == true && !context.dataStore.data.first().contains(ICON_GLOW_KEY)) {
+                saveIconGlow(context, true)
+            }
+            iconGlowChecked = initialIconGlow
 
             // Load the avoid16bits preference
             GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
