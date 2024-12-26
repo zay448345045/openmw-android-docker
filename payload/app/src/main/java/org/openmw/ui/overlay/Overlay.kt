@@ -64,7 +64,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -93,7 +92,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.R
-import org.openmw.ui.controls.ButtonState
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
@@ -134,7 +132,6 @@ fun toggleScaleView(scaleView: ScaleView) {
 @Composable
 fun OverlayUI(
     context: Context,
-    createdButtons: SnapshotStateList<ButtonState>,
     scaleView: ScaleView,
     onKeyEvent: (Int) -> Unit,
     blurRadius: Dp = 6.dp,
@@ -301,8 +298,9 @@ fun OverlayUI(
                             DynamicButtonManager(
                                 context = context,
                                 onNewButtonAdded = { newButtonState ->
-                                    createdButtons.add(newButtonState)
+                                    UIStateManager.addButtonState(newButtonState)
                                 }
+
                             )
                             if (!editMode && !configureControls) {
                                 IconButton(

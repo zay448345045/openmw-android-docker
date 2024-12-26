@@ -42,7 +42,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -85,6 +84,20 @@ data class ButtonState(
     val group: Int
 )
 
+val DeletedButtonState = ButtonState(
+    id = -1, // Placeholder ID
+    size = 0f,
+    offsetX = 0f,
+    offsetY = 0f,
+    isLocked = false,
+    keyCode = -1,
+    color = "",
+    alpha = 0f,
+    uri = null,
+    group = -1
+)
+
+
 object UIStateManager {
     var isUIHidden by mutableStateOf(false)
     var visible by mutableStateOf(true)
@@ -110,7 +123,6 @@ object UIStateManager {
     val gridSize = mutableIntStateOf(50)
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)
-    val createdButtons = mutableStateListOf<ButtonState>()
     var configureControls by mutableStateOf(false)
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
@@ -154,8 +166,10 @@ object UIStateManager {
     }
 
     fun removeButtonState(buttonId: Int, context: Context) {
-        _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(buttonId) }
-        //createdButtons.removeIf { it.id == buttonId }
+        // Update the state by removing the button
+        _buttonStates.value = _buttonStates.value.toMutableMap().apply { this[buttonId] = DeletedButtonState }
+
+        Log.d("RemoveButtonState", "Button with ID $buttonId removed from state.")
 
         // Delete the associated image file
         val imageFile = File(Constants.USER_UI, "$buttonId.png")
@@ -169,14 +183,21 @@ object UIStateManager {
             Log.d("RemoveButtonState", "Image file does not exist: ${imageFile.absolutePath}")
         }
 
+        // Save the updated state
         saveButtonState()
+        Log.d("RemoveButtonState", "Button state saved.")
     }
+
 
     fun logAllButtonStates() {
         val uniqueButtonStates = _buttonStates.value.values.toSet()
         uniqueButtonStates.forEach { state ->
             Log.d("ButtonState", "logAllButtonStates - Button ID: ${state.id}, State: $state")
         }
+    }
+
+    fun addButtonState(buttonState: ButtonState) {
+        _buttonStates.value += (buttonState.id to buttonState)
     }
 
     suspend fun saveUIState(context: Context, isHidden: Boolean) {
@@ -255,20 +276,22 @@ object UIStateManager {
 
             val buttonStateMap = _buttonStates.value
             file.printWriter().use { out ->
-                buttonStateMap.values.forEach { button ->
-                    // Ensure offsetX and offsetY are non-negative
-                    val validOffsetX = if (button.offsetX < 0) 0f else button.offsetX
-                    val validOffsetY = if (button.offsetY < 0) 0f else button.offsetY
+                buttonStateMap.values
+                    .filter { it.id != -1 } // Exclude DeletedButtonState
+                    .forEach { button ->
+                        // Ensure offsetX and offsetY are non-negative
+                        val validOffsetX = if (button.offsetX < 0) 0f else button.offsetX
+                        val validOffsetY = if (button.offsetY < 0) 0f else button.offsetY
 
-                    val uriString = button.uri?.let { uri ->
-                        // Properly format the URI string
-                        val uriPath = uri.path
-                        val extension = uriPath?.substringAfterLast(".")
-                        "${Constants.USER_UI}/${button.id}.$extension"
-                    } ?: "null"
+                        val uriString = button.uri?.let { uri ->
+                            // Properly format the URI string
+                            val uriPath = uri.path
+                            val extension = uriPath?.substringAfterLast(".")
+                            "${Constants.USER_UI}/${button.id}.$extension"
+                        } ?: "null"
 
-                    out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
-                }
+                        out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
+                    }
             }
             logAllButtonStates()
         }
@@ -682,8 +705,8 @@ fun DynamicButtonManager(
                     val newButtonState = ButtonState(
                         id = newId,
                         size = 60f,
-                        offsetX = 100f,
-                        offsetY = 100f,
+                        offsetX = 200f,
+                        offsetY = 200f,
                         isLocked = false,
                         keyCode = keyCode,
                         color = "000000FF",

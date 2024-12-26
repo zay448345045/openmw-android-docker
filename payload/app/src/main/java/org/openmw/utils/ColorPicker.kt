@@ -1,9 +1,11 @@
 package org.openmw.utils
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,12 +58,12 @@ fun Color.Companion.fromHex(hexColorCode: String): Color {
 fun ColorPickerWheel(initialColor: Color, onColorSelected: (Color, String, Float) -> Unit) {
     val controller = rememberColorPickerController()
     var hexCode by remember { mutableStateOf("") }
-    var textColor by remember { mutableStateOf(Color.Transparent) }
+    var textColor by remember { mutableStateOf(initialColor) }
 
     Column(
         modifier = Modifier
             .wrapContentHeight(),
-        //verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -72,7 +74,7 @@ fun ColorPickerWheel(initialColor: Color, onColorSelected: (Color, String, Float
 
         HsvColorPicker(
             modifier = Modifier
-                .fillMaxWidth()
+                .width(200.dp)
                 .height(200.dp)
                 .padding(10.dp),
             controller = controller,
@@ -87,7 +89,7 @@ fun ColorPickerWheel(initialColor: Color, onColorSelected: (Color, String, Float
                 textColor = colorEnvelope.color
                 onColorSelected(textColor, hexCode, textColor.alpha)
             },
-            initialColor = initialColor,
+            initialColor = initialColor
         )
 
         Text(

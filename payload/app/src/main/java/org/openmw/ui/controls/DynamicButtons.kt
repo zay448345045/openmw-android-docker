@@ -552,8 +552,6 @@ fun ResizableDraggableButton(
                                                             )
                                                             .clickable {
                                                                 onDelete(id)
-                                                                //UIStateManager.removeButtonState(buttonState.id, context)
-                                                                //createdButtons.removeIf { it.id == buttonState.id }
                                                             }
                                                             .border(
                                                                 2.dp,

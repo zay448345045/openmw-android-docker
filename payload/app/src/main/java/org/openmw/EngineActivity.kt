@@ -16,6 +16,9 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +45,6 @@ import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.configureControls
-import org.openmw.ui.controls.UIStateManager.createdButtons
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
@@ -128,19 +130,10 @@ class EngineActivity : SDLActivity() {
             startMouseStateChecker()
         }
 
-        // Clear previously created buttons and state
-        //createdButtons.clear()
-        //Log.d("ButtonState", "Initial createdButtons: $createdButtons")
         // Load button states into UIStateManager
         UIStateManager.loadButtonState(this)
         // Collect the latest state of buttonStates from UIStateManager
         val buttonStates = UIStateManager.buttonStates.value
-
-        // Add other buttons to createdButtons
-        createdButtons.addAll(
-            buttonStates.values
-                .filter { it.id !in listOf(99, 98) }
-        )
 
         // Add SDL view programmatically
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
@@ -190,25 +183,12 @@ class EngineActivity : SDLActivity() {
 
                 OverlayUI(
                     context = this,
-                    createdButtons = createdButtons,
                     scaleView = scaleView,
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
-                createdButtons.forEach { button ->
-                    //Log.d("AddButton", "Creating button ID: ${button.id}, State: $button")
-                    ResizableDraggableButton(
-                        context = this,
-                        id = button.id,
-                        keyCode = button.keyCode,
-                        onDelete = {
-                            //Log.d("ButtonState", "Before deletion of ID: ${button.id}, createdButtons: $createdButtons")
-                            UIStateManager.removeButtonState(button.id, this)
-                            createdButtons.removeIf { it.id == button.id }
-                            //Log.d("ButtonState", "After deletion of ID: ${button.id}, createdButtons: $createdButtons")
-                        }
-                    )
-                }
+                EngineActivityContent(context = this)
+
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
@@ -391,3 +371,22 @@ class EngineActivity : SDLActivity() {
         }
     }
 }
+
+@Composable
+fun EngineActivityContent(context: Context) {
+    val buttonStates by UIStateManager.buttonStates.collectAsState()
+        buttonStates.values
+            .filter { it.id !in listOf(99, 98) }
+            .forEach { button ->
+                ResizableDraggableButton(
+                    context = context,
+                    id = button.id,
+                    keyCode = button.keyCode,
+                    onDelete = {
+                        UIStateManager.removeButtonState(button.id, context)
+                    }
+                )
+            }
+}
+
+
