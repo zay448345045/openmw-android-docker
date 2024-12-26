@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,12 +58,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.flow.first
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
@@ -101,13 +104,27 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         val deadZone = 0.2f * radiusPx
         var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
         var showControlsPopup by remember { mutableStateOf(false) }
+
+        // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
+        LaunchedEffect(UIStateManager.globalColorChange) {
+            if (UIStateManager.globalColorChange) {
+                hexCode = UIStateManager.globalColor
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = UIStateManager.globalAlpha
+            } else {
+                hexCode = state.color
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = state.alpha
+            }
+        }
+
         val thumbColor =
             if (isThumbDragging) Color.Red.copy(alpha = buttonAlpha) else buttonColor.copy(
                 alpha = buttonAlpha
             )
 
-        menuColor = state.color.toColor()
-        menuAlpha = state.alpha
+        menuColor = buttonColor
+        menuAlpha = buttonAlpha
 
         val saveState = {
             val updatedState = state.copy(
@@ -360,7 +377,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                                         fontWeight = FontWeight.Bold
                                                     )
                                                 }
-                                                Spacer(modifier = Modifier.width(60.dp))
+                                                Spacer(modifier = Modifier.width(20.dp))
                                                 Box(
                                                     modifier = Modifier
                                                         .size(30.dp)
@@ -385,6 +402,21 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                                         text = "-",
                                                         color = Color.White,
                                                         fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.weight(1f))
+                                                Button(
+                                                    onClick = {
+                                                        UIStateManager.changeAllButtonColorsAndAlpha(hexCode, buttonAlpha)
+                                                        // Force a recomposition by toggling the state
+                                                        globalColorChange = !globalColorChange
+                                                    },
+                                                    modifier = Modifier.width(IntrinsicSize.Max) // Adjust to the button's intrinsic width
+                                                ) {
+                                                    Text(
+                                                        text = "Apply Globally",
+                                                        color = Color.White,
+                                                        fontSize = 12.sp // Smaller font size to fit the text
                                                     )
                                                 }
                                             }

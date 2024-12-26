@@ -204,6 +204,7 @@ class EngineActivity : SDLActivity() {
                         onDelete = {
                             //Log.d("ButtonState", "Before deletion of ID: ${button.id}, createdButtons: $createdButtons")
                             UIStateManager.removeButtonState(button.id, this)
+                            createdButtons.removeIf { it.id == button.id }
                             //Log.d("ButtonState", "After deletion of ID: ${button.id}, createdButtons: $createdButtons")
                         }
                     )

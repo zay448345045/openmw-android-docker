@@ -176,7 +176,7 @@ object GameFilesPreferences {
     fun readTextureShrinkingOption(context: Context): Flow<String> {
         return context.dataStore.data
             .map { preferences ->
-                preferences[TEXTURE_SHRINKING_KEY] ?: ""
+                preferences[TEXTURE_SHRINKING_KEY] ?: "None"
             }
     }
 
@@ -210,7 +210,7 @@ object GameFilesPreferences {
 
     fun getSelectedAnimation(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[SELECTED_ANIMATION_KEY] ?: "Slide Vertically"
+            preferences[SELECTED_ANIMATION_KEY] ?: "None"
         }
     }
 

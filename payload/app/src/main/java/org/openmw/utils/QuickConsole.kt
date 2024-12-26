@@ -45,6 +45,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.menuAlpha
+import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
 
 // Declare a lambda for updating console output and handling key events
@@ -90,7 +93,11 @@ fun TravelMenuPopup(
                 imageVector = Icons.Filled.Menu,
                 contentDescription = "Open Travel Menu",
                 modifier = Modifier.size(24.dp),
-                tint = Color.Black
+                tint = if (UIStateManager.matchIconColorToThumbstick) {
+                    menuColor.copy(alpha = menuAlpha)
+                } else {
+                    Color.Black
+                }
             )
         }
         if (popupVisible) {

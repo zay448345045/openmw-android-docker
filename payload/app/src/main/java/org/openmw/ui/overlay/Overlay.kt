@@ -304,8 +304,7 @@ fun OverlayUI(
                                     createdButtons.add(newButtonState)
                                 }
                             )
-                            if (!editMode) {
-
+                            if (!editMode && !configureControls) {
                                 IconButton(
                                     onClick = { showKeyboard(context) }
                                 ) {

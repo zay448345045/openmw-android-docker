@@ -126,6 +126,19 @@ fun ResizableDraggableRightThumbstick(
             UIStateManager.saveButtonState()
         }
 
+        // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
+        LaunchedEffect(UIStateManager.globalColorChange) {
+            if (UIStateManager.globalColorChange) {
+                hexCode = UIStateManager.globalColor
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = UIStateManager.globalAlpha
+            } else {
+                hexCode = state.color
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = state.alpha
+            }
+        }
+
         // Fetch the selected animation from DataStore
         var selectedAnimation by remember { mutableStateOf("Slide Vertically") }
         LaunchedEffect(Unit) {
@@ -405,7 +418,7 @@ fun ResizableDraggableRightThumbstick(
                                                                 offsetY = 216.80106f,
                                                                 isLocked = false,
                                                                 keyCode = 98,
-                                                                color = "White",
+                                                                color = "aafdfffe",
                                                                 alpha = 0.25f,
                                                                 uri = null,
                                                                 group = state.group

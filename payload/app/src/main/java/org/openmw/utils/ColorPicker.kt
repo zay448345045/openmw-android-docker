@@ -26,8 +26,6 @@ import com.github.skydoves.colorpicker.compose.drawColorIndicator
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 import android.graphics.Color as AndroidColor
 
-typealias AndroidColor = android.graphics.Color
-
 fun Color.Companion.fromHex(hexColorCode: String): Color {
     val processedColor = hexColorCode.uppercase().removePrefix("#")
 
@@ -47,7 +45,7 @@ fun Color.Companion.fromHex(hexColorCode: String): Color {
         6, 8 -> AndroidColor.parseColor("#$processedColor")
 
         else -> {
-            Color.Black.hashCode() // Default color if the input is not hex
+            Black.hashCode() // Default color if the input is not hex
         }
     }
 

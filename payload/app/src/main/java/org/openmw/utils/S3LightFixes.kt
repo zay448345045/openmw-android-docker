@@ -90,7 +90,15 @@ fun S3LightFixes() {
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
-    
+    val s3LightFixesFile = File(overrideFolder, "S3LightFixes.omwaddon")
+
+    // Check if the S3LightFixes.omwaddon file exists
+    if (s3LightFixesFile.exists()) {
+        CoroutineScope(Dispatchers.Main).launch {
+            onOutputUpdate("Already Installed!")
+        }
+        return
+    }
     val commands = listOf(
         "OPENMW_CONFIG_DIR=\"${Constants.GLOBAL_CONFIG}\" ./libS3LightFixes.so",
         "OPENMW_OVERRIDE_DIR=\"$overrideFolder\" ./libS3LightFixes.so",

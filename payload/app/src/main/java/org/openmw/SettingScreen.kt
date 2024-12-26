@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.internet.DownloadButton
@@ -90,10 +91,7 @@ import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
-import org.openmw.utils.exportFilesAndDirectories
-import org.openmw.utils.exportUIFolder
 import org.openmw.utils.importSpecificFile
-import org.openmw.utils.importUIFolder
 import java.io.File
 
 @ExperimentalMaterial3Api
@@ -360,7 +358,6 @@ fun OpenOpenMWLogFileDialogButton() {
 @Composable
 fun ActionCardGrid(context: Context) {
     val (expandedIndex, setExpandedIndex) = remember { mutableIntStateOf(-1) }
-    val showDialog = remember { mutableStateOf(false) }
     var showDialog2 = remember { mutableStateOf(false) }
     var showDialog3 = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -418,22 +415,25 @@ fun ActionCardGrid(context: Context) {
         if (expandedIndex == 5) {
             Box(
                 modifier = Modifier
-                .fillMaxSize()
+                .height(200.dp)
                 .background(Color.Black)
                 .clickable { setExpandedIndex(-1) }
             ) {
                 Column(
                     modifier = Modifier
-                    .fillMaxSize()
+                    .height(200.dp)
                     .padding(2.dp)
                     .align(Alignment.TopStart)
                 ) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text("Icon Packs", color = Color.White)
+                    Text("Download Icon Packs", color = Color.White)
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     DownloadButton()
                     Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
+
                 }
             }
         }
@@ -459,7 +459,7 @@ fun ActionCardGrid(context: Context) {
                         }
                     }
 
-                    Text("Toggle UI Feature")
+                    Text("Toggle UI Features")
                     ToggleFeatureSwitch(context)
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
@@ -545,7 +545,6 @@ fun ActionCardGrid(context: Context) {
                         Text("Reset Controls", color = Color.White)
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
-
                     Button(
                         onClick = {
                             showDialog3.value = true
@@ -554,23 +553,6 @@ fun ActionCardGrid(context: Context) {
                         modifier = Modifier.fillMaxWidth().padding(8.dp)
                     ) {
                         Text("Fix Offsets", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(
-                        onClick = { importUIFolder(context) },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text(text = "Import UI", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(
-                        onClick = { exportUIFolder(context) },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text(text = "Export UI", color = Color.White)
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Button(
@@ -622,7 +604,7 @@ fun ActionCardGrid(context: Context) {
                                 Text(text = "Confirm Reset", color = Color.White)
                             },
                             text = {
-                                Text("Are you sure you want to reset the controls and icons? This action cannot be undone.")
+                                Text("Are you sure you want to sove all buttons? This action cannot be undone.")
                             },
                             confirmButton = {
                                 Button(
@@ -662,11 +644,21 @@ fun ActionCardGrid(context: Context) {
                     .padding(2.dp)
                     .align(Alignment.TopCenter)
                 ) {
-                    Text("Expanding Card: Settings", color = Color.White)
+                    Text("Settings", color = Color.White)
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(onClick = { importSpecificFile(context, "settings.cfg") },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = ButtonDefaults.buttonColors(Color.Transparent))
+                    {
+                        Text(text = "Import settings.cfg", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(4.dp))
                     ReadAndDisplayIniValues()
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(4.dp))
                     ExpandableBox(expanded = remember { mutableStateOf(false) })
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Spacer(modifier = Modifier.height(4.dp))
                     Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
@@ -691,29 +683,15 @@ fun ActionCardGrid(context: Context) {
                     .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Imports/Exports", color = Color.White)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
-                    Button(onClick = { exportFilesAndDirectories(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Backup all saves, ui, config files and screenshots", color = Color.White)
-                    }
-                    Button(onClick = { showDialog.value = true }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Restore all saves, config files and screenshots", color = Color.White)
-                    }
-                    Button(onClick = { importSpecificFile(context, "settings.cfg") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Import settings.cfg", color = Color.White)
-                    }
-                    /*
-                    Button(onClick = { importUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Import UI", color = Color.White)
-                    }
-                    Button(onClick = { exportUIFolder(context) }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-                        Text(text = "Export UI", color = Color.White)
-                    }
-
-                     */
-                    Button(onClick = { importSpecificFile(context, """.*\.omwsave$""") }, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    Button(onClick = { importSpecificFile(context, """.*\.omwsave$""") },
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = ButtonDefaults.buttonColors(Color.Transparent))
+                    {
                         Text(text = "Import save game", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                     Button(
                         onClick = { showExportDialog = true },
@@ -722,6 +700,7 @@ fun ActionCardGrid(context: Context) {
                     ) {
                         Text(text = "Backup files and directories", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                     Button(
                         onClick = { showImportDialog = true },
@@ -730,8 +709,8 @@ fun ActionCardGrid(context: Context) {
                     ) {
                         Text(text = "Restore files and directories", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
-                    Spacer(modifier = Modifier.height(16.dp))
                     Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
@@ -762,41 +741,23 @@ fun ActionCardGrid(context: Context) {
                     .align(Alignment.TopCenter)
                 ) {
                     Text("Expanding Card: Export Logs", color = Color.White)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { exportCrashAndLogcatFiles(context) }, colors = ButtonDefaults.buttonColors(Color.Transparent), modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(onClick = { exportCrashAndLogcatFiles(context) }, colors = ButtonDefaults.buttonColors(Color.Transparent), modifier = Modifier.fillMaxWidth()) {
                         Text(text = "Export all logs", color = Color.White)
                     }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     OpenLogFileDialogButton()
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     OpenLogcatLogFileDialogButton()
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     OpenOpenMWLogFileDialogButton()
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Close", color = Color.White)
                     }
                 }
             }
         }
-    }
-
-    // Show dialog for restore confirmation
-    if (showDialog.value) {
-        AlertDialog(
-            onDismissRequest = { showDialog.value = false },
-            title = { Text("Confirm Import") },
-                    text = { Text("Are you sure you want to restore all saves, config files, and screenshots?") },
-                    confirmButton = {
-                        Button(onClick = {
-                            //importFilesAndDirectories(context)
-                            showDialog.value = false
-                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                            Text("Yes")
-                        }
-                    },
-                    dismissButton = {
-                        Button(onClick = { showDialog.value = false }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                            Text("No")
-                        }
-                    }
-        )
     }
 }
 
@@ -907,6 +868,7 @@ fun ToggleFeatureSwitch(context: Context) {
     }
 
     Column(modifier = Modifier.padding(16.dp)) {
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         // Existing UI Hidden switch
         Row(
             modifier = Modifier
@@ -926,6 +888,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
         // Avoid 16 bits switch
         Row(
@@ -946,9 +909,14 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
-        TextureShrinkingOptionSelector(context)
+
+        TextureShrinkingOptionSelector(context, scope)
+
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         AnimationSettings(context, scope)
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
         // Existing Match Icon Color to Thumbstick switch
         Row(
@@ -969,6 +937,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
         // New Icon Glow switch
         Row(
@@ -989,6 +958,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
         // New Auto MouseMode switch
         Row(
@@ -1009,6 +979,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1027,6 +998,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         // Custom GL Driver Selection
         Row(
             modifier = Modifier
@@ -1092,16 +1064,19 @@ fun ToggleFeatureSwitch(context: Context) {
 }
 
 @Composable
-fun TextureShrinkingOptionSelector(context: Context) {
-    val scope = rememberCoroutineScope()
+fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
     var textureShrinkingOption by remember { mutableStateOf("none") }
     var expanded by remember { mutableStateOf(false) }
 
     // Initialize texture shrinking option from DataStore
     LaunchedEffect(Unit) {
         scope.launch {
-            GameFilesPreferences.readTextureShrinkingOption(context).collect { option ->
-                textureShrinkingOption = option
+            try {
+                GameFilesPreferences.readTextureShrinkingOption(context).collect { option ->
+                    textureShrinkingOption = option ?: "none"  // Provide default value if option is null
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }
@@ -1127,9 +1102,13 @@ fun TextureShrinkingOptionSelector(context: Context) {
                     DropdownMenuItem(
                         text = { Text("None", color = Color.White) },
                         onClick = {
-                            textureShrinkingOption = "none"
+                            textureShrinkingOption = "None"
                             scope.launch {
-                                GameFilesPreferences.writeTextureShrinkingOption(context, "none")
+                                try {
+                                    GameFilesPreferences.writeTextureShrinkingOption(context, "None")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
                             }
                             expanded = false
                         })
@@ -1138,7 +1117,11 @@ fun TextureShrinkingOptionSelector(context: Context) {
                         onClick = {
                             textureShrinkingOption = "low"
                             scope.launch {
-                                GameFilesPreferences.writeTextureShrinkingOption(context, "low")
+                                try {
+                                    GameFilesPreferences.writeTextureShrinkingOption(context, "low")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
                             }
                             expanded = false
                         })
@@ -1147,7 +1130,11 @@ fun TextureShrinkingOptionSelector(context: Context) {
                         onClick = {
                             textureShrinkingOption = "medium"
                             scope.launch {
-                                GameFilesPreferences.writeTextureShrinkingOption(context, "medium")
+                                try {
+                                    GameFilesPreferences.writeTextureShrinkingOption(context, "medium")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
                             }
                             expanded = false
                         })
@@ -1156,7 +1143,11 @@ fun TextureShrinkingOptionSelector(context: Context) {
                         onClick = {
                             textureShrinkingOption = "high"
                             scope.launch {
-                                GameFilesPreferences.writeTextureShrinkingOption(context, "high")
+                                try {
+                                    GameFilesPreferences.writeTextureShrinkingOption(context, "high")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
                             }
                             expanded = false
                         })

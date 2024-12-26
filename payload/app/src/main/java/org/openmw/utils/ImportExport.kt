@@ -33,12 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.openmw.Constants
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -120,187 +117,6 @@ fun copyFile(context: Context, uri: Uri, destinationFile: File) {
         outputStream.use { output ->
             input.copyTo(output)
         }
-    }
-}
-
-fun zipFilesAndDirectories(rootDirectory: File, files: List<File>, directories: List<File>, zipFile: File) {
-    ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { out ->
-        val addedEntries = mutableSetOf<String>()
-
-        // Add files to the zip
-        files.forEach { file ->
-            FileInputStream(file).use { fi ->
-                BufferedInputStream(fi).use { origin ->
-                    val entryName = file.relativeTo(rootDirectory).path
-                    if (addedEntries.add(entryName)) {
-                        val entry = ZipEntry(entryName)
-                        out.putNextEntry(entry)
-                        origin.copyTo(out, 1024)
-                        out.closeEntry()
-                    }
-                }
-            }
-        }
-
-        // Add directories to the zip
-        directories.forEach { dir ->
-            dir.walkTopDown().forEach { file ->
-                val entryName = file.relativeTo(rootDirectory).path
-                if (file.isDirectory && !addedEntries.contains(entryName)) {
-                    out.putNextEntry(ZipEntry("$entryName/"))
-                    addedEntries.add(entryName)
-                    out.closeEntry()
-                } else if (file.isFile) {
-                    FileInputStream(file).use { fi ->
-                        BufferedInputStream(fi).use { origin ->
-                            if (addedEntries.add(entryName)) {
-                                val entry = ZipEntry(entryName)
-                                out.putNextEntry(entry)
-                                origin.copyTo(out, 1024)
-                                out.closeEntry()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fun exportFile(context: Context, fileName: String) {
-    val sourceFile = File(Constants.USER_CONFIG, fileName)
-    val targetDirectory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-    val targetFile = File(targetDirectory, fileName)
-
-    try {
-        sourceFile.copyTo(targetFile, overwrite = true)
-        Toast.makeText(context, "File exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
-    } catch (e: IOException) {
-        e.printStackTrace()
-        Toast.makeText(context, "Failed to export file", Toast.LENGTH_SHORT).show()
-    }
-}
-
-fun exportUIFolder(context: Context) {
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
-    val date = dateFormat.format(Date())
-    val zipFile = File(downloadFolder, "ui_export_$date.zip")
-    val rootDirectory = File(Constants.USER_FILE_STORAGE)
-
-    try {
-        // Copy input_v3.xml from config to UI folder
-        val configFile = File(Constants.USER_CONFIG, "input_v3.xml")
-        val uiFile = File(Constants.USER_UI, "input_v3.xml")
-        if (configFile.exists()) {
-            configFile.copyTo(uiFile, overwrite = true)
-        }
-
-        val directoriesToZip = listOf(File("${Constants.USER_FILE_STORAGE}/ui"))
-        zipFilesAndDirectories(rootDirectory, emptyList(), directoriesToZip, zipFile)
-        Toast.makeText(context, "UI folder zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-fun importUIFolder(context: Context) {
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-    val targetDirectory = File(Constants.USER_FILE_STORAGE)
-
-    try {
-        val newestZipFile = downloadFolder.listFiles { _, name ->
-            name.startsWith("ui_export_") && name.endsWith(".zip")
-        }?.maxByOrNull { it.lastModified() }
-
-        if (newestZipFile != null) {
-            unzipFiles(newestZipFile, targetDirectory)
-
-            // Copy input_v3.xml from UI folder to config folder
-            val uiFile = File(Constants.USER_UI, "input_v3.xml")
-            val configFile = File(Constants.USER_CONFIG, "input_v3.xml")
-            if (uiFile.exists()) {
-                uiFile.copyTo(configFile, overwrite = true)
-            }
-            Toast.makeText(context, "UI folder imported successfully", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "No UI export zip files found for import", Toast.LENGTH_SHORT).show()
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-
-fun exportFilesAndDirectories(context: Context) {
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
-    val date = dateFormat.format(Date())
-    val zipFile = File(downloadFolder, "openmw_$date.zip")
-    val rootDirectory = File(Constants.USER_FILE_STORAGE)
-
-    try {
-        val filesToZip = listOf(
-            File("${Constants.USER_FILE_STORAGE}/config/openmw.cfg"),
-            File("${Constants.USER_FILE_STORAGE}/config/settings.cfg"),
-            File("${Constants.USER_FILE_STORAGE}/config/shaders.yaml")
-        )
-        val directoriesToZip = listOf(
-            File("${Constants.USER_FILE_STORAGE}/saves"),
-            File("${Constants.USER_FILE_STORAGE}/ui"),
-            File("${Constants.USER_FILE_STORAGE}/screenshots")
-        )
-        zipFilesAndDirectories(rootDirectory, filesToZip, directoriesToZip, zipFile)
-        Toast.makeText(context, "Files and directories zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-fun unzipFiles(zipFile: File, targetDirectory: File) {
-    ZipInputStream(FileInputStream(zipFile)).use { zis ->
-        var entry: ZipEntry?
-        while (zis.nextEntry.also { entry = it } != null) {
-            val newFile = File(targetDirectory, entry!!.name)
-            // Create directories for subfolders
-            if (entry!!.isDirectory) {
-                newFile.mkdirs()
-            } else {
-                // Extract files
-                FileOutputStream(newFile).use { fos ->
-                    val buffer = ByteArray(1024)
-                    var len: Int
-                    while (zis.read(buffer).also { len = it } > 0) {
-                        fos.write(buffer, 0, len)
-                    }
-                }
-            }
-            zis.closeEntry()
-        }
-    }
-}
-
-fun importFilesAndDirectories(context: Context) {
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-    val targetDirectory = File(Constants.USER_FILE_STORAGE)
-
-    try {
-        val newestZipFile = downloadFolder.listFiles { _, name ->
-            name.startsWith("openmw_") && name.endsWith(".zip")
-        }?.maxByOrNull { it.lastModified() }
-
-        if (newestZipFile != null) {
-            unzipFiles(newestZipFile, targetDirectory)
-            Toast.makeText(context, "Files and directories imported successfully", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "No zip files found for import", Toast.LENGTH_SHORT).show()
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -392,12 +208,7 @@ fun ImportDialog(context: Context, onDismiss: () -> Unit) {
         ?.sortedByDescending { it.lastModified() }
         ?.toList() ?: emptyList()
     var selectedBackup by remember { mutableStateOf<File?>(null) }
-    val directoriesToImport = listOf(
-        "saves" to "saves",
-        "config" to "config",
-        "ui" to "ui",
-        "screenshots" to "screenshots"
-    )
+    var directoriesToImport by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     val selectedDirectories = remember { mutableStateListOf<String>() }
 
     if (showDialog) {
@@ -414,7 +225,13 @@ fun ImportDialog(context: Context, onDismiss: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(
                                     selected = selectedBackup == file,
-                                    onClick = { selectedBackup = file }
+                                    onClick = {
+                                        selectedBackup = file
+                                        // Load directories from the selected ZIP file
+                                        selectedBackup?.let { backupFile ->
+                                            directoriesToImport = loadDirectoriesFromZip(backupFile)
+                                        }
+                                    }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(text = file.name)
@@ -547,7 +364,7 @@ fun ExportDialog(context: Context, onDismiss: () -> Unit) {
                         )
                         val directoriesToZipFiles = selectedDirectories.map { File(it) }
                         try {
-                            zipFilesAndDirectories2(rootDirectory, emptyList(), directoriesToZipFiles, zipFile)
+                            zipFilesAndDirectories(rootDirectory, emptyList(), directoriesToZipFiles, zipFile)
                             Toast.makeText(context, "Selected directories zipped and exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -572,7 +389,7 @@ fun ExportDialog(context: Context, onDismiss: () -> Unit) {
     }
 }
 
-fun zipFilesAndDirectories2(rootDirectory: File, filesToZip: List<File>, directoriesToZip: List<File>, zipFile: File) {
+fun zipFilesAndDirectories(rootDirectory: File, filesToZip: List<File>, directoriesToZip: List<File>, zipFile: File) {
     try {
         ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
             // Function to add a file to the zip
@@ -611,5 +428,37 @@ fun zipFilesAndDirectories2(rootDirectory: File, filesToZip: List<File>, directo
         }
     } catch (e: Exception) {
         e.printStackTrace()
+    }
+}
+
+fun loadDirectoriesFromZip(backupFile: File): List<Pair<String, String>> {
+    val directoriesInZip = mutableSetOf<String>()
+    try {
+        ZipInputStream(FileInputStream(backupFile)).use { zis ->
+            var entry: ZipEntry?
+            while (zis.nextEntry.also { entry = it } != null) {
+                val entryName = entry!!.name
+                if (entry!!.isDirectory) {
+                    directoriesInZip.add(entryName)
+                } else {
+                    val dirName = entryName.substringBefore("/")
+                    if (dirName.isNotEmpty()) {
+                        directoriesInZip.add("$dirName/")
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+
+    return directoriesInZip.map { dir ->
+        when {
+            dir.startsWith("saves") -> "Saves" to "saves"
+            dir.startsWith("config") -> "Config" to "config"
+            dir.startsWith("ui") -> "UI" to "ui"
+            dir.startsWith("screenshots") -> "Screenshots" to "screenshots"
+            else -> dir to dir // Default case for unknown directories
+        }
     }
 }

@@ -94,6 +94,9 @@ object UIStateManager {
     var enableRightThumb by mutableStateOf(false)
     var useNavmesh by mutableStateOf(false)
     var buttonsGroup by mutableIntStateOf(1)
+    var globalColorChange by mutableStateOf(false)
+    var globalColor by mutableStateOf("#FFFFFF") // Default color
+    var globalAlpha by mutableFloatStateOf(1.0f) // Default alpha
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -116,6 +119,16 @@ object UIStateManager {
     var matchIconColorToThumbstick by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
+
+    // Function to change all button colors and alpha
+    fun changeAllButtonColorsAndAlpha(newColor: String, newAlpha: Float) {
+        val updatedStates = _buttonStates.value.mapValues { (_, buttonState) ->
+            buttonState.copy(color = newColor, alpha = newAlpha)
+        }
+        _buttonStates.value = updatedStates
+        globalColor = newColor
+        globalAlpha = newAlpha
+    }
 
     fun saveImageUri(id: Int, uri: Uri) {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply {
@@ -142,7 +155,7 @@ object UIStateManager {
 
     fun removeButtonState(buttonId: Int, context: Context) {
         _buttonStates.value = _buttonStates.value.toMutableMap().apply { remove(buttonId) }
-        createdButtons.removeIf { it.id == buttonId }
+        //createdButtons.removeIf { it.id == buttonId }
 
         // Delete the associated image file
         val imageFile = File(Constants.USER_UI, "$buttonId.png")
@@ -214,7 +227,6 @@ object UIStateManager {
             val alpha = matchResult.groupValues[8].toFloat()
             val uriString = matchResult.groupValues[9]
             val group = matchResult.groupValues[10].toInt()
-            val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
 
             // Check and adjust offsets based on resolution
             val maxX = EngineActivity.resolutionX.toFloat() - 200f
@@ -261,7 +273,6 @@ object UIStateManager {
             logAllButtonStates()
         }
     }
-
 
     fun loadButtonState(context: Context) {
         val file = File("${Constants.USER_UI}/UI.cfg")
@@ -568,7 +579,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     offsetY = 216.80106f,
                                     isLocked = false,
                                     keyCode = 98,
-                                    color = "White",
+                                    color = "aafdfffe",
                                     alpha = 0.25f,
                                     uri = null,
                                     group = 1
@@ -675,7 +686,7 @@ fun DynamicButtonManager(
                         offsetY = 100f,
                         isLocked = false,
                         keyCode = keyCode,
-                        color = "Black",
+                        color = "000000FF",
                         alpha = 0.25f,
                         uri = null,
                         group = buttonsGroup
@@ -693,33 +704,4 @@ fun DynamicButtonManager(
             )
         }
     }
-}
-
-
-// Helper function to convert string to Color
-fun String.toColor(): Color = when (this) {
-    "Black" -> Color.Black
-    "Gray" -> Color.Gray
-    "White" -> Color.White
-    "Red" -> Color.Red
-    "Green" -> Color.Green
-    "Blue" -> Color.Blue
-    "Yellow" -> Color.Yellow
-    "Magenta" -> Color.Magenta
-    "Cyan" -> Color.Cyan
-    else -> Color.Gray
-}
-
-// Convert Color object to string representation
-fun Color.toColorString(): String = when (this) {
-    Color.Black -> "Black"
-    Color.Gray -> "Gray"
-    Color.White -> "White"
-    Color.Red -> "Red"
-    Color.Green -> "Green"
-    Color.Blue -> "Blue"
-    Color.Yellow -> "Yellow"
-    Color.Magenta -> "Magenta"
-    Color.Cyan -> "Cyan"
-    else -> "Gray"
 }

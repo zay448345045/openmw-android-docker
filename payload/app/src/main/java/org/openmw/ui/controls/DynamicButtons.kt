@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import coil.compose.rememberImagePainter
 import kotlinx.coroutines.flow.first
@@ -66,6 +68,7 @@ import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -97,7 +100,7 @@ fun ResizableDraggableButton(
     )
 
     buttonState?.let { state ->
-        var buttonSize = remember { mutableStateOf(state.size.dp) }
+        val buttonSize = remember { mutableStateOf(state.size.dp) }
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         var isPressed by remember { mutableStateOf(false) }
         var showControlsPopup by remember { mutableStateOf(false) }
@@ -109,10 +112,23 @@ fun ResizableDraggableButton(
         val snapX = remember { mutableStateOf<Float?>(null) }
         val snapY = remember { mutableStateOf<Float?>(null) }
         val painter: Painter? = state.uri?.let { rememberImagePainter(it) }
-        var buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
+        val buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+
+        // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
+        LaunchedEffect(globalColorChange) {
+            if (globalColorChange) {
+                hexCode = UIStateManager.globalColor
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = UIStateManager.globalAlpha
+            } else {
+                hexCode = state.color
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = state.alpha
+            }
+        }
 
         val saveState = {
             val updatedState = state.copy(
@@ -141,14 +157,14 @@ fun ResizableDraggableButton(
         val finalVisible = if (buttonGroupSwitch) isVisible else visible
 
         // Fetch the selected animation from DataStore
-        var selectedAnimation by remember { mutableStateOf("Slide Vertically") }
+        var selectedAnimation by remember { mutableStateOf("None") }
         LaunchedEffect(Unit) {
             val storedAnimation = GameFilesPreferences.getSelectedAnimation(context).first()
             selectedAnimation = storedAnimation
         }
 
         val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
-        val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
+        val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
             visible = finalVisible,
@@ -429,8 +445,42 @@ fun ResizableDraggableButton(
                                                     .verticalScroll(rememberScrollState()),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Text(text = "ID: $id, Key: ${keyCodeToChar(keyCode)}, Size: ${buttonSize.value}", color = Color.White)
-                                                Text(text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}", color = Color.White)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.height(32.dp)
+                                                ) {
+                                                    Column(
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "ID: $id, Key: ${keyCodeToChar(keyCode)}, Size: ${buttonSize.value}",
+                                                            color = Color.White
+                                                        )
+                                                        Text(
+                                                            text = "offsetX: ${offsetX.floatValue}, offsetY: ${offsetY.floatValue}",
+                                                            color = Color.White
+                                                        )
+                                                    }
+
+                                                    Spacer(modifier = Modifier.weight(1f)) // Spacer to push the Checkbox to the right
+
+                                                    Button(
+                                                        onClick = {
+                                                            UIStateManager.changeAllButtonColorsAndAlpha(hexCode, buttonAlpha)
+                                                            // Force a recomposition by toggling the state
+                                                            globalColorChange = !globalColorChange
+                                                        },
+                                                        modifier = Modifier.width(IntrinsicSize.Max) // Adjust to the button's intrinsic width
+                                                    ) {
+                                                        Text(
+                                                            text = "Apply Globally",
+                                                            color = Color.White,
+                                                            fontSize = 12.sp // Smaller font size to fit the text
+                                                        )
+                                                    }
+                                                }
+
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -599,7 +649,6 @@ fun ResizableDraggableButton(
         }
     }
 }
-
 
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {
