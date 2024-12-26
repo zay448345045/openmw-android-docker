@@ -70,10 +70,7 @@ fun TravelMenuPopup(
         value = preferences[ICON_GLOW_KEY] ?: false
     }
     val options = listOf(
-        "Balmora", "Suran", "Vivec", "Ald'ruhn", "Caldera", "Ebonheart", "Ghostgate", "Gnisis",
-        "Maar Gan", "Molag Mar", "Pelagiad", "Tel Aruhn", "Tel Branora", "Tel Mora",
-        "Ald Velothi", "Dagon Fel", "Gnaar Mok", "Hla Oad", "Khuul", "Seyda Neen",
-        "Tel Fyr", "Tel Vos", "Vos"
+        "Balmora", "Suran", "Vivec", "Caldera", "Ebonheart", "Ghostgate", "Gnisis", "Khuul", "Vos"
     )
 
     Column(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
@@ -146,25 +143,11 @@ fun TravelMenuPopup(
                                             "Balmora" -> "coc balmora"
                                             "Suran" -> "coc suran"
                                             "Vivec" -> "coc vivec"
-                                            "Ald'ruhn" -> "coc aldrhuun"
                                             "Caldera" -> "coc caldera"
                                             "Ebonheart" -> "coc ebonheart"
                                             "Ghostgate" -> "coc ghostgate"
                                             "Gnisis" -> "coc gnisis"
-                                            "Maar Gan" -> "coc maar_gan"
-                                            "Molag Mar" -> "coc molag_mar"
-                                            "Pelagiad" -> "coc pelagiad"
-                                            "Tel Aruhn" -> "coc tel_aruhn"
-                                            "Tel Branora" -> "coc tel_branora"
-                                            "Tel Mora" -> "coc tel_mora"
-                                            "Ald Velothi" -> "coc ald_velothi"
-                                            "Dagon Fel" -> "coc dagon_fel"
-                                            "Gnaar Mok" -> "coc gnaar_mok"
-                                            "Hla Oad" -> "coc hla_oad"
                                             "Khuul" -> "coc khuul"
-                                            "Seyda Neen" -> "coc seyda_neen"
-                                            "Tel Fyr" -> "coc tel_fyr"
-                                            "Tel Vos" -> "coc tel_vos"
                                             "Vos" -> "coc vos"
                                             else -> ""
                                         }
