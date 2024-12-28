@@ -89,6 +89,7 @@ import org.openmw.utils.GameFilesPreferences.saveIconGlow
 import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
+import org.openmw.utils.KeyBindings
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.dataStore
@@ -369,6 +370,7 @@ fun ActionCardGrid(context: Context) {
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showKeyBindings by remember { mutableStateOf(false) }
 
         Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -507,7 +509,6 @@ fun ActionCardGrid(context: Context) {
                 }
             }
         }
-
         if (expandedIndex == 3) {
             Box(
                 modifier = Modifier
@@ -558,6 +559,18 @@ fun ActionCardGrid(context: Context) {
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
                     Button(
+                        onClick = {
+                            showKeyBindings = true
+                        },
+                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp)
+                    ) {
+                        Text("Key Bindings", color = Color.White)
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    Button(
                         onClick = { setExpandedIndex(-1) },
                         colors = ButtonDefaults.buttonColors(Color.Transparent),
                         modifier = Modifier.fillMaxWidth().padding(8.dp)
@@ -565,6 +578,9 @@ fun ActionCardGrid(context: Context) {
                         Text("Close", color = Color.White)
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    if (showKeyBindings) {
+                        KeyBindings(context)
+                    }
                     if (showDialog2.value) {
                         AlertDialog(
                             onDismissRequest = {

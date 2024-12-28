@@ -651,7 +651,6 @@ fun ResizableDraggableButton(
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {
         in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
-        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "${keyCode - KeyEvent.KEYCODE_0}"
         KeyEvent.KEYCODE_SHIFT_LEFT -> "Shift-L"
         KeyEvent.KEYCODE_SHIFT_RIGHT -> "Shift-R"
         KeyEvent.KEYCODE_CTRL_LEFT -> "Ctrl-L"
