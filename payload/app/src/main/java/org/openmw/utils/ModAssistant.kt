@@ -2,6 +2,7 @@ package org.openmw.utils
 
 import android.content.Context
 import android.os.Build
+import android.os.Environment
 import android.util.Log
 import android.widget.LinearLayout
 import android.widget.NumberPicker
@@ -38,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +76,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import java.util.Locale
+import java.util.regex.Pattern
 
 data class ModValue(
     val id: Int,
@@ -81,6 +85,127 @@ data class ModValue(
     val isChecked: Boolean,
     var originalIndex: Int
 )
+
+@Composable
+fun Search() {
+    var searchInProgress by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("Status") }
+    val coroutineScope = rememberCoroutineScope()
+    val foundFiles = remember { mutableStateListOf<String>() }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Button(
+            onClick = {
+                searchInProgress = true
+                statusMessage = "Searching..."
+                coroutineScope.launch {
+                    val searchResult = startSearch { path ->
+                        statusMessage = "Found: $path"
+                        foundFiles.add(path)
+                    }
+                    updateConfigFile(searchResult)
+                    searchInProgress = false
+                    statusMessage = "Search completed. Found ${searchResult.size} files."
+                }
+            },
+            enabled = !searchInProgress
+        ) {
+            Text(text = "Start Search")
+        }
+
+        if (searchInProgress) {
+            Spacer(modifier = Modifier.height(16.dp))
+            CircularProgressIndicator()
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = statusMessage)
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(foundFiles) { file ->
+                Text(text = file)
+            }
+        }
+    }
+}
+
+suspend fun startSearch(updateStatus: (String) -> Unit): List<String> {
+    val basePath = Environment.getExternalStorageDirectory().toString()
+    val baseDirectory = File(basePath)
+    val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
+    val filterList = listOf("Morrowind.bsa", "Bloodmoon.bsa", "Tribunal.bsa") // Add your filters here
+    val results = mutableListOf<String>()
+
+    withContext(Dispatchers.IO) {
+        searchFiles(baseDirectory, extensions, results, updateStatus, filterList)
+    }
+    return results
+}
+
+suspend fun searchFiles(directory: File, extensions: Array<String>, results: MutableList<String>, updateStatus: (String) -> Unit, filterList: List<String>) {
+    directory.listFiles()?.forEach { file ->
+        if (file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
+            searchFiles(file, extensions, results, updateStatus, filterList)
+        } else if (!file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
+            val fileName = file.name.lowercase()
+            if (extensions.any { fileName.endsWith(it) }) {
+                results.add(file.absolutePath)
+
+                withContext(Dispatchers.Main) {
+                    updateStatus(file.absolutePath)
+                }
+            }
+        }
+    }
+}
+
+fun updateConfigFile(files: List<String>) {
+    val configFilePath = Constants.USER_OPENMW_CFG
+    val configFile = File(configFilePath)
+    val existingLines = configFile.readLines().toMutableList()
+    val newLines = mutableListOf<String>()
+
+    val dataLines = existingLines.filter { it.startsWith("data=") }.toMutableList()
+    val contentLines = existingLines.filter { it.startsWith("content=") }.toMutableList()
+    val groundcoverLines = existingLines.filter { it.startsWith("groundcover=") }.toMutableList()
+
+    val groundcoverPattern = Pattern.compile("Rem_.*", Pattern.CASE_INSENSITIVE) // Modify this regex to match your pattern
+
+    files.forEach { filePath ->
+        val file = File(filePath)
+        val directoryPath = file.parent
+        val fileName = file.name
+
+        val dataLine = "data=$directoryPath"
+        val categoryLine = if (groundcoverPattern.matcher(fileName).matches()) {
+            "groundcover=$fileName"
+        } else {
+            "content=$fileName"
+        }
+
+        if (!dataLines.contains(dataLine)) {
+            dataLines.add(dataLine)
+        }
+
+        if (categoryLine.startsWith("groundcover=") && !groundcoverLines.contains(categoryLine)) {
+            groundcoverLines.add(categoryLine)
+        } else if (categoryLine.startsWith("content=") && !contentLines.contains(categoryLine)) {
+            contentLines.add(categoryLine)
+        }
+    }
+
+    newLines.addAll(dataLines)
+    newLines.addAll(contentLines)
+    newLines.addAll(groundcoverLines)
+
+    configFile.writeText(newLines.joinToString("\n"))
+}
 
 fun modPathSelection(context: Context, directory: File, onPathPersisted: (String?) -> Unit) {
     try {
@@ -208,6 +333,7 @@ fun navigateToMod(
 fun ModValuesList(modValues: List<ModValue>) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showFileBrowser by remember { mutableStateOf(false) }
+    var autoMods by remember { mutableStateOf(false) }
     var selectedModPath by remember { mutableStateOf<String?>(null) }
     val categories = listOf("data", "content", "groundcover")
     var categorizedModValues by remember {
@@ -268,6 +394,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                 selected = selectedTabIndex == categories.size,
                 onClick = { showFileBrowser = true },
                 text = { Text("Add Mod") }
+            )
+            Tab(
+                selected = false,
+                onClick = { autoMods = true },
+                text = { Text("Automatic Mods") }
             )
             Tab(
                 selected = false,
@@ -451,6 +582,40 @@ fun ModValuesList(modValues: List<ModValue>) {
                             ) {
                                 Button(
                                     onClick = { deltaDialog = false }
+                                ) {
+                                    Text("Close")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (autoMods) {
+            Dialog(onDismissRequest = { deltaDialog = false }) {
+                Card(
+                    modifier = Modifier.background(color = Color.Transparent).wrapContentHeight()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .wrapContentHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier.wrapContentHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Search()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.BottomEnd
+                            ) {
+                                Button(
+                                    onClick = { autoMods = false }
                                 ) {
                                     Text("Close")
                                 }
