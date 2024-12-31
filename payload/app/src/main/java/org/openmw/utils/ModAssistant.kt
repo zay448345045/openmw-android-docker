@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
@@ -61,9 +63,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -87,53 +91,100 @@ data class ModValue(
 )
 
 @Composable
-fun Search() {
-    var searchInProgress by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("Status") }
-    val coroutineScope = rememberCoroutineScope()
-    val foundFiles = remember { mutableStateListOf<String>() }
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Button(
-            onClick = {
-                searchInProgress = true
-                statusMessage = "Searching..."
-                coroutineScope.launch {
-                    val searchResult = startSearch { path ->
-                        statusMessage = "Found: $path"
-                        foundFiles.add(path)
+fun PathCorrectorDialog(
+    changes: Map<String, String>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(text = "Confirm Changes")
+            }
+        },
+        text = {
+            if (changes.isNotEmpty()) {
+                Column {
+                    Text(text = "The following changes will be made:")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyColumn {
+                        items(changes.entries.toList()) { (oldLine, newLine) ->
+                            Text(text = "$oldLine -> $newLine")
+                        }
                     }
-                    updateConfigFile(searchResult)
-                    searchInProgress = false
-                    statusMessage = "Search completed. Found ${searchResult.size} files."
                 }
-            },
-            enabled = !searchInProgress
-        ) {
-            Text(text = "Start Search")
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                ) {
+                    Text(text = "No changes required", color = Color.Green, fontSize = 20.sp)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Icon(Icons.Default.CheckCircle, contentDescription = "Checkmark", tint = Color.Green, modifier = Modifier.size(48.dp))
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = changes.isNotEmpty()) {
+                Text("Confirm")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Cancel")
+            }
         }
+    )
+}
 
-        if (searchInProgress) {
-            Spacer(modifier = Modifier.height(16.dp))
-            CircularProgressIndicator()
-        }
+suspend fun pathCorrector(): Map<String, String> {
+    val modValues = readModValues()
+    val results = mutableMapOf<String, String>()
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(text = statusMessage)
-
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(foundFiles) { file ->
-                Text(text = file)
+    withContext(Dispatchers.IO) {
+        modValues.filter { it.category == "data" }.forEach { modValue ->
+            val searchResult = searchFile(Environment.getExternalStorageDirectory(), modValue.value)
+            if (searchResult != null) {
+                val correctedLine = "data=${File(searchResult).parent}"
+                if (correctedLine != "${modValue.category}=${modValue.value}") {
+                    results["${modValue.category}=${modValue.value}"] = correctedLine
+                }
             }
         }
     }
+
+    return results
 }
+
+
+fun applyChanges(changes: Map<String, String>) {
+    val configFilePath = Constants.USER_OPENMW_CFG
+    val configFile = File(configFilePath)
+    val existingLines = configFile.readLines().toMutableList()
+
+    val updatedLines = existingLines.map { line ->
+        changes[line] ?: line
+    }
+
+    configFile.writeText(updatedLines.joinToString("\n"))
+}
+
+fun searchFile(directory: File, fileName: String): String? {
+    directory.listFiles()?.forEach { file ->
+        if (file.isDirectory) {
+            val result = searchFile(file, fileName)
+            if (result != null) {
+                return result
+            }
+        } else if (file.name.equals(fileName, ignoreCase = true)) {
+            return file.absolutePath
+        }
+    }
+    return null
+}
+
 
 suspend fun startSearch(updateStatus: (String) -> Unit): List<String> {
     val basePath = Environment.getExternalStorageDirectory().toString()
@@ -349,8 +400,14 @@ fun ModValuesList(modValues: List<ModValue>) {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var deltaDialog by remember { mutableStateOf(false) }
+    var showDialogPC by remember { mutableStateOf(false) }
     var s3LightsDialog by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
+    var searchInProgress by remember { mutableStateOf(false) }
+    var pathCorrectorInProgress by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("Status") }
+    var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val foundFiles = remember { mutableStateListOf<String>() }
     val isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -398,7 +455,7 @@ fun ModValuesList(modValues: List<ModValue>) {
             Tab(
                 selected = false,
                 onClick = { autoMods = true },
-                text = { Text("Automatic Mods") }
+                text = { Text("Search / Repair") }
             )
             Tab(
                 selected = false,
@@ -429,7 +486,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                         selectedModPath = modPath
 
                         // Reload the mod values
-                        val newModValues = readModValues() // Assuming readModValues is defined elsewhere
+                        val newModValues =
+                            readModValues() // Assuming readModValues is defined elsewhere
                         categorizedModValues = categories.map { category ->
                             newModValues.filter { it.category == category }
                         }
@@ -483,7 +541,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     onCheckedChange = {
                                         isChecked = it
                                         selectedCategory = if (isChecked) category else null
-                                        searchResults = searchMods(searchQuery, modValues, selectedCategory)
+                                        searchResults =
+                                            searchMods(searchQuery, modValues, selectedCategory)
                                     }
                                 )
                                 Text(category)
@@ -556,7 +615,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                 }
             }
         }
-
         if (deltaDialog) {
             Dialog(onDismissRequest = { deltaDialog = false }) {
                 Card(
@@ -592,39 +650,119 @@ fun ModValuesList(modValues: List<ModValue>) {
             }
         }
         if (autoMods) {
-            Dialog(onDismissRequest = { deltaDialog = false }) {
+            Dialog(onDismissRequest = { autoMods = false }) {
                 Card(
-                    modifier = Modifier.background(color = Color.Transparent).wrapContentHeight()
+                    modifier = Modifier
+                        .background(color = Color.Transparent)
+                        .wrapContentHeight()
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .padding(16.dp)
                             .fillMaxWidth()
-                            .wrapContentHeight()
+                            .padding(2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(
-                            modifier = Modifier.wrapContentHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
+                        Text(
+                            text = "This is extremely experimental!!",
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(2.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Search()
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                contentAlignment = Alignment.BottomEnd
+                            Button(
+                                onClick = {
+                                    pathCorrectorInProgress = true
+                                    foundFiles.clear() // Clear the list
+                                    coroutineScope.launch {
+                                        val newChanges = pathCorrector()
+                                        changes = newChanges
+                                        showDialogPC = true
+                                        pathCorrectorInProgress = false
+                                    }
+                                },
+                                enabled = !pathCorrectorInProgress
                             ) {
-                                Button(
-                                    onClick = { autoMods = false }
-                                ) {
-                                    Text("Close")
-                                }
+                                Text(
+                                    text = "Path Corrector",
+                                    style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    searchInProgress = true
+                                    statusMessage = "Searching..."
+                                    foundFiles.clear() // Clear the list
+                                    coroutineScope.launch {
+                                        val searchResult = startSearch { path ->
+                                            statusMessage = "Found: $path"
+                                            foundFiles.add(path)
+                                        }
+                                        updateConfigFile(searchResult)
+                                        searchInProgress = false
+                                        statusMessage = "Search completed. Found ${searchResult.size} files."
+                                    }
+                                },
+                                enabled = !searchInProgress
+                            ) {
+                                Text(
+                                    text = "Search",
+                                    style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
+                                )
+                            }
+                            Button(
+                                onClick = { autoMods = false }
+                            ) {
+                                Text(
+                                    text = "Close",
+                                    style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
+                                )
+                            }
+                        }
+
+                        // Display progress indicator if any task is in progress
+                        if (searchInProgress || pathCorrectorInProgress) {
+                            CircularProgressIndicator()
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(text = "$statusMessage\n")
+
+                        // PathCorrectorDialog inside the Dialog
+                        if (showDialogPC) {
+                            PathCorrectorDialog(
+                                changes = changes,
+                                onConfirm = {
+                                    coroutineScope.launch {
+                                        applyChanges(changes)
+                                        showDialogPC = false
+                                        statusMessage = "Paths corrected and updated."
+                                    }
+                                },
+                                onDismiss = { showDialogPC = false }
+                            )
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .wrapContentHeight()
+                                .background(color = Color.Black),
+
+                            ) {
+                            items(foundFiles) { file ->
+                                Text(text = file, fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
         }
+
         // Show dialog when showDialog is true
         if (showDialog) {
             Dialog(onDismissRequest = { showDialog = false }) {
@@ -675,7 +813,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                         colors = CardDefaults.cardColors(
                             containerColor = backgroundColor,
                         ),
-                        modifier = Modifier.then(if (isDragging) Modifier.graphicsLayer(scaleX = pulse, scaleY = pulse) else Modifier),
+                        modifier = Modifier.then(
+                            if (isDragging) Modifier.graphicsLayer(
+                                scaleX = pulse,
+                                scaleY = pulse
+                            ) else Modifier
+                        ),
                         elevation = CardDefaults.cardElevation(4.dp),
                         onClick = { showPopup = true },
                     ) {
@@ -688,14 +831,18 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 checked = isChecked,
                                 onCheckedChange = { checked ->
                                     isChecked = checked
-                                    var currentList = categorizedModValues[selectedTabIndex].toMutableList()
-                                    val index = currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                    var currentList =
+                                        categorizedModValues[selectedTabIndex].toMutableList()
+                                    val index =
+                                        currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
                                     if (index != -1) {
-                                        currentList[index] = currentList[index].copy(isChecked = checked)
+                                        currentList[index] =
+                                            currentList[index].copy(isChecked = checked)
                                     }
-                                    categorizedModValues = categorizedModValues.toMutableList().apply {
-                                        this[selectedTabIndex] = currentList
-                                    }
+                                    categorizedModValues =
+                                        categorizedModValues.toMutableList().apply {
+                                            this[selectedTabIndex] = currentList
+                                        }
 
                                     // Update file
                                     val file = File(Constants.USER_OPENMW_CFG)
@@ -756,21 +903,28 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 vibrate(context)
                                             }
 
-                                            var currentList = categorizedModValues[selectedTabIndex].toMutableList()
+                                            var currentList =
+                                                categorizedModValues[selectedTabIndex].toMutableList()
 
                                             // Update the original indexes based on current list order
                                             currentList.forEachIndexed { index, item ->
-                                                currentList[index] = item.copy(originalIndex = index + 1)
+                                                currentList[index] =
+                                                    item.copy(originalIndex = index + 1)
                                             }
 
-                                            categorizedModValues = categorizedModValues.toMutableList().apply {
-                                                this[selectedTabIndex] = currentList
-                                            }
+                                            categorizedModValues =
+                                                categorizedModValues.toMutableList().apply {
+                                                    this[selectedTabIndex] = currentList
+                                                }
 
                                             // Update the file with the new order
                                             val file = File(Constants.USER_OPENMW_CFG)
                                             val finalLines = categorizedModValues.flatten()
-                                                .sortedWith(compareBy({ categories.indexOf(it.category) }, { it.originalIndex }))
+                                                .sortedWith(
+                                                    compareBy(
+                                                        { categories.indexOf(it.category) },
+                                                        { it.originalIndex })
+                                                )
                                                 .map { modValue ->
                                                     if (modValue.isChecked) {
                                                         "${modValue.category}=${modValue.value}"
@@ -797,7 +951,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                         if (showPopup) {
                             Popup(
                                 alignment = Alignment.Center,
-                                onDismissRequest = { showPopup = false } // Hide the popup when dismissed
+                                onDismissRequest = {
+                                    showPopup = false
+                                } // Hide the popup when dismissed
                             ) {
                                 Surface(
                                     modifier = Modifier.padding(16.dp),
@@ -817,14 +973,19 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         Button(
                                             onClick = {
                                                 // Handle the switch category action
-                                                val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
-                                                val index = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                val updatedList =
+                                                    categorizedModValues[selectedTabIndex].toMutableList()
+                                                val index =
+                                                    updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
                                                 if (index != -1) {
-                                                    val newCategory = if (modValue.category == "content") "groundcover" else "content"
-                                                    updatedList[index] = updatedList[index].copy(category = newCategory)
-                                                    categorizedModValues = categorizedModValues.toMutableList().apply {
-                                                        this[selectedTabIndex] = updatedList
-                                                    }
+                                                    val newCategory =
+                                                        if (modValue.category == "content") "groundcover" else "content"
+                                                    updatedList[index] =
+                                                        updatedList[index].copy(category = newCategory)
+                                                    categorizedModValues =
+                                                        categorizedModValues.toMutableList().apply {
+                                                            this[selectedTabIndex] = updatedList
+                                                        }
 
                                                     // Update the file directly with the new category values
                                                     val file = File(Constants.USER_OPENMW_CFG)
@@ -838,16 +999,18 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     }
 
                                                     // Update file with new categories
-                                                    val finalLines = categorizedModValues.flatten().map { modValue ->
-                                                        "${modValue.category}=${modValue.value}"
-                                                    }
+                                                    val finalLines = categorizedModValues.flatten()
+                                                        .map { modValue ->
+                                                            "${modValue.category}=${modValue.value}"
+                                                        }
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
                                                     val newModValues = readModValues()
-                                                    categorizedModValues = categories.map { category ->
-                                                        newModValues.filter { it.category == category }
-                                                    }
+                                                    categorizedModValues =
+                                                        categories.map { category ->
+                                                            newModValues.filter { it.category == category }
+                                                        }
                                                 }
                                                 showPopup = false
                                             }
@@ -896,19 +1059,23 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     Button(
                                         onClick = {
                                             // Handle the delete action
-                                            val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
-                                            val index = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                            val updatedList =
+                                                categorizedModValues[selectedTabIndex].toMutableList()
+                                            val index =
+                                                updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
                                             if (index != -1) {
                                                 updatedList.removeAt(index)
-                                                categorizedModValues = categorizedModValues.toMutableList().apply {
-                                                    this[selectedTabIndex] = updatedList
-                                                }
+                                                categorizedModValues =
+                                                    categorizedModValues.toMutableList().apply {
+                                                        this[selectedTabIndex] = updatedList
+                                                    }
 
                                                 // Update the file after deletion
                                                 val file = File(Constants.USER_OPENMW_CFG)
-                                                val finalLines = categorizedModValues.flatten().map { modValue ->
-                                                    "${modValue.category}=${modValue.value}"
-                                                }
+                                                val finalLines =
+                                                    categorizedModValues.flatten().map { modValue ->
+                                                        "${modValue.category}=${modValue.value}"
+                                                    }
                                                 file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                 // Reload the mod values and update the UI
@@ -933,7 +1100,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                         }
                         if (showMoveDialog) {
                             // Get the initial index of the mod
-                            val initialIndex = categorizedModValues[selectedTabIndex].indexOfFirst { it.originalIndex == modValue.originalIndex }
+                            val initialIndex =
+                                categorizedModValues[selectedTabIndex].indexOfFirst { it.originalIndex == modValue.originalIndex }
                             selectedIndex = initialIndex
 
                             AlertDialog(
@@ -964,12 +1132,16 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             AndroidView(factory = {
                                                 NumberPicker(context).apply {
                                                     minValue = 0
-                                                    maxValue = categorizedModValues[selectedTabIndex].size - 1
+                                                    maxValue =
+                                                        categorizedModValues[selectedTabIndex].size - 1
                                                     value = initialIndex  // Set the initial value
                                                     wrapSelectorWheel = true
                                                     // Custom formatter to display index and mod value
                                                     setFormatter { index ->
-                                                        val modValue = categorizedModValues[selectedTabIndex].getOrNull(index)?.value ?: ""
+                                                        val modValue =
+                                                            categorizedModValues[selectedTabIndex].getOrNull(
+                                                                index
+                                                            )?.value ?: ""
                                                         "$index = $modValue"
                                                     }
                                                     setOnValueChangedListener { _, _, newVal ->
@@ -977,12 +1149,13 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     }
                                                 }.also { numberPicker ->
                                                     // Set the layout parameters to make the NumberPicker wider
-                                                    numberPicker.layoutParams = LinearLayout.LayoutParams(
-                                                        LinearLayout.LayoutParams.MATCH_PARENT,
-                                                        LinearLayout.LayoutParams.WRAP_CONTENT
-                                                    ).apply {
-                                                        weight = 1f
-                                                    }
+                                                    numberPicker.layoutParams =
+                                                        LinearLayout.LayoutParams(
+                                                            LinearLayout.LayoutParams.MATCH_PARENT,
+                                                            LinearLayout.LayoutParams.WRAP_CONTENT
+                                                        ).apply {
+                                                            weight = 1f
+                                                        }
 
                                                     // Remove the grayed-out effect
                                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -997,7 +1170,10 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         val currentModValue = modValue.value
 
                                         // Display the mod value above the selected index
-                                        val aboveModValue = categorizedModValues[selectedTabIndex].getOrNull(selectedIndex - 1)?.value
+                                        val aboveModValue =
+                                            categorizedModValues[selectedTabIndex].getOrNull(
+                                                selectedIndex - 1
+                                            )?.value
                                         if (aboveModValue != null) {
                                             Text("Above Mod: $aboveModValue")
                                         }
@@ -1015,40 +1191,55 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         onClick = {
                                             // Handle the move action if the positions are different
                                             if (!isSamePosition) {
-                                                val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
-                                                val currentIndex = updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                val updatedList =
+                                                    categorizedModValues[selectedTabIndex].toMutableList()
+                                                val currentIndex =
+                                                    updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
 
                                                 if (currentIndex != -1) {
                                                     // Implement the logic to move the mod to the new position
                                                     val newPosition = selectedIndex
-                                                    Log.d("MoveDialog", "Moving mod from $currentIndex to $newPosition")
-                                                    val movedMod = updatedList.removeAt(currentIndex)
+                                                    Log.d(
+                                                        "MoveDialog",
+                                                        "Moving mod from $currentIndex to $newPosition"
+                                                    )
+                                                    val movedMod =
+                                                        updatedList.removeAt(currentIndex)
                                                     updatedList.add(newPosition, movedMod)
 
                                                     // Update originalIndex for all mods
                                                     updatedList.forEachIndexed { index, modValue ->
                                                         modValue.originalIndex = index
-                                                        Log.d("MoveDialog", "Mod at index $index has originalIndex ${modValue.originalIndex}")
+                                                        Log.d(
+                                                            "MoveDialog",
+                                                            "Mod at index $index has originalIndex ${modValue.originalIndex}"
+                                                        )
                                                     }
 
                                                     // Update the mod values
-                                                    categorizedModValues = categorizedModValues.toMutableList().apply {
-                                                        this[selectedTabIndex] = updatedList
-                                                    }
+                                                    categorizedModValues =
+                                                        categorizedModValues.toMutableList().apply {
+                                                            this[selectedTabIndex] = updatedList
+                                                        }
 
                                                     // Update the file with the new positions
                                                     val file = File(Constants.USER_OPENMW_CFG)
-                                                    val finalLines = categorizedModValues.flatten().map { modValue ->
-                                                        "${modValue.category}=${modValue.value}"
-                                                    }
-                                                    Log.d("MoveDialog", "Writing to file: $finalLines")
+                                                    val finalLines = categorizedModValues.flatten()
+                                                        .map { modValue ->
+                                                            "${modValue.category}=${modValue.value}"
+                                                        }
+                                                    Log.d(
+                                                        "MoveDialog",
+                                                        "Writing to file: $finalLines"
+                                                    )
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
                                                     val newModValues = readModValues()
-                                                    categorizedModValues = categories.map { category ->
-                                                        newModValues.filter { it.category == category }
-                                                    }
+                                                    categorizedModValues =
+                                                        categories.map { category ->
+                                                            newModValues.filter { it.category == category }
+                                                        }
                                                     Log.d("MoveDialog", "Mod values reloaded")
                                                 } else {
                                                     Log.d("MoveDialog", "Mod with value not found.")
@@ -1056,10 +1247,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 showMoveDialog = false
                                                 showPopup = false
                                             } else {
-                                                Log.d("MoveDialog", "Selected index is the same as the current index.")
+                                                Log.d(
+                                                    "MoveDialog",
+                                                    "Selected index is the same as the current index."
+                                                )
                                             }
-                                        }
-                                        ,
+                                        },
                                         enabled = !isSamePosition
                                     ) {
                                         Text("Move")
