@@ -89,19 +89,7 @@ fun S3LightFixes() {
 }
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
-    val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
-    val s3LightFixesFile = File(overrideFolder, "S3LightFixes.omwaddon")
-
-    // Check if the S3LightFixes.omwaddon file exists
-    if (s3LightFixesFile.exists()) {
-        CoroutineScope(Dispatchers.Main).launch {
-            onOutputUpdate("Already Installed!")
-        }
-        return
-    }
     val commands = listOf(
-        "OPENMW_CONFIG_DIR=\"${Constants.GLOBAL_CONFIG}\" ./libS3LightFixes.so",
-        "OPENMW_OVERRIDE_DIR=\"$overrideFolder\" ./libS3LightFixes.so",
         "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" ./libS3LightFixes.so"
     )
 
@@ -127,13 +115,13 @@ fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) 
 
 suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (String) -> Unit): String {
     val output = StringBuilder()
-    val filesDirPath = context.filesDir.absolutePath
     val workingDir = context.applicationInfo.nativeLibraryDir
+    val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
 
     try {
         val processBuilder = ProcessBuilder().apply {
             directory(File(workingDir))
-            command("/system/bin/sh", "-c", "export HOME=$filesDirPath; $cmd")
+            command("/system/bin/sh", "-c", "export OPENMW_OVERRIDE_DIR=$overrideFolder; $cmd")
             redirectErrorStream(true)
         }
 

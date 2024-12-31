@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -65,6 +66,7 @@ fun TravelMenuPopup(
     var dropdownExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var selectedText by remember { mutableStateOf("Travel to destination ") }
+    val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val iconGlow by produceState(initialValue = false) {
         val preferences = context.dataStore.data.first()
         value = preferences[ICON_GLOW_KEY] ?: false
@@ -93,7 +95,7 @@ fun TravelMenuPopup(
                 imageVector = Icons.Filled.Menu,
                 contentDescription = "Open Travel Menu",
                 modifier = Modifier.size(24.dp),
-                tint = if (UIStateManager.matchIconColorToThumbstick) {
+                tint = if (matchIconColorChecked) {
                     menuColor.copy(alpha = menuAlpha)
                 } else {
                     Color.Black

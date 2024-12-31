@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,6 @@ import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
@@ -81,10 +81,8 @@ import org.openmw.utils.ExportDialog
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
 import org.openmw.utils.GameFilesPreferences.clearCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
-import org.openmw.utils.GameFilesPreferences.loadIconGlow
 import org.openmw.utils.GameFilesPreferences.saveIconGlow
 import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.ImportDialog
@@ -92,7 +90,6 @@ import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.KeyBindings
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
-import org.openmw.utils.dataStore
 import org.openmw.utils.exportCrashAndLogcatFiles
 import org.openmw.utils.importSpecificFile
 import java.io.File
@@ -363,8 +360,6 @@ fun ActionCardGrid(context: Context) {
     val (expandedIndex, setExpandedIndex) = remember { mutableIntStateOf(-1) }
     var showDialog2 = remember { mutableStateOf(false) }
     var showDialog3 = remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
     var showPopup by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) }
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
@@ -455,14 +450,6 @@ fun ActionCardGrid(context: Context) {
                     .padding(2.dp)
                     .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
                 ) {
-
-                    LaunchedEffect(Unit) {
-                        scope.launch {
-                            UIStateManager.loadUIState(context)
-                            isChecked = UIStateManager.isUIHidden
-                        }
-                    }
-
                     Text("Toggle UI Features")
                     ToggleFeatureSwitch(context)
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
@@ -839,6 +826,7 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                             GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
                             GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
                             GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> GameFilesPreferences.setCustomGLDriverPath(context, value)
+                            GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
                         }
                     }
                     onDismiss()
@@ -858,36 +846,24 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 @Composable
 fun ToggleFeatureSwitch(context: Context) {
     val scope = rememberCoroutineScope()
-    var isChecked by remember { mutableStateOf(UIStateManager.isUIHidden) }
-    var matchIconColorChecked by remember { mutableStateOf(UIStateManager.matchIconColorToThumbstick) }
-    var avoid16BitsChecked by remember { mutableStateOf(true) } // Initial value
+    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+    var isChecked by remember { mutableStateOf(true) }
+    val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
+    val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = false)
     var customGlDriverPath by remember { mutableStateOf<String?>(null) }
-    var buttonGroupSwitch by remember { mutableStateOf(false) }
+    val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
     var showFileBrowser by remember { mutableStateOf(false) } // Control visibility of file browser
     val coroutineScope = rememberCoroutineScope()
-    var iconGlowChecked by remember { mutableStateOf(true) }
+    val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
+    var showDialog by remember { mutableStateOf(false) }
+    val autoMouseMode by GameFilesPreferences.loadAutoMouseMode(context).collectAsState(initial = false)
+    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
+
+    isChecked = isUIHidden
 
     LaunchedEffect(Unit) {
         scope.launch {
-            UIStateManager.loadUIState(context)
-            isChecked = UIStateManager.isUIHidden
-            UIStateManager.loadMatchIconColorState(context)
-            matchIconColorChecked = UIStateManager.matchIconColorToThumbstick
-            autoMouseMode = GameFilesPreferences.loadAutoMouseMode(context)
             customGlDriverPath = getCustomGLDriverPath(context).first()
-            buttonGroupSwitch = GameFilesPreferences.getButtonGroupSwitch(context)
-
-            // Load the initial state and ensure it's saved if not present
-            val initialIconGlow = loadIconGlow(context)
-            if (initialIconGlow == true && !context.dataStore.data.first().contains(ICON_GLOW_KEY)) {
-                saveIconGlow(context, true)
-            }
-            iconGlowChecked = initialIconGlow
-
-            // Load the avoid16bits preference
-            GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
-                avoid16BitsChecked = avoid16bits
-            }
         }
     }
 
@@ -901,13 +877,13 @@ fun ToggleFeatureSwitch(context: Context) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(if (UIStateManager.isUIHidden) "UI is Hidden" else "UI is Visible", color = Color.White)
+            Text(if (isUIHidden) "UI is Hidden" else "UI is Visible", color = Color.White)
             Switch(
                 checked = isChecked,
                 onCheckedChange = { checked ->
                     isChecked = checked
                     scope.launch {
-                        UIStateManager.saveUIState(context, checked)
+                        GameFilesPreferences.saveUIState(context, checked)
                     }
                 }
             )
@@ -926,18 +902,15 @@ fun ToggleFeatureSwitch(context: Context) {
             Switch(
                 checked = avoid16BitsChecked,
                 onCheckedChange = { checked ->
-                    avoid16BitsChecked = checked
                     scope.launch {
                         GameFilesPreferences.writeAvoid16Bits(context, checked)
                     }
                 }
             )
         }
+
         HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-
         TextureShrinkingOptionSelector(context, scope)
-
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         AnimationSettings(context, scope)
         HorizontalDivider(color = Color.White, thickness = 1.dp)
@@ -954,9 +927,8 @@ fun ToggleFeatureSwitch(context: Context) {
             Switch(
                 checked = matchIconColorChecked,
                 onCheckedChange = { checked ->
-                    matchIconColorChecked = checked
                     scope.launch {
-                        UIStateManager.saveMatchIconColorState(context, checked)
+                        GameFilesPreferences.saveMatchIconColorState(context, checked)
                     }
                 }
             )
@@ -975,7 +947,6 @@ fun ToggleFeatureSwitch(context: Context) {
             Switch(
                 checked = iconGlowChecked,
                 onCheckedChange = { checked ->
-                    iconGlowChecked = checked
                     coroutineScope.launch {
                         saveIconGlow(context, checked)  // Save the new state to DataStore
                     }
@@ -996,7 +967,6 @@ fun ToggleFeatureSwitch(context: Context) {
             Switch(
                 checked = autoMouseMode,
                 onCheckedChange = { checked ->
-                    autoMouseMode = checked
                     scope.launch {
                         GameFilesPreferences.saveAutoMouseMode(context, checked)
                     }
@@ -1015,7 +985,6 @@ fun ToggleFeatureSwitch(context: Context) {
             Switch(
                 checked = buttonGroupSwitch,
                 onCheckedChange = { checked ->
-                    buttonGroupSwitch = checked
                     scope.launch {
                         GameFilesPreferences.setButtonGroupSwitch(context, checked)
                     }
@@ -1084,6 +1053,66 @@ fun ToggleFeatureSwitch(context: Context) {
                 mode = FileBrowserMode.FILE
             )
         }
+
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        // Add the new feature enabled switch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Enable Experimental Features", color = Color.White)
+            Switch(
+                checked = newFeatureEnabledChecked,
+                onCheckedChange = { checked ->
+                    if (checked) {
+                        showDialog = true
+                    } else {
+                        scope.launch {
+                            GameFilesPreferences.saveNewFeatureEnabledState(context, false)
+                        }
+                    }
+                }
+            )
+        }
+
+        // Alert Dialog
+        if (showDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    showDialog = false
+                },
+                title = {
+                    Text(text = "Warning")
+                },
+                text = {
+                    Text("Are you sure you want to enable this feature?\n\nThis will open up features I'm working on that could\nbreak things. Only use if you know what you are doing\nor don't mind reinstalling.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                GameFilesPreferences.saveNewFeatureEnabledState(context, true)
+                            }
+                            showDialog = false
+                        }
+                    ) {
+                        Text("Yes")
+                    }
+                },
+                dismissButton = {
+                    Button(
+                        onClick = {
+                            showDialog = false
+                        }
+                    ) {
+                        Text("No")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -1097,7 +1126,7 @@ fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
         scope.launch {
             try {
                 GameFilesPreferences.readTextureShrinkingOption(context).collect { option ->
-                    textureShrinkingOption = option ?: "none"  // Provide default value if option is null
+                    textureShrinkingOption = option ?: "None"  // Provide default value if option is null
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

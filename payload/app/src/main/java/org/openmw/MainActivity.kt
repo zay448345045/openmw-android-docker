@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -32,13 +33,14 @@ import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.getScreenWidthAndHeight
+import org.openmw.utils.initializePreferences
 import org.openmw.utils.readAndSaveResolutionFromConfig
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
 
-
 @ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
+    private val scope = CoroutineScope(Dispatchers.Main)
 
     @OptIn(DelicateCoroutinesApi::class)
     @ExperimentalFoundationApi
@@ -50,6 +52,10 @@ class MainActivity : ComponentActivity() {
         PermissionHelper.getInternetPermission(this@MainActivity)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
         val modValues = readModValues()
+
+        scope.launch {
+            initializePreferences(this@MainActivity)
+        }
 
         if (!launchedActivity) {
             fetchResolution()

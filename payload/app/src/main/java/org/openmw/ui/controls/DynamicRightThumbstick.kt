@@ -100,6 +100,7 @@ fun ResizableDraggableRightThumbstick(
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
+        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         val density = LocalDensity.current
         val radiusPx = with(density) { (buttonSize / 2).toPx() }
@@ -150,7 +151,7 @@ fun ResizableDraggableRightThumbstick(
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
-            visible = UIStateManager.visible,
+            visible = !isUIHidden,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {

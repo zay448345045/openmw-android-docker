@@ -41,9 +41,7 @@ import org.openmw.ui.controls.Mouse
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
-import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.autoMouseMode
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -61,9 +59,9 @@ import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
-    private lateinit var scaleView: ScaleView
+    //private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
-    private var isScaled = false
+    //private var isScaled = false
     private val offsetX = mutableFloatStateOf(0f)
     private val offsetY = mutableFloatStateOf(0f)
 
@@ -118,6 +116,7 @@ class EngineActivity : SDLActivity() {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
+        /*
         // Set sdlView in scaleView and scale it
         scaleView = findViewById(R.id.scaleView)
         scaleView.sdlView = sdlView
@@ -126,22 +125,18 @@ class EngineActivity : SDLActivity() {
         // Ensure the correct initial state of the cursor
         setupInitialScaleState()
 
-        if (autoMouseMode) {
-            startMouseStateChecker()
-        }
+         */
 
         // Load button states into UIStateManager
         UIStateManager.loadButtonState(this)
-        // Collect the latest state of buttonStates from UIStateManager
-        val buttonStates = UIStateManager.buttonStates.value
 
         // Add SDL view programmatically
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
         sdlContainer.addView(sdlView)
         (sdlView.parent as? ViewGroup)?.removeView(sdlView)
         sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
-        (scaleView.parent as? ViewGroup)?.removeView(scaleView)
-        sdlContainer.addView(scaleView)
+        //(scaleView.parent as? ViewGroup)?.removeView(scaleView)
+        //sdlContainer.addView(scaleView)
 
         getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
 
@@ -158,6 +153,7 @@ class EngineActivity : SDLActivity() {
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
+                AutoMouseModeComposable(context = this)
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
 
@@ -183,12 +179,11 @@ class EngineActivity : SDLActivity() {
 
                 OverlayUI(
                     context = this,
-                    scaleView = scaleView,
+                    //scaleView = scaleView,
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
-                EngineActivityContent(context = this)
-
+                Buttons(context = this)
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
@@ -256,6 +251,7 @@ class EngineActivity : SDLActivity() {
         }
     }
 
+    /*
     private fun setupInitialScaleState() {
         if (UIStateManager.isScaleView) {
             scaleView.visibility = View.VISIBLE
@@ -263,6 +259,7 @@ class EngineActivity : SDLActivity() {
             scaleView.visibility = View.GONE
         }
     }
+     */
 
     private suspend fun getCommandLine(context: Context): String {
         return GameFilesPreferences.getCommandLine(context).first() ?: ""
@@ -373,7 +370,16 @@ class EngineActivity : SDLActivity() {
 }
 
 @Composable
-fun EngineActivityContent(context: Context) {
+fun AutoMouseModeComposable(context: Context) {
+    val autoMouseMode by GameFilesPreferences.loadAutoMouseMode(context).collectAsState(initial = false)
+    if (autoMouseMode) {
+        startMouseStateChecker(context)
+    }
+}
+
+
+@Composable
+fun Buttons(context: Context) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
         buttonStates.values
             .filter { it.id !in listOf(99, 98) }

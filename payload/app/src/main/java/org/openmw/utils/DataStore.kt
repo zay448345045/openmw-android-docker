@@ -30,6 +30,7 @@ object GameFilesPreferences {
     val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
     val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
+    val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -82,9 +83,10 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun loadUIState(context: Context): Boolean {
-        val preferences = context.dataStore.data.first()
-        return preferences[UI_HIDDEN_STATE_KEY]?.toBoolean() ?: false
+    fun loadUIState(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[UI_HIDDEN_STATE_KEY]?.toBoolean() ?: false
+        }
     }
 
     suspend fun saveMatchIconColorState(context: Context, isEnabled: Boolean) {
@@ -93,11 +95,11 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun loadMatchIconColorState(context: Context): Boolean {
-        val preferences = context.dataStore.data.first()
-        return preferences[MATCH_ICON_COLOR_KEY]?.toBoolean() ?: false
+    fun loadMatchIconColorState(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[MATCH_ICON_COLOR_KEY]?.toBoolean() ?: false
+        }
     }
-
     suspend fun getAllPreferences(context: Context): Map<String, String> {
         val preferences = context.dataStore.data.first()
         return preferences.asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
@@ -109,10 +111,10 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun loadIconGlow(context: Context): Boolean {
-        val preferences = context.dataStore.data.first()
-        val iconGlow = preferences[ICON_GLOW_KEY] ?: true
-        return iconGlow
+    fun loadIconGlow(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[ICON_GLOW_KEY] ?: true
+        }
     }
 
     suspend fun saveCommandLine(context: Context, commandLine: String) {
@@ -155,9 +157,10 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun loadAutoMouseMode(context: Context): Boolean {
-        val preferences = context.dataStore.data.first()
-        return preferences[AUTO_MOUSE_MODE_KEY] ?: false
+    fun loadAutoMouseMode(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[AUTO_MOUSE_MODE_KEY] ?: false
+        }
     }
 
     fun readAvoid16Bits(context: Context): Flow<Boolean> {
@@ -187,24 +190,15 @@ object GameFilesPreferences {
     }
 
     // New functions for button group switch
-    fun getButtonGroupSwitch(context: Context): Boolean {
-        val dataStoreKey = BUTTON_GROUP_SWITCH_KEY
-        val dataStore = context.dataStore
-        return runBlocking {
-            val preferences = dataStore.data.first()
-            preferences[dataStoreKey] ?: false // Default to false if not set
+    fun getButtonGroupSwitch(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[BUTTON_GROUP_SWITCH_KEY] ?: false
         }
     }
 
     suspend fun setButtonGroupSwitch(context: Context, value: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[BUTTON_GROUP_SWITCH_KEY] = value
-        }
-    }
-
-    suspend fun clearButtonGroupSwitch(context: Context) {
-        context.dataStore.edit { preferences ->
-            preferences.remove(BUTTON_GROUP_SWITCH_KEY)
         }
     }
 
@@ -217,6 +211,52 @@ object GameFilesPreferences {
     suspend fun setSelectedAnimation(context: Context, animation: String) {
         context.dataStore.edit { preferences ->
             preferences[SELECTED_ANIMATION_KEY] = animation
+        }
+    }
+
+    // Method to save new feature state
+    suspend fun saveNewFeatureEnabledState(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[NEW_FEATURE_ENABLED_KEY] = isEnabled
+        }
+    }
+
+    // Method to load new feature state
+    fun loadNewFeatureEnabledState(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[NEW_FEATURE_ENABLED_KEY] ?: false
+        }
+    }
+}
+
+suspend fun initializePreferences(context: Context) {
+    context.dataStore.edit { preferences ->
+        if (!preferences.contains(GameFilesPreferences.UI_HIDDEN_STATE_KEY)) {
+            preferences[GameFilesPreferences.UI_HIDDEN_STATE_KEY] = "false"
+        }
+        if (!preferences.contains(GameFilesPreferences.MATCH_ICON_COLOR_KEY)) {
+            preferences[GameFilesPreferences.MATCH_ICON_COLOR_KEY] = "false"
+        }
+        if (!preferences.contains(GameFilesPreferences.ICON_GLOW_KEY)) {
+            preferences[GameFilesPreferences.ICON_GLOW_KEY] = true
+        }
+        if (!preferences.contains(GameFilesPreferences.AUTO_MOUSE_MODE_KEY)) {
+            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = false
+        }
+        if (!preferences.contains(GameFilesPreferences.AVOID_16_BITS_KEY)) {
+            preferences[GameFilesPreferences.AVOID_16_BITS_KEY] = false
+        }
+        if (!preferences.contains(GameFilesPreferences.TEXTURE_SHRINKING_KEY)) {
+            preferences[GameFilesPreferences.TEXTURE_SHRINKING_KEY] = "None"
+        }
+        if (!preferences.contains(GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY)) {
+            preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = false
+        }
+        if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
+            preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"
+        }
+        if (!preferences.contains(GameFilesPreferences.NEW_FEATURE_ENABLED_KEY)) {
+            preferences[GameFilesPreferences.NEW_FEATURE_ENABLED_KEY] = false
         }
     }
 }

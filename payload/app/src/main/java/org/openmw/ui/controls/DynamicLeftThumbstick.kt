@@ -83,7 +83,6 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[99]
     val infiniteTransition = rememberInfiniteTransition(label = "")
-    val buttonGroupSwitch by remember { mutableStateOf(GameFilesPreferences.getButtonGroupSwitch(context)) }
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -104,10 +103,12 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         val deadZone = 0.2f * radiusPx
         var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
         var showControlsPopup by remember { mutableStateOf(false) }
+        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
-        LaunchedEffect(UIStateManager.globalColorChange) {
-            if (UIStateManager.globalColorChange) {
+        LaunchedEffect(globalColorChange) {
+            if (globalColorChange) {
                 hexCode = UIStateManager.globalColor
                 buttonColor = Color.fromHex(hexCode)
                 buttonAlpha = UIStateManager.globalAlpha
@@ -150,7 +151,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
-            visible = UIStateManager.visible,
+            visible = !isUIHidden,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {

@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
-import android.os.Debug
 import android.os.Environment
 import android.os.StatFs
 import android.os.VibrationEffect
@@ -64,7 +63,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.WindowMetricsCalculator
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -75,11 +73,11 @@ import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
 import org.openmw.R
-import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.saveResolutionX
 import org.openmw.utils.GameFilesPreferences.saveResolutionY
+import org.openmw.utils.GameFilesPreferences.saveUIState
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -426,7 +424,6 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
         Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
         launch(Dispatchers.IO) {
 
-
             while (navmeshStatus.value != "Done") {
                 val statusMessage = Os.getenv("NAVMESHTOOL_MESSAGE")
                 if (statusMessage != null) {
@@ -467,25 +464,18 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-fun startMouseStateChecker() {
+fun startMouseStateChecker(context: Context) {
     GlobalScope.launch(Dispatchers.IO) {
         while (true) {
             delay(100) // Check every 100 ms
 
             if (isMouseShown() != 0) {
                 isCursorEnabled = true
-                UIStateManager.isUIHidden = true
-                UIStateManager.visible = false
-
-                // Log for debugging
-                //Log.d("MouseStateChecker", "Mouse is shown. isCursorEnabled=$isCursorEnabled, isUIHidden=${UIStateManager.isUIHidden}, visible=${UIStateManager.visible}")
+                saveUIState(context, true)
             } else {
                 isCursorEnabled = false
-                UIStateManager.isUIHidden = false
-                UIStateManager.visible = true
+                saveUIState(context, false)
 
-                // Log if mouse is not shown
-                //Log.d("MouseStateChecker", "Mouse is not shown.")
             }
         }
     }

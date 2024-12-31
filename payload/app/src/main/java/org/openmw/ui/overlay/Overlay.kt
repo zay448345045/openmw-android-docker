@@ -48,7 +48,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -57,10 +56,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -89,7 +88,6 @@ import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiT
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ui.controls.DynamicButtonManager
@@ -104,9 +102,8 @@ import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
-import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.TravelMenuPopup
-import org.openmw.utils.dataStore
 import org.openmw.utils.getBatteryStatus
 import org.openmw.utils.getCpuProcessUsage
 import org.openmw.utils.getMemoryInfo
@@ -132,7 +129,7 @@ fun toggleScaleView(scaleView: ScaleView) {
 @Composable
 fun OverlayUI(
     context: Context,
-    scaleView: ScaleView,
+    //scaleView: ScaleView,
     onKeyEvent: (Int) -> Unit,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
@@ -140,18 +137,17 @@ fun OverlayUI(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var isScaleView by remember { mutableStateOf(false) }
+    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+    val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
+    val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val logMessages = remember { mutableStateOf("") }
     var consoleOutput by remember { mutableStateOf("") }
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
     )
-
-    val iconGlow by produceState(initialValue = false) {
-        val preferences = context.dataStore.data.first()
-        value = preferences[ICON_GLOW_KEY] ?: false
-    }
 
     // Define the update functions and assign them to the lambdas
     updateConsoleOutput = { newOutput ->
@@ -196,6 +192,7 @@ fun OverlayUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            //.border(1.dp, Color.Red)
     ) {
         Surface(
             color = Color.Transparent,
@@ -236,8 +233,9 @@ fun OverlayUI(
                             context = context,
                             onClose = { expanded = false },
                             onToggleUI = {
-                                UIStateManager.isUIHidden = !UIStateManager.isUIHidden
-                                UIStateManager.visible = !UIStateManager.isUIHidden
+                                scope.launch {
+                                    GameFilesPreferences.saveUIState(context, !isUIHidden)
+                                }
                             },
                             onToggleVibration = {
                                 UIStateManager.isVibrationEnabled =
@@ -263,7 +261,7 @@ fun OverlayUI(
                     Box(
                         modifier = Modifier.padding(top = 10.dp, start = 20.dp)
                     ) {
-                        if (iconGlow) {
+                        if (iconGlowChecked) {
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
                                 contentDescription = null,
@@ -280,7 +278,7 @@ fun OverlayUI(
                             modifier = Modifier
                                 .size(30.dp)
                                 .rotate(rotationAngle),
-                            tint = if (UIStateManager.matchIconColorToThumbstick) {
+                            tint = if (matchIconColorChecked) {
                                 menuColor.copy(alpha = menuAlpha)
                             } else {
                                 Color.Black
@@ -311,7 +309,7 @@ fun OverlayUI(
                                             .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
-                                    if (iconGlow) {
+                                    if (iconGlowChecked) {
                                         Image(
                                             painter = painter,
                                             contentDescription = "Show Keyboard",
@@ -326,7 +324,7 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Show Keyboard",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        colorFilter = if (matchIconColorChecked) {
                                             ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
                                         } else {
                                             ColorFilter.tint(Color.Black)
@@ -336,8 +334,9 @@ fun OverlayUI(
                                 IconButton(
                                     onClick = {
                                         isCursorEnabled = !isCursorEnabled
-                                        UIStateManager.isUIHidden = isCursorEnabled
-                                        UIStateManager.visible = !isCursorEnabled
+                                        scope.launch {
+                                            GameFilesPreferences.saveUIState(context, isCursorEnabled)
+                                        }
                                     }
                                 ) {
                                     val painter = rememberAsyncImagePainter(
@@ -345,7 +344,7 @@ fun OverlayUI(
                                             .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
-                                    if (iconGlow) {
+                                    if (iconGlowChecked) {
                                         Image(
                                             painter = painter,
                                             contentDescription = "Enable Cursor",
@@ -360,7 +359,7 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Enable Cursor",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        colorFilter = if (matchIconColorChecked) {
                                             ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
                                         } else {
                                             ColorFilter.tint(Color.Black)
@@ -369,6 +368,7 @@ fun OverlayUI(
                                 }
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
                                 // IconButton to toggle zoom and move buttons
+                                /*
                                 IconButton(
                                     onClick = {
                                         isScaleView = !isScaleView
@@ -415,6 +415,7 @@ fun OverlayUI(
                                         }
                                     )
                                 }
+                                 */
                             }
 
                             if (editMode) {
@@ -426,7 +427,7 @@ fun OverlayUI(
                                             .data(R.drawable.grid_3x3_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
-                                    if (iconGlow) {
+                                    if (iconGlowChecked) {
                                         Image(
                                             painter = painter,
                                             contentDescription = "Toggle Grid Visibility",
@@ -441,7 +442,7 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Toggle Grid Visibility",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        colorFilter = if (matchIconColorChecked) {
                                             ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
                                         } else {
                                             ColorFilter.tint(Color.Black)
@@ -456,7 +457,7 @@ fun OverlayUI(
                                             .data(R.drawable.grid_4x4_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
-                                    if (iconGlow) {
+                                    if (iconGlowChecked) {
                                         Image(
                                             painter = painter,
                                             contentDescription = "Change Grid Size",
@@ -471,7 +472,7 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Change Grid Size",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        colorFilter = if (matchIconColorChecked) {
                                             ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
                                         } else {
                                             ColorFilter.tint(Color.Black)
@@ -487,7 +488,7 @@ fun OverlayUI(
                                             .data(R.drawable.light_mode_24dp_e8eaed_fill0_wght400_grad0_opsz24)
                                             .build()
                                     )
-                                    if (iconGlow) {
+                                    if (iconGlowChecked) {
                                         Image(
                                             painter = painter,
                                             contentDescription = "Change Grid Alpha",
@@ -502,7 +503,7 @@ fun OverlayUI(
                                         painter = painter,
                                         contentDescription = "Change Grid Alpha",
                                         modifier = Modifier.size(24.dp),
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
+                                        colorFilter = if (matchIconColorChecked) {
                                             ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
                                         } else {
                                             ColorFilter.tint(Color.Black)
@@ -516,7 +517,7 @@ fun OverlayUI(
                     IconButton(
                         onClick = { expanded2 = !expanded2 }
                     ) {
-                        if (iconGlow) {
+                        if (iconGlowChecked) {
                             @Suppress("DEPRECATION")
                             Icon(
                                 imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
@@ -533,7 +534,7 @@ fun OverlayUI(
                             imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
                             contentDescription = if (expanded2) "Collapse" else "Expand",
                             modifier = Modifier.size(30.dp),
-                            tint = if (UIStateManager.matchIconColorToThumbstick) {
+                            tint = if (matchIconColorChecked) {
                                 menuColor.copy(alpha = menuAlpha)
                             } else {
                                 Color.Black
@@ -722,6 +723,7 @@ fun PopUpWindow(
     onToggleLogcat: () -> Unit
 ) {
     val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
+    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     if (expanded) {
         Dialog(onDismissRequest = onClose) {
             Column(
@@ -738,7 +740,7 @@ fun PopUpWindow(
                     items(6) { index -> // Adjust the number of items as needed
                         val (text, enabled) = when (index) {
                             0 -> "Close" to false
-                            1 -> "Hide UI" to UIStateManager.isUIHidden
+                            1 -> "Hide UI" to isUIHidden
                             2 -> "Enable Vibration" to UIStateManager.isVibrationEnabled
                             3 -> "Memory\n Info" to UIStateManager.isMemoryInfoEnabled
                             4 -> "Battery Status" to UIStateManager.isBatteryStatusEnabled

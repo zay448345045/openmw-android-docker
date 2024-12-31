@@ -89,7 +89,6 @@ fun ResizableDraggableButton(
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[id]
     val infiniteTransition = rememberInfiniteTransition(label = "")
-    val buttonGroupSwitch by remember { mutableStateOf(GameFilesPreferences.getButtonGroupSwitch(context)) }
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -104,7 +103,7 @@ fun ResizableDraggableButton(
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         var isPressed by remember { mutableStateOf(false) }
         var showControlsPopup by remember { mutableStateOf(false) }
-        val visible = UIStateManager.visible
+        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         val isDragging = remember { mutableStateOf(false) }
         val isToggle = remember { mutableStateOf(false) }
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
@@ -116,6 +115,7 @@ fun ResizableDraggableButton(
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
         LaunchedEffect(globalColorChange) {
@@ -152,9 +152,9 @@ fun ResizableDraggableButton(
         }
 
         // Determine visibility based on group and specific button IDs (98, 99 always visible)
-        val isVisible = visible && (state.id == 98 || state.id == 99 || state.group == UIStateManager.buttonsGroup)
+        val isVisible = !isUIHidden && (state.id == 98 || state.id == 99 || state.group == UIStateManager.buttonsGroup)
 
-        val finalVisible = if (buttonGroupSwitch) isVisible else visible
+        val finalVisible = if (buttonGroupSwitch) isVisible else !isUIHidden
 
         // Fetch the selected animation from DataStore
         var selectedAnimation by remember { mutableStateOf("None") }

@@ -99,8 +99,6 @@ val DeletedButtonState = ButtonState(
 
 
 object UIStateManager {
-    var isUIHidden by mutableStateOf(false)
-    var visible by mutableStateOf(true)
     var isVibrationEnabled by mutableStateOf(true)
     var isScaleView by mutableStateOf(false)
     var isCursorEnabled by mutableStateOf(false)
@@ -126,9 +124,7 @@ object UIStateManager {
     var configureControls by mutableStateOf(false)
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
-    var autoMouseMode by mutableStateOf(false)
     var launchedActivity by mutableStateOf(false)
-    var matchIconColorToThumbstick by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 
@@ -148,15 +144,6 @@ object UIStateManager {
                 put(id, existingState.copy(uri = uri))
             }
         }
-    }
-
-    suspend fun saveMatchIconColorState(context: Context, isEnabled: Boolean) {
-        GameFilesPreferences.saveMatchIconColorState(context, isEnabled)
-        matchIconColorToThumbstick = isEnabled
-    }
-
-    suspend fun loadMatchIconColorState(context: Context) {
-        matchIconColorToThumbstick = GameFilesPreferences.loadMatchIconColorState(context)
     }
 
     fun updateButtonState(buttonId: Int, buttonState: ButtonState) {
@@ -198,17 +185,6 @@ object UIStateManager {
 
     fun addButtonState(buttonState: ButtonState) {
         _buttonStates.value += (buttonState.id to buttonState)
-    }
-
-    suspend fun saveUIState(context: Context, isHidden: Boolean) {
-        GameFilesPreferences.saveUIState(context, isHidden)
-        isUIHidden = isHidden
-        visible = !isHidden
-    }
-
-    suspend fun loadUIState(context: Context) {
-        isUIHidden = GameFilesPreferences.loadUIState(context)
-        visible = !isUIHidden
     }
 
     fun correctButtonOffsets(context: Context) {
@@ -649,6 +625,7 @@ fun DynamicButtonManager(
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val buttonStates by UIStateManager.buttonStates.collectAsState()
+    val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val offsetX by animateDpAsState(
         targetValue = if (UIStateManager.editMode) 2.dp else 0.dp,
         animationSpec = infiniteRepeatable(
@@ -686,7 +663,7 @@ fun DynamicButtonManager(
                     imageVector = Icons.Default.Build,
                     contentDescription = "Button Menu",
                     modifier = Modifier.offset(x = if (UIStateManager.editMode) offsetX else 0.dp),
-                    tint = if (UIStateManager.matchIconColorToThumbstick) {
+                    tint = if (matchIconColorChecked) {
                         menuColor.copy(alpha = menuAlpha)
                     } else {
                         Color.Black

@@ -51,6 +51,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -76,6 +77,7 @@ import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.*
 import org.openmw.Constants
+import org.openmw.utils.GameFilesPreferences.loadNewFeatureEnabledState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
@@ -385,6 +387,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showFileBrowser by remember { mutableStateOf(false) }
     var autoMods by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var selectedModPath by remember { mutableStateOf<String?>(null) }
     val categories = listOf("data", "content", "groundcover")
     var categorizedModValues by remember {
@@ -410,6 +413,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     val foundFiles = remember { mutableStateListOf<String>() }
     val isFlashing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         var currentList = categorizedModValues[selectedTabIndex].toMutableList()
         val movedItem = currentList.removeAt(from.index)
@@ -452,11 +456,13 @@ fun ModValuesList(modValues: List<ModValue>) {
                 onClick = { showFileBrowser = true },
                 text = { Text("Add Mod") }
             )
-            Tab(
-                selected = false,
-                onClick = { autoMods = true },
-                text = { Text("Search / Repair") }
-            )
+            if (newFeatureEnabledChecked) {
+                Tab(
+                    selected = false,
+                    onClick = { autoMods = true },
+                    text = { Text("Search / Repair") }
+                )
+            }
             Tab(
                 selected = false,
                 onClick = { s3LightsDialog = true },
