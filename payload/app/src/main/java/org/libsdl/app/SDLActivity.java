@@ -1663,6 +1663,9 @@ public class SDLActivity extends AppCompatActivity implements View.OnSystemUiVis
                 handler.postDelayed(rehideSystemUi, 2000);
             }
 
+            getWindow().getDecorView().getWindowInsetsController().hide(
+                    android.view.WindowInsets.Type.systemBars());
+
         }
     }
 

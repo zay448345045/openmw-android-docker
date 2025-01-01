@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
@@ -59,9 +58,7 @@ import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
-    //private lateinit var scaleView: ScaleView
     private lateinit var sdlView: View
-    //private var isScaled = false
     private val offsetX = mutableFloatStateOf(0f)
     private val offsetY = mutableFloatStateOf(0f)
 
@@ -72,8 +69,14 @@ class EngineActivity : SDLActivity() {
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     override fun getLibraries(): Array<String> {
         val customGlDriverPath = getCustomGlDriverPathSync(this)
-        val jniLibsArray = arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
-        // Dynamically load the custom GL driver if specified
+        val jniLibsArray = if (UIStateManager.tempCodeGroup == "OpenMW") {
+            arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
+        } else if (UIStateManager.tempCodeGroup == "UQM") {
+            arrayOf("SDL2", "SDL2_image", "c++_shared", "openal", "uqm")
+        } else {
+            emptyArray()  // or provide a default set of libraries
+        }
+
         if (customGlDriverPath != null) {
             System.load(customGlDriverPath)
         } else {
@@ -83,7 +86,11 @@ class EngineActivity : SDLActivity() {
     }
 
     override fun getMainSharedObject(): String {
-        return OPENMW_MAIN_LIB
+        return when (UIStateManager.tempCodeGroup) {
+            "OpenMW" -> OPENMW_MAIN_LIB
+            "UQM" -> UQM_MAIN_LIB
+            else -> ""  // or provide a default main shared object
+        }
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -109,23 +116,10 @@ class EngineActivity : SDLActivity() {
 
         // Set the activity to fullscreen
         WindowCompat.setDecorFitsSystemWindows(window, false)
-
-        // Hide the system bars
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-
-        /*
-        // Set sdlView in scaleView and scale it
-        scaleView = findViewById(R.id.scaleView)
-        scaleView.sdlView = sdlView
-        scaleView.scaleSdlView(isScaled)
-
-        // Ensure the correct initial state of the cursor
-        setupInitialScaleState()
-
-         */
 
         // Load button states into UIStateManager
         UIStateManager.loadButtonState(this)
@@ -135,10 +129,10 @@ class EngineActivity : SDLActivity() {
         sdlContainer.addView(sdlView)
         (sdlView.parent as? ViewGroup)?.removeView(sdlView)
         sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
-        //(scaleView.parent as? ViewGroup)?.removeView(scaleView)
-        //sdlContainer.addView(scaleView)
 
-        getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
+        if (UIStateManager.tempCodeGroup == "OpenMW") {
+            getPathToJni(filesDir.parent!!, Constants.USER_FILE_STORAGE)
+        }
 
         if (UIStateManager.isLogcatEnabled) {
             enableLogcat()
@@ -251,85 +245,71 @@ class EngineActivity : SDLActivity() {
         }
     }
 
-    /*
-    private fun setupInitialScaleState() {
-        if (UIStateManager.isScaleView) {
-            scaleView.visibility = View.VISIBLE
-        } else {
-            scaleView.visibility = View.GONE
-        }
-    }
-     */
-
     private suspend fun getCommandLine(context: Context): String {
         return GameFilesPreferences.getCommandLine(context).first() ?: ""
     }
 
     private fun setEnvironmentVariables(context: Context) {
-        try {
-            Os.setenv("OSG_TEXT_SHADER_TECHNIQUE", "ALL", true)
-        } catch (e: ErrnoException) {
-            Log.e("OpenMW", "Failed setting environment variables.")
-            e.printStackTrace()
-        }
-
-        Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
-        Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
-
-        CoroutineScope(Dispatchers.IO).launch {
-
-            val commandLine: String = getCommandLine(context).toString()
-            withContext(Dispatchers.Main) {
-                if (commandLine.isNotEmpty()) {
-                    val envs: List<String> = commandLine.split(" ", "\n")
-                    var i = 0
-
-                    repeat(envs.count())
-                    {
-                        val env: List<String> = envs[i].split("=")
-                        if (env.count() == 2) Os.setenv(env[0], env[1], true)
-                        i = i + 1
-                    }
-
-                }
+        if (UIStateManager.tempCodeGroup == "OpenMW") {
+            try {
+                Os.setenv("OSG_TEXT_SHADER_TECHNIQUE", "ALL", true)
+            } catch (e: ErrnoException) {
+                Log.e("OpenMW", "Failed setting environment variables.")
+                e.printStackTrace()
             }
 
-            GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
-                if (avoid16bits) {
-                    Os.setenv("LIBGL_AVOID16BITS", "1", true)
-                } else {
-                    Os.setenv("LIBGL_AVOID16BITS", "0", true)
-                }
-            }
-            // Set LIBGL_SHRINK based on preference
-            GameFilesPreferences.readTextureShrinkingOption(context)
-                .collect { textureShrinkingOption ->
-                    when (textureShrinkingOption) {
-                        "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
-                        "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
-                        "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
-                        else -> Os.setenv("LIBGL_SHRINK", "0", true) // Default value
+            Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
+            Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
+
+            CoroutineScope(Dispatchers.IO).launch {
+
+                val commandLine: String = getCommandLine(context).toString()
+                withContext(Dispatchers.Main) {
+                    if (commandLine.isNotEmpty()) {
+                        val envs: List<String> = commandLine.split(" ", "\n")
+                        var i = 0
+
+                        repeat(envs.count())
+                        {
+                            val env: List<String> = envs[i].split("=")
+                            if (env.count() == 2) Os.setenv(env[0], env[1], true)
+                            i = i + 1
+                        }
+
                     }
                 }
-        }
 
-        try {
-            Os.setenv("OPENMW_GLES_VERSION", "2", true)
-            Os.setenv("LIBGL_ES", "2", true)
-        } catch (e: ErrnoException) {
-            Log.e("OpenMW", "Failed setting environment variables.")
-            e.printStackTrace()
+                GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
+                    if (avoid16bits) {
+                        Os.setenv("LIBGL_AVOID16BITS", "1", true)
+                    } else {
+                        Os.setenv("LIBGL_AVOID16BITS", "0", true)
+                    }
+                }
+                // Set LIBGL_SHRINK based on preference
+                GameFilesPreferences.readTextureShrinkingOption(context)
+                    .collect { textureShrinkingOption ->
+                        when (textureShrinkingOption) {
+                            "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
+                            "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
+                            "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
+                            else -> Os.setenv("LIBGL_SHRINK", "0", true) // Default value
+                        }
+                    }
+            }
+
+            try {
+                Os.setenv("OPENMW_GLES_VERSION", "2", true)
+                Os.setenv("LIBGL_ES", "2", true)
+            } catch (e: ErrnoException) {
+                Log.e("OpenMW", "Failed setting environment variables.")
+                e.printStackTrace()
+            }
         }
 
         Log.d("EngineActivity", "Environment variables set")
     }
     private external fun getPathToJni(path_global: String, path_user: String)
-
-    public override fun onDestroy() {
-        finish()
-        Process.killProcess(Process.myPid())
-        super.onDestroy()
-    }
 
     private fun handleKeyEvent(keyCode: Int) {
         val keyEventDown = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
@@ -377,22 +357,19 @@ fun AutoMouseModeComposable(context: Context) {
     }
 }
 
-
 @Composable
 fun Buttons(context: Context) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
-        buttonStates.values
-            .filter { it.id !in listOf(99, 98) }
-            .forEach { button ->
-                ResizableDraggableButton(
-                    context = context,
-                    id = button.id,
-                    keyCode = button.keyCode,
-                    onDelete = {
-                        UIStateManager.removeButtonState(button.id, context)
-                    }
-                )
-            }
+    buttonStates.values
+        .filter { it.id !in listOf(99, 98) }
+        .forEach { button ->
+            ResizableDraggableButton(
+                context = context,
+                id = button.id,
+                keyCode = button.keyCode,
+                onDelete = {
+                    UIStateManager.removeButtonState(button.id, context)
+                }
+            )
+        }
 }
-
-

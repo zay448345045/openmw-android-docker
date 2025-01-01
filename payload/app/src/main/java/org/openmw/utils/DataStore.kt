@@ -27,6 +27,7 @@ object GameFilesPreferences {
     val AUTO_MOUSE_MODE_KEY = booleanPreferencesKey("auto_mouse_mode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
+    val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
     val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
     val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
@@ -189,6 +190,19 @@ object GameFilesPreferences {
         }
     }
 
+    fun readCodeGroup(context: Context): Flow<String> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[CODE_GROUP_KEY] ?: "OpenMW"
+            }
+    }
+
+    suspend fun setCodeGroup(context: Context, option: String) {
+        context.dataStore.edit { preferences ->
+            preferences[CODE_GROUP_KEY] = option
+        }
+    }
+
     // New functions for button group switch
     fun getButtonGroupSwitch(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
@@ -248,6 +262,9 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.TEXTURE_SHRINKING_KEY)) {
             preferences[GameFilesPreferences.TEXTURE_SHRINKING_KEY] = "None"
+        }
+        if (!preferences.contains(GameFilesPreferences.CODE_GROUP_KEY)) {
+            preferences[GameFilesPreferences.CODE_GROUP_KEY] = "OpenMW"
         }
         if (!preferences.contains(GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY)) {
             preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = false

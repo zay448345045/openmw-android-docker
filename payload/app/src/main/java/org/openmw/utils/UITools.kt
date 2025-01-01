@@ -73,11 +73,12 @@ import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
 import org.openmw.R
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.saveResolutionX
 import org.openmw.utils.GameFilesPreferences.saveResolutionY
-import org.openmw.utils.GameFilesPreferences.saveUIState
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -471,11 +472,10 @@ fun startMouseStateChecker(context: Context) {
 
             if (isMouseShown() != 0) {
                 isCursorEnabled = true
-                saveUIState(context, true)
+                tempIsUIHidden = true
             } else {
                 isCursorEnabled = false
-                saveUIState(context, false)
-
+                tempIsUIHidden = false
             }
         }
     }
@@ -483,7 +483,12 @@ fun startMouseStateChecker(context: Context) {
 
 @Composable
 fun BouncingBackground() {
-    val image: Painter = painterResource(id = R.drawable.backgroundbouncebw)
+    val image: Painter = when (UIStateManager.tempCodeGroup) {
+        "OpenMW" -> painterResource(id = R.drawable.backgroundbouncebw)
+        "UQM" -> painterResource(id = R.drawable.starmap)
+        else -> painterResource(id = R.drawable.backgroundbouncebw)
+    }
+
     val configuration = LocalConfiguration.current
     val screenWidth = configuration.screenWidthDp * configuration.densityDpi / 160
     val screenHeight = configuration.screenHeightDp * configuration.densityDpi / 160

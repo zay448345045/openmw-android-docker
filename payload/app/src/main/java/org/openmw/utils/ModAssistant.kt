@@ -77,7 +77,6 @@ import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.*
 import org.openmw.Constants
-import org.openmw.utils.GameFilesPreferences.loadNewFeatureEnabledState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
@@ -142,16 +141,23 @@ fun PathCorrectorDialog(
 }
 
 suspend fun pathCorrector(): Map<String, String> {
-    val modValues = readModValues()
+    val configFilePath = Constants.USER_OPENMW_CFG
+    val configFile = File(configFilePath)
     val results = mutableMapOf<String, String>()
 
     withContext(Dispatchers.IO) {
-        modValues.filter { it.category == "data" }.forEach { modValue ->
-            val searchResult = searchFile(Environment.getExternalStorageDirectory(), modValue.value)
-            if (searchResult != null) {
-                val correctedLine = "data=${File(searchResult).parent}"
-                if (correctedLine != "${modValue.category}=${modValue.value}") {
-                    results["${modValue.category}=${modValue.value}"] = correctedLine
+        configFile.readLines().filter { it.startsWith("data=") }.forEach { line ->
+            val dataPath = line.substringAfter("data=")
+            val dataDirectory = File(dataPath)
+
+            // Check if the path is valid
+            if (!dataDirectory.exists() || !dataDirectory.isDirectory) {
+                val fileName = dataDirectory.name
+                val searchResult = searchFile(Environment.getExternalStorageDirectory(), fileName)
+
+                if (searchResult != null) {
+                    val correctedLine = "data=$searchResult"
+                    results[line] = correctedLine
                 }
             }
         }
@@ -159,7 +165,6 @@ suspend fun pathCorrector(): Map<String, String> {
 
     return results
 }
-
 
 fun applyChanges(changes: Map<String, String>) {
     val configFilePath = Constants.USER_OPENMW_CFG
@@ -176,12 +181,14 @@ fun applyChanges(changes: Map<String, String>) {
 fun searchFile(directory: File, fileName: String): String? {
     directory.listFiles()?.forEach { file ->
         if (file.isDirectory) {
-            val result = searchFile(file, fileName)
-            if (result != null) {
-                return result
+            if (file.name.equals(fileName, ignoreCase = true)) {
+                return file.absolutePath
+            } else {
+                val result = searchFile(file, fileName)
+                if (result != null) {
+                    return result
+                }
             }
-        } else if (file.name.equals(fileName, ignoreCase = true)) {
-            return file.absolutePath
         }
     }
     return null
@@ -387,7 +394,6 @@ fun ModValuesList(modValues: List<ModValue>) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showFileBrowser by remember { mutableStateOf(false) }
     var autoMods by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     var selectedModPath by remember { mutableStateOf<String?>(null) }
     val categories = listOf("data", "content", "groundcover")
     var categorizedModValues by remember {

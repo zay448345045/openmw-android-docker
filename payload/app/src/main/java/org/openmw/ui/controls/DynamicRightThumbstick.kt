@@ -68,6 +68,7 @@ import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -101,6 +102,7 @@ fun ResizableDraggableRightThumbstick(
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        val finalIsUIHidden = isUIHidden || tempIsUIHidden
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         val density = LocalDensity.current
         val radiusPx = with(density) { (buttonSize / 2).toPx() }
@@ -151,7 +153,7 @@ fun ResizableDraggableRightThumbstick(
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
-            visible = !isUIHidden,
+            visible = !finalIsUIHidden,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {

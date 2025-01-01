@@ -97,7 +97,6 @@ val DeletedButtonState = ButtonState(
     group = -1
 )
 
-
 object UIStateManager {
     var isVibrationEnabled by mutableStateOf(true)
     var isScaleView by mutableStateOf(false)
@@ -108,6 +107,8 @@ object UIStateManager {
     var globalColorChange by mutableStateOf(false)
     var globalColor by mutableStateOf("#FFFFFF") // Default color
     var globalAlpha by mutableFloatStateOf(1.0f) // Default alpha
+    var tempIsUIHidden by mutableStateOf(false)
+    var tempCodeGroup by mutableStateOf("OpenMW")
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -330,15 +331,10 @@ object UIStateManager {
             }
 
             println("Loaded button state: $buttonState")
-
             // Update the map with the loaded button state
             buttonStateMap[buttonId] = buttonState
         }
-
-        // Update the StateFlow with the loaded button states
         _buttonStates.value = buttonStateMap
-
-        // Set enableRightThumb to true if ButtonID_98 or ButtonID_99 is found
         enableRightThumb = foundButton98 || foundButton99
     }
 }

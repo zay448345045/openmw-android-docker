@@ -69,6 +69,7 @@ import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.globalColorChange
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -115,6 +116,7 @@ fun ResizableDraggableButton(
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val finalIsUIHidden = isUIHidden || tempIsUIHidden
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
@@ -152,9 +154,9 @@ fun ResizableDraggableButton(
         }
 
         // Determine visibility based on group and specific button IDs (98, 99 always visible)
-        val isVisible = !isUIHidden && (state.id == 98 || state.id == 99 || state.group == UIStateManager.buttonsGroup)
+        val isVisible = !finalIsUIHidden && (state.id == 98 || state.id == 99 || state.group == UIStateManager.buttonsGroup)
 
-        val finalVisible = if (buttonGroupSwitch) isVisible else !isUIHidden
+        val finalVisible = if (buttonGroupSwitch) isVisible else !finalIsUIHidden
 
         // Fetch the selected animation from DataStore
         var selectedAnimation by remember { mutableStateOf("None") }

@@ -69,6 +69,7 @@ import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -104,6 +105,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
         var showControlsPopup by remember { mutableStateOf(false) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        val finalIsUIHidden = isUIHidden || tempIsUIHidden
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
@@ -151,7 +153,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
         AnimatedVisibility(
-            visible = !isUIHidden,
+            visible = !finalIsUIHidden,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {

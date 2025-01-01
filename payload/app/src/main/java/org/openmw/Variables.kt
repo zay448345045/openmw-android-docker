@@ -7,6 +7,7 @@ import java.io.File
 val jniLibsArray = arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
 val jniLibsArrayNavmesh = arrayOf("SDL2", "c++_shared", "libopenmw-navmeshtool.so")
 const val OPENMW_MAIN_LIB = "libopenmw.so"
+const val UQM_MAIN_LIB = "libuqm.so"
 const val OPENMW_NAVMESH_LIB = "libopenmw-navmeshtool.so"
 
 // Openmw Path Variables

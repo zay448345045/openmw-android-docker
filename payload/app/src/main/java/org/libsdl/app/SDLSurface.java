@@ -122,7 +122,13 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         Log.v("SDL", "surfaceCreated()");
         SDLActivity.onNativeSurfaceCreated();
 
-        SDLActivity.omwSurfaceRecreated();
+        // Fetch whichGame value synchronously
+        //String whichGame = GameFilesPreferences.getCodeGroupSync(this);
+
+        // Conditionally call omwSurfaceDestroyed() if whichGame is "OpenMW"
+        //if ("OpenMW".equals(whichGame)) {
+            SDLActivity.omwSurfaceRecreated();
+        //}
     }
 
     // Called when we lose the surface
@@ -137,7 +143,13 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         mIsSurfaceReady = false;
         SDLActivity.onNativeSurfaceDestroyed();
 
-        SDLActivity.omwSurfaceDestroyed();
+        // Fetch whichGame value synchronously
+        //String whichGame = GameFilesPreferences.getCodeGroupSync(this);
+
+        // Conditionally call omwSurfaceDestroyed() if whichGame is "OpenMW"
+        //if ("OpenMW".equals(whichGame)) {
+            SDLActivity.omwSurfaceDestroyed();
+        //}
     }
 
     // Called when the surface is resized

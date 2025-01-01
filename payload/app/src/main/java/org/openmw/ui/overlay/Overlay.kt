@@ -102,6 +102,7 @@ import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.TravelMenuPopup
 import org.openmw.utils.getBatteryStatus
@@ -334,9 +335,7 @@ fun OverlayUI(
                                 IconButton(
                                     onClick = {
                                         isCursorEnabled = !isCursorEnabled
-                                        scope.launch {
-                                            GameFilesPreferences.saveUIState(context, isCursorEnabled)
-                                        }
+                                        tempIsUIHidden = !tempIsUIHidden
                                     }
                                 ) {
                                     val painter = rememberAsyncImagePainter(

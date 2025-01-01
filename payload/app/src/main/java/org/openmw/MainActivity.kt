@@ -3,6 +3,7 @@ package org.openmw
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,14 +23,17 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.openmw.EngineActivity.Companion.resolutionX
 import org.openmw.EngineActivity.Companion.resolutionY
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
+import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.getScreenWidthAndHeight
@@ -41,6 +45,7 @@ import org.openmw.utils.updateResolutionInConfig
 @ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(Dispatchers.Main)
+    private val uiScope = CoroutineScope(Dispatchers.Main)
 
     @OptIn(DelicateCoroutinesApi::class)
     @ExperimentalFoundationApi
@@ -75,6 +80,8 @@ class MainActivity : ComponentActivity() {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
+        startObservingCodeGroup(this, uiScope)
+
         setContent {
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -93,6 +100,21 @@ class MainActivity : ComponentActivity() {
                 resolutionY = height
                 delay(1000) // Run the task every second (adjust as needed)
             }
+        }
+    }
+
+    public override fun onDestroy() {
+        finish()
+        android.os.Process.killProcess(Process.myPid())
+        super.onDestroy()
+        uiScope.cancel()
+    }
+}
+
+fun startObservingCodeGroup(context: Context, scope: CoroutineScope) {
+    scope.launch {
+        readCodeGroup(context).collect { codeGroup ->
+            UIStateManager.tempCodeGroup = codeGroup
         }
     }
 }

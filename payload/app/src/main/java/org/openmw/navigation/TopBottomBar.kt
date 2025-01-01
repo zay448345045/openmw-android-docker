@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +132,7 @@ fun MyTopBar(context: Context) {
                 )
 
                  */
+                if (UIStateManager.tempCodeGroup == "OpenMW") {
                 DropdownMenuItem(
                     text = {
                         val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
@@ -166,6 +168,9 @@ fun MyTopBar(context: Context) {
                         showDialog = true
                     }
                 )
+                } else {
+                    // Do something else
+                }
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -350,6 +355,11 @@ fun NavmeshScreen(onComplete: () -> Unit) {
 @ExperimentalMaterial3Api
 @Composable
 fun MyFloatingActionButton(context: Context) {
+    val image: Painter = when (UIStateManager.tempCodeGroup) {
+        "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
+        "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
+        else -> painterResource(id = R.drawable.ic_launcher_foreground)
+    }
 
     var savedPath by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -360,19 +370,25 @@ fun MyFloatingActionButton(context: Context) {
         onClick = {
             val uri = getGameFilesUri(context)
             if (uri != null) {
-                val morrowindIni = File(uri, "morrowind.ini")
-                if (morrowindIni.exists()) {
-                    val intent = Intent(context, EngineActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val intent = Intent(context, EngineActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (UIStateManager.tempCodeGroup == "OpenMW") {
+                    val morrowindIni = File(uri, "morrowind.ini")
+                    if (morrowindIni.exists()) {
+                        launchedActivity = true
+                        context.startActivity(intent)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Morrowind folder not found. Please select game files.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
+                } else if (UIStateManager.tempCodeGroup == "UQM") {
+                    // Additional logic for UQM can be added here if needed
                     launchedActivity = true
                     context.startActivity(intent)
-                } else {
-                    Toast.makeText(
-                        context,
-                        "Morrowind folder not found. Please select game files.",
-                        Toast.LENGTH_LONG
-                    ).show()
                 }
             }
         },
@@ -380,7 +396,7 @@ fun MyFloatingActionButton(context: Context) {
         elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()
     ) {
         Image(
-            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+            painter = image,
             contentDescription = "Your Image"
         )
     }

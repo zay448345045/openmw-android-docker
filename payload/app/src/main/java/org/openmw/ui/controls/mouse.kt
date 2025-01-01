@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.libsdl.app.SDLActivity
 import org.openmw.R
+import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -129,6 +132,24 @@ fun Mouse(context: Context, sdlView: View) {
             Row(
                 modifier = Modifier.padding(16.dp) // Add padding to position it properly
             ) {
+                IconButton(
+                    onClick = {
+                        isCursorEnabled = !isCursorEnabled
+                        UIStateManager.tempIsUIHidden = false
+                    },
+                    modifier = Modifier.padding(end = 8.dp), // Add space between buttons
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White // White icon for contrast
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor",
+                        tint = Color.White // White icon for contrast
+                    )
+                }
+
                 // Trigger MotionEvent Button
                 Button(
                     onClick = {
@@ -153,7 +174,7 @@ fun Mouse(context: Context, sdlView: View) {
                         sdlView.dispatchTouchEvent(eventUp)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black.copy(alpha = 0.3f), // Almost transparent black
+                        containerColor = Color.Black, // Almost transparent black
                         contentColor = Color.White // White text for contrast
                     )
                 ) {

@@ -99,6 +99,8 @@ import java.io.File
 @Composable
 fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+    var showFileBrowser by remember { mutableStateOf(false) }
+    var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
 
     Scaffold(
         topBar = {
@@ -106,19 +108,63 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
         },
         content = @Composable {
             BouncingBackground()
-            Box(
-                modifier = Modifier
-                .wrapContentHeight()
-                .padding(top = 40.dp, bottom = 40.dp),
-            ) {
-                Column(
+            if (UIStateManager.tempCodeGroup == "OpenMW") {
+                Box(
                     modifier = Modifier
-                    .padding(top = 40.dp, bottom = 60.dp)
-                    .wrapContentHeight(),
-                       verticalArrangement = Arrangement.Center,
-                       horizontalAlignment = Alignment.CenterHorizontally
+                        .wrapContentHeight()
+                        .padding(top = 40.dp, bottom = 40.dp),
                 ) {
-                    ActionCardGrid(context)
+                    Column(
+                        modifier = Modifier
+                            .padding(top = 40.dp, bottom = 60.dp)
+                            .wrapContentHeight(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ActionCardGrid(context)
+                    }
+                }
+            } else if (UIStateManager.tempCodeGroup == "UQM") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 40.dp, bottom = 40.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(top = 40.dp, bottom = 60.dp)
+                            .background(color = Color.Black)
+                            .wrapContentHeight(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        CodeGroupOptionSelector(context)
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(onClick = {
+                            selectedInitialDirectory = null
+                            showFileBrowser = true
+                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                            Text("Open File Browser", color = Color.White)
+                        }
+                        if (showFileBrowser && selectedInitialDirectory == null) {
+                            InitialDirectorySelection(
+                                onSelect = { directory ->
+                                    selectedInitialDirectory = directory
+                                    showFileBrowser = true
+                                },
+                                onDismiss = { showFileBrowser = false }
+                            )
+                        }
+
+                        if (showFileBrowser && selectedInitialDirectory != null) {
+                            FileBrowserPopup(
+                                initialDirectory = selectedInitialDirectory!!,
+                                onDismiss = { showFileBrowser = false }
+
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -453,6 +499,7 @@ fun ActionCardGrid(context: Context) {
                     Text("Toggle UI Features")
                     ToggleFeatureSwitch(context)
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
+
                     Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                         Text("Show DataStore Content", color = Color.White)
                     }
@@ -609,7 +656,7 @@ fun ActionCardGrid(context: Context) {
                                 Text(text = "Confirm Reset", color = Color.White)
                             },
                             text = {
-                                Text("Are you sure you want to sove all buttons? This action cannot be undone.")
+                                Text("Are you sure you want to change offsets of all buttons? This action cannot be undone.")
                             },
                             confirmButton = {
                                 Button(
@@ -910,6 +957,10 @@ fun ToggleFeatureSwitch(context: Context) {
         }
 
         HorizontalDivider(color = Color.White, thickness = 1.dp)
+        if (newFeatureEnabledChecked) {
+            CodeGroupOptionSelector(context)
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         TextureShrinkingOptionSelector(context, scope)
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         AnimationSettings(context, scope)
@@ -1020,7 +1071,7 @@ fun ToggleFeatureSwitch(context: Context) {
             }
 
             Button(onClick = {
-                Toast.makeText(context, "This is broken for now, Clear driver to make work again", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "This may be broken, Clear driver to make work again", Toast.LENGTH_SHORT).show()
                 if (customGlDriverPath != null) {
                     // Clear the custom GL driver
                     customGlDriverPath = null
@@ -1198,6 +1249,75 @@ fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
                             scope.launch {
                                 try {
                                     GameFilesPreferences.writeTextureShrinkingOption(context, "high")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CodeGroupOptionSelector(context: Context) {
+    var codeGroupOption by remember { mutableStateOf("OpenMW") }
+    val scope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+
+    // Initialize texture shrinking option from DataStore
+    LaunchedEffect(Unit) {
+        scope.launch {
+            try {
+                GameFilesPreferences.readCodeGroup(context).collect { option ->
+                    codeGroupOption = option ?: "OpenMW"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Select Game", color = Color.White)
+            Box(
+                modifier = Modifier
+                    .clickable { expanded = true }
+            ) {
+                Text(codeGroupOption, modifier = Modifier.padding(8.dp), color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("OpenMW", color = Color.White) },
+                        onClick = {
+                            codeGroupOption = "OpenMW"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setCodeGroup(context, "OpenMW")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("UQM", color = Color.White) },
+                        onClick = {
+                            codeGroupOption = "UQM"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setCodeGroup(context, "UQM")
                                 } catch (e: Exception) {
                                     e.printStackTrace()
                                 }

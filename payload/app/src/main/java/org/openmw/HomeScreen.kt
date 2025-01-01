@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
@@ -56,6 +57,7 @@ import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
+import org.openmw.utils.UqmDownloads
 import java.io.File
 
 @DelicateCoroutinesApi
@@ -103,6 +105,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (UIStateManager.tempCodeGroup == "OpenMW") {
                     Button(
                         onClick = {
                             showFileBrowser = true
@@ -148,7 +151,11 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                                 if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                                     savedPath = folder.absolutePath
                                     showFileBrowser = false
-                                    Toast.makeText(context, "Selected Folder: ${folder.name}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        "Selected Folder: ${folder.name}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
 
                                     // Save to DataStore
                                     CoroutineScope(Dispatchers.IO).launch {
@@ -156,17 +163,27 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                                     }
 
                                     // Re-trigger processing
-                                    processSelectedFolder(context, folder, onUriPersisted = { persistedPath = it })
+                                    processSelectedFolder(
+                                        context,
+                                        folder,
+                                        onUriPersisted = { persistedPath = it })
 
                                 } else {
                                     savedPath = ""
-                                    Toast.makeText(context, "Please select a folder with Morrowind.ini and Data Files.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        "Please select a folder with Morrowind.ini and Data Files.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             mode = FileBrowserMode.FOLDER
                         )
                     }
                     ModValuesList(modValues)
+                    } else {
+                    UqmDownloads()
+                    }
                 }
             }
         }, bottomBar = {
@@ -191,9 +208,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                         )
                     }
                     CommandLineInputScreen(context)
-
                 },
-
                 floatingActionButton = {
                     MyFloatingActionButton(context)
                 }
