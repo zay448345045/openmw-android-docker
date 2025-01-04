@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -85,50 +84,6 @@ import java.io.InputStreamReader
 import kotlin.math.ln
 import kotlin.math.pow
 
-data class ExtendedMemoryInfo(
-    val totalMemory: String,
-    val availableMemory: String,
-    val usedMemory: String,
-    val appMemory: String,
-    val memoryClass: Int,
-    val largeMemoryClass: Int,
-    val runningAppProcesses: List<ActivityManager.RunningAppProcessInfo>
-)
-
-@Composable
-fun SystemInfoApp() {
-    var topOutput by remember { mutableStateOf("Fetching data...") }
-    val scrollState = rememberScrollState()
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            val output = withContext(Dispatchers.IO) { getTopOutput() }
-            topOutput = output
-            delay(1000)  // Update every second
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            //.fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                //.fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp)
-                //.background(MaterialTheme.colorScheme.background, shape = MaterialTheme.shapes.medium)
-                .padding(16.dp)
-        ) {
-            Text(
-                text = topOutput,
-                style = MaterialTheme.typography.bodySmall, color = Color.White
-            )
-        }
-    }
-}
-
 @Suppress("DEPRECATION")
 fun vibrate(context: Context) {
     val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
@@ -136,39 +91,6 @@ fun vibrate(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
         }
-    }
-}
-
-fun getCpuProcessUsage(): Int {
-    try {
-        val pid = android.os.Process.myPid().toString()
-        val cores = Runtime.getRuntime().availableProcessors()
-        val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
-        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-        var line = bufferedReader.readLine()
-        while (line != null) {
-            if (line.contains(pid)) {
-                val rawCpu = line.split(" ").last().toInt()
-                return rawCpu / cores
-            }
-            line = bufferedReader.readLine()
-        }
-    } catch (e: Exception) {
-        return 0
-    }
-    return 0
-}
-
-fun getTopOutput(): String {
-    return try {
-        val process = Runtime.getRuntime().exec("top -n 1 -H -b")
-        val reader = BufferedReader(InputStreamReader(process.inputStream))
-        val output = reader.readText()
-        reader.close()
-        output
-    } catch (e: Exception) {
-        e.printStackTrace()
-        "Error fetching data"
     }
 }
 
@@ -448,13 +370,6 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     Log.d("LogLines", "Read ${lines.size} lines from navmeshtool.log")
                     logLinesFlow.value = lines
                 }
-
-                // Update CPU usage
-                val usage = getCpuProcessUsage()
-                withContext(Dispatchers.Main) {
-                    cpuUsage = usage
-                }
-
                 delay(50)
             }
             progressFlow.value = 1f

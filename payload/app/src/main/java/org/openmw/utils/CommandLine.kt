@@ -43,6 +43,7 @@ fun CommandLineInputScreen(context: Context) {
     var commandLine by remember { mutableStateOf("") }
     val selectedOptions = remember { mutableStateListOf<String>() }
     var allOptions by remember { mutableStateOf(listOf(
+        "-n ${Constants.RESOURCES}/libuqm",
         "--OSG_GL_ERROR_CHECKING=ONC",
         "--E_PER_ATTRIBUTE",
         "--OPENMW_CAMERA",

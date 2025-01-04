@@ -411,6 +411,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var deltaDialog by remember { mutableStateOf(false) }
     var showDialogPC by remember { mutableStateOf(false) }
     var s3LightsDialog by remember { mutableStateOf(false) }
+    var downloader by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
     var searchInProgress by remember { mutableStateOf(false) }
     var pathCorrectorInProgress by remember { mutableStateOf(false) }
@@ -467,6 +468,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                     selected = false,
                     onClick = { autoMods = true },
                     text = { Text("Search / Repair") }
+                )
+                Tab(
+                    selected = false,
+                    onClick = { downloader = true },
+                    text = { Text("Mod Downloader") }
                 )
             }
             Tab(
@@ -618,6 +624,41 @@ fun ModValuesList(modValues: List<ModValue>) {
                             ) {
                                 Button(
                                     onClick = { s3LightsDialog = false }
+                                ) {
+                                    Text("Close")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (downloader) {
+            Dialog(onDismissRequest = { downloader = false }) {
+                Card(
+                    modifier = Modifier.background(color = Color.Transparent)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .wrapContentHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier.wrapContentHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            ModFilterAndDisplay()
+                            //ModParseManager(context)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.BottomEnd
+                            ) {
+                                Button(
+                                    onClick = { downloader = false }
                                 ) {
                                     Text("Close")
                                 }

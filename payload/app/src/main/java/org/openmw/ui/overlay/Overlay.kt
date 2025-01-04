@@ -1,9 +1,7 @@
 package org.openmw.ui.overlay
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -84,14 +82,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.test.internal.runner.junit4.statement.UiThreadStatement.runOnUiThread
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ui.controls.DynamicButtonManager
-import org.openmw.ui.controls.ScaleView
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
@@ -99,14 +95,12 @@ import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
-import org.openmw.ui.controls.UIStateManager.isScaleView
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.TravelMenuPopup
 import org.openmw.utils.getBatteryStatus
-import org.openmw.utils.getCpuProcessUsage
 import org.openmw.utils.getMemoryInfo
 import org.openmw.utils.getMessages
 import org.openmw.utils.sendKeyEvent
@@ -119,18 +113,9 @@ data class MemoryInfo(
     val usedMemory: String
 )
 
-@SuppressLint("RestrictedApi")
-fun toggleScaleView(scaleView: ScaleView) {
-    runOnUiThread {
-        isScaleView = !isScaleView
-        scaleView.visibility = if (isScaleView) View.VISIBLE else View.GONE
-    }
-}
-
 @Composable
 fun OverlayUI(
     context: Context,
-    //scaleView: ScaleView,
     onKeyEvent: (Int) -> Unit,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
@@ -139,7 +124,6 @@ fun OverlayUI(
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var isScaleView by remember { mutableStateOf(false) }
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
@@ -160,7 +144,6 @@ fun OverlayUI(
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
-            val cpuUsage = getCpuProcessUsage() // CPU Usage: $cpuUsage%
 
             UIStateManager.memoryInfoText = """            
             Total Device Memory: ${memoryInfo.totalMemory}
@@ -366,55 +349,6 @@ fun OverlayUI(
                                     )
                                 }
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
-                                // IconButton to toggle zoom and move buttons
-                                /*
-                                IconButton(
-                                    onClick = {
-                                        isScaleView = !isScaleView
-                                        scaleView.scaleSdlView(isScaleView)
-                                        UIStateManager.isUIHidden = isScaleView
-                                        UIStateManager.visible = !UIStateManager.isUIHidden
-                                        toggleScaleView(scaleView)
-                                        if (isScaleView) {
-                                            // Add exit button to the view
-                                            scaleView.addExitButton()
-                                        } else {
-                                            // Remove exit button from the view
-                                            scaleView.removeExitButton()
-                                        }
-                                    },
-                                    colors = IconButtonDefaults.iconButtonColors(
-                                        containerColor = Color.Transparent
-                                    )
-                                ) {
-                                    val painter = rememberAsyncImagePainter(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(R.drawable.zoom_out_map_24dp_e8eaed_fill0_wght400_grad0_opsz24) // Use your drawable resource ID
-                                            .build()
-                                    )
-                                    if (iconGlow) {
-                                        Image(
-                                            painter = painter,
-                                            contentDescription = "Toggle Zoom",
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .scale(scaleFactor)
-                                                .blur(blurRadius),
-                                            colorFilter = ColorFilter.tint(shadowColor)
-                                        )
-                                    }
-                                    Image(
-                                        painter = painter,
-                                        contentDescription = "Toggle Zoom",
-                                        modifier = Modifier.size(30.dp), // Adjust size as needed
-                                        colorFilter = if (UIStateManager.matchIconColorToThumbstick) {
-                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                        } else {
-                                            ColorFilter.tint(Color.Black)
-                                        }
-                                    )
-                                }
-                                 */
                             }
 
                             if (editMode) {

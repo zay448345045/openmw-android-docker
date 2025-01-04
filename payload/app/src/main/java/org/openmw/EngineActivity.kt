@@ -72,7 +72,7 @@ class EngineActivity : SDLActivity() {
         val jniLibsArray = if (UIStateManager.tempCodeGroup == "OpenMW") {
             arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
         } else if (UIStateManager.tempCodeGroup == "UQM") {
-            arrayOf("SDL2", "SDL2_image", "c++_shared", "openal", "uqm")
+            arrayOf("GL", "SDL2", "SDL2_image", "c++_shared", "openal", "uqm")
         } else {
             emptyArray()  // or provide a default set of libraries
         }
@@ -262,7 +262,6 @@ class EngineActivity : SDLActivity() {
             Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
             CoroutineScope(Dispatchers.IO).launch {
-
                 val commandLine: String = getCommandLine(context).toString()
                 withContext(Dispatchers.Main) {
                     if (commandLine.isNotEmpty()) {
@@ -275,7 +274,6 @@ class EngineActivity : SDLActivity() {
                             if (env.count() == 2) Os.setenv(env[0], env[1], true)
                             i = i + 1
                         }
-
                     }
                 }
 

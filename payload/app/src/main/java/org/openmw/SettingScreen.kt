@@ -147,6 +147,12 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                         }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                             Text("Open File Browser", color = Color.White)
                         }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(onClick = {
+                            UserManageAssets(context).installUQMResourceFiles()
+                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                            Text("Install UQM base files.", color = Color.White)
+                        }
                         if (showFileBrowser && selectedInitialDirectory == null) {
                             InitialDirectorySelection(
                                 onSelect = { directory ->

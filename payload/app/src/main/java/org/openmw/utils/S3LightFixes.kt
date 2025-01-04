@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,15 +41,15 @@ import java.io.StringWriter
 fun S3LightFixes() {
     val context = LocalContext.current
     var output by remember { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    var inputCommand by remember { mutableStateOf("") }
+    val scrollState = rememberScrollState()
+    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
 
     LaunchedEffect(output) {
-        if (output.isNotEmpty()) {
-            listState.animateScrollToItem(listState.layoutInfo.totalItemsCount)
-        }
+        scrollState.animateScrollTo(scrollState.maxValue)
     }
 
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.padding(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -63,6 +65,28 @@ fun S3LightFixes() {
             }) {
                 Text("Run S3LightFixes")
             }
+            if (newFeatureEnabledChecked) {
+                Button(onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        shellExec2(context, inputCommand) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(commandOutput).plus("\n")
+                            }
+                        }
+                    }
+                }) {
+                    Text("Custom")
+                }
+            }
+        }
+        if (newFeatureEnabledChecked) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextField(
+                value = inputCommand,
+                onValueChange = { inputCommand = it },
+                label = { Text("Enter command") },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         Spacer(modifier = Modifier.height(16.dp))
         Box(
@@ -71,30 +95,23 @@ fun S3LightFixes() {
                 .height(400.dp)
                 .background(Color.Black)
                 .padding(8.dp)
+                .verticalScroll(scrollState)
         ) {
-            LazyColumn(
-                state = listState,
-            ) {
-                item {
-                    Text(
-                        text = output,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(4.dp)
-                    )
-                }
-            }
+            Text(
+                text = output,
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(4.dp)
+            )
         }
     }
 }
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" ./libS3LightFixes.so"
+        "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
     )
-
     appendFallbackArchives(context)
-
     CoroutineScope(Dispatchers.IO).launch {
         // Execute each command sequentially with real-time updates
         for (command in commands) {
@@ -121,7 +138,15 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
     try {
         val processBuilder = ProcessBuilder().apply {
             directory(File(workingDir))
-            command("/system/bin/sh", "-c", "export OPENMW_OVERRIDE_DIR=$overrideFolder; $cmd")
+            command("/system/bin/sh", "-c",
+                """
+            export OPENMW_OVERRIDE_DIR=$overrideFolder;
+            export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
+            export OPENMW_CFG=${Constants.OPENMW_CFG};
+            export OPENMW_BASE_CFG=${Constants.OPENMW_BASE_CFG};
+            export OPENMW_FALLBACK_CFG=${Constants.OPENMW_FALLBACK_CFG};
+            $cmd
+            """.trimIndent())
             redirectErrorStream(true)
         }
 

@@ -43,7 +43,6 @@ class MyApp : Application() {
 
         // Set up global paths
         Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
-        //Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/OMW/"
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"

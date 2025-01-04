@@ -13,7 +13,7 @@ android {
 
         targetSdk = 35
         versionCode = 2
-        versionName = "2.5"
+        versionName = "2.4"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -76,6 +76,24 @@ android {
     }
     ndkVersion = "26.3.11579264"
     buildToolsVersion = "34.0.0"
+
+    /*
+    testOptions {
+        managedDevices {
+            localDevices {
+                create("pixel2api30") {
+                    // Use device profiles you typically see in Android Studio.
+                    device = "Pixel 2"
+                    // Use only API levels 27 and higher.
+                    apiLevel = 30
+                    // To include Google services, use "google".
+                    systemImageSource = "aosp"
+                }
+            }
+        }
+    }
+
+     */
 }
 
 dependencies {
@@ -97,6 +115,10 @@ dependencies {
     implementation(libs.androidx.runner)
     implementation(libs.androidx.espresso.core)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.webkit)
+    implementation(libs.okhttp)
+    implementation(libs.jsoup)
+    implementation(libs.gson)
     implementation(libs.lottie.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
