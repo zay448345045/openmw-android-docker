@@ -5,9 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Environment
 import android.widget.Toast
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -91,6 +92,7 @@ import org.openmw.utils.KeyBindings
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
+import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.importSpecificFile
 import java.io.File
 
@@ -406,7 +408,6 @@ fun OpenOpenMWLogFileDialogButton() {
 }
 
 @ExperimentalMaterial3Api
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ActionCardGrid(context: Context) {
     val (expandedIndex, setExpandedIndex) = remember { mutableIntStateOf(-1) }
@@ -418,403 +419,497 @@ fun ActionCardGrid(context: Context) {
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showKeyBindings by remember { mutableStateOf(false) }
+    val orientation = LocalConfiguration.current.orientation
 
-        Box(modifier = Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3), // Three columns per row
-                         modifier = Modifier
-                         .padding(16.dp)
-                         .fillMaxSize()
-        ) {
-            items(6) { index -> // Using a loop for items
-                val text = when (index) {
-                    0 -> "Settings"
-                    1 -> "Imports\nExports"
-                    2 -> "Logs"
-                    3 -> "Configure\nControls"
-                    4 -> "Launcher \nSettings"
-                    5 -> "Internet \nSettings"
-                    else -> ""
-                }
-
-                Card(
-                    onClick = { setExpandedIndex(if (expandedIndex == index) -1 else index) },
-                     modifier = Modifier
-                     .padding(8.dp)
-                     .fillMaxWidth()
-                     .aspectRatio(1f) // Ensure circular shape
-                     .border(1.dp, Color.Black, CircleShape)
-                     .background(Brush.linearGradient(gradientColors), CircleShape),
-                     shape = CircleShape,
-                     colors = CardDefaults.cardColors(
-                         containerColor = Color.Transparent // Override container color to transparent
-                     ),
-                     elevation = CardDefaults.cardElevation(4.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                        .fillMaxSize()
-                        .background(Brush.linearGradient(gradientColors), CircleShape)
-                    ) {
-                        Text(text, color = Color.White)
-                    }
-                }
-            }
-        }
-
-        if (expandedIndex == 5) {
-            Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3), // Three columns per row
                 modifier = Modifier
-                .height(200.dp)
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
-            ) {
-                Column(
-                    modifier = Modifier
-                    .height(200.dp)
-                    .padding(2.dp)
-                    .align(Alignment.TopStart)
-                ) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text("Download Icon Packs", color = Color.White)
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    DownloadButton()
-                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Close", color = Color.White)
-                    }
-
-                }
-            }
-        }
-
-        if (expandedIndex == 4) {
-            Box(
-                modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
-            ) {
-                Column(
-                    modifier = Modifier
+                    .padding(16.dp)
                     .fillMaxSize()
-                    .padding(2.dp)
-                    .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
-                ) {
-                    Text("Toggle UI Features")
-                    ToggleFeatureSwitch(context)
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(onClick = { showPopup = true }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Show DataStore Content", color = Color.White)
-                    }
-                    if (showPopup) {
-                        DataStoreContentPopup(context = context, onDismiss = { showPopup = false })
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(onClick = {
-                        selectedInitialDirectory = null
-                        showFileBrowser = true
-                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Open File Browser", color = Color.White)
-                    }
-
-                    if (showFileBrowser && selectedInitialDirectory == null) {
-                        InitialDirectorySelection(
-                            onSelect = { directory ->
-                                selectedInitialDirectory = directory
-                                showFileBrowser = true
-                            },
-                            onDismiss = { showFileBrowser = false }
-                        )
-                    }
-
-                    if (showFileBrowser && selectedInitialDirectory != null) {
-                        FileBrowserPopup(
-                            initialDirectory = selectedInitialDirectory!!,
-                            onDismiss = { showFileBrowser = false }
-
-                        )
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(
-                        onClick = { setExpandedIndex(-1) },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent)  // Set your desired color here
-                    ) {
-                        Text("Close", color = Color.White)  // Text color
-                    }
-
-                }
-            }
-        }
-        if (expandedIndex == 3) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { setExpandedIndex(-1) }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(2.dp)
-                        .align(Alignment.Center)
-                ) {
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(
-                        onClick = {
-                            UIStateManager.configureControls = true
-                            val intent = Intent(context, EngineActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text("Configure Controls", color = Color.White)
+                items(6) { index -> // Using a loop for items
+                    val text = when (index) {
+                        0 -> "Settings"
+                        1 -> "Imports\nExports"
+                        2 -> "Logs"
+                        3 -> "Configure\nControls"
+                        4 -> "Launcher \nSettings"
+                        5 -> "Internet \nSettings"
+                        else -> ""
                     }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
 
-                    Button(
-                        onClick = {
-                            showDialog2.value = true
-                        },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text("Reset Controls", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(
-                        onClick = {
-                            showDialog3.value = true
-                        },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text("Fix Offsets", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(
-                        onClick = {
-                            showKeyBindings = true
-                        },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
+                    Card(
+                        onClick = { setExpandedIndex(if (expandedIndex == index) -1 else index) },
                         modifier = Modifier
-                            .fillMaxWidth()
                             .padding(8.dp)
+                            .fillMaxWidth()
+                            .aspectRatio(1f) // Ensure circular shape
+                            .border(1.dp, Color.Black, CircleShape)
+                            .background(Brush.linearGradient(gradientColors), CircleShape),
+                        shape = CircleShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.Transparent // Override container color to transparent
+                        ),
+                        elevation = CardDefaults.cardElevation(4.dp)
                     ) {
-                        Text("Key Bindings", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(
-                        onClick = { setExpandedIndex(-1) },
-                        colors = ButtonDefaults.buttonColors(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    ) {
-                        Text("Close", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    if (showKeyBindings) {
-                        KeyBindings(context)
-                    }
-                    if (showDialog2.value) {
-                        AlertDialog(
-                            onDismissRequest = {
-                                showDialog2.value = false
-                            },
-                            title = {
-                                Text(text = "Confirm Reset", color = Color.White)
-                            },
-                            text = {
-                                Text("Are you sure you want to reset the controls and icons? This action cannot be undone.", color = Color.White)
-                            },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
-                                        UserManageAssets(context).resetUI()
-                                        showDialog2.value = false
-                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                ) {
-                                    Text("Confirm", color = Color.White)
-                                }
-                            },
-                            dismissButton = {
-                                Button(
-                                    onClick = {
-                                        showDialog2.value = false
-                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                ) {
-                                    Text("Cancel", color = Color.White)
-                                }
-                            }
-                        )
-                    }
-                    if (showDialog3.value) {
-                        AlertDialog(
-                            onDismissRequest = {
-                                showDialog3.value = false
-                            },
-                            title = {
-                                Text(text = "Confirm Reset", color = Color.White)
-                            },
-                            text = {
-                                Text("Are you sure you want to change offsets of all buttons? This action cannot be undone.")
-                            },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
-                                        correctButtonOffsets(context)
-                                        showDialog3.value = false
-                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                ) {
-                                    Text("Confirm", color = Color.White)
-                                }
-                            },
-                            dismissButton = {
-                                Button(
-                                    onClick = {
-                                        showDialog3.value = false
-                                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                ) {
-                                    Text("Cancel", color = Color.White)
-                                }
-                            }
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Brush.linearGradient(gradientColors), CircleShape)
+                        ) {
+                            Text(text, color = Color.White)
+                        }
                     }
                 }
             }
-        }
 
-        if (expandedIndex == 0) {
-            Box(
-                modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
-            ) {
-                Column(
+            if (expandedIndex == 5) {
+                Box(
                     modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-                    .align(Alignment.TopCenter)
+                        .height(200.dp)
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
                 ) {
-                    Text("Settings", color = Color.White)
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(onClick = { importSpecificFile(context, "settings.cfg") },
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        colors = ButtonDefaults.buttonColors(Color.Transparent))
-                    {
-                        Text(text = "Import settings.cfg", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ReadAndDisplayIniValues()
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ExpandableBox(expanded = remember { mutableStateOf(false) })
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Close", color = Color.White)
+                    Column(
+                        modifier = Modifier
+                            .height(200.dp)
+                            .padding(2.dp)
+                            .align(Alignment.TopStart)
+                    ) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text("Download Icon Packs", color = Color.White)
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        if (hasInternetPermission(context)) {
+                            DownloadButton()
+                            Button(
+                                onClick = { setExpandedIndex(-1) },
+                                colors = ButtonDefaults.buttonColors(Color.Transparent)
+                            ) {
+                                Text("Close", color = Color.White)
+                            }
+                        } else {
+                            Text("Enable Internet for the Options Here", color = Color.White)
+                        }
                     }
                 }
             }
-        }
 
-        // Full screen expanded view for the imports/exports card
-        if (expandedIndex == 1) {
-            Box(
-                modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
-            ) {
-                Column(
+            if (expandedIndex == 4) {
+                Box(
                     modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(2.dp)
+                            .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
+                    ) {
+                        Text("Toggle UI Features")
+                        ToggleFeatureSwitch(context)
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { showPopup = true },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text("Show DataStore Content", color = Color.White)
+                        }
+                        if (showPopup) {
+                            DataStoreContentPopup(
+                                context = context,
+                                onDismiss = { showPopup = false })
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(onClick = {
+                            selectedInitialDirectory = null
+                            showFileBrowser = true
+                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                            Text("Open File Browser", color = Color.White)
+                        }
+
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { setExpandedIndex(-1) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)  // Set your desired color here
+                        ) {
+                            Text("Close", color = Color.White)  // Text color
+                        }
+
+                    }
+                }
+            }
+            if (expandedIndex == 3) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(2.dp)
+                            .align(Alignment.Center)
+                    ) {
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = {
+                                UIStateManager.configureControls = true
+                                val intent = Intent(context, EngineActivity::class.java).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        ) {
+                            Text("Configure Controls", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = {
+                                showDialog2.value = true
+                            },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        ) {
+                            Text("Reset Controls", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = {
+                                showDialog3.value = true
+                            },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        ) {
+                            Text("Fix Offsets", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = {
+                                showKeyBindings = true
+                            },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp)
+                        ) {
+                            Text("Key Bindings", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = { setExpandedIndex(-1) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        ) {
+                            Text("Close", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        if (showKeyBindings) {
+                            KeyBindings(context)
+                        }
+                        if (showDialog2.value) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showDialog2.value = false
+                                },
+                                title = {
+                                    Text(text = "Confirm Reset", color = Color.White)
+                                },
+                                text = {
+                                    Text(
+                                        "Are you sure you want to reset the controls and icons? This action cannot be undone.",
+                                        color = Color.White
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            UserManageAssets(context).resetUI()
+                                            showDialog2.value = false
+                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                    ) {
+                                        Text("Confirm", color = Color.White)
+                                    }
+                                },
+                                dismissButton = {
+                                    Button(
+                                        onClick = {
+                                            showDialog2.value = false
+                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                    ) {
+                                        Text("Cancel", color = Color.White)
+                                    }
+                                }
+                            )
+                        }
+                        if (showDialog3.value) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showDialog3.value = false
+                                },
+                                title = {
+                                    Text(text = "Confirm Reset", color = Color.White)
+                                },
+                                text = {
+                                    Text("Are you sure you want to change offsets of all buttons? This action cannot be undone.")
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            correctButtonOffsets(context)
+                                            showDialog3.value = false
+                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                    ) {
+                                        Text("Confirm", color = Color.White)
+                                    }
+                                },
+                                dismissButton = {
+                                    Button(
+                                        onClick = {
+                                            showDialog3.value = false
+                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                    ) {
+                                        Text("Cancel", color = Color.White)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (expandedIndex == 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(2.dp)
+                            .align(Alignment.TopCenter)
+                    ) {
+                        Text("Settings", color = Color.White)
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = { importSpecificFile(context, "settings.cfg") },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        )
+                        {
+                            Text(text = "Import settings.cfg", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        ReadAndDisplayIniValues()
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        ExpandableBox(expanded = remember { mutableStateOf(false) })
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = { setExpandedIndex(-1) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text("Close", color = Color.White)
+                        }
+                    }
+                }
+            }
+
+            // Full screen expanded view for the imports/exports card
+            if (expandedIndex == 1) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp)
+                            .align(Alignment.TopCenter)
+                    ) {
+                        Text("Expanding Card: Imports/Exports", color = Color.White)
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { importSpecificFile(context, """.*\.omwsave$""") },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        )
+                        {
+                            Text(text = "Import save game", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { showExportDialog = true },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text(text = "Backup files and directories", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { showImportDialog = true },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text(text = "Restore files and directories", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                        Button(
+                            onClick = { setExpandedIndex(-1) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text("Close", color = Color.White)
+                        }
+                    }
+                }
+            }
+            if (showExportDialog) {
+                ExportDialog(context = context, onDismiss = { showExportDialog = false })
+            }
+
+            if (showImportDialog) {
+                ImportDialog(context = context, onDismiss = { showImportDialog = false })
+            }
+
+            // Full screen expanded view for the logs card
+            if (expandedIndex == 2) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable { setExpandedIndex(-1) }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp)
+                            .align(Alignment.TopCenter)
+                    ) {
+                        Text("Expanding Card: Export Logs", color = Color.White)
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = { exportCrashAndLogcatFiles(context) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(text = "Export all logs", color = Color.White)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        OpenLogFileDialogButton()
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        OpenLogcatLogFileDialogButton()
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        OpenOpenMWLogFileDialogButton()
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        Button(
+                            onClick = { setExpandedIndex(-1) },
+                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                        ) {
+                            Text("Close", color = Color.White)
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-                    .align(Alignment.TopCenter)
-                ) {
-                    Text("Expanding Card: Imports/Exports", color = Color.White)
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(onClick = { importSpecificFile(context, """.*\.omwsave$""") },
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        colors = ButtonDefaults.buttonColors(Color.Transparent))
-                    {
-                        Text(text = "Import save game", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(
-                        onClick = { showExportDialog = true },
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        colors = ButtonDefaults.buttonColors(Color.Transparent)
-                    ) {
-                        Text(text = "Backup files and directories", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(
-                        onClick = { showImportDialog = true },
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                        colors = ButtonDefaults.buttonColors(Color.Transparent)
-                    ) {
-                        Text(text = "Restore files and directories", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Close", color = Color.White)
-                    }
-                }
-            }
-        }
-        if (showExportDialog) {
-            ExportDialog(context = context, onDismiss = { showExportDialog = false })
-        }
-
-        if (showImportDialog) {
-            ImportDialog(context = context, onDismiss = { showImportDialog = false })
-        }
-
-        // Full screen expanded view for the logs card
-        if (expandedIndex == 2) {
-            Box(
-                modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable { setExpandedIndex(-1) }
             ) {
-                Column(
-                    modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-                    .align(Alignment.TopCenter)
+                OpenMW(context)
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                ToggleFeatureSwitch(context)
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+
+                Button(
+                    onClick = { showPopup = true },
+                    colors = ButtonDefaults.buttonColors(Color.Transparent)
                 ) {
-                    Text("Expanding Card: Export Logs", color = Color.White)
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(onClick = { exportCrashAndLogcatFiles(context) }, colors = ButtonDefaults.buttonColors(Color.Transparent), modifier = Modifier.fillMaxWidth()) {
-                        Text(text = "Export all logs", color = Color.White)
-                    }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    OpenLogFileDialogButton()
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    OpenLogcatLogFileDialogButton()
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    OpenOpenMWLogFileDialogButton()
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
-                    Button(onClick = { setExpandedIndex(-1) }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text("Close", color = Color.White)
-                    }
+                    Text("Show DataStore Content", color = Color.White)
                 }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                Button(onClick = {
+                    selectedInitialDirectory = null
+                    showFileBrowser = true
+                }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                    Text("Open File Browser", color = Color.White)
+                }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                Button(
+                    onClick = { showPopup = true },
+                    colors = ButtonDefaults.buttonColors(Color.Transparent)
+                ) {
+                    Text("Show DataStore Content", color = Color.White)
+                }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                Button(onClick = {
+                    selectedInitialDirectory = null
+                    showFileBrowser = true
+                }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                    Text("Open File Browser", color = Color.White)
+                }
+                Button(
+                    onClick = { exportCrashAndLogcatFiles(context) },
+                    colors = ButtonDefaults.buttonColors(Color.Transparent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Export all logs", color = Color.White)
+                }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                OpenLogFileDialogButton()
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                OpenLogcatLogFileDialogButton()
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                OpenOpenMWLogFileDialogButton()
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
             }
+        }
+
+        if (showPopup) {
+            DataStoreContentPopup(
+                context = context,
+                onDismiss = { showPopup = false })
+        }
+
+        if (showFileBrowser && selectedInitialDirectory == null) {
+            InitialDirectorySelection(
+                onSelect = { directory ->
+                    selectedInitialDirectory = directory
+                    showFileBrowser = true
+                },
+                onDismiss = { showFileBrowser = false }
+            )
+        }
+
+        if (showFileBrowser && selectedInitialDirectory != null) {
+            FileBrowserPopup(
+                initialDirectory = selectedInitialDirectory!!,
+                onDismiss = { showFileBrowser = false }
+
+            )
         }
     }
 }

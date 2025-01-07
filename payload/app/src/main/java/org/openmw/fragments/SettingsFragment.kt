@@ -124,9 +124,13 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 ).forEach { outputFileName ->
                     val outputFile = File(Constants.GLOBAL_CONFIG, outputFileName)
                     outputFile.appendText(convertedData + "\n")
-                    outputFile.appendText("data-local=$overridePath\n")
+                    val content = outputFile.readText()
+                    if (!content.contains("data-local=$overridePath")) {
+                        outputFile.appendText("data-local=$overridePath\n")
+                    }
                 }
-            } else {
+
+                } else {
                 context.dataStore.edit { preferences ->
                     preferences[dataStoreKey] = ""
                 }

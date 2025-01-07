@@ -72,16 +72,6 @@ import java.io.File
 @ExperimentalMaterial3Api
 @Composable
 fun MyTopBar(context: Context) {
-    var expanded by remember { mutableStateOf(false) }
-    var showDialog by remember { mutableStateOf(false) }
-    var showDialog2 by remember { mutableStateOf(false) }
-    var showProfileDialog by remember { mutableStateOf(false) }
-    val settingsFile = File(SETTINGS_FILE)
-    val basePath = context.getExternalFilesDir(null)?.absolutePath ?: ""
-    val destDirectory = LocalContext.current.getExternalFilesDir(null)?.absolutePath + "/Morrowind"
-    var directoryExists by remember { mutableStateOf(File(destDirectory).exists()) }
-    var showUnzipProgress by remember { mutableStateOf(false) }
-    val zipFilePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/Morrowind.zip"
     CenterAlignedTopAppBar(
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = transparentBlack,
@@ -96,247 +86,7 @@ fun MyTopBar(context: Context) {
             )
         },
         actions = {
-            IconButton(onClick = { expanded = true }) {
-                Icon(
-                    imageVector = Icons.Filled.Menu,
-                    modifier = Modifier
-                        .border(
-                            BorderStroke(width = 1.dp, color = Color.Black)
-                        ),
-                    contentDescription = "Localized description"
-                )
-            }
-            DropdownMenu(
-                modifier = Modifier
-                    .background(color = transparentBlack)
-                    .border(
-                        BorderStroke(width = 1.dp, color = Color.Black)
-                    ),
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                /*
-                DropdownMenuItem(
-                    text = {
-                        if (directoryExists) {
-                            Text("Uninstall Morrowind files", color = Color.White)
-                        } else {
-                            Text("Install Morrowind files", color = Color.White)
-                        }
-                    },
-                    onClick = {
-                        expanded = false
-                        // Directly set the showDialog2 state
-                        showDialog2 = true
-                    }
-                )
-
-                 */
-                if (UIStateManager.tempCodeGroup == "OpenMW") {
-                DropdownMenuItem(
-                    text = {
-                        val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
-                        if (navmeshFile.exists()) {
-                            val fileSize = navmeshFile.length()
-                            Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
-                        } else {
-                            Text("Generate Navmesh", color = Color.White)
-                        }
-                    },
-                    onClick = {
-                        // Delete the navmesh file if it exists
-                        val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
-                        if (navmeshFile.exists()) {
-                            navmeshFile.delete()
-                        }
-
-                        // Set environment variable to start navmesh generation
-                        Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
-
-                        UIStateManager.useNavmesh = true
-
-                        // Start the navmesh activity
-                        val intent = Intent(context, EngineActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(intent)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Reset Settings", color = Color.White) },
-                    onClick = {
-                        showDialog = true
-                    }
-                )
-                } else {
-                    // Do something else
-                }
-                DropdownMenuItem(
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Enable Logcat", color = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = UIStateManager.isLogcatEnabled,
-                                onCheckedChange = {
-                                    UIStateManager.isLogcatEnabled = it
-                                }
-                            )
-                        }
-                    },
-                    onClick = { /* Handle click if necessary */ }
-                )
-                /*
-                DropdownMenuItem(
-                    text = { Text("Profile Management", color = Color.White) },
-                    onClick = {
-                        showProfileDialog = true  // Show profile dialog
-                    }
-                )
-
-                 */
-                if (showDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showDialog = false },
-                        title = { Text("Confirm Reset") },
-                        text = { Text("Are you sure you want to reset the settings?") },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    if (settingsFile.exists()) {
-                                        settingsFile.delete()
-                                        Log.d("ManageAssets", "Deleted existing file: $SETTINGS_FILE")
-                                        // Copy over settings.cfg
-                                        UserManageAssets(context).resetUserConfig()
-                                        expanded = false
-                                    }
-                                    Toast.makeText(context, "Settings file reset", Toast.LENGTH_SHORT).show()
-                                    showDialog = false
-                                }
-                            ) {
-                                Text("Confirm")
-                            }
-                        },
-                        dismissButton = {
-                            Button(
-                                onClick = { showDialog = false }
-                            ) {
-                                Text("Cancel")
-                            }
-                        }
-                    )
-                }
-            }
-            if (showProfileDialog) {
-                Dialog(onDismissRequest = { showProfileDialog = false }) {
-                    Column(
-                        modifier = Modifier
-                            .background(Color.Black, shape = RoundedCornerShape(8.dp))
-                            .padding(16.dp)
-                    ) {
-                        Text("Manage Profiles", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // List of existing profiles
-                        val profiles = listOf("default")
-                        profiles.forEach { profile ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (profile == "default") {
-                                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                        }
-                                        showProfileDialog = false
-                                    }
-                                    .padding(8.dp)
-                            ) {
-                                Text(text = profile, color = Color.White)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Button to create a new profile
-                        var newProfileName by remember { mutableStateOf("") }
-                        TextField(
-                            value = newProfileName,
-                            onValueChange = { newProfileName = it },
-                            label = { Text("New Profile Name") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = {
-                            if (newProfileName.isNotBlank()) {
-                                if (newProfileName == "default") {
-                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                }
-                                showProfileDialog = false
-                            }
-                        }) {
-                            Text("Create New Profile")
-                        }
-                    }
-                }
-            }
-
-            if (showDialog2) {
-                AlertDialog(
-                    onDismissRequest = { showDialog2 = false },
-                    title = { Text("Confirm Action") },
-                    text = {
-                        if (directoryExists) {
-                            Text("Are you sure you want to uninstall Morrowind files?")
-                        } else {
-                            Text("Are you sure you want to install Morrowind files? \nThis extracts from a Morrowind.zip in the download folder into the launcher assigned folder. \n\nOnly needed on strict devices.")
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showDialog2 = false
-                                if (directoryExists) {
-                                    File(destDirectory).deleteRecursively()
-                                    directoryExists = false // Update the state
-                                } else {
-                                    val zipFile = File(zipFilePath)
-                                    if (!zipFile.exists()) {
-                                        Toast.makeText(context, "Zip file does not exist.", Toast.LENGTH_LONG).show()
-                                    } else {
-                                        /*
-                                        if (containsMorrowindFolder(zipFilePath)) {
-                                            showUnzipProgress = true
-                                        } else {
-                                            Toast.makeText(context, "Zip file does not contain a Morrowind folder.", Toast.LENGTH_LONG).show()
-                                        }
-                                         */
-                                        TODO()
-                                    }
-                                }
-                            }
-                        ) {
-                            Text("Yes")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { showDialog2 = false }
-                        ) {
-                            Text("No")
-                        }
-                    }
-                )
-                if (showUnzipProgress) {
-                    UnzipWithProgress {
-                        showUnzipProgress = false
-                        directoryExists = true // Update the state after unzipping
-                    }
-                }
-            }
+            BarOptions(context)
         },
         modifier = Modifier.height(60.dp)
     )
@@ -368,6 +118,7 @@ fun MyFloatingActionButton(context: Context) {
 
     FloatingActionButton(
         onClick = {
+            UIStateManager.configureControls = false
             val uri = getGameFilesUri(context)
             if (uri != null) {
                 val intent = Intent(context, EngineActivity::class.java).apply {
@@ -399,5 +150,261 @@ fun MyFloatingActionButton(context: Context) {
             painter = image,
             contentDescription = "Your Image"
         )
+    }
+}
+
+@ExperimentalMaterial3Api
+@Composable
+fun BarOptions (context: Context) {
+    var expanded by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
+    var showDialog2 by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
+    val settingsFile = File(SETTINGS_FILE)
+    val basePath = context.getExternalFilesDir(null)?.absolutePath ?: ""
+    val destDirectory = LocalContext.current.getExternalFilesDir(null)?.absolutePath + "/Morrowind"
+    var directoryExists by remember { mutableStateOf(File(destDirectory).exists()) }
+    var showUnzipProgress by remember { mutableStateOf(false) }
+    val zipFilePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/Morrowind.zip"
+    IconButton(onClick = { expanded = true }) {
+        Icon(
+            imageVector = Icons.Filled.Menu,
+            modifier = Modifier
+                .border(
+                    BorderStroke(width = 1.dp, color = Color.Black)
+                ),
+            contentDescription = "Localized description"
+        )
+    }
+    DropdownMenu(
+        modifier = Modifier
+            .background(color = transparentBlack)
+            .border(
+                BorderStroke(width = 1.dp, color = Color.Black)
+            ),
+        expanded = expanded,
+        onDismissRequest = { expanded = false },
+    ) {
+        /*
+        DropdownMenuItem(
+            text = {
+                if (directoryExists) {
+                    Text("Uninstall Morrowind files", color = Color.White)
+                } else {
+                    Text("Install Morrowind files", color = Color.White)
+                }
+            },
+            onClick = {
+                expanded = false
+                // Directly set the showDialog2 state
+                showDialog2 = true
+            }
+        )
+
+         */
+        if (UIStateManager.tempCodeGroup == "OpenMW") {
+            DropdownMenuItem(
+                text = {
+                    val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
+                    if (navmeshFile.exists()) {
+                        val fileSize = navmeshFile.length()
+                        Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
+                    } else {
+                        Text("Generate Navmesh", color = Color.White)
+                    }
+                },
+                onClick = {
+                    // Delete the navmesh file if it exists
+                    val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
+                    if (navmeshFile.exists()) {
+                        navmeshFile.delete()
+                    }
+
+                    // Set environment variable to start navmesh generation
+                    Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
+
+                    UIStateManager.useNavmesh = true
+
+                    // Start the navmesh activity
+                    val intent = Intent(context, EngineActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Reset Settings", color = Color.White) },
+                onClick = {
+                    showDialog = true
+                }
+            )
+        } else {
+            // Do something else
+        }
+        DropdownMenuItem(
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Enable Logcat", color = Color.White)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = UIStateManager.isLogcatEnabled,
+                        onCheckedChange = {
+                            UIStateManager.isLogcatEnabled = it
+                        }
+                    )
+                }
+            },
+            onClick = { /* Handle click if necessary */ }
+        )
+        /*
+        DropdownMenuItem(
+            text = { Text("Profile Management", color = Color.White) },
+            onClick = {
+                showProfileDialog = true  // Show profile dialog
+            }
+        )
+
+         */
+        if (showDialog) {
+            AlertDialog(
+                onDismissRequest = { showDialog = false },
+                title = { Text("Confirm Reset") },
+                text = { Text("Are you sure you want to reset the settings?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            if (settingsFile.exists()) {
+                                settingsFile.delete()
+                                Log.d("ManageAssets", "Deleted existing file: $SETTINGS_FILE")
+                                // Copy over settings.cfg
+                                UserManageAssets(context).resetUserConfig()
+                                expanded = false
+                            }
+                            Toast.makeText(context, "Settings file reset", Toast.LENGTH_SHORT).show()
+                            showDialog = false
+                        }
+                    ) {
+                        Text("Confirm")
+                    }
+                },
+                dismissButton = {
+                    Button(
+                        onClick = { showDialog = false }
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+    }
+    if (showProfileDialog) {
+        Dialog(onDismissRequest = { showProfileDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .background(Color.Black, shape = RoundedCornerShape(8.dp))
+                    .padding(16.dp)
+            ) {
+                Text("Manage Profiles", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // List of existing profiles
+                val profiles = listOf("default")
+                profiles.forEach { profile ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (profile == "default") {
+                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                                }
+                                showProfileDialog = false
+                            }
+                            .padding(8.dp)
+                    ) {
+                        Text(text = profile, color = Color.White)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Button to create a new profile
+                var newProfileName by remember { mutableStateOf("") }
+                TextField(
+                    value = newProfileName,
+                    onValueChange = { newProfileName = it },
+                    label = { Text("New Profile Name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = {
+                    if (newProfileName.isNotBlank()) {
+                        if (newProfileName == "default") {
+                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
+                        }
+                        showProfileDialog = false
+                    }
+                }) {
+                    Text("Create New Profile")
+                }
+            }
+        }
+    }
+
+    if (showDialog2) {
+        AlertDialog(
+            onDismissRequest = { showDialog2 = false },
+            title = { Text("Confirm Action") },
+            text = {
+                if (directoryExists) {
+                    Text("Are you sure you want to uninstall Morrowind files?")
+                } else {
+                    Text("Are you sure you want to install Morrowind files? \nThis extracts from a Morrowind.zip in the download folder into the launcher assigned folder. \n\nOnly needed on strict devices.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDialog2 = false
+                        if (directoryExists) {
+                            File(destDirectory).deleteRecursively()
+                            directoryExists = false // Update the state
+                        } else {
+                            val zipFile = File(zipFilePath)
+                            if (!zipFile.exists()) {
+                                Toast.makeText(context, "Zip file does not exist.", Toast.LENGTH_LONG).show()
+                            } else {
+                                /*
+                                if (containsMorrowindFolder(zipFilePath)) {
+                                    showUnzipProgress = true
+                                } else {
+                                    Toast.makeText(context, "Zip file does not contain a Morrowind folder.", Toast.LENGTH_LONG).show()
+                                }
+                                 */
+                                TODO()
+                            }
+                        }
+                    }
+                ) {
+                    Text("Yes")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDialog2 = false }
+                ) {
+                    Text("No")
+                }
+            }
+        )
+        if (showUnzipProgress) {
+            UnzipWithProgress {
+                showUnzipProgress = false
+                directoryExists = true // Update the state after unzipping
+            }
+        }
     }
 }

@@ -134,7 +134,7 @@ fun DeltaScreen() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(400.dp)
+                .weight(1f)
                 .background(Color.Black)
                 .padding(8.dp)
         ) {

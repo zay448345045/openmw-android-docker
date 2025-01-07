@@ -22,7 +22,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
 ARG LZ4_VERSION=1.9.3
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=69c4a68187d15719cb4e0277e35b2b30ba5b0f3f
+ARG OPENMW_VERSION=710aa9ad4f27b61dec5091a07c155b7a833623fa
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=17
@@ -369,8 +369,8 @@ RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delt
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
-RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
-RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+RUN wget -c https://github.com/magicaldave/S3LightFixes/archive/refs/tags/v0.1.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/S3LightFixes-0.1.5 && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/S3LightFixes-0.1.5/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
 
 # Install QT for android
 #RUN pip install aqtinstall
@@ -428,7 +428,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 # Or you can enable this
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
+#RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
@@ -518,9 +518,9 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk

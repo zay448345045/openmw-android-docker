@@ -2,5 +2,6 @@
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">web.archive.org</domain>
+        <domain includeSubdomains="true">en.m.uesp.net</domain>
     </domain-config>
 </network-security-config>

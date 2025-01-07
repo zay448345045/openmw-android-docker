@@ -1,6 +1,7 @@
 package org.openmw
 
 import android.app.Application
+import android.os.Environment
 import org.openmw.utils.UserManageAssets
 import java.io.File
 
@@ -32,6 +33,7 @@ object Constants {
     var USER_OPENMW_CFG = ""
     var VERSION_STAMP = ""
     var CRASH_FILE = ""
+    val CACHE_DIR: File = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS + "/OpenMW/CACHE")
 
 }
 
@@ -43,6 +45,7 @@ class MyApp : Application() {
 
         // Set up global paths
         Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
+        //Constants.USER_FILE_STORAGE = Environment.DIRECTORY_DOWNLOADS + "/OpenMW"
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"

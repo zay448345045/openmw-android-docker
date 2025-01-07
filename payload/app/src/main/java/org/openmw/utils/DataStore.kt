@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,29 @@ object GameFilesPreferences {
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
     val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
+    val COOKIE_SET = stringSetPreferencesKey("cookieSet")
+    val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
+
+
+    fun getCookies(context: Context): Set<String> {
+        val dataStore = context.dataStore
+        return runBlocking {
+            val preferences = dataStore.data.first()
+            preferences[COOKIE_SET] ?: emptySet()
+        }
+    }
+
+    suspend fun saveCookies(context: Context, cookies: Set<String>) {
+        context.dataStore.edit { preferences ->
+            preferences[COOKIE_SET] = cookies
+        }
+    }
+
+    suspend fun clearCookies(context: Context) {
+        context.dataStore.edit { preferences ->
+            preferences.remove(COOKIE_SET)
+        }
+    }
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -241,6 +265,22 @@ object GameFilesPreferences {
             preferences[NEW_FEATURE_ENABLED_KEY] ?: false
         }
     }
+
+    // Functions for handling theme preference
+    fun getThemePreference(context: Context): String? {
+        val dataStore = context.dataStore
+        return runBlocking {
+            val preferences = dataStore.data.first()
+            preferences[THEME_PREFERENCE_KEY]
+        }
+    }
+
+    suspend fun setThemePreference(context: Context, theme: String) {
+        context.dataStore.edit { preferences ->
+            preferences[THEME_PREFERENCE_KEY] = theme
+        }
+    }
+
 }
 
 suspend fun initializePreferences(context: Context) {

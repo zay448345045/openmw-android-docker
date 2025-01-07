@@ -2,6 +2,7 @@ package org.openmw
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +75,14 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val infiniteTransition = rememberInfiniteTransition(label = "")
     var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
+    val orientation = LocalConfiguration.current.orientation
+
+    val paddingModifier = if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+        Modifier.padding(top = 40.dp, bottom = 40.dp).fillMaxSize() // Apply padding for portrait mode
+    } else {
+        Modifier.padding(bottom = 40.dp).fillMaxSize() // Apply different padding for landscape mode, if needed
+    }
+
     val pulse by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.2f,
@@ -90,99 +100,110 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
 
     Scaffold(
         topBar = {
-            MyTopBar(context)
+            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                MyTopBar(context)
+            }
         }, content = @Composable {
             BouncingBackground()
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 40.dp, bottom = 40.dp),
+                modifier = paddingModifier,
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 40.dp, bottom = 40.dp),
+                    modifier = paddingModifier,
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (UIStateManager.tempCodeGroup == "OpenMW") {
-                    Button(
-                        onClick = {
-                            showFileBrowser = true
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 4.dp)
-                            .height(56.dp)
-                            .let {
-                                if (savedPath.isNullOrEmpty() || savedPath == "Game Files: ") {
-                                    it.graphicsLayer(scaleX = pulse, scaleY = pulse)
-                                } else {
-                                    it
-                                }
-                            },
-                        shape = RectangleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-                        )
-                    ) {
-                        Text(text = if (savedPath.isNullOrEmpty() || savedPath == "Game Files:  ") {
-                            "Select Games Files"
-                        } else {
-                            "Game Files: $savedPath"
-                        }, color = Color.White)
-                    }
-                    selectedFolderPath?.let { path ->
-                        if (path != lastProcessedFolder) {
-                            lastProcessedFolder = path
-                            processSelectedFolder(context, File(path), onUriPersisted = { newPath ->
-                                persistedPath = newPath
-                            })
-                        }
-                    }
-                    if (showFileBrowser) {
-                        FileBrowserPopup(
-                            onDismiss = { showFileBrowser = false },
-                            onFolderSelected = { folder ->
-                                val selectedDirectory = DocumentFile.fromFile(folder)
-                                val iniFile = selectedDirectory.findFile("Morrowind.ini")
-                                val dataFilesFolder = selectedDirectory.findFile("Data Files")
-
-                                if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
-                                    savedPath = folder.absolutePath
-                                    showFileBrowser = false
-                                    Toast.makeText(
-                                        context,
-                                        "Selected Folder: ${folder.name}",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-
-                                    // Save to DataStore
-                                    CoroutineScope(Dispatchers.IO).launch {
-                                        storeGameFilesPath(context, folder.absolutePath)
-                                    }
-
-                                    // Re-trigger processing
+                        if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                            Button(
+                                onClick = {
+                                    showFileBrowser = true
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp)
+                                    .height(56.dp)
+                                    .let {
+                                        if (savedPath.isNullOrEmpty() || savedPath == "Game Files: ") {
+                                            it.graphicsLayer(scaleX = pulse, scaleY = pulse)
+                                        } else {
+                                            it
+                                        }
+                                    },
+                                shape = RectangleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(
+                                        alpha = 0.6f,
+                                        red = 0f,
+                                        green = 0f,
+                                        blue = 0f
+                                    )
+                                )
+                            ) {
+                                Text(
+                                    text = if (savedPath.isNullOrEmpty() || savedPath == "Game Files:  ") {
+                                        "Select Games Files"
+                                    } else {
+                                        "Game Files: $savedPath"
+                                    }, color = Color.White
+                                )
+                            }
+                            selectedFolderPath?.let { path ->
+                                if (path != lastProcessedFolder) {
+                                    lastProcessedFolder = path
                                     processSelectedFolder(
                                         context,
-                                        folder,
-                                        onUriPersisted = { persistedPath = it })
-
-                                } else {
-                                    savedPath = ""
-                                    Toast.makeText(
-                                        context,
-                                        "Please select a folder with Morrowind.ini and Data Files.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                        File(path),
+                                        onUriPersisted = { newPath ->
+                                            persistedPath = newPath
+                                        })
                                 }
-                            },
-                            mode = FileBrowserMode.FOLDER
-                        )
-                    }
+                            }
+                            if (showFileBrowser) {
+                                FileBrowserPopup(
+                                    onDismiss = { showFileBrowser = false },
+                                    onFolderSelected = { folder ->
+                                        val selectedDirectory = DocumentFile.fromFile(folder)
+                                        val iniFile = selectedDirectory.findFile("Morrowind.ini")
+                                        val dataFilesFolder =
+                                            selectedDirectory.findFile("Data Files")
+
+                                        if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
+                                            savedPath = folder.absolutePath
+                                            showFileBrowser = false
+                                            Toast.makeText(
+                                                context,
+                                                "Selected Folder: ${folder.name}",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+
+                                            // Save to DataStore
+                                            CoroutineScope(Dispatchers.IO).launch {
+                                                storeGameFilesPath(context, folder.absolutePath)
+                                            }
+
+                                            // Re-trigger processing
+                                            processSelectedFolder(
+                                                context,
+                                                folder,
+                                                onUriPersisted = { persistedPath = it })
+
+                                        } else {
+                                            savedPath = ""
+                                            Toast.makeText(
+                                                context,
+                                                "Please select a folder with Morrowind.ini and Data Files.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    mode = FileBrowserMode.FOLDER
+                                )
+                            }
+                        }
                     ModValuesList(modValues)
                     } else {
-                    UqmDownloads()
+                        UqmDownloads()
                     }
                 }
             }
@@ -215,4 +236,108 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             )
         }
     )
+}
+
+@Composable
+fun OpenMW(context: Context) {
+    var showFileBrowser by remember { mutableStateOf(false) }
+    var persistedPath by remember { mutableStateOf<String?>(null) }
+    var selectedFolderPath by remember { mutableStateOf<String?>(null) }
+    var savedPath by remember { mutableStateOf<String?>(null) }
+    val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
+
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 500
+            ),
+            repeatMode = RepeatMode.Reverse
+        ), label = ""
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Button(
+            onClick = {
+                showFileBrowser = true
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp)
+                .height(56.dp)
+                .let {
+                    if (savedPath.isNullOrEmpty() || savedPath == "Game Files: ") {
+                        it.graphicsLayer(scaleX = pulse, scaleY = pulse)
+                    } else {
+                        it
+                    }
+                },
+            shape = RectangleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = transparentBlack
+            )
+        ) {
+            Text(
+                text = if (savedPath.isNullOrEmpty() || savedPath == "Game Files:  ") {
+                    "Select Games Files"
+                } else {
+                    "Game Files: $savedPath"
+                },
+                color = Color.White
+            )
+        }
+
+        selectedFolderPath?.let { path ->
+            if (path != lastProcessedFolder) {
+                lastProcessedFolder = path
+                processSelectedFolder(context, File(path), onUriPersisted = { newPath ->
+                    persistedPath = newPath
+                })
+            }
+        }
+
+        if (showFileBrowser) {
+            FileBrowserPopup(
+                onDismiss = { showFileBrowser = false },
+                onFolderSelected = { folder ->
+                    val selectedDirectory = DocumentFile.fromFile(folder)
+                    val iniFile = selectedDirectory.findFile("Morrowind.ini")
+                    val dataFilesFolder = selectedDirectory.findFile("Data Files")
+
+                    if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
+                        savedPath = folder.absolutePath
+                        showFileBrowser = false
+                        Toast.makeText(
+                            context,
+                            "Selected Folder: ${folder.name}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        // Save to DataStore
+                        CoroutineScope(Dispatchers.IO).launch {
+                            storeGameFilesPath(context, folder.absolutePath)
+                        }
+
+                        // Re-trigger processing
+                        processSelectedFolder(
+                            context,
+                            folder,
+                            onUriPersisted = { persistedPath = it })
+
+                    } else {
+                        savedPath = ""
+                        Toast.makeText(
+                            context,
+                            "Please select a folder with Morrowind.ini and Data Files.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                mode = FileBrowserMode.FOLDER
+            )
+        }
+    }
 }

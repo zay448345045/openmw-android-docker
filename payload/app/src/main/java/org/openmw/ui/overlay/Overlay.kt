@@ -1,8 +1,12 @@
 package org.openmw.ui.overlay
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -38,8 +42,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -81,7 +87,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
@@ -103,6 +111,7 @@ import org.openmw.utils.TravelMenuPopup
 import org.openmw.utils.getBatteryStatus
 import org.openmw.utils.getMemoryInfo
 import org.openmw.utils.getMessages
+import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.sendKeyEvent
 import org.openmw.utils.updateConsoleOutput
 import kotlin.math.roundToInt
@@ -127,6 +136,8 @@ fun OverlayUI(
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
+    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
+    var showWebView by remember { mutableStateOf(false) }
     val logMessages = remember { mutableStateOf("") }
     var consoleOutput by remember { mutableStateOf("") }
     val rotationAngle by animateFloatAsState(
@@ -285,6 +296,46 @@ fun OverlayUI(
 
                             )
                             if (!editMode && !configureControls) {
+                                if (newFeatureEnabledChecked) {
+                                    if (hasInternetPermission(context)) {
+                                        IconButton(
+                                            onClick = { showWebView = true }
+                                        ) {
+                                            val painter = rememberAsyncImagePainter(
+                                                model = ImageRequest.Builder(LocalContext.current)
+                                                    .data(R.drawable.map_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                    .build()
+                                            )
+                                            if (iconGlowChecked) {
+                                                Image(
+                                                    painter = painter,
+                                                    contentDescription = "World Map",
+                                                    modifier = Modifier
+                                                        .size(30.dp)
+                                                        .scale(scaleFactor)
+                                                        .blur(blurRadius),
+                                                    colorFilter = ColorFilter.tint(shadowColor)
+                                                )
+                                            }
+                                            Image(
+                                                painter = painter,
+                                                contentDescription = "World Map",
+                                                modifier = Modifier.size(24.dp),
+                                                colorFilter = if (matchIconColorChecked) {
+                                                    ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                                } else {
+                                                    ColorFilter.tint(Color.Black)
+                                                }
+                                            )
+                                        }
+                                        if (showWebView) {
+                                            WebViewComponent(
+                                                url = "https://en.m.uesp.net/maps/mwmap/mwmap.shtml",
+                                                onClose = { showWebView = false }
+                                            )
+                                        }
+                                    }
+                                }
                                 IconButton(
                                     onClick = { showKeyboard(context) }
                                 ) {
@@ -785,6 +836,61 @@ fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
                     radius = 2.dp.toPx(),
                     center = Offset(x.toFloat(), y.toFloat())
                 )
+            }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun WebViewComponent(url: String, onClose: () -> Unit) {
+    val context = LocalContext.current
+    Popup(
+        alignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(1.dp)
+                .fillMaxSize()
+        ) {
+            Column {
+                Box(
+                    modifier = Modifier.fillMaxWidth().background(color = Color.White),
+                    contentAlignment = Alignment.TopEnd
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().background(color = Color.White),
+
+                    ) {
+                        IconButton(onClick = { showKeyboard(context) }) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowUp,
+                                contentDescription = "Show Keybaord"
+                            )
+                        }
+                        IconButton(onClick = { onClose() }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close WebView"
+                            )
+                        }
+                    }
+                }
+
+                AndroidView(factory = { context ->
+                    WebView(context).apply {
+                        settings.javaScriptEnabled = true
+                        webViewClient = WebViewClient()
+                        settings.setSupportZoom(true)
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.domStorageEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.allowContentAccess = true
+                        settings.cacheMode= WebSettings.LOAD_NO_CACHE
+                        loadUrl(url)
+                    }
+                })
             }
         }
     }
