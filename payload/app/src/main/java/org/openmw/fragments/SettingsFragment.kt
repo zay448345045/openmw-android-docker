@@ -1,5 +1,6 @@
 package org.openmw.fragments
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Environment
 import android.widget.Toast
@@ -16,6 +17,8 @@ import org.openmw.Constants
 import org.openmw.utils.IniConverter
 import org.openmw.utils.dataStore
 import java.io.File
+import java.nio.charset.Charset
+import java.util.Base64
 
 private val job = Job()
 private val scope = CoroutineScope(Dispatchers.IO + job)
@@ -43,7 +46,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val replacementStringData = """data="${savedPath}/Data Files""""
             val overridePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/OpenMW/Override"
 
-                    if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
+            if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                 // The path is already absolute, no need for Uri conversion
                 val uriString = context.dataStore.data.map { preferences ->
                     preferences[dataStoreKey]
@@ -105,11 +108,6 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     }
                 }
 
-                // Fix Calender        
-                val file2 = File(Constants.OPENMW_BASE_CFG)
-                val lineToAdd = "data=${Constants.RESOURCES}/vfs-mw\n"
-                file2.appendText(lineToAdd)    
-
                 val iniData = iniFile.uri.let { uri ->
                     context.contentResolver.openInputStream(uri)?.bufferedReader()
                         .use { it?.readText() }
@@ -123,14 +121,20 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     "openmw.fallback.cfg"
                 ).forEach { outputFileName ->
                     val outputFile = File(Constants.GLOBAL_CONFIG, outputFileName)
-                    outputFile.appendText(convertedData + "\n")
-                    val content = outputFile.readText()
-                    if (!content.contains("data-local=$overridePath")) {
-                        outputFile.appendText("data-local=$overridePath\n")
+                    val currentContent = outputFile.readText()
+
+                    // Append convertedData if not already in the file
+                    if (!currentContent.contains(convertedData)) {
+                        outputFile.appendText(convertedData + "\n")
+                    }
+
+                    // Append "data-local=$overridePath\n" if not already in the file
+                    val dataLocalString = "data-local=$overridePath\n"
+                    if (!currentContent.contains(dataLocalString)) {
+                        outputFile.appendText(dataLocalString)
                     }
                 }
-
-                } else {
+            } else {
                 context.dataStore.edit { preferences ->
                     preferences[dataStoreKey] = ""
                 }
@@ -144,3 +148,31 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
         Toast.makeText(context, "An error occurred while selecting the folder.", Toast.LENGTH_SHORT).show()
     }
 }
+
+@SuppressLint("NewApi")
+fun changeCharset(encodedContent: String, encoding: String): String {
+    val decodedBytes = Base64.getDecoder().decode(encodedContent)
+    val charset = when (encoding) {
+        "utf-8" -> Charset.forName("UTF-8")
+        "utf-16" -> Charset.forName("UTF-16")
+        "us-ascii" -> Charset.forName("US-ASCII")
+        "iso-8859-1" -> Charset.forName("ISO-8859-1")
+        "shift_jis" -> Charset.forName("Shift_JIS")
+        "euc-jp" -> Charset.forName("EUC-JP")
+        "win1250" -> Charset.forName("windows-1250")
+        "win1251" -> Charset.forName("windows-1251")
+        else -> Charset.forName("windows-1252")
+    }
+
+    val convertedString = String(decodedBytes, charset)
+    val reencodedContent = Base64.getEncoder().encodeToString(convertedString.toByteArray(charset))
+    return reencodedContent
+}
+
+fun updateCharset(newEncoding: String) {
+    val file = File(Constants.DEFAULTS_BIN)
+    val base64Content = file.readText()
+    val result = changeCharset(base64Content, newEncoding)
+    println(result)
+}
+

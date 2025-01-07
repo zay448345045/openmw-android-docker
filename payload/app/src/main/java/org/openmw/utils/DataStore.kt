@@ -307,7 +307,7 @@ suspend fun initializePreferences(context: Context) {
             preferences[GameFilesPreferences.CODE_GROUP_KEY] = "OpenMW"
         }
         if (!preferences.contains(GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY)) {
-            preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = false
+            preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = true
         }
         if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
             preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"

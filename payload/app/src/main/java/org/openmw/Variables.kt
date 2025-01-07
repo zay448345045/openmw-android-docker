@@ -5,15 +5,13 @@ import android.os.Environment
 import org.openmw.utils.UserManageAssets
 import java.io.File
 
-val jniLibsArray = arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
-val jniLibsArrayNavmesh = arrayOf("SDL2", "c++_shared", "libopenmw-navmeshtool.so")
 const val OPENMW_MAIN_LIB = "libopenmw.so"
 const val UQM_MAIN_LIB = "libuqm.so"
-const val OPENMW_NAVMESH_LIB = "libopenmw-navmeshtool.so"
 
 // Openmw Path Variables
 object Constants {
     const val APP_PREFERENCES = "settings"
+    const val DEFAULT_CHARSET_PREF = "win1252"
 
     var USER_FILE_STORAGE = ""
     var DEFAULTS_BIN = ""
@@ -45,7 +43,6 @@ class MyApp : Application() {
 
         // Set up global paths
         Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
-        //Constants.USER_FILE_STORAGE = Environment.DIRECTORY_DOWNLOADS + "/OpenMW"
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"

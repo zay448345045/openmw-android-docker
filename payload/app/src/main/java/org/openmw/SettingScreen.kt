@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.openmw.fragments.updateCharset
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
@@ -514,6 +515,10 @@ fun ActionCardGrid(context: Context) {
                         Text("Toggle UI Features")
                         ToggleFeatureSwitch(context)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        CharsetDropdownMenu { newEncoding ->
+                            updateCharset(newEncoding)
+                        }
+                        HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                         Button(
                             onClick = { showPopup = true },
@@ -856,6 +861,10 @@ fun ActionCardGrid(context: Context) {
                     showFileBrowser = true
                 }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
                     Text("Open File Browser", color = Color.White)
+                }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                CharsetDropdownMenu { newEncoding ->
+                    updateCharset(newEncoding)
                 }
                 HorizontalDivider(color = Color.White, thickness = 1.dp)
                 Button(
@@ -1428,5 +1437,45 @@ fun CodeGroupOptionSelector(context: Context) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val charsets = listOf("utf-8", "utf-16", "us-ascii", "iso-8859-1", "shift_jis", "euc-jp", "win1250", "win1251", "windows-1252")
+    var selectedCharset by remember { mutableStateOf(charsets[0]) }
+    var feedbackMessage by remember { mutableStateOf("") }
+
+    Row(
+        modifier = Modifier
+            .padding(16.dp)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Select Charset", modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
+        Button(onClick = { expanded = true }) {
+            Text(selectedCharset)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            charsets.forEach { charset ->
+                DropdownMenuItem(
+                    text = { Text(charset, color = Color.White) },
+                    onClick = {
+                        selectedCharset = charset
+                        expanded = false
+                        updateCharset(charset)
+                        feedbackMessage = "Charset changed to $charset"
+                    }
+                )
+            }
+        }
+    }
+    if (feedbackMessage.isNotEmpty()) {
+        Text(feedbackMessage, color = Color.Green, modifier = Modifier.padding(8.dp))
     }
 }

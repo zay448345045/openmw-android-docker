@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -287,8 +288,7 @@ fun ModFilterAndDisplay() {
     Column(
         modifier = Modifier
             .padding(2.dp)
-            .fillMaxWidth()
-            .height(400.dp)
+            .fillMaxSize()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -364,6 +364,7 @@ fun ModFilterAndDisplay() {
                     modifier = Modifier
                         .padding(2.dp)
                         .background(Color.Black)
+                        .weight(1f)
                 ) {
                     filteredModData.forEach { (key, items) ->
                         item {
@@ -413,6 +414,7 @@ fun ModFilterAndDisplay() {
                                             modifier = Modifier
                                                 .padding(2.dp)
                                                 .fillMaxWidth()
+                                                .background(Color.DarkGray)
                                         ) {
                                             item.category?.let { Text(text = "Category: $it\n") }
                                             Text(
@@ -423,7 +425,7 @@ fun ModFilterAndDisplay() {
                                                     modId = extractModIdFromUrl(item.url)
                                                     modName = item.name ?: "Mod"
                                                 },
-                                                color = Color.Blue
+                                                color = Color.White
                                             )
                                             item.description?.let { Text(text = "\nDescription:\n $it\n") }
                                             dataPath = item.data_paths?.joinToString() ?: "Data"
@@ -455,6 +457,7 @@ fun ModFilterAndDisplay() {
                                                 }) {
                                                     Text(if (isDownloading.value) "Downloading..." else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
                                                 }
+                                                HorizontalDivider(thickness = 1.dp)
 
                                                 if (isDownloading.value) {
                                                     LinearProgressIndicator(progress = progress.value / 100f)
@@ -487,16 +490,26 @@ fun ModFilterAndDisplay() {
 
                                                     }
                                                 }
+                                                HorizontalDivider(thickness = 1.dp)
 
                                             }
 
                                             HorizontalDivider(thickness = 1.dp)
                                             // "More Info" clickable text
-                                            Text(
-                                                text = if (expanded2) "Less Info" else "More Info",
-                                                color = Color.Blue,
-                                                modifier = Modifier.clickable { expanded2 = !expanded2 }
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(16.dp)
+                                            ) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                                Text(
+                                                    text = if (expanded2) "Less Info" else "More Info",
+                                                    color = Color.White,
+                                                    modifier = Modifier.clickable { expanded2 = !expanded2 }
+                                                )
+                                            }
+
+
 
                                             // Expanded section
                                             if (expanded2) {
