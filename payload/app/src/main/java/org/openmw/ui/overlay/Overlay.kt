@@ -35,8 +35,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +85,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -93,6 +98,7 @@ import androidx.compose.ui.window.Popup
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ui.controls.DynamicButtonManager
@@ -107,6 +113,7 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.LogEntry
 import org.openmw.utils.TravelMenuPopup
 import org.openmw.utils.getBatteryStatus
 import org.openmw.utils.getMemoryInfo
@@ -121,6 +128,41 @@ data class MemoryInfo(
     val availableMemory: String,
     val usedMemory: String
 )
+
+@Composable
+fun LogsBox(logs: StateFlow<List<LogEntry>>) {
+    val logList by logs.collectAsState()
+    val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Auto scroll to bottom when content changes
+    LaunchedEffect(logList.size) {
+        if (logList.isNotEmpty()) {
+            coroutineScope.launch {
+                lazyListState.animateScrollToItem(logList.size - 1)
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(200.dp)
+            .height(200.dp)  // Adjust height as needed
+            .background(Color.Transparent)
+            .padding(8.dp)
+    ) {
+        LazyColumn(state = lazyListState) {
+            items(logList) { log ->
+                Text(
+                    text = log.message,
+                    color = log.textColor,
+                    fontSize = log.textSize.sp,
+                    style = TextStyle(fontWeight = FontWeight.Normal)
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun OverlayUI(

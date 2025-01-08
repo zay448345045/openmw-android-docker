@@ -388,7 +388,12 @@ fun navigateToMod(
         val itemIndex = categorizedModValues[tabIndex].indexOfFirst { it.id == modValue.id }
         if (itemIndex != -1) {
             coroutineScope.launch {
-                lazyListState.animateScrollToItem(itemIndex)
+                try {
+                    addCustomLog("Scrolling to ${modValue.id} at index: $itemIndex", textSize = 14, textColor = Color.Magenta)
+                    lazyListState.scrollToItem(itemIndex)  // Use scrollToItem for testing
+                } catch (e: Exception) {
+                    addCustomLog("Error scrolling: ${e.message}", textSize = 14, textColor = Color.Red)
+                }
             }
         }
     }
@@ -423,8 +428,8 @@ fun ModValuesList(modValues: List<ModValue>) {
     var statusMessage by remember { mutableStateOf("Status") }
     var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val foundFiles = remember { mutableStateListOf<String>() }
-    val isFlashing by remember { mutableStateOf(false) }
     val orientation = LocalConfiguration.current.orientation
+    val newModValues = readModValues()
 
     // Manage whats in the tabs here
     var showMods by remember { mutableStateOf(true) }
@@ -457,7 +462,6 @@ fun ModValuesList(modValues: List<ModValue>) {
     }
 
     // Reload the mod values and update the UI
-    val newModValues = readModValues()
     categorizedModValues = categories.map { category ->
         newModValues.filter { it.category == category }
     }
@@ -553,8 +557,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                         selectedModPath = modPath
 
                         // Reload the mod values
-                        val newModValues =
-                            readModValues() // Assuming readModValues is defined elsewhere
                         categorizedModValues = categories.map { category ->
                             newModValues.filter { it.category == category }
                         }
@@ -594,11 +596,14 @@ fun ModValuesList(modValues: List<ModValue>) {
                         var isChecked by remember { mutableStateOf(false) }
                         Checkbox(
                             checked = isChecked,
-                            onCheckedChange = {
-                                isChecked = it
-                                selectedCategory = if (isChecked) category else null
-                                searchResults =
+                            onCheckedChange = { checked ->
+                                isChecked = checked
+                                selectedCategory = if (checked) category else null
+                                searchResults = if (selectedCategory != null) {
                                     searchMods(searchQuery, modValues, selectedCategory)
+                                } else {
+                                    searchMods(searchQuery, modValues, null)
+                                }
                             }
                         )
                         Text(category)
@@ -756,7 +761,6 @@ fun ModValuesList(modValues: List<ModValue>) {
             }
         } else {
             // Update UI after dialog closes
-            val newModValues = readModValues()
             categorizedModValues = categories.map { category ->
                 newModValues.filter { it.category == category }
             }
@@ -780,6 +784,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         var isChecked by remember { mutableStateOf(modValue.isChecked) }
                         var showDeleteConfirmation by remember { mutableStateOf(false) }
                         var showMoveDialog by remember { mutableStateOf(false) }
+
                         val backgroundColor by animateColorAsState(
                             when {
                                 isDragging -> Color(0xFF8BC34A) // Color during drag
@@ -846,7 +851,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         file.writeText(updatedLines.joinToString("\n") + "\n")
 
                                         // Reload the mod values and update the UI
-                                        val newModValues = readModValues()
                                         categorizedModValues = categories.map { category ->
                                             newModValues.filter { it.category == category }
                                         }
@@ -913,7 +917,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                 // Reload the mod values and update the UI
-                                                val newModValues = readModValues()
                                                 categorizedModValues = categories.map { category ->
                                                     newModValues.filter { it.category == category }
                                                 }
@@ -987,7 +990,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                         // Reload the mod values and update the UI
-                                                        val newModValues = readModValues()
                                                         categorizedModValues =
                                                             categories.map { category ->
                                                                 newModValues.filter { it.category == category }
@@ -1061,7 +1063,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
-                                                    val newModValues = readModValues()
                                                     categorizedModValues =
                                                         categories.map { category ->
                                                             newModValues.filter { it.category == category }
@@ -1109,8 +1110,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
-                                                // Add a NumberPicker for selecting the index number
-                                                val context = LocalContext.current
 
                                                 AndroidView(factory = {
                                                     NumberPicker(context).apply {
@@ -1122,11 +1121,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         wrapSelectorWheel = true
                                                         // Custom formatter to display index and mod value
                                                         setFormatter { index ->
-                                                            val modValue =
+                                                            val modValues =
                                                                 categorizedModValues[selectedTabIndex].getOrNull(
                                                                     index
                                                                 )?.value ?: ""
-                                                            "$index = $modValue"
+                                                            "$index = $modValues"
                                                         }
                                                         setOnValueChangedListener { _, _, newVal ->
                                                             selectedIndex = newVal
@@ -1222,7 +1221,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                         // Reload the mod values and update the UI
-                                                        val newModValues = readModValues()
                                                         categorizedModValues =
                                                             categories.map { category ->
                                                                 newModValues.filter { it.category == category }
@@ -1296,7 +1294,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
-                                                    val newModValues = readModValues()
+
                                                     categorizedModValues =
                                                         categories.map { category ->
                                                             newModValues.filter { it.category == category }

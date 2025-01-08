@@ -68,6 +68,7 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.ICON_GLOW_KEY
+import org.openmw.utils.addCustomLog
 import org.openmw.utils.dataStore
 import java.io.File
 
@@ -157,31 +158,27 @@ object UIStateManager {
         // Update the state by removing the button
         _buttonStates.value = _buttonStates.value.toMutableMap().apply { this[buttonId] = DeletedButtonState }
 
-        Log.d("RemoveButtonState", "Button with ID $buttonId removed from state.")
+        //Log.d("RemoveButtonState", "Button with ID $buttonId removed from state.")
 
         // Delete the associated image file
         val imageFile = File(Constants.USER_UI, "$buttonId.png")
         if (imageFile.exists()) {
             if (imageFile.delete()) {
                 Log.d("RemoveButtonState", "Image file deleted: ${imageFile.absolutePath}")
+                addCustomLog("Image file deleted: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
             } else {
                 Log.e("RemoveButtonState", "Failed to delete image file: ${imageFile.absolutePath}")
+                addCustomLog("Failed to delete image file: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Red)
             }
         } else {
             Log.d("RemoveButtonState", "Image file does not exist: ${imageFile.absolutePath}")
+            addCustomLog("Image file does not exist: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
         }
 
         // Save the updated state
         saveButtonState()
-        Log.d("RemoveButtonState", "Button state saved.")
-    }
-
-
-    fun logAllButtonStates() {
-        val uniqueButtonStates = _buttonStates.value.values.toSet()
-        uniqueButtonStates.forEach { state ->
-            Log.d("ButtonState", "logAllButtonStates - Button ID: ${state.id}, State: $state")
-        }
+        //Log.d("RemoveButtonState", "Button state saved.")
+        addCustomLog("Button with ID $buttonId removed from state.", textSize = 10, textColor = Color.Cyan)
     }
 
     fun addButtonState(buttonState: ButtonState) {
@@ -241,7 +238,9 @@ object UIStateManager {
         // Write the corrected content back to the file
         file.writeText(correctedLines.joinToString("\n"))
 
-        println("Corrected file content: $correctedLines")
+        //println("Corrected file content: $correctedLines")
+        addCustomLog("Corrected file content: $correctedLines", textSize = 10, textColor = Color.Green)
+
     }
 
     fun saveButtonState() {
@@ -266,11 +265,10 @@ object UIStateManager {
                             val extension = uriPath?.substringAfterLast(".")
                             "${Constants.USER_UI}/${button.id}.$extension"
                         } ?: "null"
-
                         out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
+                        addCustomLog("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
                     }
             }
-            logAllButtonStates()
         }
     }
 

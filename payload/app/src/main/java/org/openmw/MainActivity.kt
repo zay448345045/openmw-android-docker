@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     App(applicationContext, modValues)
+                    //LogsBox(LogRepository.logs)
                 }
             }
         }

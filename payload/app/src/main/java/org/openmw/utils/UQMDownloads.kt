@@ -8,6 +8,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,18 +64,22 @@ fun UqmDownloads() {
         "mm-remix-timing.uqm"
     )
 
-    Column {
+    LazyColumn {
         files.forEach { file ->
-            val url = "https://sourceforge.net/projects/uqm-mods/files/MegaMod/0.8.2/Content/$file/download"
-            val item = remember {
-                DownloadItem(
-                    title = "File",
-                    size = "Unknown",
-                    fileName = file,
-                    url = url
-                )
+            item {
+                Row {
+                    val url = "https://sourceforge.net/projects/uqm-mods/files/MegaMod/0.8.2/Content/$file/download"
+                    val downloadItem = remember {
+                        DownloadItem(
+                            title = "File",
+                            size = "Unknown",
+                            fileName = file,
+                            url = url
+                        )
+                    }
+                    DownloadScreen(downloadManagerHelper, downloadItem)
+                }
             }
-            DownloadScreen(downloadManagerHelper, item)
         }
     }
 }

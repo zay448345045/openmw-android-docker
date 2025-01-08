@@ -336,12 +336,8 @@ fun ResizableDraggableButton(
                                                         } else {
                                                             // Consider it a tap if dragging did not start
                                                             if (!draggingStarted) {
-                                                                Log.d(
-                                                                    "TapEvent",
-                                                                    "Tap detected at x: $startX, y: $startY"
-                                                                )
+                                                                // No action required
                                                             }
-
                                                             // End the drag event if the pointer is released
                                                             draggingStarted = false
                                                             break

@@ -15,7 +15,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.foundation.Image
@@ -69,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity.isMouseShown
@@ -85,6 +85,26 @@ import java.io.File
 import java.io.InputStreamReader
 import kotlin.math.ln
 import kotlin.math.pow
+
+data class LogEntry(
+    val message: String,
+    val textSize: Int,
+    val textColor: Color
+)
+
+object LogRepository {
+    private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
+    val logs: StateFlow<List<LogEntry>> get() = _logs
+
+    fun addLog(message: String, textSize: Int = 12, textColor: Color = Color.White) {
+        val logEntry = LogEntry(message, textSize, textColor)
+        _logs.value = _logs.value + logEntry
+    }
+}
+
+fun addCustomLog(message: String, textSize: Int = 12, textColor: Color = Color.White) {
+    LogRepository.addLog(message, textSize, textColor)
+}
 
 @Suppress("DEPRECATION")
 fun vibrate(context: Context) {
@@ -137,6 +157,25 @@ fun getMessages(): List<String> {
     val logMessages = mutableListOf<String>()
     try {
         val process = Runtime.getRuntime().exec("logcat -d")
+        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+
+        var line: String?
+        while (bufferedReader.readLine().also { line = it } != null) {
+            logMessages.add(line!!)
+        }
+        process.waitFor()
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+    return logMessages
+}
+
+fun getMessagesByLevel(logLevel: String): List<String> {
+    val logMessages = mutableListOf<String>()
+    try {
+        // Create the command with the specified log level
+        val command = "logcat -d *:$logLevel"
+        val process = Runtime.getRuntime().exec(command)
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
 
         var line: String?
@@ -350,7 +389,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) {
-        Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
+        //Log.d("ProgressWithNavmesh", "LaunchedEffect triggered")
         launch(Dispatchers.IO) {
 
             while (navmeshStatus.value != "Done") {
@@ -373,7 +412,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 val logFile = File("${Constants.USER_CONFIG}/navmeshtool.log")
                 if (logFile.exists()) {
                     val lines = logFile.readLines()
-                    Log.d("LogLines", "Read ${lines.size} lines from navmeshtool.log")
+                    //Log.d("LogLines", "Read ${lines.size} lines from navmeshtool.log")
                     logLinesFlow.value = lines
                 }
                 delay(50)

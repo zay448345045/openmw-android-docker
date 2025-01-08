@@ -244,7 +244,7 @@ class UserManageAssets(val context: Context) {
     fun installUQMResourceFiles() {
         File(Constants.USER_CONFIG).mkdirs()
         if (!File(Constants.USER_FILE_STORAGE + "/resources/libuqm").isDirectory) {
-            assetCopier.copy("libuqm", Constants.RESOURCES + "libuqm")
+            assetCopier.copy("libuqm", Constants.RESOURCES + "/libuqm")
 
 
         }

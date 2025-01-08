@@ -145,6 +145,7 @@ class EngineActivity : SDLActivity() {
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
+
                 AutoMouseModeComposable(context = this)
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
@@ -152,6 +153,7 @@ class EngineActivity : SDLActivity() {
                 if (configureControls) {
                     BouncingBackground()
                 }
+
 
                 if (editMode && gridVisible.value) {
                     GridOverlay(
@@ -162,6 +164,8 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
+                //LogsBox(LogRepository.logs)
+
                 if (isCursorEnabled) {
                     Mouse(
                         context = this,
@@ -171,7 +175,6 @@ class EngineActivity : SDLActivity() {
 
                 OverlayUI(
                     context = this,
-                    //scaleView = scaleView,
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
@@ -182,6 +185,7 @@ class EngineActivity : SDLActivity() {
                         context = this
                     )
                 }
+
             }
 
             val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)

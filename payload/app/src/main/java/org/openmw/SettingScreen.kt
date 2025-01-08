@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -421,6 +422,7 @@ fun ActionCardGrid(context: Context) {
     var showImportDialog by remember { mutableStateOf(false) }
     var showKeyBindings by remember { mutableStateOf(false) }
     val orientation = LocalConfiguration.current.orientation
+    val logs = remember { mutableStateListOf<String>() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
@@ -515,6 +517,13 @@ fun ActionCardGrid(context: Context) {
                         Text("Toggle UI Features")
                         ToggleFeatureSwitch(context)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
+                        /*
+                        LogLevelDropdown { selectedLogLevel ->
+                            logs.clear()
+                            logs.addAll(getMessagesByLevel(selectedLogLevel))
+                        }
+
+                         */
                         CharsetDropdownMenu { newEncoding ->
                             updateCharset(newEncoding)
                         }
@@ -1477,5 +1486,32 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
     }
     if (feedbackMessage.isNotEmpty()) {
         Text(feedbackMessage, color = Color.Green, modifier = Modifier.padding(8.dp))
+    }
+}
+
+@Composable
+fun LogLevelDropdown(onLogLevelSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var selectedLogLevel by remember { mutableStateOf("D") }
+    val logLevels = listOf("V", "D", "I", "W", "E", "A")
+
+    Box {
+        Button(onClick = { expanded = true }) {
+            Text(selectedLogLevel)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            logLevels.forEach { logLevel ->
+                DropdownMenuItem(
+                    text = { Text(logLevel) },
+                    onClick = {
+                    selectedLogLevel = logLevel
+                    expanded = false
+                    onLogLevelSelected(logLevel)
+                })
+            }
+        }
     }
 }
