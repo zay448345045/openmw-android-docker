@@ -35,12 +35,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,7 +81,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -97,29 +92,31 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.logMessagesFlow
+import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.LogEntry
 import org.openmw.utils.TravelMenuPopup
 import org.openmw.utils.getBatteryStatus
-import org.openmw.utils.getMemoryInfo
-import org.openmw.utils.getMessages
 import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.sendKeyEvent
+import org.openmw.utils.startLoggingUpdates
+import org.openmw.utils.startResourceInfoUpdates
 import org.openmw.utils.updateConsoleOutput
 import kotlin.math.roundToInt
 
@@ -129,41 +126,7 @@ data class MemoryInfo(
     val usedMemory: String
 )
 
-@Composable
-fun LogsBox(logs: StateFlow<List<LogEntry>>) {
-    val logList by logs.collectAsState()
-    val lazyListState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
-
-    // Auto scroll to bottom when content changes
-    LaunchedEffect(logList.size) {
-        if (logList.isNotEmpty()) {
-            coroutineScope.launch {
-                lazyListState.animateScrollToItem(logList.size - 1)
-            }
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .width(200.dp)
-            .height(200.dp)  // Adjust height as needed
-            .background(Color.Transparent)
-            .padding(8.dp)
-    ) {
-        LazyColumn(state = lazyListState) {
-            items(logList) { log ->
-                Text(
-                    text = log.message,
-                    color = log.textColor,
-                    fontSize = log.textSize.sp,
-                    style = TextStyle(fontWeight = FontWeight.Normal)
-                )
-            }
-        }
-    }
-}
-
+@DelicateCoroutinesApi
 @Composable
 fun OverlayUI(
     context: Context,
@@ -180,7 +143,6 @@ fun OverlayUI(
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     var showWebView by remember { mutableStateOf(false) }
-    val logMessages = remember { mutableStateOf("") }
     var consoleOutput by remember { mutableStateOf("") }
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
@@ -193,20 +155,21 @@ fun OverlayUI(
     }
     sendKeyEvent = onKeyEvent
 
-    // Memory Info LaunchedEffect
+    // Collect in your UI layer
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
-        while (UIStateManager.isMemoryInfoEnabled) {
-            val memoryInfo = getMemoryInfo(context)
-
-            UIStateManager.memoryInfoText = """            
-            Total Device Memory: ${memoryInfo.totalMemory}
-            Available Memory: ${memoryInfo.availableMemory}
-            Total Used Memory: ${memoryInfo.usedMemory}
-        """.trimIndent()
-
-            delay(1000)
+        if (UIStateManager.isMemoryInfoEnabled) {
+            startResourceInfoUpdates(context)
         }
-        UIStateManager.memoryInfoText = ""
+        launch {
+            memoryInfoFlow.collect { memoryInfoText ->
+                UIStateManager.memoryInfoText = memoryInfoText
+            }
+        }
+        launch {
+            cpuUsageFlow.collect { cpuUsage ->
+                UIStateManager.cpuUsageText = "CPU Usage: $cpuUsage%"
+            }
+        }
     }
 
     // Battery Status LaunchedEffect
@@ -218,14 +181,18 @@ fun OverlayUI(
         UIStateManager.batteryStatus = ""
     }
 
-    // Logging LaunchedEffect
+    // Collect in your UI layer
     LaunchedEffect(UIStateManager.isLoggingEnabled) {
-        while (UIStateManager.isLoggingEnabled) {
-            logMessages.value = getMessages().joinToString("\n")
-            delay(2000)
+        if (UIStateManager.isLoggingEnabled) {
+            startLoggingUpdates()
         }
-        logMessages.value = ""
+        launch {
+            logMessagesFlow.collect { logMessages ->
+                UIStateManager.logMessagesText = logMessages
+            }
+        }
     }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -601,7 +568,7 @@ fun OverlayUI(
             if (UIStateManager.isLoggingEnabled) {
                 DraggableBox() { fontSize, textColor ->
                     Text(
-                        text = logMessages.value,
+                        text = UIStateManager.logMessagesText,
                         color = textColor,
                         fontSize = fontSize.sp
                     )

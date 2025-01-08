@@ -39,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -69,6 +68,8 @@ import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.isThumbDragging
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.controls.UIStateManager.offsetXFlow
+import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
@@ -80,7 +81,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>, offsetY: MutableState<Float>) {
+fun ResizableDraggableThumbstick(context: Context) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[99]
     val infiniteTransition = rememberInfiniteTransition(label = "")
@@ -97,6 +98,8 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val offsetX by offsetXFlow.collectAsState()
+        val offsetY by offsetYFlow.collectAsState()
 
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         val density = LocalDensity.current
@@ -132,8 +135,8 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
         val saveState = {
             val updatedState = state.copy(
                 size = buttonSize.value,
-                offsetX = offsetX.value,
-                offsetY = offsetY.value,
+                offsetX = offsetX,
+                offsetY = offsetY,
                 color = hexCode,
                 alpha = buttonAlpha,
                 group = 1
@@ -167,8 +170,7 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
                                 detectDragGestures(
                                     onDragStart = { isThumbDragging = true },
                                     onDrag = { _, dragAmount ->
-                                        offsetX.value += dragAmount.x
-                                        offsetY.value += dragAmount.y
+                                        updateOffsets(offsetX + dragAmount.x, offsetY + dragAmount.y)
                                     },
                                     onDragEnd = {
                                         isThumbDragging = false
@@ -458,3 +460,8 @@ fun ResizableDraggableThumbstick(context: Context, offsetX: MutableState<Float>,
     }
 }
 
+// Function to update offsets
+fun updateOffsets(newOffsetX: Float, newOffsetY: Float) {
+    offsetXFlow.value = newOffsetX
+    offsetYFlow.value = newOffsetY
+}

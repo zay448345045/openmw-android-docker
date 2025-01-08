@@ -52,7 +52,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +74,7 @@ import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
@@ -422,7 +422,6 @@ fun ActionCardGrid(context: Context) {
     var showImportDialog by remember { mutableStateOf(false) }
     var showKeyBindings by remember { mutableStateOf(false) }
     val orientation = LocalConfiguration.current.orientation
-    val logs = remember { mutableStateListOf<String>() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
@@ -1055,6 +1054,25 @@ fun ToggleFeatureSwitch(context: Context) {
             )
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
+        if (newFeatureEnabledChecked) {
+            // New feature switch for logging
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("App Logging", color = Color.White)
+                Switch(
+                    checked = isAppLoggingEnabled,
+                    onCheckedChange = { checked ->
+                        isAppLoggingEnabled = checked
+                    }
+                )
+            }
+            HorizontalDivider(color = Color.White, thickness = 1.dp)
+        }
 
         // Avoid 16 bits switch
         Row(

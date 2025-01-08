@@ -110,6 +110,14 @@ object UIStateManager {
     var globalAlpha by mutableFloatStateOf(1.0f) // Default alpha
     var tempIsUIHidden by mutableStateOf(false)
     var tempCodeGroup by mutableStateOf("OpenMW")
+    val memoryInfoFlow = MutableStateFlow("")
+    val cpuUsageFlow = MutableStateFlow(0)
+    var cpuUsageText by mutableStateOf("CPU Usage: 0%")
+    val logMessagesFlow = MutableStateFlow("")
+    var logMessagesText by mutableStateOf("")
+    var isAppLoggingEnabled by mutableStateOf(false)
+    val offsetXFlow = MutableStateFlow(0f)
+    val offsetYFlow = MutableStateFlow(0f)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")

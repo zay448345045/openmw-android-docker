@@ -29,7 +29,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +53,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +64,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.window.layout.WindowMetricsCalculator
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -75,7 +83,10 @@ import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.logMessagesFlow
+import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.saveResolutionX
@@ -106,6 +117,75 @@ fun addCustomLog(message: String, textSize: Int = 12, textColor: Color = Color.W
     LogRepository.addLog(message, textSize, textColor)
 }
 
+@Composable
+fun LogsBox(logs: StateFlow<List<LogEntry>>) {
+    val logList by logs.collectAsState()
+    val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Auto scroll to bottom when content changes
+    LaunchedEffect(logList.size) {
+        if (logList.isNotEmpty()) {
+            coroutineScope.launch {
+                lazyListState.animateScrollToItem(logList.size - 1)
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(200.dp)
+            .height(200.dp)  // Adjust height as needed
+            .background(Color.Transparent)
+            .padding(8.dp)
+    ) {
+        LazyColumn(state = lazyListState) {
+            items(logList) { log ->
+                Text(
+                    text = log.message,
+                    color = log.textColor,
+                    fontSize = log.textSize.sp,
+                    style = TextStyle(fontWeight = FontWeight.Normal)
+                )
+            }
+        }
+    }
+}
+
+// Function to start logging updates
+@DelicateCoroutinesApi
+fun startLoggingUpdates() {
+    GlobalScope.launch {
+        while (UIStateManager.isLoggingEnabled) {
+            val logMessages = getMessages().joinToString("\n")
+            logMessagesFlow.value = logMessages
+            delay(2000)
+        }
+        logMessagesFlow.value = ""
+    }
+}
+
+// Function to start memory and CPU info updates
+@DelicateCoroutinesApi
+fun startResourceInfoUpdates(context: Context) {
+    GlobalScope.launch {
+        while (UIStateManager.isMemoryInfoEnabled) {
+            val memoryInfo = getMemoryInfo(context)
+            val cpuUsage = getCpuProcessUsage()
+            memoryInfoFlow.value = """
+                Total Device Memory: ${memoryInfo.totalMemory}
+                Available Memory: ${memoryInfo.availableMemory}
+                Total Used Memory: ${memoryInfo.usedMemory}
+                CPU Usage: ${cpuUsage}%
+            """.trimIndent()
+            cpuUsageFlow.value = cpuUsage
+            delay(1000)
+        }
+        memoryInfoFlow.value = ""
+        cpuUsageFlow.value = 0
+    }
+}
+
 @Suppress("DEPRECATION")
 fun vibrate(context: Context) {
     val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
@@ -114,6 +194,26 @@ fun vibrate(context: Context) {
             vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
+}
+
+fun getCpuProcessUsage(): Int {
+    try {
+        val pid = android.os.Process.myPid().toString()
+        val cores = Runtime.getRuntime().availableProcessors()
+        val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
+        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+        var line = bufferedReader.readLine()
+        while (line != null) {
+            if (line.contains(pid)) {
+                val rawCpu = line.split(" ").last().toInt()
+                return rawCpu / cores
+            }
+            line = bufferedReader.readLine()
+        }
+    } catch (e: Exception) {
+        return 0
+    }
+    return 0
 }
 
 fun getAvailableStorageSpace(context: Context): String {
@@ -153,6 +253,7 @@ fun getBatteryStatus(context: Context): String {
     return "Battery: ${batteryPct.toInt()}%${if (isCharging) " (Charging)" else ""}"
 }
 
+// Provided function to get log messages
 fun getMessages(): List<String> {
     val logMessages = mutableListOf<String>()
     try {
@@ -415,6 +516,13 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     //Log.d("LogLines", "Read ${lines.size} lines from navmeshtool.log")
                     logLinesFlow.value = lines
                 }
+
+                // Update CPU usage
+                val usage = getCpuProcessUsage()
+                withContext(Dispatchers.Main) {
+                    cpuUsage = usage
+                }
+
                 delay(50)
             }
             progressFlow.value = 1f

@@ -1,3 +1,5 @@
+@file:OptIn(DelicateCoroutinesApi::class)
+
 package org.openmw
 
 import android.annotation.SuppressLint
@@ -18,7 +20,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
@@ -27,8 +28,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -45,21 +46,24 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.launchedActivity
+import org.openmw.ui.controls.UIStateManager.offsetXFlow
+import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
+import org.openmw.utils.LogRepository
+import org.openmw.utils.LogsBox
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
 
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
-    private val offsetX = mutableFloatStateOf(0f)
-    private val offsetY = mutableFloatStateOf(0f)
 
     init {
         setEnvironmentVariables(this@EngineActivity)
@@ -164,7 +168,9 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
-                //LogsBox(LogRepository.logs)
+                if (isAppLoggingEnabled){
+                    LogsBox(LogRepository.logs)
+                }
 
                 if (isCursorEnabled) {
                     Mouse(
@@ -195,9 +201,7 @@ class EngineActivity : SDLActivity() {
 
             composeViewLeftThumb.setContent {
                 ResizableDraggableThumbstick(
-                    context = this,
-                    offsetX = offsetX,
-                    offsetY = offsetY
+                    context = this
                 )
             }
 
@@ -229,20 +233,27 @@ class EngineActivity : SDLActivity() {
         lifecycleScope.launch {
             val buttonStates = UIStateManager.buttonStates.value
             buttonStates[99]?.let { state ->
-                offsetX.floatValue = state.offsetX
-                offsetY.floatValue = state.offsetY
+                offsetXFlow.value = state.offsetX
+                offsetYFlow.value = state.offsetY
             }
         }
     }
 
     private fun updateComposeViewPosition(composeViewLeftThumb: ComposeView) {
         lifecycleScope.launch {
-            while (true) {
-                delay(16) // Update position every frame (~60fps)
-                val params = composeViewLeftThumb.layoutParams as FrameLayout.LayoutParams
-                params.leftMargin = offsetX.floatValue.roundToInt()
-                params.topMargin = offsetY.floatValue.roundToInt()
-                composeViewLeftThumb.layoutParams = params
+            launch {
+                offsetXFlow.collect { offsetX ->
+                    val params = composeViewLeftThumb.layoutParams as FrameLayout.LayoutParams
+                    params.leftMargin = offsetX.roundToInt()
+                    composeViewLeftThumb.layoutParams = params
+                }
+            }
+            launch {
+                offsetYFlow.collect { offsetY ->
+                    val params = composeViewLeftThumb.layoutParams as FrameLayout.LayoutParams
+                    params.topMargin = offsetY.roundToInt()
+                    composeViewLeftThumb.layoutParams = params
+                }
             }
         }
     }
