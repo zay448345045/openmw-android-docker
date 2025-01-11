@@ -347,6 +347,28 @@ fun FileBrowserPopup(
                             Text("Select This Folder")
                         }
                     }
+
+                    // View SDCard Button
+                    Button(
+                        onClick = {
+                            val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+                            val storageVolumes = storageManager.storageVolumes
+                            val sdCardVolume = storageVolumes.find { it.isRemovable }
+
+                            if (sdCardVolume != null) {
+                                val sdCardDirectory = File(sdCardVolume.directory?.path ?: "")
+                                if (sdCardDirectory.exists()) {
+                                    currentDirectory = sdCardDirectory
+                                } else {
+                                    Toast.makeText(context, "SD Card directory not found.", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                Toast.makeText(context, "SD Card not found.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Text("View SDCard")
+                    }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 FileBrowser(
