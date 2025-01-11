@@ -341,7 +341,7 @@ object UIStateManager {
             buttonStateMap[buttonId] = buttonState
         }
         _buttonStates.value = buttonStateMap
-        enableRightThumb = foundButton98 || foundButton99
+        enableRightThumb = foundButton98
     }
 }
 
