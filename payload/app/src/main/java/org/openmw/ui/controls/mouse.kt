@@ -95,9 +95,9 @@ fun Mouse(context: Context, sdlView: View) {
                                     )
 
                                     startX =
-                                        (startX + movementX).coerceIn(0f, screenWidth)
+                                        (startX + movementX).coerceIn(0f, screenWidth + 64.dp.toPx())
                                     startY =
-                                        (startY + movementY).coerceIn(0f, screenHeight)
+                                        (startY + movementY).coerceIn(0f, screenHeight - 2.dp.toPx())
 
                                     iconOffset = IntOffset(
                                         (startX - 16.dp.toPx()).roundToInt(),
@@ -224,4 +224,3 @@ fun Mouse(context: Context, sdlView: View) {
         }
     }
 }
-
