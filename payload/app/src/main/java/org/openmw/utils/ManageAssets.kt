@@ -219,10 +219,12 @@ class UserManageAssets(val context: Context) {
         val inputFile = File(Constants.USER_UI, "input_v3.xml")
         val configFolder = File(Constants.USER_CONFIG)
 
-        if (inputFile.exists()) {
-            configFolder.mkdirs() // Ensure USER_CONFIG directory exists
-            val configFile = File(configFolder, "input_v3.xml")
-            inputFile.copyTo(configFile, overwrite = true)
+        configFolder.mkdirs() // Ensure USER_CONFIG directory exists
+        val configFile = File(configFolder, "input_v3.xml")
+
+        // Copy file only if configFile does not exist
+        if (!configFile.exists()) {
+            inputFile.copyTo(configFile, overwrite = false)
         }
     }
 
