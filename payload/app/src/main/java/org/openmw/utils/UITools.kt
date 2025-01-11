@@ -253,11 +253,10 @@ fun getBatteryStatus(context: Context): String {
     return "Battery: ${batteryPct.toInt()}%${if (isCharging) " (Charging)" else ""}"
 }
 
-// Provided function to get log messages
 fun getMessages(): List<String> {
     val logMessages = mutableListOf<String>()
     try {
-        val process = Runtime.getRuntime().exec("logcat -d")
+        val process = Runtime.getRuntime().exec("logcat -d *:E") // Only show errors
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
 
         var line: String?
