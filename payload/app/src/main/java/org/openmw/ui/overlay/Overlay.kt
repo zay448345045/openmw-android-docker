@@ -339,7 +339,7 @@ fun OverlayUI(
                                         }
                                         if (showWebView) {
                                             WebViewComponent(
-                                                url = "https://en.m.uesp.net/maps/mwmap/mwmap.shtml",
+                                                url = "https://en.uesp.net/wiki/Morrowind:Morrowind",
                                                 onClose = { showWebView = false }
                                             )
                                         }
