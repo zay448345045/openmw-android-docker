@@ -30,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +55,7 @@ import org.openmw.utils.BouncingBackground
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
-import org.openmw.utils.GameFilesPreferences.getGameFilesUri
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
@@ -71,7 +71,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
     var showFileBrowser by remember { mutableStateOf(false) }
     var persistedPath by remember { mutableStateOf<String?>(null) }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
-    var savedPath by remember { mutableStateOf<String?>(null) }
+    val savedPath by GameFilesPreferences.gameFilesUri.collectAsState()
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val infiniteTransition = rememberInfiniteTransition(label = "")
     var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
@@ -93,10 +93,6 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             repeatMode = RepeatMode.Reverse
         ), label = ""
     )
-
-    LaunchedEffect(Unit) {
-        savedPath = getGameFilesUri(context)
-    }
 
     Scaffold(
         topBar = {
@@ -169,7 +165,9 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                                             selectedDirectory.findFile("Data Files")
 
                                         if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
-                                            savedPath = folder.absolutePath
+                                            CoroutineScope(Dispatchers.IO).launch {
+                                                storeGameFilesPath(context, folder.absolutePath)
+                                            }
                                             showFileBrowser = false
                                             Toast.makeText(
                                                 context,
@@ -189,7 +187,9 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                                                 onUriPersisted = { persistedPath = it })
 
                                         } else {
-                                            savedPath = ""
+                                            CoroutineScope(Dispatchers.IO).launch {
+                                                storeGameFilesPath(context, "")
+                                            }
                                             Toast.makeText(
                                                 context,
                                                 "Please select a folder with Morrowind.ini and Data Files.",
@@ -243,7 +243,7 @@ fun OpenMW(context: Context) {
     var showFileBrowser by remember { mutableStateOf(false) }
     var persistedPath by remember { mutableStateOf<String?>(null) }
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
-    var savedPath by remember { mutableStateOf<String?>(null) }
+    val savedPath by GameFilesPreferences.gameFilesUri.collectAsState()
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val infiniteTransition = rememberInfiniteTransition(label = "")
     var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
@@ -308,7 +308,9 @@ fun OpenMW(context: Context) {
                     val dataFilesFolder = selectedDirectory.findFile("Data Files")
 
                     if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
-                        savedPath = folder.absolutePath
+                        CoroutineScope(Dispatchers.IO).launch {
+                            storeGameFilesPath(context, folder.absolutePath)
+                        }
                         showFileBrowser = false
                         Toast.makeText(
                             context,
@@ -328,7 +330,9 @@ fun OpenMW(context: Context) {
                             onUriPersisted = { persistedPath = it })
 
                     } else {
-                        savedPath = ""
+                        CoroutineScope(Dispatchers.IO).launch {
+                            storeGameFilesPath(context, "")
+                        }
                         Toast.makeText(
                             context,
                             "Please select a folder with Morrowind.ini and Data Files.",

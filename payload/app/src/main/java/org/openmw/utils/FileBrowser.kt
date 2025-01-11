@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -56,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.VisualTransformation
@@ -283,6 +283,7 @@ fun CustomIconPickerButton(
     }
 }
 
+@SuppressLint("NewApi")
 @Composable
 fun FileBrowserPopup(
     initialDirectory: File = File(Environment.getExternalStorageDirectory().toString()),
@@ -369,6 +370,7 @@ fun FileBrowserPopup(
                     ) {
                         Text("View SDCard")
                     }
+
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 FileBrowser(

@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -35,7 +37,8 @@ object GameFilesPreferences {
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
     val COOKIE_SET = stringSetPreferencesKey("cookieSet")
     val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
-
+    private val _gameFilesUri = MutableStateFlow<String?>(null)
+    val gameFilesUri: StateFlow<String?> get() = _gameFilesUri
 
     fun getCookies(context: Context): Set<String> {
         val dataStore = context.dataStore
@@ -51,18 +54,14 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun clearCookies(context: Context) {
-        context.dataStore.edit { preferences ->
-            preferences.remove(COOKIE_SET)
-        }
-    }
-
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
         val dataStore = context.dataStore
         return runBlocking {
             val preferences = dataStore.data.first()
-            preferences[dataStoreKey]
+            preferences[dataStoreKey]?.also {
+                _gameFilesUri.value = it
+            }
         }
     }
 
@@ -70,6 +69,7 @@ object GameFilesPreferences {
         context.dataStore.edit { preferences ->
             preferences[GAME_FILES_URI_KEY] = path
         }
+        _gameFilesUri.value = path
     }
 
     suspend fun setCustomGLDriverPath(context: Context, customGLDriverPath: String) {
