@@ -430,7 +430,7 @@ fun ResizableDraggableRightThumbstick(
                                                             // Update UIStateManager with the new button state
                                                             updateButtonState(newButtonState.id, newButtonState)
                                                         } else {
-                                                            enableRightThumb = false
+                                                    
                                                             // Logic to remove ButtonID_98
                                                             UIStateManager.removeButtonState(98, context)
                                                         }
