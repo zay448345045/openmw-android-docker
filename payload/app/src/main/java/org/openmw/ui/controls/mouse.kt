@@ -100,8 +100,8 @@ fun Mouse(context: Context, sdlView: View) {
                                         (startY + movementY).coerceIn(0f, screenHeight - 2.dp.toPx())
 
                                     iconOffset = IntOffset(
-                                        (startX - 16.dp.toPx()).roundToInt(),
-                                        (startY - 16.dp.toPx()).roundToInt()
+                                        (startX - 20.dp.toPx()).roundToInt(),
+                                        (startY - 18.dp.toPx()).roundToInt()
                                     )
 
                                     initialX = newX
@@ -121,6 +121,7 @@ fun Mouse(context: Context, sdlView: View) {
             contentDescription = "Pointer Icon",
             contentScale = ContentScale.Fit,
             modifier = Modifier
+                .align(Alignment.TopStart)
                 .offset { iconOffset }
                 .size(32.dp)
         )
