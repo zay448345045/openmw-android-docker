@@ -91,12 +91,25 @@ import java.util.Locale
 import java.util.regex.Pattern
 
 data class ModValue(
-    val id: Int,
+    var id: Int,
     val category: String,
     val value: String,
     val isChecked: Boolean,
     var originalIndex: Int
-)
+) {
+    companion object {
+        fun updateUIFromModValues(categories: List<String>): List<List<ModValue>> {
+            val newModValues = readModValues()
+            return newModValues.categorizeModValues(categories)
+        }
+    }
+}
+
+fun List<ModValue>.categorizeModValues(categories: List<String>): List<List<ModValue>> {
+    return categories.map { category ->
+        this.filter { it.category == category }
+    }
+}
 
 @Composable
 fun PathCorrectorDialog(
@@ -452,7 +465,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context)
         .collectAsState(initial = false)
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        var currentList = categorizedModValues[selectedTabIndex].toMutableList()
+        val currentList = categorizedModValues[selectedTabIndex].toMutableList()
         val movedItem = currentList.removeAt(from.index)
         currentList.add(to.index, movedItem)
 
@@ -462,9 +475,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     }
 
     // Reload the mod values and update the UI
-    categorizedModValues = categories.map { category ->
-        newModValues.filter { it.category == category }
-    }
+    categorizedModValues = ModValue.updateUIFromModValues(categories)
 
     val infiniteTransition = rememberInfiniteTransition(label = "")
     val pulse by infiniteTransition.animateFloat(
@@ -761,9 +772,8 @@ fun ModValuesList(modValues: List<ModValue>) {
             }
         } else {
             // Update UI after dialog closes
-            categorizedModValues = categories.map { category ->
-                newModValues.filter { it.category == category }
-            }
+            categorizedModValues = ModValue.updateUIFromModValues(categories)
+
         }
 
         LazyColumn(
@@ -814,7 +824,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     checked = isChecked,
                                     onCheckedChange = { checked ->
                                         isChecked = checked
-                                        var currentList =
+                                        val currentList =
                                             categorizedModValues[selectedTabIndex].toMutableList()
                                         val index =
                                             currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
@@ -851,9 +861,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         file.writeText(updatedLines.joinToString("\n") + "\n")
 
                                         // Reload the mod values and update the UI
-                                        categorizedModValues = categories.map { category ->
-                                            newModValues.filter { it.category == category }
-                                        }
+                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
 
                                     }
                                 )
@@ -885,7 +893,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     vibrate(context)
                                                 }
 
-                                                var currentList =
+                                                val currentList =
                                                     categorizedModValues[selectedTabIndex].toMutableList()
 
                                                 // Update the original indexes based on current list order
@@ -917,9 +925,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                 // Reload the mod values and update the UI
-                                                categorizedModValues = categories.map { category ->
-                                                    newModValues.filter { it.category == category }
-                                                }
+                                                categorizedModValues = ModValue.updateUIFromModValues(categories)
                                             }
                                         ),
                                         onClick = { showDialog2 = true },
@@ -990,10 +996,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues =
-                                                            categories.map { category ->
-                                                                newModValues.filter { it.category == category }
-                                                            }
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                     }
                                                     showPopup = false
                                                 }
@@ -1063,10 +1066,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
-                                                    categorizedModValues =
-                                                        categories.map { category ->
-                                                            newModValues.filter { it.category == category }
-                                                        }
+                                                    categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
                                                 showDeleteConfirmation = false
                                                 showPopup = false
@@ -1221,10 +1221,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues =
-                                                            categories.map { category ->
-                                                                newModValues.filter { it.category == category }
-                                                            }
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                         Log.d("MoveDialog", "Mod values reloaded")
                                                     } else {
                                                         Log.d(
@@ -1294,11 +1291,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     file.writeText(finalLines.joinToString("\n") + "\n")
 
                                                     // Reload the mod values and update the UI
-
-                                                    categorizedModValues =
-                                                        categories.map { category ->
-                                                            newModValues.filter { it.category == category }
-                                                        }
+                                                    categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
                                                 showDialog2 = false
                                             }
