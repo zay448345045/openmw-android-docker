@@ -71,6 +71,15 @@ class MainActivity : ComponentActivity() {
             updateResolutionInConfig(width, height)
         }
 
+        // Set the activity to fullscreen
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        // Hide the system bars
+        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
         startObservingCodeGroup(this, uiScope)
 
         setContent {
