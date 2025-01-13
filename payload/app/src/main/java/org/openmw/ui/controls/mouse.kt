@@ -28,9 +28,13 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,7 +49,6 @@ import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Mouse(context: Context, sdlView: View) {
     // State to hold the icon's offset
@@ -90,8 +93,8 @@ fun Mouse(context: Context, sdlView: View) {
                                         (newY - initialY) * mouseScalingFactor / screenHeight
 
                                     SDLActivity.sendRelativeMouseMotion(
-                                        movementX.roundToInt().toInt(),
-                                        movementY.roundToInt().toInt()
+                                        movementX.roundToInt(),
+                                        movementY.roundToInt()
                                     )
 
                                     startX =
@@ -100,8 +103,8 @@ fun Mouse(context: Context, sdlView: View) {
                                         (startY + movementY).coerceIn(0f, screenHeight - 2.dp.toPx())
 
                                     iconOffset = IntOffset(
-                                        (startX - 20.dp.toPx()).roundToInt(),
-                                        (startY - 18.dp.toPx()).roundToInt()
+                                        (startX - 4.dp.toPx()).roundToInt(),
+                                        (startY + 4.dp.toPx()).roundToInt()
                                     )
 
                                     initialX = newX
