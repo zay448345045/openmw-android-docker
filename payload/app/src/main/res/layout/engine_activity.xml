@@ -3,13 +3,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-        <!-- Custom Scale View -->
-        <org.openmw.ui.controls.ScaleView
-            android:id="@+id/scaleView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center" />
-
         <!-- Placeholder for ComposeView -->
         <androidx.compose.ui.platform.ComposeView
             android:id="@+id/compose_overlayUI"
