@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package org.openmw.utils
 
 import android.annotation.SuppressLint
@@ -8,13 +10,10 @@ import android.net.Uri
 import android.os.Environment
 import android.util.Log
 import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import java.io.FileOutputStream
-import java.io.InputStream
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,25 +26,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
-import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,21 +51,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.jsoup.Jsoup
 import org.openmw.Constants
-import org.openmw.internet.downloadFile
 import org.openmw.utils.GameFilesPreferences.getCookies
 import org.openmw.utils.GameFilesPreferences.saveCookies
-import java.net.HttpURLConnection
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
 
@@ -253,7 +255,7 @@ fun ModFilterAndDisplay() {
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(false) }
     var modData by remember { mutableStateOf<Map<String, List<*>>?>(null) }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    //var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedList by remember { mutableStateOf<String?>(null) }
     var expandedList by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -265,7 +267,7 @@ fun ModFilterAndDisplay() {
     var downloadStatus by remember { mutableStateOf("") }
     var unzipStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val progress = remember { mutableStateOf(0) }
+    val progress = remember { mutableIntStateOf(0) }
     val isDownloading = remember { mutableStateOf(false) }
     val downloadResult = remember { mutableStateOf<Boolean?>(null) }
 
@@ -423,7 +425,7 @@ fun ModFilterAndDisplay() {
                                                     webViewUrl = item.url
                                                     showWebView = true
                                                     modId = extractModIdFromUrl(item.url)
-                                                    modName = item.name ?: "Mod"
+                                                    modName = item.name
                                                 },
                                                 color = Color.White
                                             )
@@ -431,23 +433,26 @@ fun ModFilterAndDisplay() {
                                             dataPath = item.data_paths?.joinToString() ?: "Data"
 
                                             Column {
-
                                                 val fileName = item.url.substringAfterLast("/")
                                                 val outputFile = File(Constants.CACHE_DIR, fileName)
                                                 val fileExists = outputFile.exists()
-                                                val extractionProgress = remember { mutableStateOf(0) }
+                                                val extractionProgress = remember { MutableStateFlow(0f) }
                                                 val isExtracting = remember { mutableStateOf(false) }
+                                                val uncompressProgress by extractionProgress.collectAsState()
+                                                val initialDirectory = getInitialDirectory(dataPath)
+                                                val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
 
                                                 Button(onClick = {
                                                     if (fileExists) {
                                                         // Handle file removal
                                                         outputFile.delete()
+                                                        extractionDir.deleteRecursively()
                                                         downloadResult.value = null  // Reset download result
                                                     } else {
                                                         scope.launch {
                                                             isDownloading.value = true
                                                             downloadFile(item.url, Constants.CACHE_DIR, onProgress = {
-                                                                progress.value = it
+                                                                progress.intValue = it
                                                             }, onResult = {
                                                                 isDownloading.value = false
                                                                 downloadResult.value = it
@@ -455,45 +460,39 @@ fun ModFilterAndDisplay() {
                                                         }
                                                     }
                                                 }) {
-                                                    Text(if (isDownloading.value) "Downloading..." else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
+                                                    Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
                                                 }
                                                 HorizontalDivider(thickness = 1.dp)
 
-                                                if (isDownloading.value) {
-                                                    LinearProgressIndicator(progress = progress.value / 100f)
-                                                    Text("${progress.value}%")
-                                                }
                                                 downloadResult.value?.let {
                                                     if (it) {
                                                         Text("Download complete!")
-                                                        Button(onClick = {
-                                                            scope.launch {
-                                                                isExtracting.value = true
-                                                                val initialDirectory = getInitialDirectory(dataPath)
-                                                                val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-                                                                extractionDir.mkdirs()
-
-                                                                un7zip(outputFile.path, extractionDir.path) { extractedSize, totalSize ->
-                                                                    Log.d("un7zip", "Progress: ${(extractedSize.toDouble() / totalSize * 100).toInt()}%")
+                                                        if (!extractionDir.exists()) {
+                                                            Button(onClick = {
+                                                                CoroutineScope(Dispatchers.IO).launch {
+                                                                    isExtracting.value = true
+                                                                    un7zip(
+                                                                        outputFile.path,
+                                                                        extractionDir.path
+                                                                    ) { extractedSize, totalSize ->
+                                                                        extractionProgress.value =
+                                                                            extractedSize / totalSize.toFloat()
+                                                                    }
+                                                                    isExtracting.value = false
                                                                 }
-                                                                isExtracting.value = false
-                                                                Log.d("DownloadListener", "Download and extraction complete.")
+                                                            }) {
+                                                                Text(
+                                                                    when {
+                                                                        isExtracting.value -> "Installing...${(uncompressProgress * 100).toInt()}%"
+                                                                        extractionDir.exists() -> "Installed!"
+                                                                        else -> "Install ${item.name}"
+                                                                    }
+                                                                )
                                                             }
-                                                        }) {
-                                                            Text(if (isExtracting.value) "Installing..." else "Install ${item.name}")
                                                         }
-
-                                                        if (isExtracting.value) {
-                                                            LinearProgressIndicator(progress = extractionProgress.value / 100f)
-                                                            Text("${extractionProgress.value}%")
-                                                        }
-
                                                     }
                                                 }
-                                                HorizontalDivider(thickness = 1.dp)
-
                                             }
-
                                             HorizontalDivider(thickness = 1.dp)
                                             // "More Info" clickable text
                                             Row(
@@ -508,8 +507,6 @@ fun ModFilterAndDisplay() {
                                                     modifier = Modifier.clickable { expanded2 = !expanded2 }
                                                 )
                                             }
-
-
 
                                             // Expanded section
                                             if (expanded2) {
@@ -542,7 +539,7 @@ fun getInitialDirectory(dataPath: String): String {
     return dataPath.split("/").firstOrNull() ?: "DefaultDirectory"
 }
 
-@SuppressLint("JavascriptInterface")
+@SuppressLint("JavascriptInterface", "Range", "SetJavaScriptEnabled")
 @Composable
 fun WebViewPopup(
     url: String,
@@ -604,13 +601,6 @@ fun WebViewPopup(
                             } else {
                                 loadUrl(it)
                             }
-
-                            addJavascriptInterface(object {
-                                @JavascriptInterface
-                                fun performClick() {
-                                    // Implement auto-clicking or navigation logic here
-                                }
-                            }, "Android")
 
                             // Enable cookies
                             val cookieManager = CookieManager.getInstance()
