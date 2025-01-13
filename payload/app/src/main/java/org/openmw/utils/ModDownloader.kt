@@ -270,6 +270,7 @@ fun ModFilterAndDisplay() {
     val progress = remember { mutableIntStateOf(0) }
     val isDownloading = remember { mutableStateOf(false) }
     val downloadResult = remember { mutableStateOf<Boolean?>(null) }
+    val configFile = File(Constants.USER_OPENMW_CFG)
 
     if (showWebView) {
         WebViewPopup(
@@ -441,12 +442,24 @@ fun ModFilterAndDisplay() {
                                                 val uncompressProgress by extractionProgress.collectAsState()
                                                 val initialDirectory = getInitialDirectory(dataPath)
                                                 val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-
+                                                val addModDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/")
                                                 Button(onClick = {
                                                     if (fileExists) {
                                                         // Handle file removal
                                                         outputFile.delete()
                                                         extractionDir.deleteRecursively()
+
+                                                        // Update config file to reverse changes
+                                                        if (configFile.exists()) {
+                                                            val configFileContent = configFile.readLines()
+                                                            val newContent = configFileContent.filterNot { line ->
+                                                                item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
+                                                            }.joinToString("\n")
+
+                                                            configFile.writeText(newContent)
+                                                        }
+                                                        // Update config file to reverse changes
+
                                                         downloadResult.value = null  // Reset download result
                                                     } else {
                                                         scope.launch {
@@ -479,6 +492,25 @@ fun ModFilterAndDisplay() {
                                                                             extractedSize / totalSize.toFloat()
                                                                     }
                                                                     isExtracting.value = false
+
+                                                                    // Update config file
+                                                                    if (configFile.exists()) {
+                                                                        val configFileContent = configFile.readLines()
+                                                                        val newContent = buildString {
+                                                                            if (configFileContent.none { it.startsWith("data=") }) {
+                                                                                // If no "data=" line exists, prepend data_paths to the top
+                                                                                item.data_paths?.forEach { dataPath ->
+                                                                                    append("data=$addModDir/$dataPath\n")
+                                                                                }
+                                                                                append("\n")
+                                                                            }
+                                                                            append(configFileContent.filterNot { line ->
+                                                                                item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
+                                                                            }.joinToString("\n"))
+                                                                        }
+                                                                        configFile.writeText(newContent)
+                                                                    }
+                                                                    // Update config file
                                                                 }
                                                             }) {
                                                                 Text(
