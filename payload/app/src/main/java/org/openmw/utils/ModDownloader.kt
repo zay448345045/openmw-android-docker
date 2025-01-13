@@ -271,6 +271,8 @@ fun ModFilterAndDisplay() {
     val isDownloading = remember { mutableStateOf(false) }
     val downloadResult = remember { mutableStateOf<Boolean?>(null) }
     val configFile = File(Constants.USER_OPENMW_CFG)
+    val readableSize = remember { MutableStateFlow("") }
+    val readableSizeState by readableSize.collectAsState()
 
     if (showWebView) {
         WebViewPopup(
@@ -443,6 +445,7 @@ fun ModFilterAndDisplay() {
                                                 val initialDirectory = getInitialDirectory(dataPath)
                                                 val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
                                                 val addModDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/")
+
                                                 Button(onClick = {
                                                     if (fileExists) {
                                                         // Handle file removal
@@ -475,6 +478,7 @@ fun ModFilterAndDisplay() {
                                                 }) {
                                                     Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
                                                 }
+
                                                 HorizontalDivider(thickness = 1.dp)
 
                                                 downloadResult.value?.let {
@@ -491,6 +495,8 @@ fun ModFilterAndDisplay() {
                                                                         extractionProgress.value =
                                                                             extractedSize / totalSize.toFloat()
                                                                     }
+                                                                    outputFile.delete()
+
                                                                     isExtracting.value = false
 
                                                                     // Update config file
@@ -510,7 +516,13 @@ fun ModFilterAndDisplay() {
                                                                         }
                                                                         configFile.writeText(newContent)
                                                                     }
-                                                                    // Update config file
+
+                                                                    // Recalculate total storage used
+                                                                    val totalStorageUsed = getDirectorySize(extractionDir)
+                                                                    val updatedReadableSize = humanReadableByteCountBin(totalStorageUsed)
+
+                                                                    // Update readableSize
+                                                                    readableSize.value = updatedReadableSize
                                                                 }
                                                             }) {
                                                                 Text(
@@ -524,6 +536,7 @@ fun ModFilterAndDisplay() {
                                                         }
                                                     }
                                                 }
+                                                Text("Total storage used by ${item.name}: $readableSizeState")
                                             }
                                             HorizontalDivider(thickness = 1.dp)
                                             // "More Info" clickable text
