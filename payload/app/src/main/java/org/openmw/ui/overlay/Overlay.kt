@@ -260,10 +260,13 @@ fun OverlayUI(
                     }
                 }
                 Row(
-                    modifier = Modifier.align(Alignment.TopEnd)
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 15.dp, start = 15.dp)
                 ) {
                     Box(
-                        modifier = Modifier.padding(top = 10.dp, start = 20.dp)
+                        modifier = Modifier
+                            .padding(top = 10.dp, start = 10.dp)
                     ) {
                         if (iconGlowChecked) {
                             Icon(
