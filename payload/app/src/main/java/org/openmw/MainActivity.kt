@@ -30,7 +30,6 @@ import kotlinx.coroutines.launch
 import org.openmw.EngineActivity.Companion.resolutionX
 import org.openmw.EngineActivity.Companion.resolutionY
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
@@ -89,7 +88,7 @@ class MainActivity : ComponentActivity() {
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     App(applicationContext, modValues)
-                    if (isAppLoggingEnabled){
+                    if (UIStateManager.isAppLoggingEnabled) {
                         LogsBox(LogRepository.logs)
                     }
                 }

@@ -202,7 +202,12 @@ fun getDirectorySize(directory: File): Long {
         val files = directory.listFiles()
         if (files != null) {
             for (file in files) {
-                totalSize += if (file.isDirectory) getDirectorySize(file) else file.length()
+                totalSize += try {
+                    if (file.isDirectory) getDirectorySize(file) else file.length()
+                } catch (e: SecurityException) {
+                    // If we encounter a security exception, we ignore the size of that particular file/directory
+                    0
+                }
             }
         }
     }

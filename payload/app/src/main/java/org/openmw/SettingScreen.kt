@@ -74,7 +74,6 @@ import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
-import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
@@ -1065,9 +1064,9 @@ fun ToggleFeatureSwitch(context: Context) {
             ) {
                 Text("App Logging", color = Color.White)
                 Switch(
-                    checked = isAppLoggingEnabled,
+                    checked = UIStateManager.isAppLoggingEnabled,
                     onCheckedChange = { checked ->
-                        isAppLoggingEnabled = checked
+                        UIStateManager.isAppLoggingEnabled = checked
                     }
                 )
             }

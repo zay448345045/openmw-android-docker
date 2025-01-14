@@ -65,14 +65,10 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -95,9 +91,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.Pattern
-
 
 @Serializable
 data class ModArchive(
@@ -117,16 +111,10 @@ data class ModArchive(
     val date_updated: String?,
     val tags: List<String>?,
     val data_paths: List<String>?,
-    var extract_to: String? = null // Make this mutable to set later
-)
-
-@Serializable
-data class DownloadInfo(
-    val direct_download: String?,
-    val file_name: String?,
-    val extract_to: String?,
     val nexus_file_id: String?,
-    val actions: List<String>
+    val actions: List<String>,
+    val file_name: String?,
+    var extract_to: String? = null // Make this mutable to set later
 )
 
 // Function to extract mod ID from URL
@@ -186,12 +174,8 @@ suspend fun fetchAndParseModData(context: Context): Map<String, List<ModArchive>
                     }
                 }
 
-                // Parse DownloadInfo separately
-                val downloadInfoType = object : TypeToken<List<DownloadInfo>>() {}
-                val downloadInfoData = Gson().fromJson<List<DownloadInfo>>(json, downloadInfoType.type) ?: emptyList()
-
                 // Create a map of name to extract_to from download_info
-                val extractToMap = downloadInfoData.associateBy({ it.file_name }, { it.extract_to })
+                val extractToMap = modArchivesData.associateBy({ it.file_name }, { it.extract_to })
 
                 // Merge extract_to into ModArchive instances
                 modArchivesData.forEach { archive ->
@@ -680,7 +664,6 @@ fun ModFilterAndDisplay() {
 
                                                                                 configFile.writeText(newContent)
                                                                             }
-
 
                                                                             // Update readableSize
                                                                             readableSize.value = updatedReadableSize
@@ -1251,65 +1234,3 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
     }
 }
 
-
-fun startDownload(downloadUri: String, outputFilePath: String, semaphore: Semaphore, scope: CoroutineScope) {
-    scope.launch(Dispatchers.IO) {
-        try {
-            semaphore.withPermit {
-                val command = listOf(
-                    "curl",
-                    "-L", downloadUri, // Use -L to follow redirects
-                    "-o", outputFilePath,
-                    "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11"
-                )
-
-                val processBuilder = ProcessBuilder(command)
-                val process = processBuilder.start()
-
-                val reader = process.inputStream.bufferedReader()
-                var line: String?
-
-                while (reader.readLine().also { line = it } != null) {
-                    // Log or handle the output of the download process
-                    println(line)
-                }
-
-                process.waitFor()
-                println("Download completed for: $outputFilePath")
-            }
-        } catch (e: Exception) {
-            println("Download failed for: $outputFilePath due to ${e.message}")
-        }
-    }
-}
-
-fun maybeMain() {
-    val scope = CoroutineScope(Dispatchers.IO + Job())
-    val downloadUris = listOf(
-        "https://example.com/file1.7z",
-        "https://example.com/file2.7z",
-        "https://example.com/file3.7z",
-        "https://example.com/file4.7z",
-        "https://example.com/file5.7z",
-        "https://example.com/file6.7z",
-        "https://example.com/file7.7z",
-        "https://example.com/file8.7z",
-        "https://example.com/file9.7z",
-        "https://example.com/file10.7z"
-    )
-    val outputDir = "path/to/your/downloads"
-    val counter = AtomicInteger(1)
-
-    // Semaphore to limit concurrency to a maximum of 8 downloads
-    val semaphore = Semaphore(8)
-
-    downloadUris.forEach { uri ->
-        val outputFilePath = "$outputDir/file${counter.getAndIncrement()}.7z"
-        startDownload(uri, outputFilePath, semaphore, scope)
-    }
-
-    // Keep the main thread alive to allow downloads to complete
-    runBlocking {
-        scope.coroutineContext[Job]?.join()
-    }
-}

@@ -46,7 +46,6 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
@@ -169,7 +168,7 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
-                if (isAppLoggingEnabled){
+                if (UIStateManager.isAppLoggingEnabled) {
                     LogsBox(LogRepository.logs)
                 }
 
