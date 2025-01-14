@@ -14,6 +14,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,14 +25,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,15 +54,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.datastore.preferences.core.edit
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -62,14 +75,20 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.json.JSONArray
+import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.openmw.Constants
+import org.openmw.R
+import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
 import org.openmw.utils.GameFilesPreferences.getCookies
 import org.openmw.utils.GameFilesPreferences.saveCookies
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
@@ -273,6 +292,18 @@ fun ModFilterAndDisplay() {
     val configFile = File(Constants.USER_OPENMW_CFG)
     val readableSize = remember { MutableStateFlow("") }
     val readableSizeState by readableSize.collectAsState()
+    var apiKey by remember { mutableStateOf("") }
+    var hasApiKey by remember { mutableStateOf(false) }
+
+    // Load existing value from DataStore
+    LaunchedEffect(Unit) {
+        context.dataStore.data.map { preferences ->
+            preferences[NEXUS_API_KEY] ?: ""
+        }.collect { storedApiKey ->
+            apiKey = storedApiKey
+            hasApiKey = storedApiKey.isNotEmpty()
+        }
+    }
 
     if (showWebView) {
         WebViewPopup(
@@ -306,7 +337,51 @@ fun ModFilterAndDisplay() {
                     isLoading = false
                 }
             }) {
-                Text("Download Mod List")
+                Text("Fetch Lists")
+            }
+            if (hasApiKey) {
+                Image(
+                    painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                    contentDescription = "Checkmark",
+                    colorFilter = ColorFilter.tint(Color.Green),
+                    modifier = Modifier
+                        .size(36.dp)
+                )
+                Button(
+                    onClick = {
+                        // Remove the API key and set it to an empty string
+                        scope.launch {
+                            context.dataStore.edit { preferences ->
+                                preferences[NEXUS_API_KEY] = ""
+                            }
+                            hasApiKey = false
+                            apiKey = ""
+                        }
+                    }
+                ) {
+                    Text("Remove API Key")
+                }
+            } else {
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("Nexus API Key") },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        // Save the value to DataStore
+                        scope.launch {
+                            context.dataStore.edit { preferences ->
+                                preferences[NEXUS_API_KEY] = apiKey
+                            }
+                            hasApiKey = apiKey.isNotEmpty()
+                        }
+                    }
+                ) {
+                    Text("Save")
+                }
             }
             if (showWebView) {
                 Button(onClick = {
@@ -390,8 +465,6 @@ fun ModFilterAndDisplay() {
                                         modifier = Modifier.padding(8.dp)
                                     ) {
                                         Text(
-                                            //text = if (isModDownloading) "Downloading" else item.name,
-                                            //color = if (isModDownloading) Color.Blue else if (expanded) Color.Green else Color.White
                                             text = item.name,
                                             color = if (expanded) Color.Green else Color.White
                                         )
@@ -439,104 +512,359 @@ fun ModFilterAndDisplay() {
                                                 val fileName = item.url.substringAfterLast("/")
                                                 val outputFile = File(Constants.CACHE_DIR, fileName)
                                                 val fileExists = outputFile.exists()
-                                                val extractionProgress = remember { MutableStateFlow(0f) }
-                                                val isExtracting = remember { mutableStateOf(false) }
+                                                val extractionProgress =
+                                                    remember { MutableStateFlow(0f) }
+                                                val isExtracting =
+                                                    remember { mutableStateOf(false) }
                                                 val uncompressProgress by extractionProgress.collectAsState()
                                                 val initialDirectory = getInitialDirectory(dataPath)
-                                                val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-                                                val addModDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/")
+                                                val extractionDir = File(
+                                                    Environment.getExternalStoragePublicDirectory(
+                                                        Environment.DIRECTORY_DOWNLOADS
+                                                    ), "OpenMW/Mods/$initialDirectory/"
+                                                )
+                                                // Recalculate total storage used
+                                                var totalStorageUsed = getDirectorySize(extractionDir)
+                                                var updatedReadableSize = humanReadableByteCountBin(totalStorageUsed)
+                                                val addModDir = File(
+                                                    Environment.getExternalStoragePublicDirectory(
+                                                        Environment.DIRECTORY_DOWNLOADS
+                                                    ), "OpenMW/Mods/"
+                                                )
 
-                                                Button(onClick = {
-                                                    if (fileExists) {
-                                                        // Handle file removal
-                                                        outputFile.delete()
-                                                        extractionDir.deleteRecursively()
-
-                                                        // Update config file to reverse changes
-                                                        if (configFile.exists()) {
-                                                            val configFileContent = configFile.readLines()
-                                                            val newContent = configFileContent.filterNot { line ->
-                                                                item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
-                                                            }.joinToString("\n")
-
-                                                            configFile.writeText(newContent)
-                                                        }
-                                                        // Update config file to reverse changes
-
-                                                        downloadResult.value = null  // Reset download result
-                                                    } else {
-                                                        scope.launch {
-                                                            isDownloading.value = true
-                                                            downloadFile(item.url, Constants.CACHE_DIR, onProgress = {
-                                                                progress.intValue = it
-                                                            }, onResult = {
-                                                                isDownloading.value = false
-                                                                downloadResult.value = it
-                                                            })
-                                                        }
-                                                    }
-                                                }) {
-                                                    Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
+                                                LaunchedEffect(Unit) {
+                                                    // Update readableSize
+                                                    readableSize.value = updatedReadableSize
                                                 }
 
-                                                HorizontalDivider(thickness = 1.dp)
+                                                when {
+                                                    item.url.contains("github", ignoreCase = true) -> {
+                                                        Button(onClick = {
+                                                            if (fileExists) {
+                                                                // Handle file removal
+                                                                outputFile.delete()
+                                                                extractionDir.deleteRecursively()
 
-                                                downloadResult.value?.let {
-                                                    if (it) {
-                                                        Text("Download complete!")
-                                                        if (!extractionDir.exists()) {
-                                                            Button(onClick = {
-                                                                CoroutineScope(Dispatchers.IO).launch {
-                                                                    isExtracting.value = true
-                                                                    un7zip(
-                                                                        outputFile.path,
-                                                                        extractionDir.path
-                                                                    ) { extractedSize, totalSize ->
-                                                                        extractionProgress.value =
-                                                                            extractedSize / totalSize.toFloat()
-                                                                    }
-                                                                    outputFile.delete()
+                                                                // Update config file to reverse changes
+                                                                if (configFile.exists()) {
+                                                                    val configFileContent =
+                                                                        configFile.readLines()
+                                                                    val newContent =
+                                                                        configFileContent.filterNot { line ->
+                                                                            item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" }
+                                                                                ?: false
+                                                                        }.joinToString("\n")
 
-                                                                    isExtracting.value = false
-
-                                                                    // Update config file
-                                                                    if (configFile.exists()) {
-                                                                        val configFileContent = configFile.readLines()
-                                                                        val newContent = buildString {
-                                                                            if (configFileContent.none { it.startsWith("data=") }) {
-                                                                                // If no "data=" line exists, prepend data_paths to the top
-                                                                                item.data_paths?.forEach { dataPath ->
-                                                                                    append("data=$addModDir/$dataPath\n")
-                                                                                }
-                                                                                append("\n")
-                                                                            }
-                                                                            append(configFileContent.filterNot { line ->
-                                                                                item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
-                                                                            }.joinToString("\n"))
-                                                                        }
-                                                                        configFile.writeText(newContent)
-                                                                    }
-
-                                                                    // Recalculate total storage used
-                                                                    val totalStorageUsed = getDirectorySize(extractionDir)
-                                                                    val updatedReadableSize = humanReadableByteCountBin(totalStorageUsed)
-
-                                                                    // Update readableSize
-                                                                    readableSize.value = updatedReadableSize
+                                                                    configFile.writeText(newContent)
                                                                 }
-                                                            }) {
-                                                                Text(
-                                                                    when {
-                                                                        isExtracting.value -> "Installing...${(uncompressProgress * 100).toInt()}%"
-                                                                        extractionDir.exists() -> "Installed!"
-                                                                        else -> "Install ${item.name}"
+                                                                // Update config file to reverse changes
+
+                                                                downloadResult.value =
+                                                                    null  // Reset download result
+                                                            } else {
+                                                                scope.launch {
+                                                                    isDownloading.value = true
+                                                                    downloadFile(
+                                                                        item.url,
+                                                                        Constants.CACHE_DIR,
+                                                                        onProgress = {
+                                                                            progress.intValue = it
+                                                                        },
+                                                                        onResult = {
+                                                                            isDownloading.value =
+                                                                                false
+                                                                            downloadResult.value =
+                                                                                it
+                                                                        })
+                                                                }
+                                                            }
+                                                        }) {
+                                                            Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
+                                                        }
+
+                                                        HorizontalDivider(thickness = 1.dp)
+
+                                                        downloadResult.value?.let {
+                                                            if (it) {
+                                                                Text("Download complete!")
+                                                                if (!extractionDir.exists()) {
+                                                                    Button(onClick = {
+                                                                        CoroutineScope(Dispatchers.IO).launch {
+                                                                            isExtracting.value =
+                                                                                true
+                                                                            un7zip(
+                                                                                outputFile.path,
+                                                                                extractionDir.path
+                                                                            ) { extractedSize, totalSize ->
+                                                                                extractionProgress.value =
+                                                                                    extractedSize / totalSize.toFloat()
+                                                                            }
+                                                                            outputFile.delete()
+
+                                                                            isExtracting.value =
+                                                                                false
+
+                                                                            // Update config file
+                                                                            if (configFile.exists()) {
+                                                                                val configFileContent =
+                                                                                    configFile.readLines()
+                                                                                val newContent =
+                                                                                    buildString {
+                                                                                        if (configFileContent.none {
+                                                                                                it.startsWith(
+                                                                                                    "data="
+                                                                                                )
+                                                                                            }) {
+                                                                                            // If no "data=" line exists, prepend data_paths to the top
+                                                                                            item.data_paths?.forEach { dataPath ->
+                                                                                                append(
+                                                                                                    "data=$addModDir/$dataPath\n"
+                                                                                                )
+                                                                                            }
+                                                                                            append("\n")
+                                                                                        }
+                                                                                        append(
+                                                                                            configFileContent.filterNot { line ->
+                                                                                                item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" }
+                                                                                                    ?: false
+                                                                                            }
+                                                                                                .joinToString(
+                                                                                                    "\n"
+                                                                                                )
+                                                                                        )
+                                                                                    }
+                                                                                configFile.writeText(
+                                                                                    newContent
+                                                                                )
+                                                                            }
+
+
+
+                                                                            // Update readableSize
+                                                                            readableSize.value = updatedReadableSize
+                                                                        }
+                                                                    }) {
+                                                                        Text(
+                                                                            when {
+                                                                                isExtracting.value -> "Installing...${(uncompressProgress * 100).toInt()}%"
+                                                                                extractionDir.exists() -> "Installed!"
+                                                                                else -> "Install ${item.name}"
+                                                                            }
+                                                                        )
                                                                     }
-                                                                )
+                                                                }
                                                             }
                                                         }
+                                                        Text("Total storage used by ${item.name}: $readableSizeState")
+                                                    }
+
+                                                    item.url.contains("nexus", ignoreCase = true) -> {
+                                                        var output by remember { mutableStateOf("") }
+                                                        val scrollState = rememberScrollState()
+
+                                                        LaunchedEffect(output) {
+                                                            scrollState.animateScrollTo(scrollState.maxValue)
+                                                        }
+
+                                                        Column {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .wrapContentHeight()
+                                                                    .heightIn(max = 200.dp)
+                                                                    .background(Color.White)
+                                                                    .padding(8.dp)
+                                                                    .verticalScroll(scrollState)
+                                                            ) {
+                                                                Text(
+                                                                    text = output,
+                                                                    color = Color.Black,
+                                                                    fontSize = 14.sp,
+                                                                    modifier = Modifier.padding(4.dp)
+                                                                )
+                                                            }
+                                                            Button(onClick = {
+                                                                if (apiKey.isNotEmpty()) {
+                                                                    val outputFile = File(Constants.CACHE_DIR, fileName)
+                                                                    val command = listOf(
+                                                                        "curl",
+                                                                        "-X", "GET",
+                                                                        "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files.json",
+                                                                        "-H", "accept: application/json",
+                                                                        "-H", "apikey: $apiKey",
+                                                                        "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11",
+                                                                        "-o", outputFile.absolutePath
+                                                                    )
+
+                                                                    // Coroutine scope for executing the command
+                                                                    scope.launch {
+                                                                        val outputBuilder = StringBuilder()
+                                                                        try {
+                                                                            val process = withContext(Dispatchers.IO) {
+                                                                                val processBuilder = ProcessBuilder(command)
+                                                                                processBuilder.start()
+                                                                            }
+
+                                                                            val reader = process.inputStream.bufferedReader()
+                                                                            var line: String?
+
+                                                                            while (withContext(Dispatchers.IO) {
+                                                                                    reader.readLine()
+                                                                                }.also { line = it } != null) {
+                                                                                outputBuilder.append(line).append("\n")
+                                                                            }
+
+                                                                            withContext(Dispatchers.IO) {
+                                                                                process.waitFor()
+                                                                            }
+
+                                                                            // Parse the JSON file
+                                                                            val jsonString = outputFile.readText()
+                                                                            val jsonObject = JSONObject(jsonString)
+                                                                            val filesArray = jsonObject.getJSONArray("files")
+
+                                                                            var fileId: Long? = null
+                                                                            var fileName: String? = null
+
+                                                                            for (i in 0 until filesArray.length()) {
+                                                                                val fileObject = filesArray.getJSONObject(i)
+                                                                                if (fileObject.getBoolean("is_primary")) {
+                                                                                    fileId = fileObject.getLong("file_id")
+                                                                                    fileName = fileObject.getString("file_name")
+
+                                                                                    // Log the extracted data to Logcat
+                                                                                    Log.d("ModInfo", "File ID: $fileId")
+                                                                                    Log.d("ModInfo", "File Name: $fileName")
+
+                                                                                    // Update output with the extracted data
+                                                                                    outputBuilder.append("File ID: $fileId\n")
+                                                                                    outputBuilder.append("File Name: $fileName\n")
+                                                                                    break
+                                                                                }
+                                                                            }
+
+                                                                            if (fileId != null) {
+                                                                                // Prepare the second curl command to download the download_link.json
+                                                                                val downloadLinkOutputFile = File(Constants.CACHE_DIR, "${fileId}_download_link.json")
+                                                                                val downloadLinkCommand = listOf(
+                                                                                    "curl",
+                                                                                    "-X", "GET",
+                                                                                    "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files/$fileId/download_link.json",
+                                                                                    "-H", "accept: application/json",
+                                                                                    "-H", "apikey: $apiKey",
+                                                                                    "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11",
+                                                                                    "-o", downloadLinkOutputFile.absolutePath
+                                                                                )
+
+                                                                                val downloadLinkProcess = withContext(Dispatchers.IO) {
+                                                                                    val processBuilder = ProcessBuilder(downloadLinkCommand)
+                                                                                    processBuilder.start()
+                                                                                }
+
+                                                                                val downloadLinkReader = downloadLinkProcess.inputStream.bufferedReader()
+                                                                                var downloadLinkLine: String?
+
+                                                                                while (withContext(Dispatchers.IO) {
+                                                                                        downloadLinkReader.readLine()
+                                                                                    }.also { downloadLinkLine = it } != null) {
+                                                                                    outputBuilder.append(downloadLinkLine).append("\n")
+                                                                                }
+
+                                                                                withContext(Dispatchers.IO) {
+                                                                                    downloadLinkProcess.waitFor()
+                                                                                }
+
+                                                                                // Log the downloaded link data to Logcat
+                                                                                val downloadLinkJsonString = downloadLinkOutputFile.readText()
+
+                                                                                // Parse the download link JSON file and extract the URI links
+                                                                                val uriList = mutableListOf<String>()
+                                                                                val downloadLinkArray = JSONArray(downloadLinkJsonString)
+
+                                                                                for (i in 0 until downloadLinkArray.length()) {
+                                                                                    val linkObject = downloadLinkArray.getJSONObject(i)
+                                                                                    val uri = linkObject.getString("URI")
+                                                                                    uriList.add(uri)
+                                                                                }
+
+                                                                                // Log the extracted URIs to Logcat
+                                                                                uriList.forEach { uri ->
+                                                                                    outputBuilder.append("Download URI: $uri\n")
+                                                                                }
+
+                                                                                // curl method, doesn't download file
+                                                                                // Use one of the URI links to download the actual file (example using the first URI)
+                                                                                if (uriList.isNotEmpty()) {
+                                                                                    val downloadUri = uriList[0]
+                                                                                    // Encode the downloadUri to replace spaces with %20
+                                                                                    val encodedDownloadUri = downloadUri.replace(" ", "%20")
+                                                                                    val actualFileOutput = File(Constants.CACHE_DIR, fileName ?: "downloaded_file")
+                                                                                    val actualDownloadCommand = listOf(
+                                                                                        "curl",
+                                                                                        "-L", encodedDownloadUri, // Use -L to follow redirects
+                                                                                        "-o", actualFileOutput.absolutePath,
+                                                                                        "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11" // Add the header here
+                                                                                    )
+
+                                                                                    Log.d("ActualDownloadCommand", actualDownloadCommand.joinToString(" "))
+
+                                                                                    val actualDownloadProcess = withContext(Dispatchers.IO) {
+                                                                                        val processBuilder = ProcessBuilder(actualDownloadCommand)
+                                                                                        processBuilder.start()
+                                                                                    }
+
+                                                                                    val actualDownloadReader = actualDownloadProcess.inputStream.bufferedReader()
+                                                                                    var actualDownloadLine: String?
+
+                                                                                    while (withContext(Dispatchers.IO) {
+                                                                                            actualDownloadReader.readLine()
+                                                                                        }.also { actualDownloadLine = it } != null) {
+                                                                                        outputBuilder.append(actualDownloadLine).append("\n")
+                                                                                    }
+
+                                                                                    withContext(Dispatchers.IO) {
+                                                                                        actualDownloadProcess.waitFor()
+                                                                                    }
+
+                                                                                    // Delete the two files in the cache directory
+                                                                                    val downloadLinkFile = File(Constants.CACHE_DIR, "${fileId}_download_link.json")
+                                                                                    val modFile = File(Constants.CACHE_DIR, extractModIdFromUrl(item.url))
+
+                                                                                    if (downloadLinkFile.exists()) {
+                                                                                        downloadLinkFile.delete()
+                                                                                    }
+                                                                                    if (modFile.exists()) {
+                                                                                        modFile.delete()
+                                                                                    }
+
+                                                                                    // Log the completion of the download
+                                                                                    outputBuilder.append("File downloaded to: ${actualFileOutput.absolutePath}\n")
+                                                                                }
+                                                                            }
+
+                                                                        } catch (e: Exception) {
+                                                                            val sw = StringWriter()
+                                                                            val pw = PrintWriter(sw)
+                                                                            e.printStackTrace(pw)
+                                                                            val errorOutput = "Error executing command: ${e.message}\nStacktrace:\n$sw"
+                                                                            outputBuilder.append(errorOutput)
+                                                                        }
+
+                                                                        output = outputBuilder.toString()
+                                                                    }
+                                                                }
+                                                            }) {
+                                                                Text("Download")
+                                                            }
+                                                        }
+                                                    HorizontalDivider(thickness = 1.dp)
+                                                        Text("Total storage used by ${item.name}: $readableSizeState")
+                                                    }
+
+                                                    else -> {
+                                                        Text("Working on it!")
                                                     }
                                                 }
-                                                Text("Total storage used by ${item.name}: $readableSizeState")
                                             }
                                             HorizontalDivider(thickness = 1.dp)
                                             // "More Info" clickable text
@@ -798,5 +1126,3 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
         onResult(true)  // Indicates the file was downloaded successfully
     }
 }
-
-
