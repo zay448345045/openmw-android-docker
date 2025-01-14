@@ -30,10 +30,13 @@ import kotlinx.coroutines.launch
 import org.openmw.EngineActivity.Companion.resolutionX
 import org.openmw.EngineActivity.Companion.resolutionY
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.LogRepository
+import org.openmw.utils.LogsBox
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.getScreenWidthAndHeight
@@ -108,7 +111,7 @@ class MainActivity : ComponentActivity() {
 
     public override fun onDestroy() {
         finish()
-        android.os.Process.killProcess(Process.myPid())
+        Process.killProcess(Process.myPid())
         super.onDestroy()
         uiScope.cancel()
     }
