@@ -196,6 +196,19 @@ fun vibrate(context: Context) {
     }
 }
 
+fun getDirectorySize(directory: File): Long {
+    var totalSize: Long = 0
+    if (directory.isDirectory) {
+        val files = directory.listFiles()
+        if (files != null) {
+            for (file in files) {
+                totalSize += if (file.isDirectory) getDirectorySize(file) else file.length()
+            }
+        }
+    }
+    return totalSize
+}
+
 fun getCpuProcessUsage(): Int {
     try {
         val pid = android.os.Process.myPid().toString()
