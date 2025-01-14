@@ -369,8 +369,8 @@ RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delt
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
-RUN wget -c https://github.com/magicaldave/S3LightFixes/archive/refs/tags/v0.1.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/S3LightFixes-0.1.5 && cargo build --target ${NDK_TRIPLET} --release
-RUN cp /root/src/S3LightFixes-0.1.5/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+RUN wget -c https://github.com/magicaldave/S3LightFixes/archive/refs/tags/v0.1.7.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/S3LightFixes-0.1.7 && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/S3LightFixes-0.1.7/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
 
 # Install QT for android
 #RUN pip install aqtinstall
