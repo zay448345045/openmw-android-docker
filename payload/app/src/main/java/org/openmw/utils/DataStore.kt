@@ -20,6 +20,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ga
 
 object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
+    val NEXUS_API_KEY = stringPreferencesKey("nexus_api_key")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
     val RESOLUTION_X_KEY = intPreferencesKey("resolution_x")

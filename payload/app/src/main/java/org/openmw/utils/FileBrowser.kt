@@ -343,14 +343,14 @@ fun FileBrowserPopup(
                             onClick = {
                                 onFolderSelected?.invoke(currentDirectory)
                                 onDismiss()
-                            }
+                            },
+                            modifier = Modifier.wrapContentWidth()
                         ) {
-                            Text("Select This Folder")
+                            Text("Use this Folder")
                         }
                     }
 
-                    // View SDCard Button
-                    Button(
+                    IconButton(
                         onClick = {
                             val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
                             val storageVolumes = storageManager.storageVolumes
@@ -359,6 +359,7 @@ fun FileBrowserPopup(
                             if (sdCardVolume != null) {
                                 val sdCardDirectory = File(sdCardVolume.directory?.path ?: "")
                                 if (sdCardDirectory.exists()) {
+                                    // Update currentDirectory here
                                     currentDirectory = sdCardDirectory
                                 } else {
                                     Toast.makeText(context, "SD Card directory not found.", Toast.LENGTH_SHORT).show()
@@ -368,7 +369,11 @@ fun FileBrowserPopup(
                             }
                         }
                     ) {
-                        Text("View SDCard")
+                        Image(
+                            painter = painterResource(id = R.drawable.sd_card_24dp_e8eaed_fill0_wght400_grad0_opsz24), // Replace with your actual drawable resource name
+                            contentDescription = "View SDCard",
+                            modifier = Modifier.size(24.dp) // Adjust the size as needed
+                        )
                     }
 
                 }

@@ -65,10 +65,14 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -91,7 +95,9 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.Pattern
+
 
 @Serializable
 data class ModArchive(
@@ -551,7 +557,7 @@ fun ModFilterAndDisplay() {
 
                                                                 // Update config file to reverse changes
                                                                 if (configFile.exists()) {
-                                                                    if (fileExists) {
+
                                                                         // Handle file removal
                                                                         outputFile.delete()
                                                                         extractionDir.deleteRecursively()
@@ -578,7 +584,7 @@ fun ModFilterAndDisplay() {
 
                                                                             configFile.writeText(newContent)
                                                                         }
-                                                                    }
+
                                                                 }
                                                                 // Update config file to reverse changes
 
@@ -772,10 +778,6 @@ fun ModFilterAndDisplay() {
                                                                                         fileId = fileObject.getLong("file_id")
                                                                                         fileName = fileObject.getString("file_name")
 
-                                                                                        // Log the extracted data to Logcat
-                                                                                        Log.d("ModInfo", "File ID: $fileId")
-                                                                                        Log.d("ModInfo", "File Name: $fileName")
-
                                                                                         // Update output with the extracted data
                                                                                         outputBuilder.append("File ID: $fileId\n")
                                                                                         outputBuilder.append("File Name: $fileName\n")
@@ -846,7 +848,7 @@ fun ModFilterAndDisplay() {
                                                                                             "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11" // Add the header here
                                                                                         )
 
-                                                                                        Log.d("ActualDownloadCommand", actualDownloadCommand.joinToString(" "))
+                                                                                        //Log.d("ActualDownloadCommand", actualDownloadCommand.joinToString(" "))
 
                                                                                         val actualDownloadProcess = withContext(Dispatchers.IO) {
                                                                                             val processBuilder = ProcessBuilder(actualDownloadCommand)
@@ -1246,5 +1248,68 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
             }
         }
         onResult(true)  // Indicates the file was downloaded successfully
+    }
+}
+
+
+fun startDownload(downloadUri: String, outputFilePath: String, semaphore: Semaphore, scope: CoroutineScope) {
+    scope.launch(Dispatchers.IO) {
+        try {
+            semaphore.withPermit {
+                val command = listOf(
+                    "curl",
+                    "-L", downloadUri, // Use -L to follow redirects
+                    "-o", outputFilePath,
+                    "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11"
+                )
+
+                val processBuilder = ProcessBuilder(command)
+                val process = processBuilder.start()
+
+                val reader = process.inputStream.bufferedReader()
+                var line: String?
+
+                while (reader.readLine().also { line = it } != null) {
+                    // Log or handle the output of the download process
+                    println(line)
+                }
+
+                process.waitFor()
+                println("Download completed for: $outputFilePath")
+            }
+        } catch (e: Exception) {
+            println("Download failed for: $outputFilePath due to ${e.message}")
+        }
+    }
+}
+
+fun maybeMain() {
+    val scope = CoroutineScope(Dispatchers.IO + Job())
+    val downloadUris = listOf(
+        "https://example.com/file1.7z",
+        "https://example.com/file2.7z",
+        "https://example.com/file3.7z",
+        "https://example.com/file4.7z",
+        "https://example.com/file5.7z",
+        "https://example.com/file6.7z",
+        "https://example.com/file7.7z",
+        "https://example.com/file8.7z",
+        "https://example.com/file9.7z",
+        "https://example.com/file10.7z"
+    )
+    val outputDir = "path/to/your/downloads"
+    val counter = AtomicInteger(1)
+
+    // Semaphore to limit concurrency to a maximum of 8 downloads
+    val semaphore = Semaphore(8)
+
+    downloadUris.forEach { uri ->
+        val outputFilePath = "$outputDir/file${counter.getAndIncrement()}.7z"
+        startDownload(uri, outputFilePath, semaphore, scope)
+    }
+
+    // Keep the main thread alive to allow downloads to complete
+    runBlocking {
+        scope.coroutineContext[Job]?.join()
     }
 }
