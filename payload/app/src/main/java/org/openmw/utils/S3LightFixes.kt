@@ -109,7 +109,7 @@ fun S3LightFixes() {
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
+        "OPENMW_CONFIG=\"${USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
