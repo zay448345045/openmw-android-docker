@@ -385,7 +385,7 @@ fun FileBrowserPopup(
                             navigationHistory.add(currentDirectory)
                             currentDirectory = file
                         } else if (mode == FileBrowserMode.FILE) {
-                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log")) {
+                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log", "frag", "vert", "layout", "glsl", "omwfx")) {
                                 selectedFile = file
                                 showTextEditor = true
                             } else if (onFileSelected != null) {
