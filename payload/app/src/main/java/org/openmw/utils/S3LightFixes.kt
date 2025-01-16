@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openmw.Constants.USER_OPENMW_CFG
 import org.openmw.Constants
 import java.io.File
 import java.io.PrintWriter
