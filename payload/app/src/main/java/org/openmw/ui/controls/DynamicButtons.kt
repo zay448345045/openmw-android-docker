@@ -659,6 +659,7 @@ fun keyCodeToChar(keyCode: Int): String {
         KeyEvent.KEYCODE_ESCAPE -> "Escape"
         KeyEvent.KEYCODE_ENTER -> "Enter"
         KeyEvent.KEYCODE_GRAVE -> "Grave"
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "${keyCode - KeyEvent.KEYCODE_0}"
         else -> (keyCode - KeyEvent.KEYCODE_A + 'A'.code).toChar().toString()
     }
 }
