@@ -81,7 +81,11 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ResizableDraggableThumbstick(context: Context) {
+fun ResizableDraggableThumbstick(
+    context: Context,
+    containerWidth: Float,
+    containerHeight: Float,
+) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[99]
     val infiniteTransition = rememberInfiniteTransition(label = "")
@@ -142,7 +146,7 @@ fun ResizableDraggableThumbstick(context: Context) {
                 group = 1
             )
             updateButtonState(buttonState.id, updatedState)
-            UIStateManager.saveButtonState()
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
         // Fetch the selected animation from DataStore

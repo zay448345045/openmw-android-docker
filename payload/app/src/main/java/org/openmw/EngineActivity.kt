@@ -3,6 +3,7 @@
 package org.openmw
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -23,13 +27,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -46,6 +48,7 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
@@ -61,6 +64,7 @@ import org.openmw.utils.enableLogcat
 import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
 
+@InternalCoroutinesApi
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
 
@@ -115,21 +119,10 @@ class EngineActivity : SDLActivity() {
             }
         }
 
-        // Set the activity to fullscreen
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-
-        // Hide the system bars
-        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-
-        // Load button states into UIStateManager
-        UIStateManager.loadButtonState(this)
+        hideSystemBars(this)
 
         // Add SDL view programmatically
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
-        sdlContainer.addView(sdlView)
         (sdlView.parent as? ViewGroup)?.removeView(sdlView)
         sdlContainer.addView(sdlView) // Add SDL view to the sdl_container
 
@@ -146,17 +139,44 @@ class EngineActivity : SDLActivity() {
         (composeViewUI.parent as? ViewGroup)?.removeView(composeViewUI)
         sdlContainer.addView(composeViewUI)
 
+        // Adding a Global Layout Listener to get container dimensions
+        sdlContainer.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                val containerWidth = sdlContainer.width.toFloat()
+                val containerHeight = sdlContainer.height.toFloat()
+
+                // Load button states into UIStateManager with container dimensions
+                UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
+
         if (!UIStateManager.useNavmesh) {
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
 
-                AutoMouseModeComposable(context = this)
+                AutoMouseModeComposable(context = this@EngineActivity)
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
 
                 if (configureControls) {
                     BouncingBackground()
+                    /*
+
+                    val folderPath = "${Constants.USER_FILE_STORAGE}/resources/vfs/mygui/"
+                    val layoutFiles = remember { getLayoutFiles(folderPath) }
+                    var selectedWidgets by remember { mutableStateOf(emptyList<Widget>()) }
+
+                    Column {
+                        LayoutFileDropdown(
+                            files = layoutFiles,
+                            onFileSelected = { file ->
+                                selectedWidgets = parseLayout(file.inputStream())
+                            }
+                        )
+                        DisplayWidgetsFromLayout(selectedWidgets)
+                    }
+
+                     */
+
                 }
 
                 if (editMode && gridVisible.value) {
@@ -168,27 +188,29 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
-                if (UIStateManager.isAppLoggingEnabled) {
+                if (isAppLoggingEnabled){
                     LogsBox(LogRepository.logs)
                 }
 
                 if (isCursorEnabled) {
                     Mouse(
-                        context = this,
+                        context = this@EngineActivity,
                         sdlView = sdlView
                     )
                 }
 
                 OverlayUI(
-                    context = this,
+                    context = this@EngineActivity,
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
-                Buttons(context = this)
+                Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight)
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
-                        context = this
+                        context = this@EngineActivity,
+                        containerWidth = containerWidth,
+                        containerHeight = containerHeight
                     )
                 }
 
@@ -201,7 +223,9 @@ class EngineActivity : SDLActivity() {
 
             composeViewLeftThumb.setContent {
                 ResizableDraggableThumbstick(
-                    context = this
+                    context = this@EngineActivity,
+                    containerWidth = containerWidth,
+                    containerHeight = containerHeight
                 )
             }
 
@@ -213,6 +237,10 @@ class EngineActivity : SDLActivity() {
                 NavmeshScreen(onComplete = { navigateToLauncher() })
             }
         }
+                // Remove the Global Layout Listener to prevent multiple calls
+                sdlContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
+            }
+        })
     }
 
     private fun getCustomGlDriverPathSync(context: Context): String? {
@@ -369,7 +397,7 @@ fun AutoMouseModeComposable(context: Context) {
 }
 
 @Composable
-fun Buttons(context: Context) {
+fun Buttons(context: Context, containerWidth: Float, containerHeight: Float) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     buttonStates.values
         .filter { it.id !in listOf(99, 98) }
@@ -378,9 +406,29 @@ fun Buttons(context: Context) {
                 context = context,
                 id = button.id,
                 keyCode = button.keyCode,
+                containerWidth = containerWidth,
+                containerHeight = containerHeight,
                 onDelete = {
-                    UIStateManager.removeButtonState(button.id, context)
+                    UIStateManager.removeButtonState(button.id, context, containerWidth, containerHeight)
                 }
             )
         }
+}
+
+fun hideSystemBars(activity: Activity) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        activity.window.insetsController?.let {
+            it.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    } else {
+        @Suppress("DEPRECATION")
+        activity.window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+    }
 }

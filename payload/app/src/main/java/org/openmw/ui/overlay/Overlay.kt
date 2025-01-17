@@ -42,21 +42,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -138,6 +139,8 @@ fun OverlayUI(
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var containerWidth by remember { mutableFloatStateOf(0f) }
+    var containerHeight by remember { mutableFloatStateOf(0f) }
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
@@ -304,7 +307,9 @@ fun OverlayUI(
                                 context = context,
                                 onNewButtonAdded = { newButtonState ->
                                     UIStateManager.addButtonState(newButtonState)
-                                }
+                                },
+                                containerWidth = containerWidth,
+                                containerHeight = containerHeight
 
                             )
                             if (!editMode && !configureControls) {
@@ -590,7 +595,7 @@ fun showKeyboard(context: Context) {
 
 @Composable
 fun DraggableBox(
-    content: @Composable (Float, Color) -> Unit // Accept color as a parameter
+    content: @Composable (Float, Color) -> Unit
 ) {
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -614,7 +619,6 @@ fun DraggableBox(
         modifier = Modifier
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .size(width = boxWidth.dp, height = boxHeight.dp)
-            .background(Color.Transparent)
             .then(
                 if (editMode) {
                     Modifier.pointerInput(Unit) {
@@ -629,7 +633,11 @@ fun DraggableBox(
                     }
                 } else Modifier
             )
-            .border(2.dp, if (isDragging || isResizing) Color.Red else Color.Transparent)
+            .border(2.dp, when {
+                editMode -> Color.Gray
+                isDragging || isResizing -> Color.Red
+                else -> Color.Transparent
+            }) // Added condition for editMode being gray
             .padding(8.dp)
     ) {
         Column(
@@ -643,68 +651,77 @@ fun DraggableBox(
                 val textColor = if (useBlackText) Color.Black else Color.White
                 content(fontSize, textColor)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .height(if (editMode) Dp.Unspecified else 0.dp), // Reserve space when not in edit mode
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Slider(
-                    value = fontSize,
-                    onValueChange = { fontSize = it },
-                    valueRange = 5f..30f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.Red,
-                        activeTrackColor = Color(alpha = .9f, red = 0f, green = 0f, blue = 0f),
-                        inactiveTrackColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f) // Take up remaining space in the row
-                        .padding(horizontal = 16.dp)
-                        .alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
-                )
-                Switch(
-                    checked = useBlackText,
-                    onCheckedChange = { useBlackText = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.Black,
-                        uncheckedThumbColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
-                )
-            }
-        }
-        if (editMode) {
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .offset {
-                        IntOffset(
-                            boxWidth.roundToInt() - 16.dp.toPx().roundToInt(),
-                            boxHeight.roundToInt() - 16.dp.toPx().roundToInt()
-                        )
-                    }
-                    .background(Color.Red)
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { isResizing = true },
-                            onDrag = { _, dragAmount ->
-                                boxWidth += dragAmount.x
-                                boxHeight += dragAmount.y
-                            },
-                            onDragEnd = { isResizing = false }
-                        )
-                    }
-                    .align(Alignment.BottomEnd)
-            )
         }
 
+        if (editMode) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .fillMaxWidth()
+                    .background(Color.Transparent),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = { fontSize = (fontSize - 2f).coerceAtLeast(5f) },
+                    modifier = Modifier.alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Decrease Font Size",
+                        tint = Color.Red
+                    )
+                }
+                IconButton(
+                    onClick = { fontSize = (fontSize + 2f).coerceAtMost(30f) },
+                    modifier = Modifier.alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Increase Font Size",
+                        tint = Color.Red
+                    )
+                }
+                IconButton(
+                    onClick = { useBlackText = !useBlackText },
+                    modifier = Modifier.alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = "Toggle Text Color",
+                        tint = if (useBlackText) Color.Black else Color.White
+                    )
+                }
+                IconButton(
+                    onClick = { /* Resize logic */ },
+                    modifier = Modifier
+                        .alpha(if (editMode) 1f else 0f) // Adjust visibility when not in edit mode
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { isResizing = true },
+                                onDrag = { _, dragAmount ->
+                                    boxWidth += dragAmount.x
+                                    boxHeight += dragAmount.y
+                                },
+                                onDragEnd = { isResizing = false }
+                            )
+                        }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.OpenInFull,
+                        contentDescription = "Resize Handle",
+                        tint = Color.Red,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = -1f // Flip horizontally
+                            }
+                    )
+                }
+            }
+        }
     }
 }
+
+
 
 // This is the settings window while in-game when you hit the gear icon. (top left)
 @Composable

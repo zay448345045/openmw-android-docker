@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.InternalCoroutinesApi
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
@@ -69,6 +70,7 @@ import org.openmw.utils.UnzipWithProgress
 import org.openmw.utils.UserManageAssets
 import java.io.File
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
 fun MyTopBar(context: Context) {
@@ -102,6 +104,7 @@ fun NavmeshScreen(onComplete: () -> Unit) {
     }
 }
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
 fun MyFloatingActionButton(context: Context) {
@@ -153,6 +156,7 @@ fun MyFloatingActionButton(context: Context) {
     }
 }
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
 fun BarOptions (context: Context) {

@@ -79,7 +79,9 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ResizableDraggableRightThumbstick(
-    context: Context
+    context: Context,
+    containerWidth: Float,
+    containerHeight: Float
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val buttonState = buttonStates[98]
@@ -126,7 +128,7 @@ fun ResizableDraggableRightThumbstick(
                 group = 1
             )
             updateButtonState(98, updatedState)
-            UIStateManager.saveButtonState()
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
@@ -432,11 +434,11 @@ fun ResizableDraggableRightThumbstick(
                                                         } else {
                                                     
                                                             // Logic to remove ButtonID_98
-                                                            UIStateManager.removeButtonState(98, context)
+                                                            UIStateManager.removeButtonState(98, context, containerWidth, containerHeight)
                                                         }
 
                                                         // Save the updated button states to the file
-                                                        UIStateManager.saveButtonState()
+                                                        UIStateManager.saveButtonState(containerWidth, containerHeight)
                                                     },
                                                     colors = SwitchDefaults.colors(
                                                         checkedThumbColor = Color.Green,

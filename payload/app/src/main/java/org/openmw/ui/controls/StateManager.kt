@@ -61,7 +61,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.Constants
-import org.openmw.EngineActivity
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -162,7 +161,7 @@ object UIStateManager {
         }
     }
 
-    fun removeButtonState(buttonId: Int, context: Context) {
+    fun removeButtonState(buttonId: Int, context: Context, containerWidth: Float, containerHeight: Float) {
         // Update the state by removing the button
         _buttonStates.value = _buttonStates.value.toMutableMap().apply { this[buttonId] = DeletedButtonState }
 
@@ -184,7 +183,7 @@ object UIStateManager {
         }
 
         // Save the updated state
-        saveButtonState()
+        saveButtonState(containerWidth, containerHeight)
         //Log.d("RemoveButtonState", "Button state saved.")
         addCustomLog("Button with ID $buttonId removed from state.", textSize = 10, textColor = Color.Cyan)
     }
@@ -193,65 +192,7 @@ object UIStateManager {
         _buttonStates.value += (buttonState.id to buttonState)
     }
 
-    fun correctButtonOffsets(context: Context) {
-        val file = File("${Constants.USER_UI}/UI.cfg")
-        if (!file.exists()) {
-            println("File does not exist: ${file.absolutePath}")
-            return
-        }
-
-        val lines = file.readLines()
-        println("File content: $lines")
-        if (lines.isEmpty()) {
-            println("File is empty")
-            return
-        }
-
-        val correctedLines = mutableListOf<String>()
-
-        lines.forEach { line ->
-            // Updated regex to include the group value
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);#([A-Fa-f0-9]+);([\d.]+);(.+);(\d+)\)""".toRegex()
-            val matchResult = regex.find(line)
-            println("Processing line: $line")
-            if (matchResult == null) {
-                println("No match for line: $line")
-                correctedLines.add(line)
-                return@forEach
-            }
-
-            val buttonId = matchResult.groupValues[1].toInt()
-            val size = matchResult.groupValues[2].toFloat()
-            var offsetX = matchResult.groupValues[3].toFloat()
-            var offsetY = matchResult.groupValues[4].toFloat()
-            val isLocked = matchResult.groupValues[5].toBoolean()
-            val keyCode = matchResult.groupValues[6].toInt()
-            val color = matchResult.groupValues[7]
-            val alpha = matchResult.groupValues[8].toFloat()
-            val uriString = matchResult.groupValues[9]
-            val group = matchResult.groupValues[10].toInt()
-
-            // Check and adjust offsets based on resolution
-            val maxX = EngineActivity.resolutionX.toFloat() - 200f
-            val maxY = EngineActivity.resolutionY.toFloat() - 200f
-
-            if (offsetX > maxX) offsetX = maxX
-            if (offsetY > maxY) offsetY = maxY
-
-            // Create the corrected line including the group value
-            val correctedLine = "ButtonID_${buttonId}(${size};${offsetX};${offsetY};${isLocked};${keyCode};#${color};${alpha};${uriString};${group})"
-            correctedLines.add(correctedLine)
-        }
-
-        // Write the corrected content back to the file
-        file.writeText(correctedLines.joinToString("\n"))
-
-        //println("Corrected file content: $correctedLines")
-        addCustomLog("Corrected file content: $correctedLines", textSize = 10, textColor = Color.Green)
-
-    }
-
-    fun saveButtonState() {
+    fun saveButtonState(containerWidth: Float, containerHeight: Float) {
         CoroutineScope(Dispatchers.IO).launch {
             val file = File("${Constants.USER_UI}/UI.cfg")
             if (!file.exists()) {
@@ -263,9 +204,13 @@ object UIStateManager {
                 buttonStateMap.values
                     .filter { it.id != -1 } // Exclude DeletedButtonState
                     .forEach { button ->
-                        // Ensure offsetX and offsetY are non-negative
-                        val validOffsetX = if (button.offsetX < 0) 0f else button.offsetX
-                        val validOffsetY = if (button.offsetY < 0) 0f else button.offsetY
+                        // Calculate relative offsets
+                        val relativeOffsetX = button.offsetX / containerWidth
+                        val relativeOffsetY = button.offsetY / containerHeight
+
+                        // Ensure relative offsets are within the bounds of 0 to 1
+                        val validRelativeOffsetX = relativeOffsetX.coerceIn(0f, 1f)
+                        val validRelativeOffsetY = relativeOffsetY.coerceIn(0f, 1f)
 
                         val uriString = button.uri?.let { uri ->
                             // Properly format the URI string
@@ -273,14 +218,14 @@ object UIStateManager {
                             val extension = uriPath?.substringAfterLast(".")
                             "${Constants.USER_UI}/${button.id}.$extension"
                         } ?: "null"
-                        out.println("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
-                        addCustomLog("ButtonID_${button.id}(${button.size};${validOffsetX};${validOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
+                        out.println("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
+                        addCustomLog("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
                     }
             }
         }
     }
 
-    fun loadButtonState(context: Context) {
+    fun loadButtonState(context: Context, containerWidth: Float, containerHeight: Float) {
         val file = File("${Constants.USER_UI}/UI.cfg")
         if (!file.exists()) {
             println("File does not exist: ${file.absolutePath}")
@@ -319,11 +264,15 @@ object UIStateManager {
                 foundButton99 = true
             }
 
+            // Calculate absolute offsets based on the container dimensions
+            val absoluteOffsetX = matchResult.groupValues[3].toFloat() * containerWidth
+            val absoluteOffsetY = matchResult.groupValues[4].toFloat() * containerHeight
+
             val buttonState = ButtonState(
                 id = buttonId,
                 size = matchResult.groupValues[2].toFloat(),
-                offsetX = matchResult.groupValues[3].toFloat(),
-                offsetY = matchResult.groupValues[4].toFloat(),
+                offsetX = absoluteOffsetX,
+                offsetY = absoluteOffsetY,
                 isLocked = matchResult.groupValues[5].toBoolean(),
                 keyCode = matchResult.groupValues[6].toInt(),
                 color = matchResult.groupValues[7],
@@ -346,7 +295,7 @@ object UIStateManager {
 }
 
 @Composable
-fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: List<Int>) {
+fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: List<Int>, containerWidth: Float, containerHeight: Float) {
     // Add A, S, D, and W to usedKeys
     val reservedKeys = listOf(
         KeyEvent.KEYCODE_A,
@@ -385,7 +334,8 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         KeyEvent.KEYCODE_SPACE,
         KeyEvent.KEYCODE_ESCAPE,
         KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_GRAVE
+        KeyEvent.KEYCODE_GRAVE,
+        KeyEvent.KEYCODE_TAB
     ).filter { keyCode -> keyCode !in allUsedKeys }
 
     var showDialog by remember { mutableStateOf(false) }
@@ -539,6 +489,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     KeyEvent.KEYCODE_ESCAPE -> "Escape"
                                     KeyEvent.KEYCODE_ENTER -> "Enter"
                                     KeyEvent.KEYCODE_GRAVE -> "`"
+                                    KeyEvent.KEYCODE_TAB -> "Tab"
                                     else -> keyCode.toString()
                                 }
                                 Box(
@@ -576,8 +527,8 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                 val newButtonState = ButtonState(
                                     id = 98,
                                     size = 160f,
-                                    offsetX = 1199.7069f,
-                                    offsetY = 216.80106f,
+                                    offsetX = 200f,
+                                    offsetY = 200f,
                                     isLocked = false,
                                     keyCode = 98,
                                     color = "aafdfffe",
@@ -590,11 +541,12 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                 UIStateManager.updateButtonState(newButtonState.id, newButtonState)
                             } else {
                                 // Logic to remove ButtonID_98
-                                UIStateManager.removeButtonState(98, context)
+                                UIStateManager.removeButtonState(98, context, containerWidth, containerHeight)
                             }
 
                             // Save the updated button states to the file
-                            UIStateManager.saveButtonState()
+                            UIStateManager.saveButtonState(containerWidth, containerHeight)
+
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.Green,
@@ -621,6 +573,8 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
 fun DynamicButtonManager(
     context: Context,
     onNewButtonAdded: (ButtonState) -> Unit,
+    containerWidth: Float,
+    containerHeight: Float,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
     scaleFactor:Float = 1.2f,
@@ -698,11 +652,14 @@ fun DynamicButtonManager(
 
                     // Update the UIStateManager with the new button state
                     UIStateManager.updateButtonState(newButtonState.id, newButtonState)
-                    UIStateManager.saveButtonState()
+                    UIStateManager.saveButtonState(containerWidth, containerHeight)
+
                     showDialog = false
                 },
                 usedKeys = buttonStates.values.map { it.keyCode },
-                context = context
+                context = context,
+                containerWidth = containerWidth,
+                containerHeight = containerHeight
             )
         }
     }

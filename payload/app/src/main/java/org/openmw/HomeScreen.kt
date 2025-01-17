@@ -46,6 +46,7 @@ import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
@@ -62,6 +63,7 @@ import org.openmw.utils.ModValuesList
 import org.openmw.utils.UqmDownloads
 import java.io.File
 
+@InternalCoroutinesApi
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @OptIn(ExperimentalMaterial3Api::class)

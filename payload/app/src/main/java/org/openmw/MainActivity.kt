@@ -13,9 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -44,6 +42,7 @@ import org.openmw.utils.readAndSaveResolutionFromConfig
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -73,14 +72,7 @@ class MainActivity : ComponentActivity() {
             updateResolutionInConfig(width, height)
         }
 
-        // Set the activity to fullscreen
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-
-        // Hide the system bars
-        WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
+        hideSystemBars(this)
 
         startObservingCodeGroup(this, uiScope)
 
@@ -124,6 +116,7 @@ fun startObservingCodeGroup(context: Context, scope: CoroutineScope) {
     }
 }
 
+@InternalCoroutinesApi
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @ExperimentalMaterial3Api

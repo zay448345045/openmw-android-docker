@@ -74,7 +74,7 @@ android {
         includeInApk = true
         includeInBundle = true
     }
-    ndkVersion = "26.3.11579264"
+    ndkVersion = "27.2.12479018"
     buildToolsVersion = "34.0.0"
 
     /*
@@ -92,7 +92,6 @@ android {
             }
         }
     }
-
      */
 }
 
@@ -129,6 +128,7 @@ dependencies {
     implementation(libs.androidx.window)
     implementation(libs.colorpicker.compose)
     implementation(libs.apache.commons.compress)
+    implementation(libs.androidx.material.icons.extended)
     implementation(libs.xz)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.fragments.updateCharset
@@ -73,7 +74,6 @@ import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.correctButtonOffsets
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
@@ -97,6 +97,7 @@ import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.importSpecificFile
 import java.io.File
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
@@ -408,6 +409,7 @@ fun OpenOpenMWLogFileDialogButton() {
     }
 }
 
+@InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
 fun ActionCardGrid(context: Context) {
@@ -596,16 +598,7 @@ fun ActionCardGrid(context: Context) {
                         ) {
                             Text("Reset Controls", color = Color.White)
                         }
-                        HorizontalDivider(color = Color.White, thickness = 1.dp)
-                        Button(
-                            onClick = {
-                                showDialog3.value = true
-                            },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth().padding(8.dp)
-                        ) {
-                            Text("Fix Offsets", color = Color.White)
-                        }
+
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
                             onClick = {
@@ -658,38 +651,6 @@ fun ActionCardGrid(context: Context) {
                                     Button(
                                         onClick = {
                                             showDialog2.value = false
-                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                    ) {
-                                        Text("Cancel", color = Color.White)
-                                    }
-                                }
-                            )
-                        }
-                        if (showDialog3.value) {
-                            AlertDialog(
-                                onDismissRequest = {
-                                    showDialog3.value = false
-                                },
-                                title = {
-                                    Text(text = "Confirm Reset", color = Color.White)
-                                },
-                                text = {
-                                    Text("Are you sure you want to change offsets of all buttons? This action cannot be undone.")
-                                },
-                                confirmButton = {
-                                    Button(
-                                        onClick = {
-                                            correctButtonOffsets(context)
-                                            showDialog3.value = false
-                                        }, colors = ButtonDefaults.buttonColors(Color.Transparent)
-                                    ) {
-                                        Text("Confirm", color = Color.White)
-                                    }
-                                },
-                                dismissButton = {
-                                    Button(
-                                        onClick = {
-                                            showDialog3.value = false
                                         }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                                     ) {
                                         Text("Cancel", color = Color.White)

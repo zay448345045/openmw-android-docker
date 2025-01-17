@@ -22,7 +22,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
 ARG LZ4_VERSION=1.9.3
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=763e88817a8f1ff1fc253e2243d316a153e3e0c5
+ARG OPENMW_VERSION=fe047d98b144ade8b301543f3f199403fc26b232
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=17
@@ -369,8 +369,8 @@ RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delt
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
-RUN wget -c https://github.com/magicaldave/S3LightFixes/archive/refs/tags/v0.1.7.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/S3LightFixes-0.1.7 && cargo build --target ${NDK_TRIPLET} --release
-RUN cp /root/src/S3LightFixes-0.1.7/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
 
 # Install QT for android
 #RUN pip install aqtinstall

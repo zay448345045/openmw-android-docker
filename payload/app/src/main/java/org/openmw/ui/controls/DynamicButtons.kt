@@ -85,6 +85,8 @@ fun ResizableDraggableButton(
     context: Context,
     id: Int,
     keyCode: Int,
+    containerWidth: Float,
+    containerHeight: Float,
     onDelete: (Int) -> Unit
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
@@ -143,14 +145,14 @@ fun ResizableDraggableButton(
                 group = state.group
             )
             updateButtonState(buttonState.id, updatedState)
-            UIStateManager.saveButtonState()
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
         // Separate function to save group changes
         val saveGroup = { group: Int ->
             val updatedState = state.copy(group = group)
             updateButtonState(buttonState.id, updatedState)
-            UIStateManager.saveButtonState()
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
         // Determine visibility based on group and specific button IDs (98, 99 always visible)
@@ -271,7 +273,7 @@ fun ResizableDraggableButton(
                                                     // Handle the onPress event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                         keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
+                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT || keyCode == KeyEvent.KEYCODE_TAB
                                                     ) {
                                                         isPressed = !isPressed
                                                         if (isPressed) {
@@ -347,7 +349,7 @@ fun ResizableDraggableButton(
                                                     // End the press event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                         keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
+                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT || keyCode == KeyEvent.KEYCODE_TAB
                                                     ) {
                                                         // Do nothing for SHIFT or ALT keys as they toggle
                                                     } else {
@@ -610,7 +612,14 @@ fun ResizableDraggableButton(
                                                     }
                                                 )
                                                 Spacer(modifier = Modifier.height(2.dp))
-                                                CustomIconPickerButton(context = context, buttonId = id, buttonUri = buttonUri)
+                                                CustomIconPickerButton(
+                                                    context = context,
+                                                    buttonId = id,
+                                                    buttonUri = buttonUri,
+                                                    containerWidth = containerWidth,
+                                                    containerHeight = containerHeight
+
+                                                )
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 if (buttonState.uri != null) {
                                                     Text(
@@ -659,6 +668,7 @@ fun keyCodeToChar(keyCode: Int): String {
         KeyEvent.KEYCODE_ESCAPE -> "Escape"
         KeyEvent.KEYCODE_ENTER -> "Enter"
         KeyEvent.KEYCODE_GRAVE -> "Grave"
+        KeyEvent.KEYCODE_TAB -> "Tab"
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "${keyCode - KeyEvent.KEYCODE_0}"
         else -> (keyCode - KeyEvent.KEYCODE_A + 'A'.code).toChar().toString()
     }

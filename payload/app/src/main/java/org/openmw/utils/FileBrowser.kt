@@ -211,7 +211,9 @@ fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, b
 fun CustomIconPickerButton(
     context: Context,
     buttonId: Int,
-    buttonUri: MutableState<Uri?>
+    buttonUri: MutableState<Uri?>,
+    containerWidth: Float,
+    containerHeight: Float
 ) {
     var showFileBrowser by remember { mutableStateOf(false) }
     val buttonStates by UIStateManager.buttonStates.collectAsState()
@@ -234,7 +236,7 @@ fun CustomIconPickerButton(
                 buttonUri.value = null
                 val updatedState = buttonState.copy(uri = null)
                 updateButtonState(buttonId, updatedState)
-                UIStateManager.saveButtonState()
+                UIStateManager.saveButtonState(containerWidth, containerHeight)
             }
         }
 
