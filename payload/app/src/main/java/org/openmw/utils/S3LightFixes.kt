@@ -109,22 +109,16 @@ fun S3LightFixes() {
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
+        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
         // Execute each command sequentially with real-time updates
         for (command in commands) {
-            withContext(Dispatchers.Main) {
-                onOutputUpdate("Starting command: $command")
-            }
             shellExec2(context, command) { outputLine ->
                 withContext(Dispatchers.Main) {
                     onOutputUpdate(outputLine)
                 }
-            }
-            withContext(Dispatchers.Main) {
-                onOutputUpdate("Finished command: $command")
             }
         }
     }
