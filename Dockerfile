@@ -336,7 +336,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_PROFILE=GLES2+GLES3 \
+        -DOPENGL_PROFILE=GLES3 \
         -DDYNAMIC_OPENTHREADS=OFF \
         -DDYNAMIC_OPENSCENEGRAPH=OFF \
         -DBUILD_OSG_PLUGIN_OSG=ON \
@@ -357,7 +357,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
         -DOSG_GL2_AVAILABLE=OFF \
         -DOSG_GL3_AVAILABLE=OFF \
         -DOSG_GLES1_AVAILABLE=OFF \
-        -DOSG_GLES2_AVAILABLE=ON \
+        -DOSG_GLES2_AVAILABLE=OFF \
         -DOSG_GLES3_AVAILABLE=ON \
         -DBUILD_OSG_APPLICATIONS=OFF \
         -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
@@ -398,6 +398,7 @@ RUN mkdir -p ${HOME}/src/openmw/build && cd $_ && \
         -DOPENMW_USE_SYSTEM_ICU=ON \
         -DOPENAL_INCLUDE_DIR=${PREFIX}/include/AL/ \
         -DOSG_STATIC=TRUE \
+        -DCMAKE_CXX_FLAGS=-std=gnu++20\ -DGLclampd=GLclampf\ -I${PREFIX}/include/\ "${CXXFLAGS}" \
         -DMyGUI_LIBRARY=${PREFIX}/lib/libMyGUIEngineStatic.a && \
     make -j $(nproc)
 
