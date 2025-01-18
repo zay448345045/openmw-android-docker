@@ -102,6 +102,11 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 // Write .esm content lines to a separate file
                 val esmFile = File(Constants.USER_OPENMW_CFG)
                 esmFile.bufferedWriter().use { writer ->
+                    // Write replacementStringData at the top
+                    writer.write(replacementStringData)
+                    writer.newLine()
+
+                    // Write esm content lines
                     esmContentLines.forEach { line ->
                         writer.write(line)
                         writer.newLine()
