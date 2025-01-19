@@ -473,7 +473,7 @@ fun ModFilterAndDisplay() {
                                                 }
 
                                                 when {
-                                                    item.url.contains("github", ignoreCase = true) -> {
+                                                    !item.url.contains("nexus", ignoreCase = true) -> {
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
