@@ -69,7 +69,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
-
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -93,8 +92,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
@@ -675,6 +672,7 @@ fun ModFilterAndDisplay() {
                                                                     .fillMaxWidth()
                                                             ) {
                                                                 Button(onClick = {
+                                                                    outputLog.value = ""
                                                                     if (apiKey.isNotEmpty()) {
                                                                         scope.launch(Dispatchers.IO) {
                                                                             val outputFile = File(Constants.CACHE_DIR, fileName)
@@ -927,7 +925,8 @@ fun ModFilterAndDisplay() {
                                                                                                         val dataPathDir = File(addModDir, dataPath)
                                                                                                         val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
                                                                                                         modFiles.forEach { modFile ->
-                                                                                                            val contentLine = "content=$modFile"
+                                                                                                            val fileName = modFile.substringAfterLast('/')
+                                                                                                            val contentLine = "content=$fileName"
                                                                                                             if (uniqueLines.add(contentLine)) {
                                                                                                                 dataPathsContentLines.add(contentLine)
                                                                                                                 CoroutineScope(Dispatchers.Main).launch {
@@ -935,6 +934,7 @@ fun ModFilterAndDisplay() {
                                                                                                                 }
                                                                                                             }
                                                                                                         }
+
                                                                                                     }
                                                                                                     // Append the rest of the configFile content, excluding lines matching any data_path
                                                                                                     append(configFileContent.filterNot { line ->
