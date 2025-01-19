@@ -65,9 +65,11 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -143,7 +145,6 @@ suspend fun getArchivedNexusFileIds(modId: String): List<String>? {
     val versionsResponse = fetchResponseBody(
         "http://web.archive.org/cdx/search/cdx?url=$searchUrl"
     ) ?: return null
-
     val pattern = Pattern.compile("[0-9]{14}")
     val matcher = pattern.matcher(versionsResponse)
     if (matcher.find()) {
@@ -151,7 +152,6 @@ suspend fun getArchivedNexusFileIds(modId: String): List<String>? {
         val archivedPage = fetchResponseBody(
             "https://web.archive.org/web/$cacheDate/$searchUrl"
         ) ?: return null
-
         val doc = Jsoup.parse(archivedPage)
         return doc.select("a[href*='file_id']").map { it.attr("href").split("file_id=")[1] }
     }
@@ -169,7 +169,6 @@ suspend fun fetchAndParseModData(context: Context): Map<String, List<ModArchive>
                 // Parse ModArchive without download_info
                 val modArchivesType = object : TypeToken<List<ModArchive>>() {}
                 val modArchivesData = Gson().fromJson<List<ModArchive>>(json, modArchivesType.type) ?: emptyList()
-
                 // Extract the listsMap for dropdown menu
                 val listsMap = mutableMapOf<String, MutableList<ModArchive>>()
                 modArchivesData.forEach { archive ->
@@ -177,15 +176,12 @@ suspend fun fetchAndParseModData(context: Context): Map<String, List<ModArchive>
                         listsMap.computeIfAbsent(listName) { mutableListOf() }.add(archive)
                     }
                 }
-
                 // Create a map of name to extract_to from download_info
                 val extractToMap = modArchivesData.associateBy({ it.file_name }, { it.extract_to })
-
                 // Merge extract_to into ModArchive instances
                 modArchivesData.forEach { archive ->
                     archive.extract_to = extractToMap[archive.name]
                 }
-
                 mapOf("modArchives" to modArchivesData)
             } catch (e: Exception) {
                 println("Failed to parse JSON: ${e.message}")
@@ -208,6 +204,7 @@ fun downloadAndSaveJson(url: String, context: Context): File? {
         val json = response.body?.string()
         if (json != null) {
             val file = File(context.cacheDir, url.substringAfterLast("/"))
+
             file.writeText(json)
             Log.d("ModParse", "Saved JSON to ${file.absolutePath}")
             file
@@ -247,7 +244,6 @@ fun ModFilterAndDisplay() {
     var hasApiKey by remember { mutableStateOf(false) }
     val outputLog = MutableStateFlow("")
     val modMessages by outputLog.collectAsState()
-
     // Load existing value from DataStore
     LaunchedEffect(Unit) {
         context.dataStore.data.map { preferences ->
@@ -257,7 +253,6 @@ fun ModFilterAndDisplay() {
             hasApiKey = storedApiKey.isNotEmpty()
         }
     }
-
     if (showWebView) {
         WebViewPopup(
             url = webViewUrl,
@@ -273,11 +268,11 @@ fun ModFilterAndDisplay() {
             updateUnzipStatus = { status -> unzipStatus = status }
         )
     }
-
     Column(
         modifier = Modifier
             .padding(2.dp)
             .fillMaxSize()
+
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -344,7 +339,7 @@ fun ModFilterAndDisplay() {
                 }
             }
         }
-    if (isLoading) {
+        if (isLoading) {
             CircularProgressIndicator(modifier = Modifier.padding(16.dp))
         } else {
             val regex = Pattern.compile(".*-wip.*", Pattern.CASE_INSENSITIVE)
@@ -353,7 +348,6 @@ fun ModFilterAndDisplay() {
                 entries.filterIsInstance<ModArchive>().flatMap { it.on_lists }
             }?.filter { !regex.matcher(it).matches() }
                 ?.groupingBy { it }?.eachCount() ?: emptyMap()
-
             // Dropdown menu for selecting list
             Box(
                 modifier = Modifier
@@ -379,7 +373,6 @@ fun ModFilterAndDisplay() {
                     }
                 }
             }
-
             if (selectedList != null) {
                 val blockedModNames = listOf(
                     "Buy and Install Morrowind",
@@ -389,12 +382,10 @@ fun ModFilterAndDisplay() {
                     "How to Install Mods",
                     "S3LightFixes"
                 )
-
                 val filteredModData = modData?.mapValues { (_, entries) ->
                     entries.filterIsInstance<ModArchive>()
                         .filter { it.on_lists.contains(selectedList) && it.name !in blockedModNames }
                 }?.filterValues { it.isNotEmpty() } ?: emptyMap()
-
                 LazyColumn(
                     modifier = Modifier
                         .padding(2.dp)
@@ -418,12 +409,12 @@ fun ModFilterAndDisplay() {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(8.dp)
+
                                     ) {
                                         Text(
                                             text = item.name,
                                             color = if (expanded) Color.Green else Color.White
                                         )
-
                                         // Display the download status
                                         if (downloadStatus.isNotEmpty()) {
                                             Text(
@@ -431,7 +422,6 @@ fun ModFilterAndDisplay() {
                                                 color = Color.Yellow
                                             )
                                         }
-
                                         // Display the unzip status
                                         if (unzipStatus.isNotEmpty()) {
                                             Text(
@@ -439,9 +429,7 @@ fun ModFilterAndDisplay() {
                                                 color = Color.Cyan
                                             )
                                         }
-
                                     }
-
                                     if (expanded) {
                                         Column(
                                             modifier = Modifier
@@ -461,7 +449,6 @@ fun ModFilterAndDisplay() {
                                                 color = Color.White
                                             )
                                             item.description?.let { Text(text = "\nDescription:\n $it\n") }
-
                                             Column {
                                                 val fileName = item.url.substringAfterLast("/")
                                                 val outputFile = File(Constants.CACHE_DIR, fileName)
@@ -472,18 +459,14 @@ fun ModFilterAndDisplay() {
                                                 val uncompressProgress by extractionProgress.collectAsState()
                                                 val initialDirectory = getInitialDirectory(dataPath)
                                                 val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-
                                                 var totalStorageUsed = getDirectorySize(extractionDir)
                                                 var updatedReadableSize = humanReadableByteCountBin(totalStorageUsed)
                                                 val addModDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/")
                                                 val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
-
                                                 val scrollState = rememberScrollState()
-
                                                 LaunchedEffect(modMessages) {
                                                     scrollState.animateScrollTo(scrollState.maxValue)
                                                 }
-
                                                 LaunchedEffect(Unit) {
                                                     // Update readableSize
                                                     readableSize.value = updatedReadableSize
@@ -512,60 +495,46 @@ fun ModFilterAndDisplay() {
                                                                 // Handle file removal
                                                                 outputFile.delete()
                                                                 extractionDir.deleteRecursively()
-
                                                                 // Update config file to reverse changes
                                                                 if (configFile.exists()) {
-
-                                                                        // Handle file removal
-                                                                        outputFile.delete()
-                                                                        extractionDir.deleteRecursively()
-
-                                                                        // Update config file to reverse changes
-                                                                        if (configFile.exists()) {
-
-
-                                                                            fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
-                                                                                val files = mutableListOf<String>()
-
-                                                                                // Debug logs
-                                                                                outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
-                                                                                outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
-
-                                                                                directory.walkTopDown().forEach { file ->
-                                                                                    if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
-                                                                                        files.add(file.absolutePath) // Use file.absolutePath to get the full path
-                                                                                        outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
-                                                                                    } else {
-                                                                                        outputLog.value += "Skipping: ${file.absolutePath}\n"
-                                                                                    }
+                                                                    // Handle file removal
+                                                                    outputFile.delete()
+                                                                    extractionDir.deleteRecursively()
+                                                                    // Update config file to reverse changes
+                                                                    if (configFile.exists()) {
+                                                                        fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
+                                                                            val files = mutableListOf<String>()
+                                                                            // Debug logs
+                                                                            outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
+                                                                            outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
+                                                                            directory.walkTopDown().forEach { file ->
+                                                                                if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
+                                                                                    files.add(file.absolutePath) // Use file.absolutePath to get the full path
+                                                                                    outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
+                                                                                } else {
+                                                                                    outputLog.value += "Skipping: ${file.absolutePath}\n"
                                                                                 }
-                                                                                return files
                                                                             }
-
-                                                                            val configFileContent = configFile.readLines()
-
-                                                                            // Collect data lines to be removed
-                                                                            val dataLinesToRemove = item.data_paths?.map { "data=$addModDir/$it" }.orEmpty()
-
-                                                                            // Collect content lines to be removed
-                                                                            val contentLinesToRemove = item.data_paths?.flatMap { dataPath ->
-                                                                                val dataPathDir = File(addModDir, dataPath)
-                                                                                searchFilesWithExtensions(dataPathDir, extensions).map { "content=$it" }
-                                                                            }.orEmpty()
-
-                                                                            // Combine both sets of lines to remove
-                                                                            val linesToRemove = dataLinesToRemove + contentLinesToRemove
-
-                                                                            val newContent = configFileContent.filterNot { line ->
-                                                                                linesToRemove.any { lineToRemove -> line.equals(lineToRemove, ignoreCase = true) }
-                                                                            }.joinToString("\n")
-
-                                                                            configFile.writeText(newContent)
+                                                                            return files
                                                                         }
+                                                                        val configFileContent = configFile.readLines()
+                                                                        // Collect data lines to be removed
+                                                                        val dataLinesToRemove = item.data_paths?.map { "data=$addModDir/$it" }.orEmpty()
+                                                                        // Collect content lines to be removed
+                                                                        val contentLinesToRemove = item.data_paths?.flatMap { dataPath ->
+                                                                            val dataPathDir = File(addModDir, dataPath)
+                                                                            searchFilesWithExtensions(dataPathDir, extensions).map { "content=$it" }
+                                                                        }.orEmpty()
+                                                                        // Combine both sets of lines to remove
+                                                                        val linesToRemove = dataLinesToRemove + contentLinesToRemove
+                                                                        val newContent = configFileContent.filterNot { line ->
+                                                                            linesToRemove.any { lineToRemove -> line.equals(lineToRemove, ignoreCase = true) }
 
+                                                                        }.joinToString("\n")
+                                                                        configFile.writeText(newContent)
+                                                                    }
                                                                 }
                                                                 // Update config file to reverse changes
-
                                                                 downloadResult.value =
                                                                     null  // Reset download result
                                                             } else {
@@ -588,9 +557,7 @@ fun ModFilterAndDisplay() {
                                                         }) {
                                                             Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
                                                         }
-
                                                         HorizontalDivider(thickness = 1.dp)
-
                                                         downloadResult.value?.let {
                                                             if (it) {
                                                                 Text("Download complete!")
@@ -607,9 +574,7 @@ fun ModFilterAndDisplay() {
                                                                                     extractedSize / totalSize.toFloat()
                                                                             }
                                                                             outputFile.delete()
-
                                                                             isExtracting.value = false
-
                                                                             // Update config file
                                                                             if (configFile.exists()) {
                                                                                 val configFileContent = configFile.readLines()
@@ -617,17 +582,15 @@ fun ModFilterAndDisplay() {
                                                                                 val existingContentLines = configFileContent.filter { it.startsWith("content=") }
                                                                                 uniqueLines.addAll(existingContentLines)
                                                                                 val dataPathsContentLines = mutableSetOf<String>()
-
                                                                                 fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
                                                                                     val files = mutableListOf<String>()
-
                                                                                     // Debug logs
                                                                                     outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
                                                                                     outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
-
                                                                                     directory.walkTopDown().forEach { file ->
                                                                                         if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
                                                                                             files.add(file.absolutePath) // Use file.absolutePath to get the full path
+
                                                                                             outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
                                                                                         } else {
                                                                                             outputLog.value += "Skipping: ${file.absolutePath}\n"
@@ -635,7 +598,6 @@ fun ModFilterAndDisplay() {
                                                                                     }
                                                                                     return files
                                                                                 }
-
                                                                                 val newContent = buildString {
                                                                                     // If no "data=" line exists, prepend data_paths to the top
                                                                                     if (configFileContent.none { it.startsWith("data=") }) {
@@ -644,7 +606,6 @@ fun ModFilterAndDisplay() {
                                                                                             if (uniqueLines.add(dataLine)) {
                                                                                                 append("$dataLine\n")
                                                                                             }
-
                                                                                             // Search for files with specific extensions in the data path
                                                                                             val dataPathDir = File(addModDir, dataPath)
                                                                                             val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
@@ -657,14 +618,12 @@ fun ModFilterAndDisplay() {
                                                                                         }
                                                                                         append("\n")
                                                                                     }
-
                                                                                     // Append the rest of the configFile content, excluding lines matching any data_path
                                                                                     append(
                                                                                         configFileContent.filterNot { line ->
                                                                                             item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
                                                                                         }.joinToString("\n")
                                                                                     )
-
                                                                                     // Append new content lines found in data paths without duplicates
                                                                                     if (dataPathsContentLines.isNotEmpty()) {
                                                                                         append("\n")
@@ -673,10 +632,8 @@ fun ModFilterAndDisplay() {
                                                                                         }
                                                                                     }
                                                                                 }
-
                                                                                 configFile.writeText(newContent)
                                                                             }
-
                                                                             // Update readableSize
                                                                             readableSize.value = updatedReadableSize
                                                                         }
@@ -694,9 +651,7 @@ fun ModFilterAndDisplay() {
                                                         }
                                                         Text("Total storage used by ${item.name}: $readableSizeState")
                                                     }
-
                                                     item.url.contains("nexus", ignoreCase = true) -> {
-
 
                                                         Column {
                                                             Box(
@@ -721,52 +676,51 @@ fun ModFilterAndDisplay() {
                                                             ) {
                                                                 Button(onClick = {
                                                                     if (apiKey.isNotEmpty()) {
-                                                                        val outputFile = File(Constants.CACHE_DIR, fileName)
-                                                                        val command = listOf(
-                                                                            "curl",
-                                                                            "-X", "GET",
-                                                                            "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files.json",
-                                                                            "-H", "accept: application/json",
-                                                                            "-H", "apikey: $apiKey",
-                                                                            "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11",
-                                                                            "-o", outputFile.absolutePath
-                                                                        )
+                                                                        scope.launch(Dispatchers.IO) {
+                                                                            val outputFile = File(Constants.CACHE_DIR, fileName)
+                                                                            val client = OkHttpClient()
 
-                                                                        // Coroutine scope for executing the command
-                                                                        scope.launch {
+                                                                            val url = "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files.json"
+                                                                            val request = Request.Builder()
+                                                                                .url(url)
+                                                                                .header("User-Agent", "Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11")
+                                                                                .header("accept", "application/json")
+                                                                                .header("apikey", apiKey)
+                                                                                .build()
 
-                                                                            try {
-                                                                                val process = withContext(Dispatchers.IO) {
-                                                                                    val processBuilder = ProcessBuilder(command)
-                                                                                    processBuilder.start()
+                                                                            client.newCall(request).execute().use { response ->
+                                                                                if (!response.isSuccessful) throw IOException("Unexpected code $response")
+
+                                                                                response.body?.byteStream()?.use { inputStream ->
+                                                                                    val outputStream = FileOutputStream(outputFile)
+                                                                                    val buffer = ByteArray(1024)
+                                                                                    var bytesRead: Int
+
+                                                                                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                                                                        outputStream.write(buffer, 0, bytesRead)
+                                                                                    }
+                                                                                    outputStream.flush()
                                                                                 }
 
-                                                                                val reader = process.inputStream.bufferedReader()
+                                                                                // Log the contents of the file
+                                                                                val reader = outputFile.bufferedReader()
                                                                                 var line: String?
-
-                                                                                while (withContext(Dispatchers.IO) {
-                                                                                        reader.readLine()
-                                                                                    }.also { line = it } != null) {
-                                                                                    outputLog.value += line + "\n"
-                                                                                }
-
-                                                                                withContext(Dispatchers.IO) {
-                                                                                    process.waitFor()
+                                                                                while (reader.readLine().also { line = it } != null) {
+                                                                                    withContext(Dispatchers.Main) {
+                                                                                        outputLog.value += "$line\n"
+                                                                                    }
                                                                                 }
 
                                                                                 // Parse the JSON file
                                                                                 val jsonString = outputFile.readText()
                                                                                 val jsonObject = JSONObject(jsonString)
                                                                                 val filesArray = jsonObject.getJSONArray("files")
-
                                                                                 var fileId: Long? = null
                                                                                 var fileName: String? = null
                                                                                 var largestSize: Long = 0
-
                                                                                 for (i in 0 until filesArray.length()) {
                                                                                     val fileObject = filesArray.getJSONObject(i)
                                                                                     val fileSize = fileObject.getLong("size")
-
                                                                                     if (fileSize > largestSize) {
                                                                                         largestSize = fileSize
                                                                                         fileId = fileObject.getLong("file_id")
@@ -774,241 +728,242 @@ fun ModFilterAndDisplay() {
                                                                                     }
                                                                                 }
 
-                                                                                // Update output with the extracted data
-                                                                                outputLog.value += "Latest File ID: $fileId\n"
-                                                                                outputLog.value += "Latest File Name: $fileName\n"
-
+                                                                                // Optionally, log the largest file details
+                                                                                withContext(Dispatchers.Main) {
+                                                                                    outputLog.value += "Largest file ID: $fileId, Name: $fileName, Size: $largestSize\n"
+                                                                                }
                                                                                 if (fileId != null) {
-                                                                                    // Prepare the second curl command to download the download_link.json
-                                                                                    val downloadLinkOutputFile = File(Constants.CACHE_DIR, "${fileId}_download_link.json")
-                                                                                    val downloadLinkCommand = listOf(
-                                                                                        "curl",
-                                                                                        "-X", "GET",
-                                                                                        "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files/$fileId/download_link.json",
-                                                                                        "-H", "accept: application/json",
-                                                                                        "-H", "apikey: $apiKey",
-                                                                                        "-H", "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11",
-                                                                                        "-o", downloadLinkOutputFile.absolutePath
-                                                                                    )
+                                                                                    scope.launch(Dispatchers.IO) {
+                                                                                        val downloadLinkOutputFile = File(Constants.CACHE_DIR, "download_link.json")
+                                                                                        val client = OkHttpClient()
 
-                                                                                    val downloadLinkProcess = withContext(Dispatchers.IO) {
-                                                                                        val processBuilder = ProcessBuilder(downloadLinkCommand)
-                                                                                        processBuilder.start()
-                                                                                    }
-
-                                                                                    val downloadLinkReader = downloadLinkProcess.inputStream.bufferedReader()
-                                                                                    var downloadLinkLine: String?
-
-                                                                                    while (withContext(Dispatchers.IO) {
-                                                                                            downloadLinkReader.readLine()
-                                                                                        }.also { downloadLinkLine = it } != null) {
-                                                                                        outputLog.value += downloadLinkLine + "\n"
-                                                                                    }
-
-                                                                                    withContext(Dispatchers.IO) {
-                                                                                        downloadLinkProcess.waitFor()
-                                                                                    }
-
-                                                                                    // Log the downloaded link data to Logcat
-                                                                                    val downloadLinkJsonString = downloadLinkOutputFile.readText()
-
-                                                                                    // Parse the download link JSON file and extract the URI links
-                                                                                    val uriList = mutableListOf<String>()
-                                                                                    val downloadLinkArray = JSONArray(downloadLinkJsonString)
-
-                                                                                    for (i in 0 until downloadLinkArray.length()) {
-                                                                                        val linkObject = downloadLinkArray.getJSONObject(i)
-                                                                                        val uri = linkObject.getString("URI")
-                                                                                        uriList.add(uri)
-                                                                                    }
-
-                                                                                    // Log the extracted URIs to Logcat
-                                                                                    uriList.forEach { uri ->
-                                                                                        outputLog.value += "Download URI: $uri\n"
-                                                                                    }
-
-                                                                                    // curl method, doesn't download file
-                                                                                    // Use one of the URI links to download the actual file (example using the first URI)
-                                                                                    if (uriList.isNotEmpty()) {
-                                                                                        val downloadUri =
-                                                                                            uriList[0]
-                                                                                        // Encode the downloadUri to replace spaces with %20
-                                                                                        val encodedDownloadUri =
-                                                                                            downloadUri.replace(
-                                                                                                " ",
-                                                                                                "%20"
+                                                                                        val url =
+                                                                                            "https://api.nexusmods.com/v1/games/Morrowind/mods/${extractModIdFromUrl(item.url)}/files/$fileId/download_link.json"
+                                                                                        val request = Request.Builder()
+                                                                                            .url(url)
+                                                                                            .header(
+                                                                                                "User-Agent",
+                                                                                                "Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11"
                                                                                             )
-                                                                                        val actualFileOutput =
-                                                                                            File(
-                                                                                                Constants.CACHE_DIR,
-                                                                                                fileName
-                                                                                                    ?: "downloaded_file"
-                                                                                            )
-                                                                                        val actualDownloadCommand =
-                                                                                            listOf(
-                                                                                                "curl",
-                                                                                                "-L",
-                                                                                                encodedDownloadUri, // Use -L to follow redirects
-                                                                                                "-o",
-                                                                                                actualFileOutput.absolutePath,
-                                                                                                "-H",
-                                                                                                "User-Agent: Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11" // Add the header here
-                                                                                            )
+                                                                                            .header("accept", "application/json")
+                                                                                            .header("apikey", apiKey)
+                                                                                            .build()
 
-                                                                                        //Log.d("ActualDownloadCommand", actualDownloadCommand.joinToString(" "))
+                                                                                        client.newCall(request).execute().use { response ->
+                                                                                            if (!response.isSuccessful) throw IOException("Unexpected code $response")
 
-                                                                                        val actualDownloadProcess =
-                                                                                            withContext(
-                                                                                                Dispatchers.IO
-                                                                                            ) {
-                                                                                                val processBuilder =
-                                                                                                    ProcessBuilder(
-                                                                                                        actualDownloadCommand
-                                                                                                    )
-                                                                                                processBuilder.start()
+                                                                                            response.body?.byteStream()?.use { inputStream ->
+                                                                                                val outputStream = FileOutputStream(downloadLinkOutputFile)
+                                                                                                val buffer = ByteArray(1024)
+                                                                                                var bytesRead: Int
+                                                                                                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                                                                                    outputStream.write(buffer, 0, bytesRead)
+                                                                                                }
+                                                                                                outputStream.flush()
                                                                                             }
-
-                                                                                        val actualDownloadReader =
-                                                                                            actualDownloadProcess.inputStream.bufferedReader()
-                                                                                        var actualDownloadLine: String?
-
-                                                                                        while (withContext(
-                                                                                                Dispatchers.IO
-                                                                                            ) {
-                                                                                                actualDownloadReader.readLine()
-                                                                                            }.also {
-                                                                                                actualDownloadLine =
-                                                                                                    it
-                                                                                            } != null
-                                                                                        ) {
-                                                                                            outputLog.value += actualDownloadLine + "\n"
                                                                                         }
 
-                                                                                        withContext(
-                                                                                            Dispatchers.IO
-                                                                                        ) {
-                                                                                            actualDownloadProcess.waitFor()
+
+                                                                                        // After downloading, log the file contents
+                                                                                        withContext(Dispatchers.Main) {
+                                                                                            val reader = downloadLinkOutputFile.bufferedReader()
+                                                                                            var line: String?
+                                                                                            while (reader.readLine().also { line = it } != null) {
+                                                                                                outputLog.value += "$line\n"
+                                                                                            }
                                                                                         }
 
-                                                                                        // Delete the two files in the cache directory
-                                                                                        val downloadLinkFile =
-                                                                                            File(
-                                                                                                Constants.CACHE_DIR,
-                                                                                                "${fileId}_download_link.json"
-                                                                                            )
-                                                                                        val modFile =
-                                                                                            File(
-                                                                                                Constants.CACHE_DIR,
-                                                                                                extractModIdFromUrl(
-                                                                                                    item.url
+
+                                                                                        // Reading the file content and logging
+                                                                                        val downloadLinkReader = downloadLinkOutputFile.bufferedReader()
+                                                                                        var downloadLinkLine: String?
+                                                                                        while (withContext(Dispatchers.IO) {
+                                                                                                downloadLinkReader.readLine()
+                                                                                            }.also { downloadLinkLine = it } != null) {
+                                                                                            outputLog.value += "$downloadLinkLine\n"
+                                                                                        }
+                                                                                        // Log the downloaded link data to Logcat
+                                                                                        val downloadLinkJsonString = downloadLinkOutputFile.readText()
+                                                                                        // Parse the download link JSON file and extract the URI links
+                                                                                        val uriList = mutableListOf<String>()
+                                                                                        val downloadLinkArray = JSONArray(downloadLinkJsonString)
+                                                                                        for (i in 0 until downloadLinkArray.length()) {
+                                                                                            val linkObject = downloadLinkArray.getJSONObject(i)
+                                                                                            val uri = linkObject.getString("URI")
+                                                                                            uriList.add(uri)
+                                                                                        }
+                                                                                        // Log the extracted URIs to Logcat
+                                                                                        uriList.forEach { uri ->
+                                                                                            outputLog.value += "Download URI: $uri\n"
+                                                                                        }
+
+                                                                                        // Use one of the URI links to download the actual file (example using the first URI)
+                                                                                        if (uriList.isNotEmpty()) {
+                                                                                            val downloadUri = uriList[0]
+                                                                                            // Encode the downloadUri to replace spaces with %20
+                                                                                            val encodedDownloadUri = downloadUri.replace(" ", "%20")
+
+                                                                                            val actualFileOutput = File(Constants.CACHE_DIR, fileName ?: "downloaded_file")
+                                                                                            val client = OkHttpClient()
+
+                                                                                            val request = Request.Builder()
+                                                                                                .url(encodedDownloadUri)
+                                                                                                .header(
+                                                                                                    "User-Agent",
+                                                                                                    "Mozilla/5.0 (Windows NT 6.0) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.97 Safari/537.11"
                                                                                                 )
-                                                                                            )
+                                                                                                .header("accept", "application/json")
+                                                                                                .header("apikey", System.getenv("apiKey") ?: "")
+                                                                                                .build()
 
-                                                                                        if (downloadLinkFile.exists()) {
-                                                                                            downloadLinkFile.delete()
-                                                                                        }
-                                                                                        if (modFile.exists()) {
-                                                                                            modFile.delete()
-                                                                                        }
-                                                                                        CoroutineScope(
-                                                                                            Dispatchers.IO
-                                                                                        ).launch {
-                                                                                            // Choose extraction method based on file extension
-                                                                                            when (actualFileOutput.extension) {
-                                                                                                "7z" -> un7zip(
-                                                                                                    actualFileOutput.absolutePath,
-                                                                                                    extractionDir.path
-                                                                                                ) { extractedSize, totalSize ->
-                                                                                                    extractionProgress.value =
-                                                                                                        extractedSize / totalSize.toFloat()
-                                                                                                }
-                                                                                                // Add cases for other file types here using the previously shared code
-                                                                                                else -> extractFile(
-                                                                                                    actualFileOutput,
-                                                                                                    extractionDir
-                                                                                                ) { extractedSize, totalSize ->
-                                                                                                    extractionProgress.value =
-                                                                                                        extractedSize / totalSize.toFloat()
+                                                                                            withContext(Dispatchers.IO) {
+                                                                                                client.newCall(request).execute().use { response ->
+                                                                                                    if (!response.isSuccessful) throw IOException("Unexpected code $response")
+
+                                                                                                    val fileLength = response.body?.contentLength() ?: -1L
+                                                                                                    response.body?.byteStream()?.use { inputStream ->
+                                                                                                        val outputStream = FileOutputStream(actualFileOutput)
+                                                                                                        val buffer = ByteArray(1024)
+                                                                                                        var totalBytesRead: Long = 0
+                                                                                                        var bytesRead: Int
+                                                                                                        var lastProgress = 0
+
+                                                                                                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                                                                                            outputStream.write(buffer, 0, bytesRead)
+                                                                                                            totalBytesRead += bytesRead
+                                                                                                            if (fileLength > 0) {
+                                                                                                                val progress = ((totalBytesRead * 100) / fileLength).toInt()
+                                                                                                                if (progress != lastProgress) {
+                                                                                                                    lastProgress = progress
+                                                                                                                    withContext(Dispatchers.Main) {
+                                                                                                                        outputLog.value += "Download progress: $progress%\n"
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                        outputStream.flush()
+                                                                                                    }
                                                                                                 }
                                                                                             }
 
-                                                                                            val configFileContent = configFile.readLines()
-                                                                                            val uniqueLines = mutableSetOf<String>()
-                                                                                            val existingContentLines = configFileContent.filter { it.startsWith("content=") }
-                                                                                            uniqueLines.addAll(existingContentLines)
-                                                                                            val dataPathsContentLines = mutableSetOf<String>()
-
-                                                                                            fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
-                                                                                                val files = mutableListOf<String>()
-
-                                                                                                // Debug logs
-                                                                                                outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
-                                                                                                outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
-
-                                                                                                directory.walkTopDown().forEach { file ->
-                                                                                                    if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
-                                                                                                        files.add(file.absolutePath) // Use file.absolutePath to get the full path
-                                                                                                        outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
-                                                                                                    } else {
-                                                                                                        outputLog.value += "Skipping: ${file.absolutePath}\n"
-                                                                                                    }
-                                                                                                }
-                                                                                                return files
+                                                                                            // Delete the two files in the cache directory
+                                                                                            val downloadLinkFile = File(Constants.CACHE_DIR, "download_link.json")
+                                                                                            val modFile = File(Constants.CACHE_DIR, extractModIdFromUrl(item.url))
+                                                                                            if (downloadLinkFile.exists()) {
+                                                                                                downloadLinkFile.delete()
                                                                                             }
-
-                                                                                            val newContent = buildString {
-                                                                                                item.data_paths?.forEach { dataPath ->
-                                                                                                    val dataLine = "data=$addModDir/$dataPath"
-                                                                                                    if (uniqueLines.add(dataLine)) {
-                                                                                                        append("$dataLine\n")
-                                                                                                        outputLog.value += "Data path added: $dataLine\n"
+                                                                                            if (modFile.exists()) {
+                                                                                                modFile.delete()
+                                                                                            }
+                                                                                            CoroutineScope(Dispatchers.IO).launch {
+                                                                                                val extractionJob = when (actualFileOutput.extension) {
+                                                                                                    "7z" -> async {
+                                                                                                        un7zip(
+                                                                                                            actualFileOutput.absolutePath,
+                                                                                                            extractionDir.path
+                                                                                                        ) { extractedSize, totalSize ->
+                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
+                                                                                                            }
+                                                                                                        }
                                                                                                     }
-
-                                                                                                    // Search for files with specific extensions in the data path
-                                                                                                    val dataPathDir = File(addModDir, dataPath)
-                                                                                                    val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
-                                                                                                    modFiles.forEach { modFile ->
-                                                                                                        val contentLine = "content=$modFile"
-                                                                                                        if (uniqueLines.add(contentLine)) {
-                                                                                                            dataPathsContentLines.add(contentLine)
-                                                                                                            outputLog.value += "Content file added: $contentLine\n"
+                                                                                                    // Add cases for other file types here using the previously shared code
+                                                                                                    else -> async {
+                                                                                                        extractFile(
+                                                                                                            actualFileOutput,
+                                                                                                            extractionDir
+                                                                                                        ) { extractedSize, totalSize ->
+                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
+                                                                                                            }
                                                                                                         }
                                                                                                     }
                                                                                                 }
 
-                                                                                                // Append the rest of the configFile content, excluding lines matching any data_path
-                                                                                                append(
-                                                                                                    configFileContent.filterNot { line ->
-                                                                                                        item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
-                                                                                                    }.joinToString("\n")
-                                                                                                )
+                                                                                                // Wait for extraction to complete
+                                                                                                extractionJob.await()
 
-                                                                                                // Append new content lines found in data paths without duplicates
-                                                                                                if (dataPathsContentLines.isNotEmpty()) {
-                                                                                                    append("\n")
-                                                                                                    dataPathsContentLines.forEach { line ->
-                                                                                                        append(line).append("\n")
-                                                                                                        outputLog.value += "Final content line: $line\n"
+                                                                                                val configFileContent = configFile.readLines()
+                                                                                                val uniqueLines = mutableSetOf<String>()
+                                                                                                val existingContentLines = configFileContent.filter { it.startsWith("content=") }
+                                                                                                uniqueLines.addAll(existingContentLines)
+                                                                                                val dataPathsContentLines = mutableSetOf<String>()
+                                                                                                fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
+                                                                                                    val files = mutableListOf<String>()
+                                                                                                    // Debug logs
+                                                                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                                                                        outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
+                                                                                                        outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
+                                                                                                    }
+                                                                                                    directory.walkTopDown().forEach { file ->
+                                                                                                        if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
+                                                                                                            files.add(file.absolutePath) // Use file.absolutePath to get the full path
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                            outputLog.value += "File found: ${file.absolutePath}\n"
+                                                                                                            }
+                                                                                                        } else {
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Skipping: ${file.absolutePath}\n"
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                    return files
+                                                                                                }
+
+                                                                                                val newContent = buildString {
+                                                                                                    item.data_paths?.forEach { dataPath ->
+                                                                                                        val dataLine = "data=$addModDir/$dataPath"
+                                                                                                        if (uniqueLines.add(dataLine)) {
+                                                                                                            append("$dataLine\n")
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Data path added: $dataLine\n"
+                                                                                                            }
+                                                                                                        }
+                                                                                                        // Search for files with specific extensions in the data path
+                                                                                                        val dataPathDir = File(addModDir, dataPath)
+                                                                                                        val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
+                                                                                                        modFiles.forEach { modFile ->
+                                                                                                            val contentLine = "content=$modFile"
+                                                                                                            if (uniqueLines.add(contentLine)) {
+                                                                                                                dataPathsContentLines.add(contentLine)
+                                                                                                                CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                    outputLog.value += "Content file added: $contentLine\n"
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                    // Append the rest of the configFile content, excluding lines matching any data_path
+                                                                                                    append(configFileContent.filterNot { line ->
+                                                                                                            item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
+                                                                                                        }.joinToString("\n")
+                                                                                                    )
+                                                                                                    // Append new content lines found in data paths without duplicates
+                                                                                                    if (dataPathsContentLines.isNotEmpty()) {
+                                                                                                        append("\n")
+                                                                                                        dataPathsContentLines.forEach { line ->
+                                                                                                            append(line).append("\n")
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Final content line: $line\n"
+                                                                                                            }
+                                                                                                        }
                                                                                                     }
                                                                                                 }
+                                                                                                configFile.writeText(newContent)
+                                                                                                // Log the completion of the update
+                                                                                                CoroutineScope(Dispatchers.Main).launch {
+                                                                                                    outputLog.value += "Config file updated with new content.\n"
+                                                                                                    outputLog.value += "File downloaded to: ${actualFileOutput.absolutePath}\n"
+                                                                                                    outputLog.value += "Extraction directory: ${extractionDir.absolutePath}\n"
+                                                                                                    outputLog.value += "Total storage used: $updatedReadableSize\n"
+                                                                                                }
                                                                                             }
-                                                                                            configFile.writeText(newContent)
-                                                                                            // Log the completion of the update
-                                                                                            outputLog.value += "Config file updated with new content.\n"
-                                                                                            outputLog.value += "File downloaded to: ${outputFile.absolutePath}\n"
-                                                                                            outputLog.value += "Extraction directory: ${extractionDir.absolutePath}\n"
-                                                                                            outputLog.value += "Total storage used: $updatedReadableSize\n"
-
                                                                                         }
                                                                                     }
                                                                                 }
-
-                                                                            } catch (e: Exception) {
-                                                                                val sw = StringWriter()
-                                                                                val pw = PrintWriter(sw)
-                                                                                e.printStackTrace(pw)
-                                                                                val errorOutput = "Error executing command: ${e.message}\nStacktrace:\n$sw"
-                                                                                outputLog.value += errorOutput
                                                                             }
                                                                         }
                                                                     }
@@ -1020,18 +975,14 @@ fun ModFilterAndDisplay() {
                                                                         // Handle file removal
                                                                         outputFile.delete()
                                                                         extractionDir.deleteRecursively()
-
                                                                         // Update config file to reverse changes
                                                                         if (configFile.exists()) {
                                                                             val configFileContent = configFile.readLines()
-
                                                                             fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
                                                                                 val files = mutableListOf<String>()
-
                                                                                 // Debug logs
                                                                                 outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
                                                                                 outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
-
                                                                                 directory.walkTopDown().forEach { file ->
                                                                                     if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
                                                                                         files.add(file.absolutePath) // Use file.absolutePath to get the full path
@@ -1042,23 +993,19 @@ fun ModFilterAndDisplay() {
                                                                                 }
                                                                                 return files
                                                                             }
-
                                                                             // Collect data lines to be removed
                                                                             val dataLinesToRemove = item.data_paths?.map { "data=$addModDir/$it" }.orEmpty()
-
                                                                             // Collect content lines to be removed
                                                                             val contentLinesToRemove = item.data_paths?.flatMap { dataPath ->
+
                                                                                 val dataPathDir = File(addModDir, dataPath)
                                                                                 searchFilesWithExtensions(dataPathDir, extensions).map { "content=$it" }
                                                                             }.orEmpty()
-
                                                                             // Combine both sets of lines to remove
                                                                             val linesToRemove = dataLinesToRemove + contentLinesToRemove
-
                                                                             val newContent = configFileContent.filterNot { line ->
                                                                                 linesToRemove.any { lineToRemove -> line.equals(lineToRemove, ignoreCase = true) }
                                                                             }.joinToString("\n")
-
                                                                             configFile.writeText(newContent)
                                                                         }
                                                                     }
@@ -1088,7 +1035,6 @@ fun ModFilterAndDisplay() {
                                                     modifier = Modifier.clickable { expanded2 = !expanded2 }
                                                 )
                                             }
-
                                             // Expanded section
                                             if (expanded2) {
                                                 Column(
@@ -1115,11 +1061,10 @@ fun ModFilterAndDisplay() {
         }
     }
 }
-
 fun getInitialDirectory(dataPath: String): String {
     return dataPath.split("/").firstOrNull() ?: "DefaultDirectory"
-}
 
+}
 @SuppressLint("JavascriptInterface", "Range", "SetJavaScriptEnabled")
 @Composable
 fun WebViewPopup(
@@ -1134,7 +1079,6 @@ fun WebViewPopup(
     var completeUrl by remember { mutableStateOf<String?>(null) }
     var isModDownloading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
     LaunchedEffect(url) {
         withContext(Dispatchers.IO) {
             if (url.contains("https://www.nexusmods.com/morrowind/mods/")) {
@@ -1151,9 +1095,7 @@ fun WebViewPopup(
             }
         }
     }
-
     val initialDirectory = getInitialDirectory(dataPath)
-
     completeUrl?.let {
         Box(
             modifier = Modifier
@@ -1167,7 +1109,7 @@ fun WebViewPopup(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        //.height(400.dp)
+                    //.height(400.dp)
                 ) {
                     AndroidView(factory = { context ->
                         WebView(context).apply {
@@ -1182,7 +1124,6 @@ fun WebViewPopup(
                             } else {
                                 loadUrl(it)
                             }
-
                             // Enable cookies
                             val cookieManager = CookieManager.getInstance()
                             cookieManager.setAcceptCookie(true)
@@ -1195,7 +1136,6 @@ fun WebViewPopup(
                                     cookieManager.setCookie("https://www.nexusmods.com", cookie)
                                 }
                             }
-
                             // Save cookies when the WebView is loaded
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -1207,7 +1147,6 @@ fun WebViewPopup(
                                     }
                                 }
                             }
-
                             // Inject JavaScript to automate clicks
                             webChromeClient = object : WebChromeClient() {
                                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -1231,24 +1170,19 @@ fun WebViewPopup(
                                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                                     "OpenMW/Mods/$initialDirectory/"
                                 )
-
                                 if (!downloadFolder.exists()) {
                                     downloadFolder.mkdirs()
                                 }
-
                                 // Extract file extension and sanitize file name
                                 val fileExtension = url.substringAfterLast('.').substringBefore('?').substringBefore('&')
                                 val fileName = "$modName.$fileExtension"
-
                                 val destinationFile = File(downloadFolder, fileName)
                                 val destinationUri = Uri.fromFile(destinationFile)
                                 val request = DownloadManager.Request(Uri.parse(url))
                                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                 request.setDestinationUri(destinationUri)
-
                                 val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                 val downloadId = downloadManager.enqueue(request)
-
                                 if (destinationFile.exists()) {
                                     Log.d("DownloadListener", "File already exists. Skipping download and extracting.")
                                     Toast.makeText(context, "File already exists. Skipping download and extracting.", Toast.LENGTH_SHORT).show()
@@ -1258,6 +1192,7 @@ fun WebViewPopup(
                                     }
                                 } else {
                                     // Track the download progress
+
                                     scope.launch {
                                         var downloading = true
                                         while (downloading) {
@@ -1305,29 +1240,25 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
             onResult(false)  // Indicates the file already exists
             return@withContext
         }
-
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connect()
-
         val fileLength = connection.contentLengthLong
         val inputStream: InputStream = connection.inputStream
         val outputStream = FileOutputStream(outputFile)
-
         var totalBytesRead: Long = 0
         val buffer = ByteArray(1024)
-
         inputStream.use { input ->
             outputStream.use { output ->
                 while (true) {
                     val bytesRead = input.read(buffer)
                     if (bytesRead == -1) break
-
                     output.write(buffer, 0, bytesRead)
                     totalBytesRead += bytesRead
                     if (fileLength > 0) {
                         val progress = ((totalBytesRead * 100) / fileLength).toInt()
                         onProgress(progress)
                     }
+
                 }
             }
         }
@@ -1344,20 +1275,16 @@ fun un7zip(
     if (!destDir.exists()) {
         destDir.mkdirs()
     }
-
     try {
         val sevenZFile = SevenZFile(File(sevenZFilePath))
         val entries = mutableListOf<SevenZArchiveEntry>()
         var totalSize: Long = 0
-
         while (true) {
             val entry = sevenZFile.nextEntry ?: break
             entries.add(entry)
             totalSize += entry.size
         }
-
         var extractedSize: Long = 0
-
         for (entry in entries) {
             val filePath = destDirectory + File.separator + entry.name
             try {
@@ -1376,7 +1303,6 @@ fun un7zip(
                 Log.e("un7zip", "Error extracting entry: ${entry.name}, path: $filePath: ${e.message}")
             }
         }
-
         sevenZFile.close()
     } catch (e: IOException) {
         Log.e("un7zip", "Error opening 7z file: ${e.message}")
@@ -1388,16 +1314,14 @@ suspend fun extractFile(inputFile: File, outputDir: File, progressCallback: (Lon
     val factory = ArchiveStreamFactory()
     val totalSize = inputFile.length()
     var extractedSize = 0L
-
     BufferedInputStream(FileInputStream(inputFile)).use { fis ->
         val inputStream = when (val ext = inputFile.extension) {
             "gz", "bz2", "xz", "lzma" -> CompressorStreamFactory().createCompressorInputStream(fis)
             else -> fis
         }
-
         val archiveStream = factory.createArchiveInputStream(inputStream)
-
         var entry: ArchiveEntry?
+
         while (archiveStream.nextEntry.also { entry = it } != null) {
             val outFile = File(outputDir, entry!!.name)
 
@@ -1418,3 +1342,4 @@ suspend fun extractFile(inputFile: File, outputDir: File, progressCallback: (Lon
         }
     }
 }
+
