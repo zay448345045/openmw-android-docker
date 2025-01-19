@@ -426,26 +426,26 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
-RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+RUN cd /root/src && git clone https://github.com/OpenMW/openmw
 
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/shaders.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4335.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/fix_shadows.patch
-RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4367.diff
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/androidPath.patch
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/shaders.patch
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/context_fix.patch
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/navmesh.patch
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4307.diff
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4335.diff
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/fix_shadows.patch
+RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw/apps/openmw/android_main.cpp
 
 # sed commands
 # change post processing window size for android
-RUN sed -i 's/600 600/600 400/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/data/mygui/openmw_postprocessor_hud.layout
+RUN sed -i 's/600 600/600 400/g' ${HOME}/src/openmw/files/data/mygui/openmw_postprocessor_hud.layout
 
 # Snells Window
-RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior = 1.333;/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/shaders/compatibility/water.frag
+RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior = 1.333;/g' ${HOME}/src/openmw/files/shaders/compatibility/water.frag
 
-RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
+RUN mkdir -p ${HOME}/src/openmw/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DBUILD_BSATOOL=0 \
@@ -476,7 +476,7 @@ COPY --chmod=0755 mods /root/mods
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libopenmw.so and libopenmw-navmeshtool.so are special cases
-RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/openmw/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libuqm.so is a special cases
 RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
@@ -487,7 +487,7 @@ RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin,S3LightFi
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
 ENV DST=/root/payload/app/src/main/assets/libopenmw/
-ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
+ENV SRC=/root/src/openmw/build/
 RUN mkdir -p ${DST}/{openmw,resources,ui}
 
 # Copy over Resources
@@ -515,12 +515,12 @@ RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/paylo
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 
 # Remove Debug Symbols
-RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
+#RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
