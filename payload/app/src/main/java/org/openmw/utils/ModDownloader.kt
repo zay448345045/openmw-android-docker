@@ -347,10 +347,12 @@ fun ModFilterAndDisplay() {
     if (isLoading) {
             CircularProgressIndicator(modifier = Modifier.padding(16.dp))
         } else {
+            val regex = Pattern.compile(".*-wip.*", Pattern.CASE_INSENSITIVE)
 
             val listCounts = modData?.flatMap { (_, entries) ->
                 entries.filterIsInstance<ModArchive>().flatMap { it.on_lists }
-            }?.groupingBy { it }?.eachCount() ?: emptyMap()
+            }?.filter { !regex.matcher(it).matches() }
+                ?.groupingBy { it }?.eachCount() ?: emptyMap()
 
             // Dropdown menu for selecting list
             Box(
