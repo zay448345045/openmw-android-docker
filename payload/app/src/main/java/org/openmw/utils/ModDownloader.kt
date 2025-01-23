@@ -62,6 +62,7 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -242,6 +243,16 @@ fun ModFilterAndDisplay() {
     var hasApiKey by remember { mutableStateOf(false) }
     val outputLog = MutableStateFlow("")
     val modMessages by outputLog.collectAsState()
+
+    val blockedModNames = listOf(
+        "Buy and Install Morrowind",
+        "Install OpenMW",
+        "Set your Site Settings",
+        "Folder Deploy Script",
+        "How to Install Mods",
+        "S3LightFixes"
+    )
+
     // Load existing value from DataStore
     LaunchedEffect(Unit) {
         context.dataStore.data.map { preferences ->
@@ -344,33 +355,94 @@ fun ModFilterAndDisplay() {
                     .background(Color.Black)
                     .padding(2.dp)
             ) {
-                TextButton(onClick = { expandedList = true }) {
-                    Text(text = selectedList ?: "Select Mod Pack", color = Color.White)
-                }
-                DropdownMenu(
-                    expanded = expandedList,
-                    onDismissRequest = { expandedList = false }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listCounts.forEach { (listName, count) ->
-                        DropdownMenuItem(
-                            text = { Text("$listName ($count)", color = Color.White) },
-                            onClick = {
-                                selectedList = listName
-                                expandedList = false
-                            }
-                        )
+                    TextButton(onClick = { expandedList = true }) {
+                        Text(text = selectedList ?: "Select Mod Pack", color = Color.White)
                     }
+                    DropdownMenu(
+                        expanded = expandedList,
+                        onDismissRequest = { expandedList = false }
+                    ) {
+                        listCounts.forEach { (listName, count) ->
+                            DropdownMenuItem(
+                                text = { Text("$listName ($count)", color = Color.White) },
+                                onClick = {
+                                    selectedList = listName
+                                    expandedList = false
+                                }
+                            )
+                        }
+                    }
+                    /*
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        // Iterate through each item in filteredModData
+                        val filteredModData = modData?.mapValues { (_, entries) ->
+                            entries.filterIsInstance<ModArchive>()
+                                .filter { it.on_lists.contains(selectedList) && it.name !in blockedModNames }
+                        }?.filterValues { it.isNotEmpty() } ?: emptyMap()
+
+                        coroutineScope.launch {
+                            filteredModData.forEach { (key, items) ->
+                                items.forEach { item ->
+                                    // Perform actions for each item, like downloading and extracting
+                                    val fileName = item.url.substringAfterLast("/")
+                                    val outputFile = File(Constants.CACHE_DIR, fileName)
+                                    val extractionProgress = MutableStateFlow(0f)
+                                    val dataPath = item.data_paths?.joinToString() ?: "Data"
+                                    val initialDirectory = getInitialDirectory(dataPath)
+                                    val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
+
+                                    if (outputFile.exists()) {
+                                        extractArchive(outputFile, extractionDir) { extractedSize, totalSize ->
+                                            val progress = ((extractedSize * 100) / totalSize).toInt()
+                                            extractionProgress.value = extractedSize / totalSize.toFloat()
+                                            withContext(Dispatchers.Main) {
+                                                // Update UI with extraction progress
+                                                outputLog.value += "Extraction progress: $progress%\n"
+                                            }
+                                        }
+                                    } else {
+                                        downloadFile(item.url, Constants.CACHE_DIR, { progress ->
+                                            CoroutineScope(Dispatchers.IO).launch {
+                                                // Update UI with download progress
+                                                downloadStatus = "Downloading: $progress%"
+                                            }
+                                        }) { success ->
+                                            if (success) {
+                                                CoroutineScope(Dispatchers.IO).launch {
+                                                    extractArchive(outputFile, extractionDir) { extractedSize, totalSize ->
+                                                        val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                        extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                        withContext(Dispatchers.Main) {
+                                                            // Update UI with extraction progress
+                                                            outputLog.value += "Extraction progress: $progress%\n"
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                CoroutineScope(Dispatchers.IO).launch {
+                                                    // Update UI with download failure status
+                                                    downloadStatus = "Download failed"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }) {
+                        Text("Install")
+                    }
+
+                     */
                 }
             }
             if (selectedList != null) {
-                val blockedModNames = listOf(
-                    "Buy and Install Morrowind",
-                    "Install OpenMW",
-                    "Set your Site Settings",
-                    "Folder Deploy Script",
-                    "How to Install Mods",
-                    "S3LightFixes"
-                )
                 val filteredModData = modData?.mapValues { (_, entries) ->
                     entries.filterIsInstance<ModArchive>()
                         .filter { it.on_lists.contains(selectedList) && it.name !in blockedModNames }
@@ -384,7 +456,7 @@ fun ModFilterAndDisplay() {
                     filteredModData.forEach { (key, items) ->
                         item {
                             HorizontalDivider(color = Color.White, thickness = 1.dp)
-                            Text(text = "$key:", modifier = Modifier.padding(8.dp))
+                            //Text(text = "$key:", modifier = Modifier.padding(8.dp))
                             items.map { item ->
                                 var expanded by remember { mutableStateOf(false) }
                                 var expanded2 by remember { mutableStateOf(false) }
@@ -553,12 +625,22 @@ fun ModFilterAndDisplay() {
                                                                 if (!extractionDir.exists()) {
                                                                     Button(onClick = {
                                                                         CoroutineScope(Dispatchers.IO).launch {
-                                                                            isExtracting.value =
-                                                                                true
+                                                                            isExtracting.value = true
 
-
-
-
+                                                                            val extractionJob = async {
+                                                                                extractArchive(
+                                                                                    outputFile,
+                                                                                    extractionDir
+                                                                                ) { extractedSize, totalSize ->
+                                                                                    val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                    extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                                                        outputLog.value += "Extraction progress: $progress%\n"
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            // Wait for extraction to complete
+                                                                            extractionJob.await()
 
                                                                             outputFile.delete()
                                                                             isExtracting.value = false
@@ -585,6 +667,7 @@ fun ModFilterAndDisplay() {
                                                                                     }
                                                                                     return files
                                                                                 }
+
                                                                                 val newContent = buildString {
                                                                                     // If no "data=" line exists, prepend data_paths to the top
                                                                                     if (configFileContent.none { it.startsWith("data=") }) {
