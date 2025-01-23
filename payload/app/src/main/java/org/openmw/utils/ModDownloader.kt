@@ -3,17 +3,13 @@
 package org.openmw.utils
 
 import android.annotation.SuppressLint
-import android.app.DownloadManager
 import android.content.Context
-import android.database.Cursor
-import android.net.Uri
 import android.os.Environment
 import android.util.Log
 import android.webkit.CookieManager
-import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +62,6 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -75,6 +70,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.ArchiveEntry
+import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -95,6 +91,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
+import java.util.zip.*
 
 @Serializable
 data class ModArchive(
@@ -123,6 +120,10 @@ data class ModArchive(
 // Function to extract mod ID from URL
 fun extractModIdFromUrl(url: String): String {
     return url.substringAfter("mods/").substringBefore("?")
+}
+
+fun getInitialDirectory(dataPath: String): String {
+    return dataPath.split("/").firstOrNull() ?: "DefaultDirectory"
 }
 
 // Function to fetch HTTP response body
@@ -253,16 +254,7 @@ fun ModFilterAndDisplay() {
     if (showWebView) {
         WebViewPopup(
             url = webViewUrl,
-            modName = modName,
-            dataPath = dataPath,
-            onDismiss = {
-                showWebView = false
-            },
-            onDownloadComplete = {
-                showWebView = false
-            },
-            updateDownloadStatus = { status -> downloadStatus = status },
-            updateUnzipStatus = { status -> unzipStatus = status }
+            modName = modName
         )
     }
     Column(
@@ -563,13 +555,11 @@ fun ModFilterAndDisplay() {
                                                                         CoroutineScope(Dispatchers.IO).launch {
                                                                             isExtracting.value =
                                                                                 true
-                                                                            un7zip(
-                                                                                outputFile.path,
-                                                                                extractionDir.path
-                                                                            ) { extractedSize, totalSize ->
-                                                                                extractionProgress.value =
-                                                                                    extractedSize / totalSize.toFloat()
-                                                                            }
+
+
+
+
+
                                                                             outputFile.delete()
                                                                             isExtracting.value = false
                                                                             // Update config file
@@ -821,14 +811,30 @@ fun ModFilterAndDisplay() {
                                                                                                     val fileLength = response.body?.contentLength() ?: -1L
                                                                                                     response.body?.byteStream()?.use { inputStream ->
                                                                                                         val outputStream = FileOutputStream(actualFileOutput)
-                                                                                                        val buffer = ByteArray(1024)
+                                                                                                        val buffer = ByteArray(32768)
                                                                                                         var totalBytesRead: Long = 0
                                                                                                         var bytesRead: Int
                                                                                                         var lastProgress = 0
+                                                                                                        var lastUpdateTime = System.currentTimeMillis()
+                                                                                                        var lastBytesRead = 0L
 
                                                                                                         while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                                                                                                             outputStream.write(buffer, 0, bytesRead)
                                                                                                             totalBytesRead += bytesRead
+
+                                                                                                            val currentTime = System.currentTimeMillis()
+                                                                                                            if (currentTime - lastUpdateTime >= 1000) { // Update every second
+                                                                                                                val bytesReadInLastSecond = totalBytesRead - lastBytesRead
+                                                                                                                val speedInBytesPerSecond = bytesReadInLastSecond / ((currentTime - lastUpdateTime) / 1000.0)
+                                                                                                                val speedInKbps = speedInBytesPerSecond / 1024.0
+                                                                                                                lastUpdateTime = currentTime
+                                                                                                                lastBytesRead = totalBytesRead
+
+                                                                                                                withContext(Dispatchers.Main) {
+                                                                                                                    outputLog.value += "Download speed: %.2f KB/s\n".format(speedInKbps)
+                                                                                                                }
+                                                                                                            }
+
                                                                                                             if (fileLength > 0) {
                                                                                                                 val progress = ((totalBytesRead * 100) / fileLength).toInt()
                                                                                                                 if (progress != lastProgress) {
@@ -844,6 +850,7 @@ fun ModFilterAndDisplay() {
                                                                                                 }
                                                                                             }
 
+
                                                                                             // Delete the two files in the cache directory
                                                                                             val downloadLinkFile = File(Constants.CACHE_DIR, "download_link.json")
                                                                                             val modFile = File(Constants.CACHE_DIR, extractModIdFromUrl(item.url))
@@ -853,31 +860,18 @@ fun ModFilterAndDisplay() {
                                                                                             if (modFile.exists()) {
                                                                                                 modFile.delete()
                                                                                             }
+
+
                                                                                             CoroutineScope(Dispatchers.IO).launch {
-                                                                                                val extractionJob = when (actualFileOutput.extension) {
-                                                                                                    "7z" -> async {
-                                                                                                        un7zip(
-                                                                                                            actualFileOutput.absolutePath,
-                                                                                                            extractionDir.path
-                                                                                                        ) { extractedSize, totalSize ->
-                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
-                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
-                                                                                                            CoroutineScope(Dispatchers.Main).launch {
-                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
-                                                                                                            }
-                                                                                                        }
-                                                                                                    }
-                                                                                                    // Add cases for other file types here using the previously shared code
-                                                                                                    else -> async {
-                                                                                                        extractFile(
-                                                                                                            actualFileOutput,
-                                                                                                            extractionDir
-                                                                                                        ) { extractedSize, totalSize ->
-                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
-                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
-                                                                                                            CoroutineScope(Dispatchers.Main).launch {
-                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
-                                                                                                            }
+                                                                                                val extractionJob = async {
+                                                                                                    extractArchive(
+                                                                                                        actualFileOutput,
+                                                                                                        extractionDir
+                                                                                                    ) { extractedSize, totalSize ->
+                                                                                                        val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                                        extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                                                                            outputLog.value += "Extraction progress: $progress%\n"
                                                                                                         }
                                                                                                     }
                                                                                                 }
@@ -1061,32 +1055,24 @@ fun ModFilterAndDisplay() {
         }
     }
 }
-fun getInitialDirectory(dataPath: String): String {
-    return dataPath.split("/").firstOrNull() ?: "DefaultDirectory"
 
-}
-@SuppressLint("JavascriptInterface", "Range", "SetJavaScriptEnabled")
+@SuppressLint("JavascriptInterface", "SetJavaScriptEnabled")
 @Composable
 fun WebViewPopup(
     url: String,
-    modName: String,
-    dataPath: String,
-    onDismiss: () -> Unit,
-    onDownloadComplete: () -> Unit,
-    updateDownloadStatus: (String) -> Unit,
-    updateUnzipStatus: (String) -> Unit
+    modName: String
 ) {
     var completeUrl by remember { mutableStateOf<String?>(null) }
-    var isModDownloading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // Update completeUrl based on the input URL
     LaunchedEffect(url) {
         withContext(Dispatchers.IO) {
             if (url.contains("https://www.nexusmods.com/morrowind/mods/")) {
                 val modId = extractModIdFromUrl(url)
                 val fileId = getArchivedNexusFileIds(modId)?.firstOrNull()
                 if (fileId != null) {
-                    val baseUrl = "https://www.nexusmods.com/morrowind/mods/$modId"
-                    completeUrl = "$baseUrl?tab=files&file_id=$fileId&nmm=1"
+                    completeUrl = "https://www.nexusmods.com/morrowind/mods/$modId?tab=files&file_id=$fileId&nmm=1"
                 } else {
                     completeUrl = url // Fallback to the original URL if fileId is not found
                 }
@@ -1095,7 +1081,7 @@ fun WebViewPopup(
             }
         }
     }
-    val initialDirectory = getInitialDirectory(dataPath)
+
     completeUrl?.let {
         Box(
             modifier = Modifier
@@ -1106,127 +1092,43 @@ fun WebViewPopup(
             Column {
                 Text(modName, style = MaterialTheme.typography.bodySmall)
                 Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                    //.height(400.dp)
-                ) {
-                    AndroidView(factory = { context ->
-                        WebView(context).apply {
-                            settings.javaScriptEnabled = true
-                            webViewClient = WebViewClient()
-                            if (it.endsWith(".zip") || it.endsWith(".rar") || it.endsWith(".7z")) {
-                                // Additional settings for downloading files
-                                settings.setSupportZoom(true)
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                loadUrl(it)
-                            } else {
-                                loadUrl(it)
+                AndroidView(factory = { context ->
+                    WebView(context).apply {
+                        settings.javaScriptEnabled = true
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                view?.loadUrl(request?.url.toString())
+                                return true
                             }
-                            // Enable cookies
-                            val cookieManager = CookieManager.getInstance()
-                            cookieManager.setAcceptCookie(true)
-                            cookieManager.setAcceptThirdPartyCookies(this, true)
+                        }
+                        // Enable cookies
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
 
-                            // Load cookies from DataStore
-                            scope.launch {
-                                val cookies = getCookies(context)
-                                cookies.forEach { cookie ->
-                                    cookieManager.setCookie("https://www.nexusmods.com", cookie)
-                                }
+                        // Load cookies from DataStore
+                        scope.launch {
+                            val cookies = getCookies(context)
+                            cookies.forEach { cookie ->
+                                cookieManager.setCookie("https://www.nexusmods.com", cookie)
                             }
-                            // Save cookies when the WebView is loaded
-                            webViewClient = object : WebViewClient() {
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    super.onPageFinished(view, url)
-                                    val newCookies = cookieManager.getCookie(url)
-                                    val cookieSet = newCookies?.split(";")?.toSet() ?: emptySet()
-                                    scope.launch {
-                                        saveCookies(context, cookieSet)
-                                    }
-                                }
-                            }
-                            // Inject JavaScript to automate clicks
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onProgressChanged(view: WebView, newProgress: Int) {
-                                    if (newProgress == 100) {
-                                        view.evaluateJavascript(
-                                            "(function() { " +
-                                                    "document.querySelector('button#download-button-id').click();" + // Replace with actual selector
-                                                    "})()"
-                                        ) {
-                                            // Callback or further action after the script runs
-                                        }
-                                    }
-                                }
-                            }
-                            setDownloadListener { url, _, _, _, _ ->
-                                val downloadFolder = File(
-                                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                                    "OpenMW/CACHE"
-                                )
-                                val extractionDir = File(
-                                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                                    "OpenMW/Mods/$initialDirectory/"
-                                )
-                                if (!downloadFolder.exists()) {
-                                    downloadFolder.mkdirs()
-                                }
-                                // Extract file extension and sanitize file name
-                                val fileExtension = url.substringAfterLast('.').substringBefore('?').substringBefore('&')
-                                val fileName = "$modName.$fileExtension"
-                                val destinationFile = File(downloadFolder, fileName)
-                                val destinationUri = Uri.fromFile(destinationFile)
-                                val request = DownloadManager.Request(Uri.parse(url))
-                                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                request.setDestinationUri(destinationUri)
-                                val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                val downloadId = downloadManager.enqueue(request)
-                                if (destinationFile.exists()) {
-                                    Log.d("DownloadListener", "File already exists. Skipping download and extracting.")
-                                    Toast.makeText(context, "File already exists. Skipping download and extracting.", Toast.LENGTH_SHORT).show()
-                                    onDownloadComplete()
-                                    un7zip(destinationFile.path, extractionDir.path) { extractedSize, totalSize ->
-                                        Log.d("un7zip", "Progress: ${(extractedSize.toDouble() / totalSize * 100).toInt()}%")
-                                    }
-                                } else {
-                                    // Track the download progress
+                        }
 
-                                    scope.launch {
-                                        var downloading = true
-                                        while (downloading) {
-                                            isModDownloading = true
-                                            val cursor: Cursor = downloadManager.query(
-                                                DownloadManager.Query().setFilterById(downloadId)
-                                            )
-                                            if (cursor.moveToFirst()) {
-                                                val status = cursor.getInt(
-                                                    cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                                                )
-                                                if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                                                    downloading = false
-                                                    isModDownloading = false
-                                                    onDownloadComplete()
-                                                    // Extract the downloaded .7z file
-                                                    un7zip(destinationFile.path, extractionDir.path) { extractedSize, totalSize ->
-                                                        Log.d("un7zip", "Progress: ${(extractedSize.toDouble() / totalSize * 100).toInt()}%")
-                                                    }
-                                                    Log.d("DownloadListener", "Download and extraction complete.")
-                                                } else if (status == DownloadManager.STATUS_FAILED) {
-                                                    downloading = false
-                                                    isModDownloading = false
-                                                }
-                                            }
-                                            cursor.close()
-                                            delay(1000)
-                                        }
-                                    }
+                        // Save cookies when the WebView is loaded
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                val newCookies = cookieManager.getCookie(url)
+                                val cookieSet = newCookies?.split(";")?.toSet() ?: emptySet()
+                                scope.launch {
+                                    saveCookies(context, cookieSet)
                                 }
                             }
                         }
-                    })
-                }
+
+                        loadUrl(it)
+                    }
+                })
             }
         }
     }
@@ -1246,7 +1148,7 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
         val inputStream: InputStream = connection.inputStream
         val outputStream = FileOutputStream(outputFile)
         var totalBytesRead: Long = 0
-        val buffer = ByteArray(1024)
+        val buffer = ByteArray(65536)
         inputStream.use { input ->
             outputStream.use { output ->
                 while (true) {
@@ -1266,10 +1168,23 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
     }
 }
 
+suspend fun extractArchive(
+    inputFile: File,
+    outputDir: File,
+    progressCallback: suspend (Long, Long) -> Unit
+) = withContext(Dispatchers.IO) {
+    val ext = inputFile.extension
+    when (ext) {
+        "7z" -> un7zip(inputFile.absolutePath, outputDir.absolutePath, progressCallback)
+        "zip" -> unzipMods(inputFile.absolutePath, outputDir.absolutePath, progressCallback)
+        else -> extractFile(inputFile, outputDir, progressCallback)
+    }
+}
+
 fun un7zip(
     sevenZFilePath: String,
     destDirectory: String,
-    onProgress: (Long, Long) -> Unit
+    onProgress: suspend (Long, Long) -> Unit
 ) {
     val destDir = File(destDirectory)
     if (!destDir.exists()) {
@@ -1297,7 +1212,9 @@ fun un7zip(
                         sevenZFile.getInputStream(entry).copyTo(outputStream)
                     }
                     extractedSize += entry.size
-                    onProgress(extractedSize, totalSize)
+                    CoroutineScope(Dispatchers.Main).launch {
+                        onProgress(extractedSize, totalSize)
+                    }
                 }
             } catch (e: IOException) {
                 Log.e("un7zip", "Error extracting entry: ${entry.name}, path: $filePath: ${e.message}")
@@ -1309,17 +1226,68 @@ fun un7zip(
     }
 }
 
-suspend fun extractFile(inputFile: File, outputDir: File, progressCallback: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
-    val buffer = ByteArray(1024)
+suspend fun unzipMods(
+    zipFilePath: String,
+    destDirectory: String,
+    progressCallback: suspend (Long, Long) -> Unit
+) = withContext(Dispatchers.IO) {
+    val destDir = File(destDirectory)
+    if (!destDir.exists()) {
+        destDir.mkdirs()
+    }
+    val totalSize = File(zipFilePath).length()
+    var extractedSize: Long = 0
+
+    ZipInputStream(FileInputStream(zipFilePath)).use { zipIn ->
+        var entry: ZipEntry? = zipIn.nextEntry
+        while (entry != null) {
+            val filePath = destDirectory + File.separator + entry.name
+            if (!entry.isDirectory) {
+                extractedSize += extractFileFromZip(zipIn, filePath)
+                // Update progress on the main thread
+                withContext(Dispatchers.Main) {
+                    progressCallback(extractedSize, totalSize)
+                }
+            } else {
+                val dir = File(filePath)
+                dir.mkdirs()
+            }
+            zipIn.closeEntry()
+            entry = zipIn.nextEntry
+        }
+    }
+}
+
+private fun extractFileFromZip(zipIn: ZipInputStream, filePath: String): Long {
+    var totalBytes: Long = 0
+    File(filePath).outputStream().use { fos ->
+        val bytesIn = ByteArray(65536)
+        var read: Int
+        while (zipIn.read(bytesIn).also { read = it } != -1) {
+            fos.write(bytesIn, 0, read)
+            totalBytes += read
+        }
+    }
+    return totalBytes
+}
+
+suspend fun extractFile(
+    inputFile: File,
+    outputDir: File,
+    progressCallback: suspend (Long, Long) -> Unit
+) = withContext(Dispatchers.IO) {
+    val buffer = ByteArray(65536)
     val factory = ArchiveStreamFactory()
     val totalSize = inputFile.length()
     var extractedSize = 0L
+
     BufferedInputStream(FileInputStream(inputFile)).use { fis ->
         val inputStream = when (val ext = inputFile.extension) {
             "gz", "bz2", "xz", "lzma" -> CompressorStreamFactory().createCompressorInputStream(fis)
+            "zip" -> fis
             else -> fis
         }
-        val archiveStream = factory.createArchiveInputStream(inputStream)
+        val archiveStream: ArchiveInputStream<ArchiveEntry> = factory.createArchiveInputStream(inputStream) as ArchiveInputStream<ArchiveEntry>
         var entry: ArchiveEntry?
 
         while (archiveStream.nextEntry.also { entry = it } != null) {
@@ -1335,11 +1303,14 @@ suspend fun extractFile(inputFile: File, outputDir: File, progressCallback: (Lon
                     while (archiveStream.read(buffer).also { len = it } != -1) {
                         bos.write(buffer, 0, len)
                         extractedSize += len
-                        progressCallback(extractedSize, totalSize)
+
+                        // Update progress on the main thread
+                        withContext(Dispatchers.Main) {
+                            progressCallback(extractedSize, totalSize)
+                        }
                     }
                 }
             }
         }
     }
 }
-
