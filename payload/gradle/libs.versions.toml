@@ -1,6 +1,6 @@
 [versions]
 agp = "8.7.3"
-apacheCommonsCompress = "1.21"
+apacheCommonsCompress = "1.27.1"
 coilCompose = "2.0.0"
 colorpickerCompose = "1.1.2"
 coreKtxVersion = "1.8.1"
