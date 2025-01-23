@@ -129,6 +129,15 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
     val workingDir = context.applicationInfo.nativeLibraryDir
     val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
 
+    // Ensure there's at least one empty line at the bottom of Constants.USER_OPENMW_CFG
+    val userOpenMWCfgFile = File(Constants.USER_OPENMW_CFG)
+    if (userOpenMWCfgFile.exists()) {
+        val content = userOpenMWCfgFile.readText()
+        if (!content.endsWith("\n")) {
+            userOpenMWCfgFile.appendText("\n")
+        }
+    }
+
     try {
         val processBuilder = ProcessBuilder().apply {
             directory(File(workingDir))
