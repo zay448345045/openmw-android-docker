@@ -62,7 +62,6 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -71,7 +70,6 @@ import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.ArchiveEntry
-import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -92,7 +90,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.regex.Pattern
-import java.util.zip.*
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 
 @Serializable
 data class ModArchive(
@@ -625,22 +624,15 @@ fun ModFilterAndDisplay() {
                                                                 if (!extractionDir.exists()) {
                                                                     Button(onClick = {
                                                                         CoroutineScope(Dispatchers.IO).launch {
-                                                                            isExtracting.value = true
-
-                                                                            val extractionJob = async {
-                                                                                extractArchive(
-                                                                                    outputFile,
-                                                                                    extractionDir
-                                                                                ) { extractedSize, totalSize ->
-                                                                                    val progress = ((extractedSize * 100) / totalSize).toInt()
-                                                                                    extractionProgress.value = extractedSize / totalSize.toFloat()
-                                                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                                                        outputLog.value += "Extraction progress: $progress%\n"
-                                                                                    }
-                                                                                }
+                                                                            isExtracting.value =
+                                                                                true
+                                                                            un7zip(
+                                                                                outputFile.path,
+                                                                                extractionDir.path
+                                                                            ) { extractedSize, totalSize ->
+                                                                                extractionProgress.value =
+                                                                                    extractedSize / totalSize.toFloat()
                                                                             }
-                                                                            // Wait for extraction to complete
-                                                                            extractionJob.await()
 
                                                                             outputFile.delete()
                                                                             isExtracting.value = false
@@ -946,18 +938,34 @@ fun ModFilterAndDisplay() {
 
 
                                                                                             CoroutineScope(Dispatchers.IO).launch {
-                                                                                                val extractionJob = async {
-                                                                                                    extractArchive(
-                                                                                                        actualFileOutput,
-                                                                                                        extractionDir
-                                                                                                    ) { extractedSize, totalSize ->
-                                                                                                        val progress = ((extractedSize * 100) / totalSize).toInt()
-                                                                                                        extractionProgress.value = extractedSize / totalSize.toFloat()
-                                                                                                        CoroutineScope(Dispatchers.Main).launch {
-                                                                                                            outputLog.value += "Extraction progress: $progress%\n"
+                                                                                                val extractionJob = when (actualFileOutput.extension) {
+                                                                                                    "7z" -> async {
+                                                                                                        un7zip(
+                                                                                                            actualFileOutput.absolutePath,
+                                                                                                            extractionDir.path
+                                                                                                        ) { extractedSize, totalSize ->
+                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                    // Add cases for other file types here using the previously shared code
+                                                                                                    else -> async {
+                                                                                                        extractFile(
+                                                                                                            actualFileOutput,
+                                                                                                            extractionDir
+                                                                                                        ) { extractedSize, totalSize ->
+                                                                                                            val progress = ((extractedSize * 100) / totalSize).toInt()
+                                                                                                            extractionProgress.value = extractedSize / totalSize.toFloat()
+                                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                                outputLog.value += "Extraction progress: $progress%\n"
+                                                                                                            }
                                                                                                         }
                                                                                                     }
                                                                                                 }
+
 
                                                                                                 // Wait for extraction to complete
                                                                                                 extractionJob.await()
@@ -978,7 +986,7 @@ fun ModFilterAndDisplay() {
                                                                                                         if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
                                                                                                             files.add(file.absolutePath) // Use file.absolutePath to get the full path
                                                                                                             CoroutineScope(Dispatchers.Main).launch {
-                                                                                                            outputLog.value += "File found: ${file.absolutePath}\n"
+                                                                                                                outputLog.value += "File found: ${file.absolutePath}\n"
                                                                                                             }
                                                                                                         } else {
                                                                                                             CoroutineScope(Dispatchers.Main).launch {
@@ -1002,8 +1010,8 @@ fun ModFilterAndDisplay() {
                                                                                                         val dataPathDir = File(addModDir, dataPath)
                                                                                                         val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
                                                                                                         modFiles.forEach { modFile ->
-                                                                                                            val fileName = modFile.substringAfterLast('/')
-                                                                                                            val contentLine = "content=$fileName"
+                                                                                                            val fileNameC = modFile.substringAfterLast('/')
+                                                                                                            val contentLine = "content=$fileNameC"
                                                                                                             if (uniqueLines.add(contentLine)) {
                                                                                                                 dataPathsContentLines.add(contentLine)
                                                                                                                 CoroutineScope(Dispatchers.Main).launch {
@@ -1015,8 +1023,8 @@ fun ModFilterAndDisplay() {
                                                                                                     }
                                                                                                     // Append the rest of the configFile content, excluding lines matching any data_path
                                                                                                     append(configFileContent.filterNot { line ->
-                                                                                                            item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
-                                                                                                        }.joinToString("\n")
+                                                                                                        item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
+                                                                                                    }.joinToString("\n")
                                                                                                     )
                                                                                                     // Append new content lines found in data paths without duplicates
                                                                                                     if (dataPathsContentLines.isNotEmpty()) {
@@ -1251,23 +1259,10 @@ suspend fun downloadFile(url: String, directory: File, onProgress: (Int) -> Unit
     }
 }
 
-suspend fun extractArchive(
-    inputFile: File,
-    outputDir: File,
-    progressCallback: suspend (Long, Long) -> Unit
-) = withContext(Dispatchers.IO) {
-    val ext = inputFile.extension
-    when (ext) {
-        "7z" -> un7zip(inputFile.absolutePath, outputDir.absolutePath, progressCallback)
-        "zip" -> unzipMods(inputFile.absolutePath, outputDir.absolutePath, progressCallback)
-        else -> extractFile(inputFile, outputDir, progressCallback)
-    }
-}
-
 fun un7zip(
     sevenZFilePath: String,
     destDirectory: String,
-    onProgress: suspend (Long, Long) -> Unit
+    onProgress: (Long, Long) -> Unit
 ) {
     val destDir = File(destDirectory)
     if (!destDir.exists()) {
@@ -1295,9 +1290,7 @@ fun un7zip(
                         sevenZFile.getInputStream(entry).copyTo(outputStream)
                     }
                     extractedSize += entry.size
-                    CoroutineScope(Dispatchers.Main).launch {
-                        onProgress(extractedSize, totalSize)
-                    }
+                    onProgress(extractedSize, totalSize)
                 }
             } catch (e: IOException) {
                 Log.e("un7zip", "Error extracting entry: ${entry.name}, path: $filePath: ${e.message}")
@@ -1309,87 +1302,65 @@ fun un7zip(
     }
 }
 
-suspend fun unzipMods(
-    zipFilePath: String,
-    destDirectory: String,
-    progressCallback: suspend (Long, Long) -> Unit
-) = withContext(Dispatchers.IO) {
-    val destDir = File(destDirectory)
-    if (!destDir.exists()) {
-        destDir.mkdirs()
-    }
-    val totalSize = File(zipFilePath).length()
-    var extractedSize: Long = 0
-
-    ZipInputStream(FileInputStream(zipFilePath)).use { zipIn ->
-        var entry: ZipEntry? = zipIn.nextEntry
-        while (entry != null) {
-            val filePath = destDirectory + File.separator + entry.name
-            if (!entry.isDirectory) {
-                extractedSize += extractFileFromZip(zipIn, filePath)
-                // Update progress on the main thread
-                withContext(Dispatchers.Main) {
-                    progressCallback(extractedSize, totalSize)
-                }
-            } else {
-                val dir = File(filePath)
-                dir.mkdirs()
-            }
-            zipIn.closeEntry()
-            entry = zipIn.nextEntry
-        }
-    }
-}
-
-private fun extractFileFromZip(zipIn: ZipInputStream, filePath: String): Long {
-    var totalBytes: Long = 0
-    File(filePath).outputStream().use { fos ->
-        val bytesIn = ByteArray(65536)
-        var read: Int
-        while (zipIn.read(bytesIn).also { read = it } != -1) {
-            fos.write(bytesIn, 0, read)
-            totalBytes += read
-        }
-    }
-    return totalBytes
-}
-
 suspend fun extractFile(
     inputFile: File,
     outputDir: File,
-    progressCallback: suspend (Long, Long) -> Unit
+    progressCallback: (Long, Long) -> Unit
 ) = withContext(Dispatchers.IO) {
     val buffer = ByteArray(65536)
-    val factory = ArchiveStreamFactory()
     val totalSize = inputFile.length()
     var extractedSize = 0L
 
-    BufferedInputStream(FileInputStream(inputFile)).use { fis ->
-        val inputStream = when (val ext = inputFile.extension) {
-            "gz", "bz2", "xz", "lzma" -> CompressorStreamFactory().createCompressorInputStream(fis)
-            "zip" -> fis
-            else -> fis
-        }
-        val archiveStream: ArchiveInputStream<ArchiveEntry> = factory.createArchiveInputStream(inputStream) as ArchiveInputStream<ArchiveEntry>
-        var entry: ArchiveEntry?
-
-        while (archiveStream.nextEntry.also { entry = it } != null) {
-            val outFile = File(outputDir, entry!!.name)
-
-            if (entry!!.isDirectory) {
-                if (!outFile.exists()) {
-                    outFile.mkdirs()
+    if (inputFile.extension == "zip") {
+        // Handle ZIP file extraction
+        ZipInputStream(FileInputStream(inputFile)).use { zipIn ->
+            var entry: ZipEntry? = zipIn.nextEntry
+            while (entry != null) {
+                val filePath = File(outputDir, entry.name)
+                if (entry.isDirectory) {
+                    filePath.mkdirs()
+                } else {
+                    BufferedOutputStream(FileOutputStream(filePath)).use { bos ->
+                        var len: Int
+                        while (zipIn.read(buffer).also { len = it } != -1) {
+                            bos.write(buffer, 0, len)
+                            extractedSize += len
+                            withContext(Dispatchers.Main) {
+                                progressCallback(extractedSize, totalSize)
+                            }
+                        }
+                    }
                 }
-            } else {
-                BufferedOutputStream(FileOutputStream(outFile)).use { bos ->
-                    var len: Int
-                    while (archiveStream.read(buffer).also { len = it } != -1) {
-                        bos.write(buffer, 0, len)
-                        extractedSize += len
+                zipIn.closeEntry()
+                entry = zipIn.nextEntry
+            }
+        }
+    } else {
+        // Handle other types of archives
+        BufferedInputStream(FileInputStream(inputFile)).use { fis ->
+            val inputStream = when (val ext = inputFile.extension) {
+                "gz", "bz2", "xz", "lzma" -> CompressorStreamFactory().createCompressorInputStream(fis)
+                else -> fis
+            }
+            val archiveStream = ArchiveStreamFactory().createArchiveInputStream(inputStream)
+            var entry: ArchiveEntry?
 
-                        // Update progress on the main thread
-                        withContext(Dispatchers.Main) {
-                            progressCallback(extractedSize, totalSize)
+            while (archiveStream.nextEntry.also { entry = it } != null) {
+                val outFile = File(outputDir, entry!!.name)
+
+                if (entry!!.isDirectory) {
+                    if (!outFile.exists()) {
+                        outFile.mkdirs()
+                    }
+                } else {
+                    BufferedOutputStream(FileOutputStream(outFile)).use { bos ->
+                        var len: Int
+                        while (archiveStream.read(buffer).also { len = it } != -1) {
+                            bos.write(buffer, 0, len)
+                            extractedSize += len
+                            withContext(Dispatchers.Main) {
+                                progressCallback(extractedSize, totalSize)
+                            }
                         }
                     }
                 }
