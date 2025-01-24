@@ -533,7 +533,7 @@ fun ModFilterAndDisplay() {
                                                 }
 
                                                 when {
-                                                    !item.url.contains("nexus", ignoreCase = true) -> {
+                                                    item.url.contains("github", ignoreCase = true) -> {
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
@@ -555,18 +555,25 @@ fun ModFilterAndDisplay() {
                                                                 // Handle file removal
                                                                 outputFile.delete()
                                                                 extractionDir.deleteRecursively()
+
                                                                 // Update config file to reverse changes
                                                                 if (configFile.exists()) {
+
                                                                     // Handle file removal
                                                                     outputFile.delete()
                                                                     extractionDir.deleteRecursively()
+
                                                                     // Update config file to reverse changes
                                                                     if (configFile.exists()) {
+
+
                                                                         fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
                                                                             val files = mutableListOf<String>()
+
                                                                             // Debug logs
                                                                             outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
                                                                             outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
+
                                                                             directory.walkTopDown().forEach { file ->
                                                                                 if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
                                                                                     files.add(file.absolutePath) // Use file.absolutePath to get the full path
@@ -577,24 +584,31 @@ fun ModFilterAndDisplay() {
                                                                             }
                                                                             return files
                                                                         }
+
                                                                         val configFileContent = configFile.readLines()
+
                                                                         // Collect data lines to be removed
                                                                         val dataLinesToRemove = item.data_paths?.map { "data=$addModDir/$it" }.orEmpty()
+
                                                                         // Collect content lines to be removed
                                                                         val contentLinesToRemove = item.data_paths?.flatMap { dataPath ->
                                                                             val dataPathDir = File(addModDir, dataPath)
                                                                             searchFilesWithExtensions(dataPathDir, extensions).map { "content=$it" }
                                                                         }.orEmpty()
+
                                                                         // Combine both sets of lines to remove
                                                                         val linesToRemove = dataLinesToRemove + contentLinesToRemove
+
                                                                         val newContent = configFileContent.filterNot { line ->
                                                                             linesToRemove.any { lineToRemove -> line.equals(lineToRemove, ignoreCase = true) }
-
                                                                         }.joinToString("\n")
+
                                                                         configFile.writeText(newContent)
                                                                     }
+
                                                                 }
                                                                 // Update config file to reverse changes
+
                                                                 downloadResult.value =
                                                                     null  // Reset download result
                                                             } else {
@@ -617,7 +631,9 @@ fun ModFilterAndDisplay() {
                                                         }) {
                                                             Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
                                                         }
+
                                                         HorizontalDivider(thickness = 1.dp)
+
                                                         downloadResult.value?.let {
                                                             if (it) {
                                                                 Text("Download complete!")
@@ -633,9 +649,10 @@ fun ModFilterAndDisplay() {
                                                                                 extractionProgress.value =
                                                                                     extractedSize / totalSize.toFloat()
                                                                             }
-
                                                                             outputFile.delete()
+
                                                                             isExtracting.value = false
+
                                                                             // Update config file
                                                                             if (configFile.exists()) {
                                                                                 val configFileContent = configFile.readLines()
@@ -643,15 +660,17 @@ fun ModFilterAndDisplay() {
                                                                                 val existingContentLines = configFileContent.filter { it.startsWith("content=") }
                                                                                 uniqueLines.addAll(existingContentLines)
                                                                                 val dataPathsContentLines = mutableSetOf<String>()
+
                                                                                 fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
                                                                                     val files = mutableListOf<String>()
+
                                                                                     // Debug logs
                                                                                     outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
                                                                                     outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
+
                                                                                     directory.walkTopDown().forEach { file ->
                                                                                         if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
                                                                                             files.add(file.absolutePath) // Use file.absolutePath to get the full path
-
                                                                                             outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
                                                                                         } else {
                                                                                             outputLog.value += "Skipping: ${file.absolutePath}\n"
@@ -668,6 +687,7 @@ fun ModFilterAndDisplay() {
                                                                                             if (uniqueLines.add(dataLine)) {
                                                                                                 append("$dataLine\n")
                                                                                             }
+
                                                                                             // Search for files with specific extensions in the data path
                                                                                             val dataPathDir = File(addModDir, dataPath)
                                                                                             val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
@@ -680,12 +700,14 @@ fun ModFilterAndDisplay() {
                                                                                         }
                                                                                         append("\n")
                                                                                     }
+
                                                                                     // Append the rest of the configFile content, excluding lines matching any data_path
                                                                                     append(
                                                                                         configFileContent.filterNot { line ->
                                                                                             item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
                                                                                         }.joinToString("\n")
                                                                                     )
+
                                                                                     // Append new content lines found in data paths without duplicates
                                                                                     if (dataPathsContentLines.isNotEmpty()) {
                                                                                         append("\n")
@@ -694,8 +716,10 @@ fun ModFilterAndDisplay() {
                                                                                         }
                                                                                     }
                                                                                 }
+
                                                                                 configFile.writeText(newContent)
                                                                             }
+
                                                                             // Update readableSize
                                                                             readableSize.value = updatedReadableSize
                                                                         }
@@ -713,6 +737,7 @@ fun ModFilterAndDisplay() {
                                                         }
                                                         Text("Total storage used by ${item.name}: $readableSizeState")
                                                     }
+
                                                     item.url.contains("nexus", ignoreCase = true) -> {
 
                                                         Column {
