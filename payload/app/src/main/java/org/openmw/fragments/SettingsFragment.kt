@@ -1,6 +1,5 @@
 package org.openmw.fragments
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Environment
 import android.widget.Toast
@@ -17,8 +16,6 @@ import org.openmw.Constants
 import org.openmw.utils.IniConverter
 import org.openmw.utils.dataStore
 import java.io.File
-import java.nio.charset.Charset
-import java.util.Base64
 
 private val job = Job()
 private val scope = CoroutineScope(Dispatchers.IO + job)
@@ -115,7 +112,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
 
                 val iniData = iniFile.uri.let { uri ->
                     context.contentResolver.openInputStream(uri)?.bufferedReader()
-                        .use { it?.readText() }
+                    .use { it?.readText() }
                 }
                 val converter = IniConverter(iniData ?: "")
                 val convertedData = converter.convert()
@@ -153,31 +150,3 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
         Toast.makeText(context, "An error occurred while selecting the folder.", Toast.LENGTH_SHORT).show()
     }
 }
-
-@SuppressLint("NewApi")
-fun changeCharset(encodedContent: String, encoding: String): String {
-    val decodedBytes = Base64.getDecoder().decode(encodedContent)
-    val charset = when (encoding) {
-        "utf-8" -> Charset.forName("UTF-8")
-        "utf-16" -> Charset.forName("UTF-16")
-        "us-ascii" -> Charset.forName("US-ASCII")
-        "iso-8859-1" -> Charset.forName("ISO-8859-1")
-        "shift_jis" -> Charset.forName("Shift_JIS")
-        "euc-jp" -> Charset.forName("EUC-JP")
-        "win1250" -> Charset.forName("windows-1250")
-        "win1251" -> Charset.forName("windows-1251")
-        else -> Charset.forName("windows-1252")
-    }
-
-    val convertedString = String(decodedBytes, charset)
-    val reencodedContent = Base64.getEncoder().encodeToString(convertedString.toByteArray(charset))
-    return reencodedContent
-}
-
-fun updateCharset(newEncoding: String) {
-    val file = File(Constants.DEFAULTS_BIN)
-    val base64Content = file.readText()
-    val result = changeCharset(base64Content, newEncoding)
-    println(result)
-}
-

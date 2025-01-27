@@ -69,7 +69,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.openmw.fragments.updateCharset
 import org.openmw.internet.DownloadButton
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
@@ -115,15 +114,15 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
             if (UIStateManager.tempCodeGroup == "OpenMW") {
                 Box(
                     modifier = Modifier
-                        .wrapContentHeight()
-                        .padding(top = 40.dp, bottom = 40.dp),
+                    .wrapContentHeight()
+                    .padding(top = 40.dp, bottom = 40.dp),
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(top = 40.dp, bottom = 60.dp)
-                            .wrapContentHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(top = 40.dp, bottom = 60.dp)
+                        .wrapContentHeight(),
+                           verticalArrangement = Arrangement.Center,
+                           horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ActionCardGrid(context)
                     }
@@ -131,16 +130,16 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
             } else if (UIStateManager.tempCodeGroup == "UQM") {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 40.dp, bottom = 40.dp),
+                    .fillMaxSize()
+                    .padding(top = 40.dp, bottom = 40.dp),
                 ) {
                     Column(
                         modifier = Modifier
-                            .padding(top = 40.dp, bottom = 60.dp)
-                            .background(color = Color.Black)
-                            .wrapContentHeight(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(top = 40.dp, bottom = 60.dp)
+                        .background(color = Color.Black)
+                        .wrapContentHeight(),
+                           verticalArrangement = Arrangement.Center,
+                           horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         CodeGroupOptionSelector(context)
@@ -241,16 +240,16 @@ fun OpenLogFileDialogButton() {
                             Button(
                                 onClick = {
                                     copyToClipboard(context, logContent.value)
-                            }) {
+                                }) {
                                 Text("Copy")
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(onClick = {
-                                clearLogFile(context)
-                                showDialog.value = false
-                            }) {
-                                Text("Clear Log")
-                            }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(onClick = {
+                                    clearLogFile(context)
+                                    showDialog.value = false
+                                }) {
+                                    Text("Clear Log")
+                                }
                         }
                     }
         )
@@ -428,9 +427,9 @@ fun ActionCardGrid(context: Context) {
         if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3), // Three columns per row
-                modifier = Modifier
-                    .padding(16.dp)
-                    .fillMaxSize()
+                             modifier = Modifier
+                             .padding(16.dp)
+                             .fillMaxSize()
             ) {
                 items(6) { index -> // Using a loop for items
                     val text = when (index) {
@@ -445,23 +444,23 @@ fun ActionCardGrid(context: Context) {
 
                     Card(
                         onClick = { setExpandedIndex(if (expandedIndex == index) -1 else index) },
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .fillMaxWidth()
-                            .aspectRatio(1f) // Ensure circular shape
-                            .border(1.dp, Color.Black, CircleShape)
-                            .background(Brush.linearGradient(gradientColors), CircleShape),
-                        shape = CircleShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent // Override container color to transparent
-                        ),
-                        elevation = CardDefaults.cardElevation(4.dp)
+                         modifier = Modifier
+                         .padding(8.dp)
+                         .fillMaxWidth()
+                         .aspectRatio(1f) // Ensure circular shape
+                         .border(1.dp, Color.Black, CircleShape)
+                         .background(Brush.linearGradient(gradientColors), CircleShape),
+                         shape = CircleShape,
+                         colors = CardDefaults.cardColors(
+                             containerColor = Color.Transparent // Override container color to transparent
+                         ),
+                         elevation = CardDefaults.cardElevation(4.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(Brush.linearGradient(gradientColors), CircleShape)
+                            .fillMaxSize()
+                            .background(Brush.linearGradient(gradientColors), CircleShape)
                         ) {
                             Text(text, color = Color.White)
                         }
@@ -472,15 +471,15 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 5) {
                 Box(
                     modifier = Modifier
-                        .height(200.dp)
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .height(200.dp)
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .height(200.dp)
-                            .padding(2.dp)
-                            .align(Alignment.TopStart)
+                        .height(200.dp)
+                        .padding(2.dp)
+                        .align(Alignment.TopStart)
                     ) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text("Download Icon Packs", color = Color.White)
@@ -490,7 +489,7 @@ fun ActionCardGrid(context: Context) {
                             DownloadButton()
                             Button(
                                 onClick = { setExpandedIndex(-1) },
-                                colors = ButtonDefaults.buttonColors(Color.Transparent)
+                                   colors = ButtonDefaults.buttonColors(Color.Transparent)
                             ) {
                                 Text("Close", color = Color.White)
                             }
@@ -504,26 +503,26 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 4) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(2.dp)
-                            .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.TopStart).verticalScroll(rememberScrollState()),
                     ) {
                         Text("Toggle UI Features")
                         ToggleFeatureSwitch(context)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         /*
-                        LogLevelDropdown { selectedLogLevel ->
-                            logs.clear()
-                            logs.addAll(getMessagesByLevel(selectedLogLevel))
-                        }
+                         *                        LogLevelDropdown { selectedLogLevel ->
+                         *                            logs.clear()
+                         *                            logs.addAll(getMessagesByLevel(selectedLogLevel))
+                    }
 
-                         */
+                    */
                         CharsetDropdownMenu { newEncoding ->
                             updateCharset(newEncoding)
                         }
@@ -552,7 +551,7 @@ fun ActionCardGrid(context: Context) {
 
                         Button(
                             onClick = { setExpandedIndex(-1) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)  // Set your desired color here
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)  // Set your desired color here
                         ) {
                             Text("Close", color = Color.White)  // Text color
                         }
@@ -563,15 +562,15 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 3) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(2.dp)
-                            .align(Alignment.Center)
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.Center)
                     ) {
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
@@ -583,7 +582,7 @@ fun ActionCardGrid(context: Context) {
                                 context.startActivity(intent)
                             },
                             colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                               modifier = Modifier.fillMaxWidth().padding(8.dp)
                         ) {
                             Text("Configure Controls", color = Color.White)
                         }
@@ -594,7 +593,7 @@ fun ActionCardGrid(context: Context) {
                                 showDialog2.value = true
                             },
                             colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                               modifier = Modifier.fillMaxWidth().padding(8.dp)
                         ) {
                             Text("Reset Controls", color = Color.White)
                         }
@@ -605,17 +604,17 @@ fun ActionCardGrid(context: Context) {
                                 showKeyBindings = true
                             },
                             colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(8.dp)
+                               modifier = Modifier
+                               .fillMaxWidth()
+                               .padding(8.dp)
                         ) {
                             Text("Key Bindings", color = Color.White)
                         }
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
                             onClick = { setExpandedIndex(-1) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent),
+                               modifier = Modifier.fillMaxWidth().padding(8.dp)
                         ) {
                             Text("Close", color = Color.White)
                         }
@@ -634,7 +633,7 @@ fun ActionCardGrid(context: Context) {
                                 text = {
                                     Text(
                                         "Are you sure you want to reset the controls and icons? This action cannot be undone.",
-                                        color = Color.White
+                                         color = Color.White
                                     )
                                 },
                                 confirmButton = {
@@ -665,22 +664,22 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 0) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(2.dp)
-                            .align(Alignment.TopCenter)
+                        .fillMaxSize()
+                        .padding(2.dp)
+                        .align(Alignment.TopCenter)
                     ) {
                         Text("Settings", color = Color.White)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
                             onClick = { importSpecificFile(context, "settings.cfg") },
-                            modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               modifier = Modifier.fillMaxWidth().padding(8.dp),
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         )
                         {
                             Text(text = "Import settings.cfg", color = Color.White)
@@ -695,7 +694,7 @@ fun ActionCardGrid(context: Context) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Button(
                             onClick = { setExpandedIndex(-1) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         ) {
                             Text("Close", color = Color.White)
                         }
@@ -707,24 +706,24 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 1) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(16.dp)
-                            .align(Alignment.TopCenter)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                        .align(Alignment.TopCenter)
                     ) {
                         Text("Expanding Card: Imports/Exports", color = Color.White)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
 
                         Button(
                             onClick = { importSpecificFile(context, """.*\.omwsave$""") },
-                            modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               modifier = Modifier.fillMaxWidth().padding(8.dp),
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         )
                         {
                             Text(text = "Import save game", color = Color.White)
@@ -734,7 +733,7 @@ fun ActionCardGrid(context: Context) {
                         Button(
                             onClick = { showExportDialog = true },
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         ) {
                             Text(text = "Backup files and directories", color = Color.White)
                         }
@@ -743,7 +742,7 @@ fun ActionCardGrid(context: Context) {
                         Button(
                             onClick = { showImportDialog = true },
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         ) {
                             Text(text = "Restore files and directories", color = Color.White)
                         }
@@ -751,7 +750,7 @@ fun ActionCardGrid(context: Context) {
 
                         Button(
                             onClick = { setExpandedIndex(-1) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         ) {
                             Text("Close", color = Color.White)
                         }
@@ -770,23 +769,23 @@ fun ActionCardGrid(context: Context) {
             if (expandedIndex == 2) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black)
-                        .clickable { setExpandedIndex(-1) }
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { setExpandedIndex(-1) }
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(16.dp)
-                            .align(Alignment.TopCenter)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                        .align(Alignment.TopCenter)
                     ) {
                         Text("Expanding Card: Export Logs", color = Color.White)
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
                             onClick = { exportCrashAndLogcatFiles(context) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth()
+                               colors = ButtonDefaults.buttonColors(Color.Transparent),
+                               modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(text = "Export all logs", color = Color.White)
                         }
@@ -799,7 +798,7 @@ fun ActionCardGrid(context: Context) {
                         HorizontalDivider(color = Color.White, thickness = 1.dp)
                         Button(
                             onClick = { setExpandedIndex(-1) },
-                            colors = ButtonDefaults.buttonColors(Color.Transparent)
+                               colors = ButtonDefaults.buttonColors(Color.Transparent)
                         ) {
                             Text("Close", color = Color.White)
                         }
@@ -809,8 +808,8 @@ fun ActionCardGrid(context: Context) {
         } else {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
             ) {
                 OpenMW(context)
                 HorizontalDivider(color = Color.White, thickness = 1.dp)
@@ -850,8 +849,8 @@ fun ActionCardGrid(context: Context) {
                 }
                 Button(
                     onClick = { exportCrashAndLogcatFiles(context) },
-                    colors = ButtonDefaults.buttonColors(Color.Transparent),
-                    modifier = Modifier.fillMaxWidth()
+                       colors = ButtonDefaults.buttonColors(Color.Transparent),
+                       modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = "Export all logs", color = Color.White)
                 }
@@ -907,64 +906,64 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { onDismiss() },
-        title = { Text("DataStore Content") },
-        text = {
-            Column (
-                modifier = Modifier
-                    .fillMaxHeight(0.6f) // Adjust the height as needed
-                    .verticalScroll(rememberScrollState())
-            ) {
-                dataStoreContent.forEach { (key, value) ->
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(text = key)
-                    var textFieldValue by remember { mutableStateOf(value) }
-                    TextField(
-                        value = textFieldValue,
-                        onValueChange = { newValue ->
-                            textFieldValue = newValue
-                            updatedDataStoreContent[key] = newValue
-                        },
-                        modifier = Modifier.fillMaxWidth().wrapContentHeight()
-                    )
-                    HorizontalDivider(
-                        color = Color.Gray,
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                scope.launch {
-                    updatedDataStoreContent.forEach { (key, value) ->
-                        when (key) {
-                            GameFilesPreferences.GAME_FILES_URI_KEY.name -> GameFilesPreferences.storeGameFilesPath(context, value)
-                            GameFilesPreferences.UI_HIDDEN_STATE_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
-                            GameFilesPreferences.MATCH_ICON_COLOR_KEY.name -> GameFilesPreferences.saveMatchIconColorState(context, value.toBoolean())
-                            GameFilesPreferences.RESOLUTION_X_KEY.name -> GameFilesPreferences.saveResolutionX(context, value.toInt())
-                            GameFilesPreferences.RESOLUTION_Y_KEY.name -> GameFilesPreferences.saveResolutionY(context, value.toInt())
-                            GameFilesPreferences.ICON_GLOW_KEY.name -> GameFilesPreferences.saveIconGlow(context, value.toBoolean())
-                            GameFilesPreferences.COMMAND_LINE_KEY.name -> GameFilesPreferences.saveCommandLine(context, value)
-                            GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
-                            GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> GameFilesPreferences.saveAutoMouseMode(context, value.toBoolean())
-                            GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
-                            GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
-                            GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> GameFilesPreferences.setCustomGLDriverPath(context, value)
-                            GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
+                title = { Text("DataStore Content") },
+                text = {
+                    Column (
+                        modifier = Modifier
+                        .fillMaxHeight(0.6f) // Adjust the height as needed
+                        .verticalScroll(rememberScrollState())
+                    ) {
+                        dataStoreContent.forEach { (key, value) ->
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = key)
+                            var textFieldValue by remember { mutableStateOf(value) }
+                            TextField(
+                                value = textFieldValue,
+                                onValueChange = { newValue ->
+                                    textFieldValue = newValue
+                                    updatedDataStoreContent[key] = newValue
+                                },
+                                modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                            )
+                            HorizontalDivider(
+                                color = Color.Gray,
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
                         }
                     }
-                    onDismiss()
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        scope.launch {
+                            updatedDataStoreContent.forEach { (key, value) ->
+                                when (key) {
+                                    GameFilesPreferences.GAME_FILES_URI_KEY.name -> GameFilesPreferences.storeGameFilesPath(context, value)
+                                    GameFilesPreferences.UI_HIDDEN_STATE_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
+                                    GameFilesPreferences.MATCH_ICON_COLOR_KEY.name -> GameFilesPreferences.saveMatchIconColorState(context, value.toBoolean())
+                                    GameFilesPreferences.RESOLUTION_X_KEY.name -> GameFilesPreferences.saveResolutionX(context, value.toInt())
+                                    GameFilesPreferences.RESOLUTION_Y_KEY.name -> GameFilesPreferences.saveResolutionY(context, value.toInt())
+                                    GameFilesPreferences.ICON_GLOW_KEY.name -> GameFilesPreferences.saveIconGlow(context, value.toBoolean())
+                                    GameFilesPreferences.COMMAND_LINE_KEY.name -> GameFilesPreferences.saveCommandLine(context, value)
+                                    GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
+                                    GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> GameFilesPreferences.saveAutoMouseMode(context, value.toBoolean())
+                                    GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
+                                    GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
+                                    GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> GameFilesPreferences.setCustomGLDriverPath(context, value)
+                                    GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
+                                }
+                            }
+                            onDismiss()
+                        }
+                    }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                        Text("Save", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    Button(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
+                        Text("Cancel", color = Color.White)
+                    }
                 }
-            }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                Text("Save", color = Color.White)
-            }
-        },
-        dismissButton = {
-            Button(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                Text("Cancel", color = Color.White)
-            }
-        }
     )
 }
 
@@ -997,8 +996,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // Existing UI Hidden switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1018,8 +1017,8 @@ fun ToggleFeatureSwitch(context: Context) {
             // New feature switch for logging
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+                .fillMaxWidth()
+                .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1037,8 +1036,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // Avoid 16 bits switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1066,8 +1065,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // Existing Match Icon Color to Thumbstick switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1086,8 +1085,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // New Icon Glow switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1106,8 +1105,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // New Auto MouseMode switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1124,8 +1123,8 @@ fun ToggleFeatureSwitch(context: Context) {
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1143,8 +1142,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // Custom GL Driver Selection
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1162,8 +1161,8 @@ fun ToggleFeatureSwitch(context: Context) {
                     } else {
                         "Select Custom GL Driver"
                     },
-                    color = Color.White,
-                    modifier = Modifier.padding(start = 8.dp)
+                     color = Color.White,
+                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
 
@@ -1190,15 +1189,15 @@ fun ToggleFeatureSwitch(context: Context) {
         if (showFileBrowser) {
             FileBrowserPopup(
                 initialDirectory = File(Environment.getExternalStorageDirectory().toString()),
-                onDismiss = { showFileBrowser = false },
-                onFileSelected = { file ->
-                    customGlDriverPath = file.path
-                    showFileBrowser = false
-                    scope.launch {
-                        setCustomGLDriverPath(context, customGlDriverPath!!)
-                    }
-                },
-                mode = FileBrowserMode.FILE
+                             onDismiss = { showFileBrowser = false },
+                             onFileSelected = { file ->
+                                 customGlDriverPath = file.path
+                                 showFileBrowser = false
+                                 scope.launch {
+                                     setCustomGLDriverPath(context, customGlDriverPath!!)
+                                 }
+                             },
+                             mode = FileBrowserMode.FILE
             )
         }
 
@@ -1206,8 +1205,8 @@ fun ToggleFeatureSwitch(context: Context) {
         // Add the new feature enabled switch
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1285,15 +1284,15 @@ fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
     Column {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Texture Shrinking Option", color = Color.White)
             Box(
                 modifier = Modifier
-                    .clickable { expanded = true }
+                .clickable { expanded = true }
             ) {
                 Text(textureShrinkingOption, modifier = Modifier.padding(8.dp), color = Color.White)
                 DropdownMenu(
@@ -1302,56 +1301,56 @@ fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
                 ) {
                     DropdownMenuItem(
                         text = { Text("None", color = Color.White) },
-                        onClick = {
-                            textureShrinkingOption = "None"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.writeTextureShrinkingOption(context, "None")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         textureShrinkingOption = "None"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.writeTextureShrinkingOption(context, "None")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                     DropdownMenuItem(
                         text = { Text("Low", color = Color.White) },
-                        onClick = {
-                            textureShrinkingOption = "low"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.writeTextureShrinkingOption(context, "low")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         textureShrinkingOption = "low"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.writeTextureShrinkingOption(context, "low")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                     DropdownMenuItem(
                         text = { Text("Medium", color = Color.White) },
-                        onClick = {
-                            textureShrinkingOption = "medium"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.writeTextureShrinkingOption(context, "medium")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         textureShrinkingOption = "medium"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.writeTextureShrinkingOption(context, "medium")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                     DropdownMenuItem(
                         text = { Text("High", color = Color.White) },
-                        onClick = {
-                            textureShrinkingOption = "high"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.writeTextureShrinkingOption(context, "high")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         textureShrinkingOption = "high"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.writeTextureShrinkingOption(context, "high")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                 }
             }
         }
@@ -1380,15 +1379,15 @@ fun CodeGroupOptionSelector(context: Context) {
     Column {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
+            .fillMaxWidth()
+            .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Select Game", color = Color.White)
             Box(
                 modifier = Modifier
-                    .clickable { expanded = true }
+                .clickable { expanded = true }
             ) {
                 Text(codeGroupOption, modifier = Modifier.padding(8.dp), color = Color.White)
                 DropdownMenu(
@@ -1397,30 +1396,30 @@ fun CodeGroupOptionSelector(context: Context) {
                 ) {
                     DropdownMenuItem(
                         text = { Text("OpenMW", color = Color.White) },
-                        onClick = {
-                            codeGroupOption = "OpenMW"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setCodeGroup(context, "OpenMW")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         codeGroupOption = "OpenMW"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.setCodeGroup(context, "OpenMW")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                     DropdownMenuItem(
                         text = { Text("UQM", color = Color.White) },
-                        onClick = {
-                            codeGroupOption = "UQM"
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setCodeGroup(context, "UQM")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                                     onClick = {
+                                         codeGroupOption = "UQM"
+                                         scope.launch {
+                                             try {
+                                                 GameFilesPreferences.setCodeGroup(context, "UQM")
+                                             } catch (e: Exception) {
+                                                 e.printStackTrace()
+                                             }
+                                         }
+                                         expanded = false
+                                     })
                 }
             }
         }
@@ -1431,13 +1430,13 @@ fun CodeGroupOptionSelector(context: Context) {
 fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val charsets = listOf("utf-8", "utf-16", "us-ascii", "iso-8859-1", "shift_jis", "euc-jp", "win1250", "win1251", "windows-1252")
-    var selectedCharset by remember { mutableStateOf(charsets[0]) }
+    var selectedCharset by remember { mutableStateOf(readCurrentCharset()) }
     var feedbackMessage by remember { mutableStateOf("") }
 
     Row(
         modifier = Modifier
-            .padding(16.dp)
-            .fillMaxWidth(),
+        .padding(16.dp)
+        .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Select Charset", modifier = Modifier.weight(1f))
@@ -1452,12 +1451,12 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
             charsets.forEach { charset ->
                 DropdownMenuItem(
                     text = { Text(charset, color = Color.White) },
-                    onClick = {
-                        selectedCharset = charset
-                        expanded = false
-                        updateCharset(charset)
-                        feedbackMessage = "Charset changed to $charset"
-                    }
+                                 onClick = {
+                                     selectedCharset = charset
+                                     expanded = false
+                                     updateCharset(charset)
+                                     feedbackMessage = "Charset changed to $charset"
+                                 }
                 )
             }
         }
@@ -1465,6 +1464,31 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
     if (feedbackMessage.isNotEmpty()) {
         Text(feedbackMessage, color = Color.Green, modifier = Modifier.padding(8.dp))
     }
+}
+
+fun readCurrentCharset(): String {
+    val configFilePath = Constants.OPENMW_CFG
+    val file = File(configFilePath)
+    var encodingLine = file.readLines().find { it.startsWith("encoding=") }
+    if (encodingLine == null) {
+        encodingLine = "encoding=win1252"
+        file.appendText("\n$encodingLine")
+    }
+    return encodingLine.split("=")[1]
+}
+
+fun updateCharset(newEncoding: String) {
+    val configFilePath = Constants.OPENMW_CFG
+    val file = File(configFilePath)
+    val updatedLines = file.readLines().map { line ->
+        if (line.startsWith("encoding=")) {
+            "encoding=$newEncoding"
+        } else {
+            line
+        }
+    }
+    file.writeText(updatedLines.joinToString("\n"))
+    println("Charset changed to $newEncoding")
 }
 
 @Composable
@@ -1484,11 +1508,11 @@ fun LogLevelDropdown(onLogLevelSelected: (String) -> Unit) {
             logLevels.forEach { logLevel ->
                 DropdownMenuItem(
                     text = { Text(logLevel) },
-                    onClick = {
-                    selectedLogLevel = logLevel
-                    expanded = false
-                    onLogLevelSelected(logLevel)
-                })
+                                 onClick = {
+                                     selectedLogLevel = logLevel
+                                     expanded = false
+                                     onLogLevelSelected(logLevel)
+                                 })
             }
         }
     }
