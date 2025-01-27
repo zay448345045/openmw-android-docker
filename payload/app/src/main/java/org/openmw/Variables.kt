@@ -42,7 +42,8 @@ class MyApp : Application() {
         app = this
 
         // Set up global paths
-        Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
+        Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/Alpha3/"
+        //Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"
@@ -65,8 +66,6 @@ class MyApp : Application() {
         if (!configDir.exists()) {
             configDir.mkdirs()
         }
-
-        UserManageAssets(applicationContext).onFirstLaunch()
     }
 
     companion object {

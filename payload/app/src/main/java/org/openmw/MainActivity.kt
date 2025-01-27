@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         PermissionHelper.getManageExternalStoragePermission(this@MainActivity)
         PermissionHelper.getInternetPermission(this@MainActivity)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
+        UserManageAssets(applicationContext).onFirstLaunch()
         val modValues = readModValues()
 
         scope.launch {

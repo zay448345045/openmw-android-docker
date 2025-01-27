@@ -30,9 +30,9 @@ class ManageAssets(val context: Context) {
                 val dir = File(dst)
                 if (!dir.exists())
                     dir.mkdirs()
-                for (i in assets.indices) {
-                    copy(src + "/" + assets[i], dst + "/" + assets[i])
-                }
+                    for (i in assets.indices) {
+                        copy(src + "/" + assets[i], dst + "/" + assets[i])
+                    }
             }
         } catch (ex: IOException) {
             Log.e("ManageAssets", "Error copying assets from $src to $dst", ex)
@@ -71,7 +71,7 @@ class UserManageAssets(val context: Context) {
             for (child in fileOrDirectory.listFiles()!!)
                 deleteRecursive(child)
 
-        fileOrDirectory.delete()
+                fileOrDirectory.delete()
     }
 
     /**
@@ -131,7 +131,7 @@ class UserManageAssets(val context: Context) {
         val openMwDir = File(downloadDir, "OpenMW")
         val folders = listOf(
             File(openMwDir, "Override"),
-            File(openMwDir, "Exports")
+                             File(openMwDir, "Exports")
         )
 
         val createdFolders = mutableListOf<String>()
@@ -164,12 +164,15 @@ class UserManageAssets(val context: Context) {
      */
     fun onFirstLaunch() {
         if (!File(Constants.USER_FILE_STORAGE + "/resources/").isDirectory) {
-            reinstallStaticFiles()
-
             val src = File(Constants.RESOURCES)
             val dst = File(Constants.USER_FILE_STORAGE + "/resources/")
             dst.mkdirs()
             src.copyRecursively(dst, true)
+        }
+
+        // copy fallback openmw_base.cfg
+        if (!File(Constants.DEFAULTS_BIN).exists()) {
+            reinstallStaticFiles()
         }
 
         createFoldersInDownloads()
@@ -238,7 +241,7 @@ class UserManageAssets(val context: Context) {
         if (uiDir.exists()) {
             uiDir.delete()
         }
-        
+
         // Create a new UI configuration
         createUI()
     }
