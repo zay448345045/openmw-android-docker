@@ -5,10 +5,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.util.Log
 import android.widget.Toast
+import java.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -387,7 +390,7 @@ fun FileBrowserPopup(
                             navigationHistory.add(currentDirectory)
                             currentDirectory = file
                         } else if (mode == FileBrowserMode.FILE) {
-                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log", "frag", "vert", "layout", "glsl", "omwfx")) {
+                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log", "frag", "vert", "layout", "glsl", "omwfx") || file.name == "defaults.bin") {
                                 selectedFile = file
                                 showTextEditor = true
                             } else if (onFileSelected != null) {
@@ -414,10 +417,29 @@ fun FileBrowserPopup(
     }
 }
 
+
+
 @Composable
 fun TextEditor(file: File, onDismiss: () -> Unit) {
-    var textContent by remember { mutableStateOf(file.readText()) }
+    // Check if the file is base64 encoded
+    val isBase64File = file.name == "defaults.bin"
+
+    var textContent by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+
+    // Decode base64 content if it's a base64 file, otherwise read text normally
+    LaunchedEffect(file) {
+        textContent = if (isBase64File) {
+            val base64Content = file.readText()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                String(Base64.getDecoder().decode(base64Content))
+            } else {
+                TODO("VERSION.SDK_INT < O")
+            }
+        } else {
+            file.readText()
+        }
+    }
 
     val lines = remember { mutableStateListOf(*textContent.split("\n").toTypedArray()) }
     val horizontalScrollState = rememberScrollState()
@@ -555,7 +577,13 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                     ) {
                         Button(
                             onClick = {
-                                file.writeText(textContent)
+                                // Encode the text content back to base64 if it's a base64 file, otherwise write text normally
+                                val contentToWrite = if (isBase64File) {
+                                    Base64.getEncoder().encodeToString(textContent.toByteArray())
+                                } else {
+                                    textContent
+                                }
+                                file.writeText(contentToWrite)
                                 onDismiss()
                             },
                             colors = ButtonDefaults.buttonColors(
