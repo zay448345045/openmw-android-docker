@@ -131,7 +131,9 @@ class UserManageAssets(val context: Context) {
         val openMwDir = File(downloadDir, "OpenMW")
         val folders = listOf(
             File(openMwDir, "Override"),
-                             File(openMwDir, "Exports")
+            File(openMwDir, "CACHE"),
+            File(openMwDir, "Mods"),
+            File(openMwDir, "Exports")
         )
 
         val createdFolders = mutableListOf<String>()
