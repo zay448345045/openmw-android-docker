@@ -36,6 +36,7 @@ import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
 import org.openmw.utils.ModValue
 import org.openmw.utils.PermissionHelper
+import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getScreenWidthAndHeight
 import org.openmw.utils.initializePreferences
 import org.openmw.utils.readAndSaveResolutionFromConfig
