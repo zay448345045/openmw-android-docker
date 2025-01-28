@@ -653,60 +653,62 @@ fun ModFilterAndDisplay() {
 
                                                                             isExtracting.value = false
 
-                                                                            // Update config file
-                                                                            if (configFile.exists()) {
-                                                                                val configFileContent = configFile.readLines()
-                                                                                val uniqueLines = mutableSetOf<String>()
-                                                                                val existingContentLines = configFileContent.filter { it.startsWith("content=") }
-                                                                                uniqueLines.addAll(existingContentLines)
-                                                                                val dataPathsContentLines = mutableSetOf<String>()
-
-                                                                                fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
-                                                                                    val files = mutableListOf<String>()
-
-                                                                                    // Debug logs
+                                                                            val configFileContent = configFile.readLines()
+                                                                            val uniqueLines = mutableSetOf<String>()
+                                                                            val existingContentLines = configFileContent.filter { it.startsWith("content=") }
+                                                                            uniqueLines.addAll(existingContentLines)
+                                                                            val dataPathsContentLines = mutableSetOf<String>()
+                                                                            fun searchFilesWithExtensions(directory: File, extensions: Array<String>): List<String> {
+                                                                                val files = mutableListOf<String>()
+                                                                                // Debug logs
+                                                                                CoroutineScope(Dispatchers.Main).launch {
                                                                                     outputLog.value += "Searching in directory: ${directory.absolutePath}\n"
                                                                                     outputLog.value += "Using extensions: ${extensions.joinToString(", ")}\n"
-
-                                                                                    directory.walkTopDown().forEach { file ->
-                                                                                        if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
-                                                                                            files.add(file.absolutePath) // Use file.absolutePath to get the full path
-                                                                                            outputLog.value += "File found: ${file.absolutePath}\n" // Log the found file
-                                                                                        } else {
+                                                                                }
+                                                                                directory.walkTopDown().forEach { file ->
+                                                                                    if (file.isFile && extensions.any { ext -> file.extension.equals(ext, ignoreCase = true) }) {
+                                                                                        files.add(file.absolutePath) // Use file.absolutePath to get the full path
+                                                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                                                            outputLog.value += "File found: ${file.absolutePath}\n"
+                                                                                        }
+                                                                                    } else {
+                                                                                        CoroutineScope(Dispatchers.Main).launch {
                                                                                             outputLog.value += "Skipping: ${file.absolutePath}\n"
                                                                                         }
                                                                                     }
-                                                                                    return files
                                                                                 }
+                                                                                return files
+                                                                            }
 
-                                                                                val newContent = buildString {
-                                                                                    // If no "data=" line exists, prepend data_paths to the top
-                                                                                    if (configFileContent.none { it.startsWith("data=") }) {
-                                                                                        item.data_paths?.forEach { dataPath ->
-                                                                                            val dataLine = "data=$addModDir/$dataPath"
-                                                                                            if (uniqueLines.add(dataLine)) {
-                                                                                                append("$dataLine\n")
-                                                                                            }
-
-                                                                                            // Search for files with specific extensions in the data path
-                                                                                            val dataPathDir = File(addModDir, dataPath)
-                                                                                            val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
-                                                                                            modFiles.forEach { modFile ->
-                                                                                                val contentLine = "content=$modFile"
-                                                                                                if (uniqueLines.add(contentLine)) {
-                                                                                                    dataPathsContentLines.add(contentLine)
-                                                                                                }
+                                                                            val newContent = buildString {
+                                                                                item.data_paths?.forEach { dataPath ->
+                                                                                    val dataLine = "data=$addModDir/$dataPath"
+                                                                                    if (uniqueLines.add(dataLine)) {
+                                                                                        append("$dataLine\n")
+                                                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                                                            outputLog.value += "Data path added: $dataLine\n"
+                                                                                        }
+                                                                                    }
+                                                                                    // Search for files with specific extensions in the data path
+                                                                                    val dataPathDir = File(addModDir, dataPath)
+                                                                                    val modFiles = searchFilesWithExtensions(dataPathDir, extensions)
+                                                                                    modFiles.forEach { modFile ->
+                                                                                        val fileNameC = modFile.substringAfterLast('/')
+                                                                                        val contentLine = "content=$fileNameC"
+                                                                                        if (uniqueLines.add(contentLine)) {
+                                                                                            dataPathsContentLines.add(contentLine)
+                                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                                outputLog.value += "Content file added: $contentLine\n"
                                                                                             }
                                                                                         }
-                                                                                        append("\n")
                                                                                     }
 
-                                                                                    // Append the rest of the configFile content, excluding lines matching any data_path
-                                                                                    append(
-                                                                                        configFileContent.filterNot { line ->
-                                                                                            item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
-                                                                                        }.joinToString("\n")
-                                                                                    )
+                                                                                }
+                                                                                // Append the rest of the configFile content, excluding lines matching any data_path
+                                                                                append(configFileContent.filterNot { line ->
+                                                                                    item.data_paths?.any { dataPath -> line == "data=$addModDir/$dataPath" } ?: false
+                                                                                }.joinToString("\n")
+                                                                                )
 
                                                                                     // Append new content lines found in data paths without duplicates
                                                                                     if (dataPathsContentLines.isNotEmpty()) {
@@ -718,7 +720,7 @@ fun ModFilterAndDisplay() {
                                                                                 }
 
                                                                                 configFile.writeText(newContent)
-                                                                            }
+
 
                                                                             // Update readableSize
                                                                             readableSize.value = updatedReadableSize
