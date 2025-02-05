@@ -85,6 +85,7 @@ import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.isCursorVisable
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
@@ -172,11 +173,14 @@ fun startResourceInfoUpdates(context: Context) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage()
+            val gpuUsage = getGpuUsage() // Fetch GPU usage info
+
             memoryInfoFlow.value = """
                 Total Device Memory: ${memoryInfo.totalMemory}
                 Available Memory: ${memoryInfo.availableMemory}
                 Total Used Memory: ${memoryInfo.usedMemory}
                 CPU Usage: ${cpuUsage}%
+                GPU Usage: $gpuUsage
             """.trimIndent()
             cpuUsageFlow.value = cpuUsage
             delay(1000)
@@ -212,6 +216,36 @@ fun getDirectorySize(directory: File): Long {
         }
     }
     return totalSize
+}
+
+fun getGpuUsage(): String {
+    try {
+        val process = Runtime.getRuntime().exec("dumpsys gpu")
+        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+        var line: String?
+        val gpuInfo = StringBuilder()
+
+        while (bufferedReader.readLine().also { line = it } != null) {
+            gpuInfo.append(line).append("\n")
+        }
+
+        // Parse the output to extract relevant GPU usage information
+        return parseGpuUsage(gpuInfo.toString())
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+    return "N/A"
+}
+
+fun parseGpuUsage(gpuInfo: String): String {
+    // Example: Look for lines containing "GPU utilization" or similar
+    val lines = gpuInfo.split("\n")
+    for (line in lines) {
+        if (line.contains("utilization") || line.contains("usage")) {
+            return line.trim()
+        }
+    }
+    return "No GPU usage data found"
 }
 
 fun getCpuProcessUsage(): Int {
@@ -550,17 +584,15 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-fun startMouseStateChecker(context: Context) {
+fun startMouseStateChecker() {
     GlobalScope.launch(Dispatchers.IO) {
         while (true) {
             delay(100) // Check every 100 ms
 
             if (isMouseShown() != 0) {
-                isCursorEnabled = true
-                tempIsUIHidden = true
+                isCursorVisable = true
             } else {
-                isCursorEnabled = false
-                tempIsUIHidden = false
+                isCursorVisable = false
             }
         }
     }

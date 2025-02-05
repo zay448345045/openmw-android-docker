@@ -30,6 +30,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            //isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
@@ -77,22 +78,6 @@ android {
     ndkVersion = "27.2.12479018"
     buildToolsVersion = "34.0.0"
 
-    /*
-     *    testOptions {
-     *        managedDevices {
-     *            localDevices {
-     *                create("pixel2api30") {
-     *                    // Use device profiles you typically see in Android Studio.
-     *                    device = "Pixel 2"
-     *                    // Use only API levels 27 and higher.
-     *                    apiLevel = 30
-     *                    // To include Google services, use "google".
-     *                    systemImageSource = "aosp"
-}
-}
-}
-}
-*/
 }
 
 dependencies {
@@ -115,11 +100,12 @@ dependencies {
     implementation(libs.androidx.espresso.core)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.concurrent.futures)
+    implementation(libs.guava)
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
     implementation(libs.jsoup)
     implementation(libs.gson)
-    implementation(libs.lottie.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
     implementation(libs.core.ktx)
@@ -129,6 +115,8 @@ dependencies {
     implementation(libs.colorpicker.compose)
     implementation(libs.apache.commons.compress)
     implementation(libs.androidx.material.icons.extended)
+    implementation(libs.mosaic.runtime)
+    implementation(libs.termux.app)
     implementation(libs.xz)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

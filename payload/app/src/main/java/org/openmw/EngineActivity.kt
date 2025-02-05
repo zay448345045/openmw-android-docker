@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
+import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -50,9 +51,11 @@ import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.isCursorVisable
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
+import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.BouncingBackground
@@ -153,6 +156,8 @@ class EngineActivity : SDLActivity() {
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
 
+                startMouseStateChecker()
+
                 AutoMouseModeComposable(context = this@EngineActivity)
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
@@ -214,6 +219,9 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
+                if (isCursorVisable) {
+                    MouseIcon()
+                }
             }
 
             val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
@@ -391,8 +399,12 @@ class EngineActivity : SDLActivity() {
 @Composable
 fun AutoMouseModeComposable(context: Context) {
     val autoMouseMode by GameFilesPreferences.loadAutoMouseMode(context).collectAsState(initial = false)
-    if (autoMouseMode) {
-        startMouseStateChecker(context)
+    if (autoMouseMode && isCursorVisable) {
+        isCursorEnabled = true
+        tempIsUIHidden = true
+    } else {
+        isCursorEnabled = false
+        tempIsUIHidden = false
     }
 }
 

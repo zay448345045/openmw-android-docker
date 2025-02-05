@@ -117,6 +117,7 @@ object UIStateManager {
     var isAppLoggingEnabled by mutableStateOf(false)
     val offsetXFlow = MutableStateFlow(0f)
     val offsetYFlow = MutableStateFlow(0f)
+    var isCursorVisable by mutableStateOf(false)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")

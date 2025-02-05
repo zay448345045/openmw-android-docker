@@ -27,6 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.openmw.EngineActivity.Companion.resolutionX
 import org.openmw.EngineActivity.Companion.resolutionY
+import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.theme.OpenMWTheme
@@ -55,8 +56,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        PermissionHelper.getManageExternalStoragePermission(this@MainActivity)
-        PermissionHelper.getInternetPermission(this@MainActivity)
+        PermissionHelper.getManageExternalStoragePermission(this)
+        PermissionHelper.getInternetPermission(this)
+        PermissionHelper.getTermuxPermission(this)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
         UserManageAssets(applicationContext).onFirstLaunch()
         val modValues = readModValues()
@@ -81,6 +83,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    //TermuxView(context = this)
                     App(applicationContext, modValues)
                     if (UIStateManager.isAppLoggingEnabled) {
                         LogsBox(LogRepository.logs)

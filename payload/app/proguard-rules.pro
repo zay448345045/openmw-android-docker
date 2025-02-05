@@ -28,9 +28,9 @@
 #-renamesourcefileattribute SourceFile
 
 # Keep native method names
-#-keepclasseswithmembernames class * {
-#    native <methods>;
-#}
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
 
 # Keep all native classes
-#-keep class org.openmw.* { *; }
+-keep class org.openmw.* { *; }

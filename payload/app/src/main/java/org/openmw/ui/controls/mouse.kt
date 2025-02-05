@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
@@ -118,16 +120,7 @@ fun Mouse(context: Context, sdlView: View) {
                 }
             }
     ) {
-        // Pointer icon with dynamic offset
-        Image(
-            painter = painterResource(id = R.drawable.pointer_arrow),
-            contentDescription = "Pointer Icon",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset { iconOffset }
-                .size(32.dp)
-        )
+        MouseIcon()
         Box(
             modifier = Modifier
                 .fillMaxSize(),
@@ -226,5 +219,33 @@ fun Mouse(context: Context, sdlView: View) {
                 }
             }
         }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+fun MouseIcon() {
+    // State to hold the icon's offset
+    var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val x = SDLActivity.getMouseX().toFloat()
+            val y = SDLActivity.getMouseY().toFloat()
+            iconOffset = IntOffset(x.roundToInt(), y.roundToInt())
+            delay(16L) // Update the position roughly every frame
+        }
+    }
+
+    Box {
+        // Pointer icon with dynamic offset
+        Image(
+            painter = painterResource(id = R.drawable.pointer_arrow),
+            contentDescription = "Pointer Icon",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset { iconOffset }
+                .size(32.dp)
+        )
     }
 }
