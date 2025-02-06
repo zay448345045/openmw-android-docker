@@ -17,6 +17,7 @@ import android.system.Os
 import android.util.DisplayMetrics
 import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.window.layout.WindowMetricsCalculator
+import coil.compose.rememberImagePainter
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -84,11 +88,9 @@ import org.openmw.Constants
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
-import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import org.openmw.ui.controls.UIStateManager.isCursorVisable
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
-import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.saveResolutionX
 import org.openmw.utils.GameFilesPreferences.saveResolutionY
@@ -598,11 +600,71 @@ fun startMouseStateChecker() {
     }
 }
 
+@Suppress("DEPRECATION")
+@Composable
+fun NoneBackground() {
+    val image: Painter = when (UIStateManager.tempCodeGroup) {
+        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        else -> painterResource(id = R.drawable.backgroundbouncebw)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = image,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize() // Fill the entire box
+                .background(color = Color.LightGray)
+        )
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+fun RotatingImageBackground() {
+    val image: Painter = when (UIStateManager.tempCodeGroup) {
+        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        else -> painterResource(id = R.drawable.backgroundbouncebw)
+    }
+
+    // Create an infinite transition for rotation
+    val infiniteTransition = rememberInfiniteTransition()
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            tween(durationMillis = 10000, easing = LinearEasing),
+            RepeatMode.Restart
+        )
+    )
+
+    // Adjust the scale factor here to set the zoom level
+    val zoomFactor = 3f // Example zoom factor
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = image,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationZ = rotation
+                    scaleX = zoomFactor
+                    scaleY = zoomFactor
+                }
+                .background(color = Color.LightGray)
+        )
+    }
+}
+
+@Suppress("DEPRECATION")
 @Composable
 fun BouncingBackground() {
     val image: Painter = when (UIStateManager.tempCodeGroup) {
-        "OpenMW" -> painterResource(id = R.drawable.backgroundbouncebw)
-        "UQM" -> painterResource(id = R.drawable.starmap)
+        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
     }
 
@@ -640,5 +702,51 @@ fun BouncingBackground() {
                 .size(imageWidth.dp, imageHeight.dp) // Convert Int to Dp
                 .scale(6f) // Scale the image up by a factor of 6
                 .background(color = Color.LightGray))
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+fun CircularBackground() {
+    val image: Painter = when (UIStateManager.tempCodeGroup) {
+        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        else -> painterResource(id = R.drawable.backgroundbouncebw)
+    }
+
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp * configuration.densityDpi / 160
+    val screenHeight = configuration.screenHeightDp * configuration.densityDpi / 160
+
+    val imageWidth = 2000 // Replace with your image width
+    val imageHeight = 2337 // Replace with your image height
+
+    var offset: Offset by remember { mutableStateOf(Offset.Zero) }
+    var angle by remember { mutableFloatStateOf(0f) }
+    val radius = 1000f // Adjust the radius of the circular motion
+    val speed = 0.0020f
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            offset = Offset(
+                x = screenWidth / 2f + radius * kotlin.math.cos(angle),
+                y = screenHeight / 2f + radius * kotlin.math.sin(angle)
+            )
+            angle += speed // Adjust the speed by changing this value
+
+            delay(16L) // Update every frame (approx 60fps)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = image,
+            contentDescription = null,
+            modifier = Modifier
+                .offset { IntOffset(offset.x.toInt(), offset.y.toInt()) }
+                .size(imageWidth.dp, imageHeight.dp) // Convert Int to Dp
+                .scale(6f) // Scale the image up by a factor of 6
+                .background(color = Color.LightGray)
+        )
     }
 }

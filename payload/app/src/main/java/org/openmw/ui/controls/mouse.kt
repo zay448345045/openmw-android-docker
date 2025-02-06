@@ -40,13 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberImagePainter
 import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity
-import org.openmw.R
+import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
 import kotlin.math.roundToInt
 
@@ -240,7 +240,7 @@ fun MouseIcon() {
     Box {
         // Pointer icon with dynamic offset
         Image(
-            painter = painterResource(id = R.drawable.pointer_arrow),
+            painter = rememberImagePainter(data = "file:${Constants.USER_UI}/pointer_arrow.png"),
             contentDescription = "Pointer Icon",
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -248,4 +248,44 @@ fun MouseIcon() {
                 .size(32.dp)
         )
     }
+}
+
+@Suppress("DEPRECATION")
+fun sendMouseClick(sdlView: View) {
+    val location = IntArray(2)
+    sdlView.getLocationOnScreen(location)
+    val x = location[0].toFloat() + SDLActivity.getMouseX().toFloat()
+    val y = location[1].toFloat() + SDLActivity.getMouseY().toFloat()
+
+    val eventDown = MotionEvent.obtain(
+        SystemClock.uptimeMillis(),
+        SystemClock.uptimeMillis(),
+        MotionEvent.ACTION_DOWN,
+        x,
+        y,
+        1
+    )
+    sdlView.dispatchTouchEvent(eventDown)
+
+    eventDown.recycle()
+}
+
+@Suppress("DEPRECATION")
+fun sendMouseReleaseClick(sdlView: View) {
+    val location = IntArray(2)
+    sdlView.getLocationOnScreen(location)
+    val x = location[0].toFloat() + SDLActivity.getMouseX().toFloat()
+    val y = location[1].toFloat() + SDLActivity.getMouseY().toFloat()
+
+    val eventUp = MotionEvent.obtain(
+        SystemClock.uptimeMillis(),
+        SystemClock.uptimeMillis(),
+        MotionEvent.ACTION_UP,
+        x,
+        y,
+        0
+    )
+    sdlView.dispatchTouchEvent(eventUp)
+
+    eventUp.recycle()
 }

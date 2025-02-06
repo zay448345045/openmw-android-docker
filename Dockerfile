@@ -518,9 +518,9 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r New_Launcher.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-#RUN cd /root/payload/ && ./gradlew assembleDebug
+RUN cd /root/payload/ && ./gradlew assembleDebug
 
-#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk

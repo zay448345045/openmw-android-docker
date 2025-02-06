@@ -77,7 +77,6 @@ android {
     }
     ndkVersion = "27.2.12479018"
     buildToolsVersion = "34.0.0"
-
 }
 
 dependencies {

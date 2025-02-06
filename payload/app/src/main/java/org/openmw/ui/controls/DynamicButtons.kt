@@ -3,6 +3,7 @@ package org.openmw.ui.controls
 import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -69,6 +70,8 @@ import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.globalColorChange
+import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.isCursorVisable
 import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
@@ -87,6 +90,7 @@ fun ResizableDraggableButton(
     keyCode: Int,
     containerWidth: Float,
     containerHeight: Float,
+    sdlView: View,
     onDelete: (Int) -> Unit
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
@@ -290,6 +294,10 @@ fun ResizableDraggableButton(
                                                     if (keyCode == KeyEvent.KEYCODE_Z) {
                                                         onNativeKeyDown(keyCode)
                                                         onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
+
+                                                        if (isCursorVisable) {
+                                                            sendMouseClick(sdlView)
+                                                        }
                                                         if (UIStateManager.isScaleView) {
                                                             TODO()
                                                         } else {
@@ -354,6 +362,9 @@ fun ResizableDraggableButton(
                                                         // Do nothing for SHIFT or ALT keys as they toggle
                                                     } else {
                                                         onNativeKeyUp(keyCode)
+                                                        if (isCursorVisable) {
+                                                            sendMouseReleaseClick(sdlView)
+                                                        }
                                                     }
                                                 }
                                             }

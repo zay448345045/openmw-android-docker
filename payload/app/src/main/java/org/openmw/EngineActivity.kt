@@ -21,18 +21,26 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.platform.ComposeView
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -63,6 +71,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
+import org.openmw.utils.dataStore
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
@@ -209,7 +218,7 @@ class EngineActivity : SDLActivity() {
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
 
-                Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight)
+                Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
 
                 if (enableRightThumb) {
                     ResizableDraggableRightThumbstick(
@@ -398,18 +407,54 @@ class EngineActivity : SDLActivity() {
 
 @Composable
 fun AutoMouseModeComposable(context: Context) {
-    val autoMouseMode by GameFilesPreferences.loadAutoMouseMode(context).collectAsState(initial = false)
-    if (autoMouseMode && isCursorVisable) {
-        isCursorEnabled = true
-        tempIsUIHidden = true
-    } else {
-        isCursorEnabled = false
-        tempIsUIHidden = false
+    var autoMouseMode by remember { mutableStateOf("None") }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        coroutineScope.launch {
+            try {
+                GameFilesPreferences.loadAutoMouseMode(context).collect { option ->
+                    autoMouseMode = option ?: "None"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
+
+    when (autoMouseMode) {
+        "None" -> {
+            if (isCursorVisable) {
+                isCursorEnabled = false
+                tempIsUIHidden = true
+            }
+        }
+
+        "Automatic Mouse Mode" -> {
+            if (isCursorVisable) {
+                isCursorEnabled = true
+                tempIsUIHidden = true
+            } else {
+                isCursorEnabled = false
+                tempIsUIHidden = false
+            }
+        }
+
+        "Hybrid" -> {
+            isCursorEnabled = true
+            tempIsUIHidden = false
+        }
+
+        else -> {
+            isCursorEnabled = false
+            tempIsUIHidden = false
+        }
+    }
+
 }
 
 @Composable
-fun Buttons(context: Context, containerWidth: Float, containerHeight: Float) {
+fun Buttons(context: Context, containerWidth: Float, containerHeight: Float, sdlView: View) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     buttonStates.values
         .filter { it.id !in listOf(99, 98) }
@@ -420,6 +465,7 @@ fun Buttons(context: Context, containerWidth: Float, containerHeight: Float) {
                 keyCode = button.keyCode,
                 containerWidth = containerWidth,
                 containerHeight = containerHeight,
+                sdlView = sdlView,
                 onDelete = {
                     UIStateManager.removeButtonState(button.id, context, containerWidth, containerHeight)
                 }

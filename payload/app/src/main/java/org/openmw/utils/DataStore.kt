@@ -28,7 +28,7 @@ object GameFilesPreferences {
     val ICON_GLOW_KEY = booleanPreferencesKey("icon_glow")
     val COMMAND_LINE_KEY = stringPreferencesKey("commandLine")
     val USER_OPTIONS_KEY = stringPreferencesKey("userOptions")
-    val AUTO_MOUSE_MODE_KEY = booleanPreferencesKey("auto_mouse_mode")
+    val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("None")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
@@ -40,6 +40,7 @@ object GameFilesPreferences {
     val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
     private val _gameFilesUri = MutableStateFlow<String?>(null)
     val gameFilesUri: StateFlow<String?> get() = _gameFilesUri
+    val BACKGROUND_ANIMATION_KEY = stringPreferencesKey("background_animation")
 
     fun getCookies(context: Context): Set<String> {
         val dataStore = context.dataStore
@@ -177,15 +178,15 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun saveAutoMouseMode(context: Context, autoMouseMode: Boolean) {
+    suspend fun saveAutoMouseMode(context: Context, autoMouseMode: String) {
         context.dataStore.edit { preferences ->
             preferences[AUTO_MOUSE_MODE_KEY] = autoMouseMode
         }
     }
 
-    fun loadAutoMouseMode(context: Context): Flow<Boolean> {
+    fun loadAutoMouseMode(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[AUTO_MOUSE_MODE_KEY] ?: false
+            preferences[AUTO_MOUSE_MODE_KEY] ?: "None"
         }
     }
 
@@ -282,6 +283,19 @@ object GameFilesPreferences {
         }
     }
 
+    fun getBackgroundAnimation(context: Context): String? {
+        val dataStore = context.dataStore
+        return runBlocking {
+            val preferences = dataStore.data.first()
+            preferences[BACKGROUND_ANIMATION_KEY]
+        }
+    }
+
+    suspend fun setBackgroundAnimation(context: Context, animation: String) {
+        context.dataStore.edit { preferences ->
+            preferences[BACKGROUND_ANIMATION_KEY] = animation
+        }
+    }
 }
 
 suspend fun initializePreferences(context: Context) {
@@ -296,7 +310,7 @@ suspend fun initializePreferences(context: Context) {
             preferences[GameFilesPreferences.ICON_GLOW_KEY] = true
         }
         if (!preferences.contains(GameFilesPreferences.AUTO_MOUSE_MODE_KEY)) {
-            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = false
+            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = "auto_mouse_mode"
         }
         if (!preferences.contains(GameFilesPreferences.AVOID_16_BITS_KEY)) {
             preferences[GameFilesPreferences.AVOID_16_BITS_KEY] = false
@@ -315,6 +329,9 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.NEW_FEATURE_ENABLED_KEY)) {
             preferences[GameFilesPreferences.NEW_FEATURE_ENABLED_KEY] = false
+        }
+        if (!preferences.contains(GameFilesPreferences.BACKGROUND_ANIMATION_KEY)) {
+            preferences[GameFilesPreferences.BACKGROUND_ANIMATION_KEY] = "BouncingBackground"
         }
     }
 }

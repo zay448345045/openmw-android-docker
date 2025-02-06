@@ -3,6 +3,7 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -96,6 +98,8 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.libsdl.app.SDLActivity.onNativeKeyDown
+import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.R
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.UIStateManager
@@ -106,6 +110,7 @@ import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.ui.controls.UIStateManager.isCursorVisable
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -147,6 +152,7 @@ fun OverlayUI(
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     var showWebView by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
+    var autoMouseMode by remember { mutableStateOf("None") }
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
@@ -157,6 +163,18 @@ fun OverlayUI(
         consoleOutput += newOutput
     }
     sendKeyEvent = onKeyEvent
+
+    LaunchedEffect(Unit) {
+        launch {
+            try {
+                GameFilesPreferences.loadAutoMouseMode(context).collect { option ->
+                    autoMouseMode = option ?: "None"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     // Collect in your UI layer
     LaunchedEffect(UIStateManager.isMemoryInfoEnabled) {
@@ -417,6 +435,16 @@ fun OverlayUI(
                                     )
                                 }
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
+                            }
+                            when (autoMouseMode) {
+                                "None" -> {
+                                    Button(onClick = {
+                                        onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
+                                        onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
+                                    }, colors = ButtonDefaults.buttonColors(Color.Black)) {
+                                        Text("ESC", color = Color.White)
+                                    }
+                                }
                             }
 
                             if (editMode) {

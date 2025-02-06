@@ -30,10 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +55,7 @@ import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.CircularBackground
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
@@ -60,6 +63,8 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
+import org.openmw.utils.NoneBackground
+import org.openmw.utils.RotatingImageBackground
 import org.openmw.utils.UqmDownloads
 import java.io.File
 
@@ -78,6 +83,20 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
     val infiniteTransition = rememberInfiniteTransition(label = "")
     var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
     val orientation = LocalConfiguration.current.orientation
+    var selectedBackgroundAnimation by remember { mutableStateOf("BouncingBackground") }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        coroutineScope.launch {
+            try {
+                GameFilesPreferences.getBackgroundAnimation(context)?.let { option ->
+                    selectedBackgroundAnimation = option
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     val paddingModifier = if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
         Modifier.padding(top = 40.dp, bottom = 40.dp).fillMaxSize() // Apply padding for portrait mode
@@ -102,7 +121,12 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                 MyTopBar(context)
             }
         }, content = @Composable {
-            BouncingBackground()
+            when (selectedBackgroundAnimation) {
+                "BouncingBackground" -> BouncingBackground()
+                "RotatingImageBackground" -> RotatingImageBackground()
+                "CircularBackground" -> CircularBackground()
+                else -> NoneBackground()
+            }
             Box(
                 modifier = paddingModifier,
             ) {

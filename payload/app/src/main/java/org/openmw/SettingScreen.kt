@@ -76,6 +76,7 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
+import org.openmw.utils.CircularBackground
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.ExpandableBox
 import org.openmw.utils.ExportDialog
@@ -84,12 +85,16 @@ import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.clearCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
+import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.saveAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.saveIconGlow
 import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
 import org.openmw.utils.KeyBindings
+import org.openmw.utils.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
+import org.openmw.utils.RotatingImageBackground
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.exportCrashAndLogcatFiles
 import org.openmw.utils.hasInternetPermission
@@ -104,13 +109,32 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     var showFileBrowser by remember { mutableStateOf(false) }
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
+    var selectedBackgroundAnimation by remember { mutableStateOf("BouncingBackground") }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        coroutineScope.launch {
+            try {
+                GameFilesPreferences.getBackgroundAnimation(context)?.let { option ->
+                    selectedBackgroundAnimation = option
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             MyTopBar(context)
         },
         content = @Composable {
-            BouncingBackground()
+            when (selectedBackgroundAnimation) {
+                "BouncingBackground" -> BouncingBackground()
+                "RotatingImageBackground" -> RotatingImageBackground()
+                "CircularBackground" -> CircularBackground()
+                else -> NoneBackground() // Default to NoneBackground
+            }
             if (UIStateManager.tempCodeGroup == "OpenMW") {
                 Box(
                     modifier = Modifier
@@ -943,13 +967,13 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.MATCH_ICON_COLOR_KEY.name -> GameFilesPreferences.saveMatchIconColorState(context, value.toBoolean())
                                     GameFilesPreferences.RESOLUTION_X_KEY.name -> GameFilesPreferences.saveResolutionX(context, value.toInt())
                                     GameFilesPreferences.RESOLUTION_Y_KEY.name -> GameFilesPreferences.saveResolutionY(context, value.toInt())
-                                    GameFilesPreferences.ICON_GLOW_KEY.name -> GameFilesPreferences.saveIconGlow(context, value.toBoolean())
+                                    GameFilesPreferences.ICON_GLOW_KEY.name -> saveIconGlow(context, value.toBoolean())
                                     GameFilesPreferences.COMMAND_LINE_KEY.name -> GameFilesPreferences.saveCommandLine(context, value)
                                     GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
-                                    GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> GameFilesPreferences.saveAutoMouseMode(context, value.toBoolean())
+                                    GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> saveAutoMouseMode(context, value)
                                     GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
                                     GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
-                                    GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> GameFilesPreferences.setCustomGLDriverPath(context, value)
+                                    GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> setCustomGLDriverPath(context, value)
                                     GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
                                 }
                             }
@@ -980,7 +1004,6 @@ fun ToggleFeatureSwitch(context: Context) {
     val coroutineScope = rememberCoroutineScope()
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     var showDialog by remember { mutableStateOf(false) }
-    val autoMouseMode by GameFilesPreferences.loadAutoMouseMode(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
 
     isChecked = isUIHidden
@@ -1057,6 +1080,8 @@ fun ToggleFeatureSwitch(context: Context) {
             CodeGroupOptionSelector(context)
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
+        BackgroundAnimationOptionSelector(context, scope)
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         TextureShrinkingOptionSelector(context, scope)
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         AnimationSettings(context, scope)
@@ -1101,25 +1126,7 @@ fun ToggleFeatureSwitch(context: Context) {
             )
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
-
-        // New Auto MouseMode switch
-        Row(
-            modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Auto MouseMode", color = Color.White)
-            Switch(
-                checked = autoMouseMode,
-                onCheckedChange = { checked ->
-                    scope.launch {
-                        GameFilesPreferences.saveAutoMouseMode(context, checked)
-                    }
-                }
-            )
-        }
+        AutoMouseModeOptionSelector(context)
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier
@@ -1358,6 +1365,100 @@ fun TextureShrinkingOptionSelector(context: Context, scope: CoroutineScope) {
 }
 
 @Composable
+fun BackgroundAnimationOptionSelector(context: Context, scope: CoroutineScope) {
+    var selectedBackgroundAnimation by remember { mutableStateOf("None") }
+    var expanded by remember { mutableStateOf(false) }
+
+    // Initialize background animation option from DataStore
+    LaunchedEffect(Unit) {
+        scope.launch {
+            try {
+                GameFilesPreferences.getBackgroundAnimation(context)?.let { option ->
+                    selectedBackgroundAnimation = option
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Background Animations", color = Color.White)
+            Box(
+                modifier = Modifier
+                    .clickable { expanded = true }
+            ) {
+                Text(selectedBackgroundAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None", color = Color.White) },
+                        onClick = {
+                            selectedBackgroundAnimation = "None"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "None")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Bouncing Background", color = Color.White) },
+                        onClick = {
+                            selectedBackgroundAnimation = "BouncingBackground"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "BouncingBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Rotating Image Background", color = Color.White) },
+                        onClick = {
+                            selectedBackgroundAnimation = "RotatingImageBackground"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "RotatingImageBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Circular Background", color = Color.White) },
+                        onClick = {
+                            selectedBackgroundAnimation = "CircularBackground"
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "CircularBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun CodeGroupOptionSelector(context: Context) {
     var codeGroupOption by remember { mutableStateOf("OpenMW") }
     val scope = rememberCoroutineScope()
@@ -1420,6 +1521,89 @@ fun CodeGroupOptionSelector(context: Context) {
                                          }
                                          expanded = false
                                      })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AutoMouseModeOptionSelector(context: Context) {
+    var selectedAutoMouseMode by remember { mutableStateOf("None") }
+    var expanded by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    // Initialize auto mouse mode from DataStore
+    LaunchedEffect(Unit) {
+        coroutineScope.launch {
+            try {
+                loadAutoMouseMode(context).collect { mode ->
+                    selectedAutoMouseMode = mode
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Auto Mouse Mode", color = Color.White)
+            Box(
+                modifier = Modifier
+                    .clickable { expanded = true }
+            ) {
+                Text(selectedAutoMouseMode, modifier = Modifier.padding(8.dp), color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None", color = Color.White) },
+                        onClick = {
+                            selectedAutoMouseMode = "None"
+                            coroutineScope.launch {
+                                try {
+                                    saveAutoMouseMode(context, "None")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Automatic Mouse Mode", color = Color.White) },
+                        onClick = {
+                            selectedAutoMouseMode = "Automatic Mouse Mode"
+                            coroutineScope.launch {
+                                try {
+                                    saveAutoMouseMode(context, "Automatic Mouse Mode")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Hybrid", color = Color.White) },
+                        onClick = {
+                            selectedAutoMouseMode = "Hybrid"
+                            coroutineScope.launch {
+                                try {
+                                    saveAutoMouseMode(context, "hybrid")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        }
+                    )
                 }
             }
         }
