@@ -310,7 +310,7 @@ suspend fun initializePreferences(context: Context) {
             preferences[GameFilesPreferences.ICON_GLOW_KEY] = true
         }
         if (!preferences.contains(GameFilesPreferences.AUTO_MOUSE_MODE_KEY)) {
-            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = "auto_mouse_mode"
+            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = "Hybrid"
         }
         if (!preferences.contains(GameFilesPreferences.AVOID_16_BITS_KEY)) {
             preferences[GameFilesPreferences.AVOID_16_BITS_KEY] = false
