@@ -436,16 +436,7 @@ fun OverlayUI(
                                 }
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
                             }
-                            when (autoMouseMode) {
-                                "None" -> {
-                                    Button(onClick = {
-                                        onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                                        onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
-                                    }, colors = ButtonDefaults.buttonColors(Color.Black)) {
-                                        Text("ESC", color = Color.White)
-                                    }
-                                }
-                            }
+
 
                             if (editMode) {
                                 IconButton(onClick = {
@@ -569,6 +560,18 @@ fun OverlayUI(
                                 Color.Black
                             }
                         )
+                    }
+                    if (isCursorVisable) {
+                        when (autoMouseMode) {
+                            "None" -> {
+                                Button(onClick = {
+                                    onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
+                                    onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
+                                }, colors = ButtonDefaults.buttonColors(Color.Black)) {
+                                    Text("ESC", color = Color.White)
+                                }
+                            }
+                        }
                     }
                 }
             }

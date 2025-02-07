@@ -1596,7 +1596,7 @@ fun AutoMouseModeOptionSelector(context: Context) {
                             selectedAutoMouseMode = "Hybrid"
                             coroutineScope.launch {
                                 try {
-                                    saveAutoMouseMode(context, "hybrid")
+                                    saveAutoMouseMode(context, "Hybrid")
                                 } catch (e: Exception) {
                                     e.printStackTrace()
                                 }

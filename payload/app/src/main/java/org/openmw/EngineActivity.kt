@@ -21,8 +21,6 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,23 +29,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.platform.ComposeView
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.Mouse
-import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -71,7 +65,6 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
-import org.openmw.utils.dataStore
 import org.openmw.utils.enableLogcat
 import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
@@ -226,10 +219,6 @@ class EngineActivity : SDLActivity() {
                         containerWidth = containerWidth,
                         containerHeight = containerHeight
                     )
-                }
-
-                if (isCursorVisable) {
-                    MouseIcon()
                 }
             }
 
@@ -427,6 +416,9 @@ fun AutoMouseModeComposable(context: Context) {
             if (isCursorVisable) {
                 isCursorEnabled = false
                 tempIsUIHidden = true
+            } else {
+                isCursorEnabled = false
+                tempIsUIHidden = false
             }
         }
 
@@ -441,8 +433,13 @@ fun AutoMouseModeComposable(context: Context) {
         }
 
         "Hybrid" -> {
-            isCursorEnabled = true
-            tempIsUIHidden = false
+            if (isCursorVisable) {
+                isCursorEnabled = true
+                tempIsUIHidden = false
+            } else {
+                isCursorEnabled = false
+                tempIsUIHidden = false
+            }
         }
 
         else -> {

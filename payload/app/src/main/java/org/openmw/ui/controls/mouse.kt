@@ -2,6 +2,7 @@ package org.openmw.ui.controls
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,9 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberImagePainter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.SDLActivity.onNativeKeyDown
+import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.isCursorEnabled
+import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -58,7 +64,22 @@ fun Mouse(context: Context, sdlView: View) {
     var startX = SDLActivity.getMouseX().toFloat()
     var startY = SDLActivity.getMouseY().toFloat()
     var mouseScalingFactor by remember { mutableFloatStateOf(5000f) }
+    var autoMouseMode by remember { mutableStateOf("None") }
     var expanded by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    // Initialize auto mouse mode from DataStore
+    LaunchedEffect(Unit) {
+        coroutineScope.launch {
+            try {
+                loadAutoMouseMode(context).collect { mode ->
+                    autoMouseMode = mode
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -120,102 +141,109 @@ fun Mouse(context: Context, sdlView: View) {
                 }
             }
     ) {
-        MouseIcon()
+        if (autoMouseMode != "None") {
+            MouseIcon()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize(),
             contentAlignment = Alignment.BottomStart // Align the Buttons to the bottom-left corner
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp) // Add padding to position it properly
-            ) {
-                IconButton(
-                    onClick = {
-                        isCursorEnabled = !isCursorEnabled
-                        UIStateManager.tempIsUIHidden = false
-                    },
-                    modifier = Modifier.padding(end = 8.dp), // Add space between buttons
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White // White icon for contrast
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor",
-                        tint = Color.White // White icon for contrast
-                    )
-                }
-
-                // Trigger MotionEvent Button
-                Button(
-                    onClick = {
-                        val eventDown = MotionEvent.obtain(
-                            SystemClock.uptimeMillis(),
-                            SystemClock.uptimeMillis(),
-                            MotionEvent.ACTION_DOWN,
-                            startX,
-                            startY,
-                            1
-                        )
-                        sdlView.dispatchTouchEvent(eventDown)
-
-                        val eventUp = MotionEvent.obtain(
-                            SystemClock.uptimeMillis(),
-                            SystemClock.uptimeMillis(),
-                            MotionEvent.ACTION_UP,
-                            startX,
-                            startY,
-                            0
-                        )
-                        sdlView.dispatchTouchEvent(eventUp)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black, // Almost transparent black
-                        contentColor = Color.White // White text for contrast
-                    )
-                ) {
-                    Text(text = "Button 1")
-                }
-
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandHorizontally(animationSpec = tween(300)),
-                    exit = shrinkHorizontally(animationSpec = tween(300))
-                ) {
+            when (autoMouseMode) {
+                "Automatic Mouse Mode" -> {
                     Row(
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.padding(16.dp) // Add padding to position it properly
                     ) {
-                        Slider(
-                            value = mouseScalingFactor,
-                            onValueChange = { mouseScalingFactor = it },
-                            valueRange = 1000f..10000f,
-                            steps = 49,
-                            modifier = Modifier.width(150.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.Black, // Color of the thumb
-                                activeTrackColor = Color.Black, // Color of the active track
-                                inactiveTrackColor = Color.Black, // Color of the inactive track
-                                activeTickColor = Color.Red, // Color of the active ticks
-                                inactiveTickColor = Color.Red // Color of the inactive ticks
+                        IconButton(
+                            onClick = {
+                                onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
+                                onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
+                            },
+                            modifier = Modifier.padding(end = 8.dp), // Add space between buttons
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = Color.Black,
+                                contentColor = Color.White // White icon for contrast
                             )
-                        )
-                        Text(
-                            text = "${mouseScalingFactor.roundToInt()}",
-                            fontSize = 24.sp
-                        )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor",
+                                tint = Color.White // White icon for contrast
+                            )
+                        }
 
+                        // Trigger MotionEvent Button
+                        Button(
+                            onClick = {
+                                val eventDown = MotionEvent.obtain(
+                                    SystemClock.uptimeMillis(),
+                                    SystemClock.uptimeMillis(),
+                                    MotionEvent.ACTION_DOWN,
+                                    startX,
+                                    startY,
+                                    1
+                                )
+                                sdlView.dispatchTouchEvent(eventDown)
+
+                                val eventUp = MotionEvent.obtain(
+                                    SystemClock.uptimeMillis(),
+                                    SystemClock.uptimeMillis(),
+                                    MotionEvent.ACTION_UP,
+                                    startX,
+                                    startY,
+                                    0
+                                )
+                                sdlView.dispatchTouchEvent(eventUp)
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Black, // Almost transparent black
+                                contentColor = Color.White // White text for contrast
+                            )
+                        ) {
+                            Text(text = "Button 1")
+                        }
+
+
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = expandHorizontally(animationSpec = tween(300)),
+                        exit = shrinkHorizontally(animationSpec = tween(300))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Slider(
+                                value = mouseScalingFactor,
+                                onValueChange = { mouseScalingFactor = it },
+                                valueRange = 1000f..10000f,
+                                steps = 49,
+                                modifier = Modifier.width(150.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.Black, // Color of the thumb
+                                    activeTrackColor = Color.Black, // Color of the active track
+                                    inactiveTrackColor = Color.Black, // Color of the inactive track
+                                    activeTickColor = Color.Red, // Color of the active ticks
+                                    inactiveTickColor = Color.Red // Color of the inactive ticks
+                                )
+                            )
+                            Text(
+                                text = "${mouseScalingFactor.roundToInt()}",
+                                fontSize = 24.sp
+                            )
+
+                        }
                     }
-                }
-                IconButton(
-                    onClick = { expanded = !expanded }
-                ) {
-                    @Suppress("DEPRECATION")
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
-                        modifier = Modifier.size(30.dp),
-                    )
+                    IconButton(
+                        onClick = { expanded = !expanded }
+                    ) {
+                        @Suppress("DEPRECATION")
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                            contentDescription = if (expanded) "Collapse" else "Expand",
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                    }
                 }
             }
         }
