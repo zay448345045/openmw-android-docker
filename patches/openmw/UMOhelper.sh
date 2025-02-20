@@ -1,31 +1,32 @@
 #!/bin/bash
 
 # Update package list and install packages
-pkg update -y
-pkg install -y rust python3 cmake make ninja git patchelf termux-elf-cleaner binutils libjpeg-turbo ccache openssl ldd p7zip perl
-
-# Install maturin
-pip install maturin
+pkg install -y rust cmake make python3 git ccache p7zip openssl perl;
 
 # Create variables
-export MORROWIND="/storage/emulated/0/morrowind"
-export CONFIG="/storage/emulated/0/alpha3/config/"
-export TERMUX="/data/data/com.termux/files/home"
-alias tes3cmd='perl tes3cmd'
+export TERMUX="/data/data/com.termux/files";
+alias tes3cmd='perl tes3cmd';
+alias umo='python ~/umo/src/umo.py';
 
 # Clone the repository
-git clone https://gitlab.com/modding-openmw/umo.git
-git clone https://gitlab.com/modding-openmw/tes3cmd.git
+git clone https://gitlab.com/modding-openmw/umo.git;
+git clone https://gitlab.com/modding-openmw/tes3cmd.git;
 
-# Change to the repository directory
-cd umo
-
-# Run make install commands
-make install
+# Install pip stuff
+pip install -r umo/requirements.txt
 
 # Add to bin
-cp $TERMUX/tes3cmd/tes3cmd /data/data/com.termux/files/usr/bin
-cp $TERMUX/umo/dist/umo /data/data/com.termux/files/usr/bin
+cp $TERMUX/home/tes3cmd/tes3cmd $TERMUX/usr/bin;
+
+# Create folders and config file
+mkdir -p ~/.config/umomwd
+echo '{"NEXUS_API_KEY": "", "TES3CMD": "/data/data/com.termux/files/usr/bin/tes3cmd", "MORROWIND_DIR": "/storage/emulated/0/", "BASEPATH": "/storage/emulated/0/Download/OpenMW/mods", "CACHE_DIR": "/storage/emulated/0/Download/OpenMW/CACHE"}' > ~/.config/umomwd/config.json
+
+echo 'export PATH=${PATH}:~/umo/src:~/tes3cmd' > ~/.bashrc;
+echo 'alias tes3cmd='perl tes3cmd'' > ~/.bashrc;
+echo 'alias umo='python ~/umo/src/umo.py'' > ~/.bashrc;
+source ~/.bashrc;
 
 # Print success message
-echo "Installation and setup complete!"
+echo "Ready to install mods!";
+
