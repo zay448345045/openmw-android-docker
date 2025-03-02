@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -37,6 +39,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.darkGray
@@ -212,6 +216,7 @@ fun ReadAndDisplayIniValues() {
 fun IniSettings() {
     val settings = remember { mutableStateOf(readIniValues()) }
     val view = LocalView.current
+    val focusManager = LocalFocusManager.current
     LazyColumn {
         items(settings.value.entries.toList()) { (section, sectionSettings) ->
             var isExpanded by remember { mutableStateOf(false) }
@@ -351,7 +356,13 @@ fun IniSettings() {
 
                                         },
                                         label = { Text("Enter value") },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
+                                        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = {
+                                                focusManager.clearFocus()
+                                            }
+                                        )
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     if (comment != null) {
@@ -403,7 +414,13 @@ fun IniSettings() {
                                             settings.value = readIniValues() // Reload settings
                                         },
                                         label = { Text("Enter value") },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
+                                        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = {
+                                                focusManager.clearFocus()
+                                            }
+                                        )
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     if (comment != null) {
