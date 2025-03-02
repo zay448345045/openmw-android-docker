@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.libsdl.app.SDLActivity
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -98,17 +99,16 @@ val DeletedButtonState = ButtonState(
 )
 
 object UIStateManager {
-    var isVibrationEnabled by mutableStateOf(true)
     var isScaleView by mutableStateOf(false)
-    var isCursorEnabled by mutableStateOf(false)
-    var enableRightThumb by mutableStateOf(false)
     var useNavmesh by mutableStateOf(false)
     var buttonsGroup by mutableIntStateOf(1)
     var globalColorChange by mutableStateOf(false)
     var globalColor by mutableStateOf("#FFFFFF") // Default color
     var globalAlpha by mutableFloatStateOf(1.0f) // Default alpha
-    var tempIsUIHidden by mutableStateOf(false)
+
+    // This is needed for now in Activities
     var tempCodeGroup by mutableStateOf("OpenMW")
+
     val memoryInfoFlow = MutableStateFlow("")
     val cpuUsageFlow = MutableStateFlow(0)
     var cpuUsageText by mutableStateOf("CPU Usage: 0%")
@@ -117,7 +117,21 @@ object UIStateManager {
     var isAppLoggingEnabled by mutableStateOf(false)
     val offsetXFlow = MutableStateFlow(0f)
     val offsetYFlow = MutableStateFlow(0f)
-    var isCursorVisable by mutableStateOf(false)
+
+    // Odd bug where dragging either thumbstick and a button at the same time removes one from the UI so lets
+    // just lock them for now.
+    var isThumbDragging by mutableStateOf(false)
+    // Is the Right thumb visable?
+    var enableRightThumb by mutableStateOf(false)
+    // isMouseShown() toggles this on and off at EngineActivity line 372.
+    var isCursorVisible by mutableIntStateOf(0)
+
+    // Colors
+    val customColor = Color(0xFF1f1e23)
+    val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+    val transparent = Color(alpha = 0.0f, red = 0f, green = 0f, blue = 0f)
+    val darkGray = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
+    val lightGray = Color(alpha = 0.4f, red = 0f, green = 0f, blue = 0f)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -127,7 +141,6 @@ object UIStateManager {
     var isLoggingEnabled by mutableStateOf(false)
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
-    var isThumbDragging by mutableStateOf(false)
     val gridSize = mutableIntStateOf(50)
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)
@@ -172,14 +185,11 @@ object UIStateManager {
         val imageFile = File(Constants.USER_UI, "$buttonId.png")
         if (imageFile.exists()) {
             if (imageFile.delete()) {
-                Log.d("RemoveButtonState", "Image file deleted: ${imageFile.absolutePath}")
                 addCustomLog("Image file deleted: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
             } else {
-                Log.e("RemoveButtonState", "Failed to delete image file: ${imageFile.absolutePath}")
                 addCustomLog("Failed to delete image file: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Red)
             }
         } else {
-            Log.d("RemoveButtonState", "Image file does not exist: ${imageFile.absolutePath}")
             addCustomLog("Image file does not exist: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
         }
 
@@ -446,12 +456,14 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                             rowKeys.forEach { keyCode ->
                                 val key = "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
                                 Log.d("DisplayKey", "Processing key: $key with keyCode: $keyCode") // Log each key
+                                addCustomLog("Processing key: $key with keyCode: $keyCode", textSize = 10, textColor = Color.Green)
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .background(Color.LightGray, shape = CircleShape)
                                         .clickable {
                                             Log.d("FKeyClick", "Clicked on key: $key with keyCode: $keyCode")
+                                            addCustomLog("FKeyClick\", \"Clicked on key: $key with keyCode: $keyCode", textSize = 10, textColor = Color.Green)
                                             onKeySelected(keyCode)
                                             showDialog = false
                                         },

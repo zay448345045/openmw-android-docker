@@ -1,3 +1,5 @@
+@file:Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
+
 package org.openmw.utils
 
 import android.annotation.SuppressLint
@@ -8,11 +10,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
+import android.os.FileObserver
 import android.util.Log
 import android.widget.Toast
 import java.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -36,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -53,6 +59,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -69,14 +76,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.documentfile.provider.DocumentFile
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.utils.GameFilesPreferences.getExtensionAllowedToEdit
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-
 
 enum class FileBrowserMode {
     FILE, FOLDER
@@ -97,6 +110,7 @@ fun InitialDirectorySelection(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
             shape = MaterialTheme.shapes.medium,
@@ -110,12 +124,24 @@ fun InitialDirectorySelection(
                 Button(onClick = { onSelect(context.filesDir) }) {
                     Text(text = "Internal Storage")
                 }
-
                 Spacer(modifier = Modifier.height(8.dp))
-
                 // Button for External Storage
                 Button(onClick = { onSelect(File(Constants.USER_FILE_STORAGE)) }) {
                     Text(text = "External Storage")
+                }
+                if (newFeatureEnabledChecked) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(onClick = { onSelect(context.filesDir.parentFile) }) {
+                        Text(text = "Root App Storage")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(onClick = { onSelect(File(Constants.SECOND_USER_FILE_STORAGE)) }) {
+                        Text(text = "ExternalFilesDir")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(onClick = { onSelect(File(context.applicationInfo.nativeLibraryDir)) }) {
+                        Text(text = "Native Library Dir")
+                    }
                 }
             }
         }
@@ -302,12 +328,18 @@ fun FileBrowserPopup(
     var selectedFile by remember { mutableStateOf<File?>(null) }
     var showTextEditor by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    // Retrieve the allowed extensions as a list
+    val allowedExtensionsFlow = getExtensionAllowedToEdit(context).map { extensionsString ->
+        extensionsString.split(",")
+    }
+    val allowedExtensions by allowedExtensionsFlow.collectAsState(initial = emptyList())
 
+    val customColor = Color(0xFF1f1e23)
     Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.wrapContentHeight(),
-            color = Color.Black
+            color = customColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -390,7 +422,7 @@ fun FileBrowserPopup(
                             navigationHistory.add(currentDirectory)
                             currentDirectory = file
                         } else if (mode == FileBrowserMode.FILE) {
-                            if (file.extension in listOf("txt", "cfg", "yaml", "lua", "omwscripts", "log", "frag", "vert", "layout", "glsl", "omwfx") || file.name == "defaults.bin") {
+                            if (file.extension in allowedExtensions || file.name == "defaults.bin") {
                                 selectedFile = file
                                 showTextEditor = true
                             } else if (onFileSelected != null) {
@@ -417,13 +449,10 @@ fun FileBrowserPopup(
     }
 }
 
-
-
 @Composable
 fun TextEditor(file: File, onDismiss: () -> Unit) {
     // Check if the file is base64 encoded
     val isBase64File = file.name == "defaults.bin"
-
     var textContent by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
 
@@ -441,7 +470,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
         }
     }
 
-    val lines = remember { mutableStateListOf(*textContent.split("\n").toTypedArray()) }
+    val lines = remember(textContent) { textContent.split("\n").toMutableStateList() }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
 
@@ -465,7 +494,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                             onValueChange = { searchText = it },
                             placeholder = { Text("Search...") },
                             modifier = Modifier
-                                .width(200.dp)
+                                .weight(1f)
                                 .padding(4.dp),
                             textStyle = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = MaterialTheme.typography.bodySmall.fontSize
@@ -479,7 +508,6 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                     // Text Content Area with Scroll
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .weight(1f)
                             .horizontalScroll(horizontalScrollState)
                             .verticalScroll(verticalScrollState)
@@ -501,7 +529,6 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                                         )
                                     }
                                 }
-
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -617,5 +644,135 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+class RecursiveFileObserver(
+    private val rootPath: String
+) : FileObserver(rootPath, ALL_EVENTS) { // Watch all events
+
+    private val observers = mutableListOf<FileObserver>()
+
+    init {
+        addObservers(File(rootPath))
+    }
+
+    private fun addObservers(file: File) {
+        if (file.isDirectory) {
+            val observer = object : FileObserver(file.absolutePath, ALL_EVENTS) {
+                override fun onEvent(event: Int, path: String?) {
+                    handleEvent(event, file, path)
+                }
+            }
+            observers.add(observer)
+            observer.startWatching()
+
+            file.listFiles()?.forEach {
+                addObservers(it)
+            }
+        }
+    }
+
+    override fun onEvent(event: Int, path: String?) {
+        handleEvent(event, File(rootPath), path)
+    }
+
+    private fun handleEvent(event: Int, file: File, path: String?) {
+        if (path != null) {
+            val fullPath = "${file.absolutePath}/$path"
+            val message = when (event) {
+                CREATE -> "File created: $fullPath"
+                DELETE -> "File deleted: $fullPath"
+                MODIFY -> "File modified: $fullPath"
+                else -> null
+            }
+
+            message?.let {
+                // Use addCustomLog instead of Toast
+                CoroutineScope(Dispatchers.Main).launch {
+                    addCustomLog(it, textSize = 16, textColor = Color.Red)
+                }
+            }
+        }
+    }
+
+    override fun startWatching() {
+        super.startWatching()
+        observers.forEach { it.startWatching() }
+    }
+
+    override fun stopWatching() {
+        super.stopWatching()
+        observers.forEach { it.stopWatching() }
+    }
+}
+
+@OptIn(InternalCoroutinesApi::class)
+class ConfigFileObserver(
+    private val path: String
+) : FileObserver(path, MODIFY) {
+
+    init {
+        // Initialize the resolution values from the file
+        initializeResolutionValues()
+    }
+
+    override fun onEvent(event: Int, path: String?) {
+        if (event == MODIFY) {
+            CoroutineScope(Dispatchers.IO).launch {
+                updateResolutionValues()
+            }
+        }
+    }
+
+    private fun initializeResolutionValues() {
+        val file = File(Constants.SETTINGS_FILE)
+        var width = 0
+        var height = 0
+
+        file.forEachLine { line ->
+            when {
+                line.startsWith("resolution x = ") -> {
+                    width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                }
+                line.startsWith("resolution y = ") -> {
+                    height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                }
+            }
+        }
+
+        // Update the companion object variables
+        EngineActivity.resolutionX = width
+        EngineActivity.resolutionY = height
+
+        // Log the initial values
+        addCustomLog("Initial Resolution: Resolution X = $width, Resolution Y = $height", textSize = 16, textColor = Color.Blue)
+    }
+
+    private fun updateResolutionValues() {
+        val file = File(Constants.SETTINGS_FILE)
+        var width = 0
+        var height = 0
+
+        file.forEachLine { line ->
+            when {
+                line.startsWith("resolution x = ") -> {
+                    width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                }
+                line.startsWith("resolution y = ") -> {
+                    height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                }
+            }
+        }
+
+        // Update the companion object variables
+        EngineActivity.resolutionX = width
+        EngineActivity.resolutionY = height
+
+        // Log the updated values
+        val currentResolutionX = EngineActivity.resolutionX
+        val currentResolutionY = EngineActivity.resolutionY
+
+        addCustomLog("Change detected: Resolution X = $currentResolutionX, Resolution Y = $currentResolutionY", textSize = 16, textColor = Color.Green)
     }
 }

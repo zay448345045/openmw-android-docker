@@ -1,3 +1,4 @@
+/*
 @file:Suppress("DEPRECATION")
 
 package org.openmw.utils
@@ -1395,3 +1396,6 @@ suspend fun extractFile(
         }
     }
 }
+
+
+ */

@@ -1,12 +1,15 @@
 package org.openmw.utils
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import android.util.Log
 import org.openmw.Constants
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.*
 
 /**
  * Helper class to handle copying assets to the storage
@@ -19,6 +22,7 @@ class ManageAssets(val context: Context) {
      * @param src Source directory in assets
      * @param dst Destination directory on disk, absolute path
      */
+    @SuppressLint("SuspiciousIndentation")
     fun copy(src: String, dst: String) {
         val assetManager = context.assets
         try {
@@ -66,6 +70,7 @@ class UserManageAssets(val context: Context) {
 
     val assetCopier = ManageAssets(context)
 
+    @SuppressLint("SuspiciousIndentation")
     fun deleteRecursive(fileOrDirectory: File) {
         if (fileOrDirectory.isDirectory)
             for (child in fileOrDirectory.listFiles()!!)
@@ -159,6 +164,26 @@ class UserManageAssets(val context: Context) {
         }
 
         return createdFolders
+    }
+
+    fun copyMissingFiles() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val srcDir = Paths.get(Constants.UI)
+            val dstDir = Paths.get(Constants.USER_UI)
+
+            Files.walk(srcDir).use { paths ->
+                paths.filter { path -> Files.isRegularFile(path) }.forEach { srcFile ->
+                    val relativePath = srcDir.relativize(srcFile)
+                    val dstFile = dstDir.resolve(relativePath)
+
+                    if (!Files.exists(dstFile) || Files.size(srcFile) != Files.size(dstFile)) {
+                        Files.createDirectories(dstFile.parent)
+                        Files.copy(srcFile, dstFile, StandardCopyOption.REPLACE_EXISTING)
+                        println("Copied: $srcFile to $dstFile")
+                    }
+                }
+            }
+        }
     }
 
     /**

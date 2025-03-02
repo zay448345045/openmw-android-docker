@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -22,39 +23,72 @@ object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
     val NEXUS_API_KEY = stringPreferencesKey("nexus_api_key")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
+    val VIBRATION_STATE_KEY = stringPreferencesKey("vibration_state")
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
     val RESOLUTION_X_KEY = intPreferencesKey("resolution_x")
     val RESOLUTION_Y_KEY = intPreferencesKey("resolution_y")
     val ICON_GLOW_KEY = booleanPreferencesKey("icon_glow")
     val COMMAND_LINE_KEY = stringPreferencesKey("commandLine")
     val USER_OPTIONS_KEY = stringPreferencesKey("userOptions")
-    val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("None")
+    val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("autoMouseMode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
     val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
     val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
+    val SELECTED_MOUSE_KEYS = stringPreferencesKey("selected_mouse")
+    val ALLOWED_TO_TEXT_EDITOR = stringPreferencesKey("allowed_to_edit")
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
-    val COOKIE_SET = stringSetPreferencesKey("cookieSet")
     val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
     private val _gameFilesUri = MutableStateFlow<String?>(null)
-    val gameFilesUri: StateFlow<String?> get() = _gameFilesUri
+    val gameFilesUri: StateFlow<String?> = _gameFilesUri
     val BACKGROUND_ANIMATION_KEY = stringPreferencesKey("background_animation")
+    val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
+    val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
-    fun getCookies(context: Context): Set<String> {
-        val dataStore = context.dataStore
-        return runBlocking {
-            val preferences = dataStore.data.first()
-            preferences[COOKIE_SET] ?: emptySet()
-        }
-    }
-
-    suspend fun saveCookies(context: Context, cookies: Set<String>) {
+    // Mouse Settings
+    val OFFSET_X_MOUSE = floatPreferencesKey("offset_x_mouse")
+    val OFFSET_Y_MOUSE = floatPreferencesKey("offset_y_mouse")
+    val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
+    // Set functions
+    suspend fun setOffsetXMouse(context: Context, offsetX: Float) {
         context.dataStore.edit { preferences ->
-            preferences[COOKIE_SET] = cookies
+            preferences[OFFSET_X_MOUSE] = offsetX
         }
     }
+
+    suspend fun setOffsetYMouse(context: Context, offsetY: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[OFFSET_Y_MOUSE] = offsetY
+        }
+    }
+
+    suspend fun setSensitivityMouse(context: Context, sensitivity: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[SENSITIVITY_MOUSE] = sensitivity
+        }
+    }
+
+    // Get functions
+    fun getOffsetXMouse(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_X_MOUSE]
+        }
+    }
+
+    fun getOffsetYMouse(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_Y_MOUSE]
+        }
+    }
+
+    fun getSensitivityMouse(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SENSITIVITY_MOUSE]
+        }
+    }
+
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -64,6 +98,14 @@ object GameFilesPreferences {
             preferences[dataStoreKey]?.also {
                 _gameFilesUri.value = it
             }
+        }
+    }
+
+    fun getGameFilesUriState(context: Context): Flow<String?> {
+        val dataStoreKey = GAME_FILES_URI_KEY
+        val dataStore = context.dataStore
+        return dataStore.data.map { preferences ->
+            preferences[dataStoreKey]
         }
     }
 
@@ -113,6 +155,18 @@ object GameFilesPreferences {
     fun loadUIState(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[UI_HIDDEN_STATE_KEY]?.toBoolean() ?: false
+        }
+    }
+
+    suspend fun saveVibrationState(context: Context, isHidden: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[VIBRATION_STATE_KEY] = isHidden.toString()
+        }
+    }
+
+    fun loadVibrationState(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[VIBRATION_STATE_KEY]?.toBoolean() ?: true
         }
     }
 
@@ -186,7 +240,7 @@ object GameFilesPreferences {
 
     fun loadAutoMouseMode(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[AUTO_MOUSE_MODE_KEY] ?: "None"
+            preferences[AUTO_MOUSE_MODE_KEY] ?: "Hybrid"
         }
     }
 
@@ -254,6 +308,30 @@ object GameFilesPreferences {
         }
     }
 
+    fun getSelectedKeycodes(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SELECTED_MOUSE_KEYS] ?: "54,111"
+        }
+    }
+
+    suspend fun setSelectedKeycodes(context: Context, animation: String) {
+        context.dataStore.edit { preferences ->
+            preferences[SELECTED_MOUSE_KEYS] = animation
+        }
+    }
+
+    fun getExtensionAllowedToEdit(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[ALLOWED_TO_TEXT_EDITOR] ?: "sh,txt,db,xml,cfg,json,py,yaml,lua,omwscripts,log,frag,vert,layout,glsl,omwfx"
+        }
+    }
+
+    suspend fun setExtensionAllowedToEdit(context: Context, extensions: String) {
+        context.dataStore.edit { preferences ->
+            preferences[ALLOWED_TO_TEXT_EDITOR] = extensions
+        }
+    }
+
     // Method to save new feature state
     suspend fun saveNewFeatureEnabledState(context: Context, isEnabled: Boolean) {
         context.dataStore.edit { preferences ->
@@ -290,10 +368,27 @@ object GameFilesPreferences {
             preferences[BACKGROUND_ANIMATION_KEY]
         }
     }
+    fun getBackgroundAnimationFlow(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[BACKGROUND_ANIMATION_KEY] ?: "None"
+        }
+    }
 
     suspend fun setBackgroundAnimation(context: Context, animation: String) {
         context.dataStore.edit { preferences ->
             preferences[BACKGROUND_ANIMATION_KEY] = animation
+        }
+    }
+
+    suspend fun whatsNew(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[WHATS_NEW_KEY] = isEnabled
+        }
+    }
+
+    fun enableTutorial(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[TUTORIAL_KEY] ?: false
         }
     }
 }
@@ -302,6 +397,9 @@ suspend fun initializePreferences(context: Context) {
     context.dataStore.edit { preferences ->
         if (!preferences.contains(GameFilesPreferences.UI_HIDDEN_STATE_KEY)) {
             preferences[GameFilesPreferences.UI_HIDDEN_STATE_KEY] = "false"
+        }
+        if (!preferences.contains(GameFilesPreferences.VIBRATION_STATE_KEY)) {
+            preferences[GameFilesPreferences.VIBRATION_STATE_KEY] = "true"
         }
         if (!preferences.contains(GameFilesPreferences.MATCH_ICON_COLOR_KEY)) {
             preferences[GameFilesPreferences.MATCH_ICON_COLOR_KEY] = "false"
@@ -324,14 +422,38 @@ suspend fun initializePreferences(context: Context) {
         if (!preferences.contains(GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY)) {
             preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = true
         }
+        if (!preferences.contains(GameFilesPreferences.SELECTED_MOUSE_KEYS)) {
+            preferences[GameFilesPreferences.SELECTED_MOUSE_KEYS] = "54,111"
+        }
+        if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
+            preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"
+        }
+        if (!preferences.contains(GameFilesPreferences.OFFSET_X_MOUSE)) {
+            preferences[GameFilesPreferences.OFFSET_X_MOUSE] = 0f
+        }
+        if (!preferences.contains(GameFilesPreferences.OFFSET_Y_MOUSE)) {
+            preferences[GameFilesPreferences.OFFSET_Y_MOUSE] = 0f
+        }
+        if (!preferences.contains(GameFilesPreferences.SENSITIVITY_MOUSE)) {
+            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 5000f
+        }
         if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
             preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"
         }
         if (!preferences.contains(GameFilesPreferences.NEW_FEATURE_ENABLED_KEY)) {
             preferences[GameFilesPreferences.NEW_FEATURE_ENABLED_KEY] = false
         }
+        if (!preferences.contains(GameFilesPreferences.WHATS_NEW_KEY)) {
+            preferences[GameFilesPreferences.WHATS_NEW_KEY] = true
+        }
+        if (!preferences.contains(GameFilesPreferences.TUTORIAL_KEY)) {
+            preferences[GameFilesPreferences.TUTORIAL_KEY] = true
+        }
         if (!preferences.contains(GameFilesPreferences.BACKGROUND_ANIMATION_KEY)) {
             preferences[GameFilesPreferences.BACKGROUND_ANIMATION_KEY] = "BouncingBackground"
+        }
+        if (!preferences.contains(GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR)) {
+            preferences[GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR] = "sh,txt,db,xml,cfg,json,py,yaml,lua,omwscripts,log,frag,vert,layout,glsl,omwfx"
         }
     }
 }

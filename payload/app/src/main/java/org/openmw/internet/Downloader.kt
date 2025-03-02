@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package org.openmw.internet
 
 import android.content.Context

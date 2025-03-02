@@ -15,6 +15,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences
 
 @Composable
@@ -206,7 +209,10 @@ fun AnimationSettings(context: Context, scope: CoroutineScope) {
                 Text(text = selectedAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
                 DropdownMenu(
                     expanded = expanded,
-                    onDismissRequest = { expanded = false }
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier
+                        .background(customColor)
+                        .border(1.dp, Color.Black)
                 ) {
                     animations.keys.forEach { animation ->
                         DropdownMenuItem(

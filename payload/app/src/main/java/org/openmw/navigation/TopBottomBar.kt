@@ -2,7 +2,6 @@ package org.openmw.navigation
 
 import android.content.Context
 import android.content.Intent
-import android.os.Environment
 import android.system.Os
 import android.util.Log
 import android.widget.Toast
@@ -10,17 +9,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
@@ -36,11 +30,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.InternalCoroutinesApi
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
@@ -63,10 +52,10 @@ import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
-import org.openmw.ui.theme.transparentBlack
-import org.openmw.utils.GameFilesPreferences.getGameFilesUri
+import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.ProgressWithNavmesh
-import org.openmw.utils.UnzipWithProgress
 import org.openmw.utils.UserManageAssets
 import java.io.File
 
@@ -107,27 +96,25 @@ fun NavmeshScreen(onComplete: () -> Unit) {
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
-fun MyFloatingActionButton(context: Context) {
-    val image: Painter = when (UIStateManager.tempCodeGroup) {
+fun MyFloatingActionButton() {
+    val context = LocalContext.current
+    val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
         "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
         "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
         else -> painterResource(id = R.drawable.ic_launcher_foreground)
     }
 
-    var savedPath by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        savedPath = getGameFilesUri(context)
-    }
-
     FloatingActionButton(
         onClick = {
             UIStateManager.configureControls = false
-            val uri = getGameFilesUri(context)
+            val uri = savedPath
             if (uri != null) {
                 val intent = Intent(context, EngineActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                if (UIStateManager.tempCodeGroup == "OpenMW") {
+                if (codeGroupOption == "OpenMW") {
                     val morrowindIni = File(uri, "morrowind.ini")
                     if (morrowindIni.exists()) {
                         launchedActivity = true
@@ -139,7 +126,7 @@ fun MyFloatingActionButton(context: Context) {
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                } else if (UIStateManager.tempCodeGroup == "UQM") {
+                } else if (codeGroupOption == "UQM") {
                     // Additional logic for UQM can be added here if needed
                     launchedActivity = true
                     context.startActivity(intent)
@@ -151,7 +138,7 @@ fun MyFloatingActionButton(context: Context) {
     ) {
         Image(
             painter = image,
-            contentDescription = "Your Image"
+            contentDescription = "Launch"
         )
     }
 }
@@ -162,14 +149,9 @@ fun MyFloatingActionButton(context: Context) {
 fun BarOptions (context: Context) {
     var expanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
-    var showDialog2 by remember { mutableStateOf(false) }
-    var showProfileDialog by remember { mutableStateOf(false) }
     val settingsFile = File(SETTINGS_FILE)
-    val basePath = context.getExternalFilesDir(null)?.absolutePath ?: ""
-    val destDirectory = LocalContext.current.getExternalFilesDir(null)?.absolutePath + "/Morrowind"
-    var directoryExists by remember { mutableStateOf(File(destDirectory).exists()) }
-    var showUnzipProgress by remember { mutableStateOf(false) }
-    val zipFilePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/Morrowind.zip"
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+
     IconButton(onClick = { expanded = true }) {
         Icon(
             imageVector = Icons.Filled.Menu,
@@ -189,24 +171,7 @@ fun BarOptions (context: Context) {
         expanded = expanded,
         onDismissRequest = { expanded = false },
     ) {
-        /*
-        DropdownMenuItem(
-            text = {
-                if (directoryExists) {
-                    Text("Uninstall Morrowind files", color = Color.White)
-                } else {
-                    Text("Install Morrowind files", color = Color.White)
-                }
-            },
-            onClick = {
-                expanded = false
-                // Directly set the showDialog2 state
-                showDialog2 = true
-            }
-        )
-
-         */
-        if (UIStateManager.tempCodeGroup == "OpenMW") {
+        if (codeGroupOption == "OpenMW") {
             DropdownMenuItem(
                 text = {
                     val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
@@ -242,8 +207,6 @@ fun BarOptions (context: Context) {
                     showDialog = true
                 }
             )
-        } else {
-            // Do something else
         }
         DropdownMenuItem(
             text = {
@@ -260,15 +223,6 @@ fun BarOptions (context: Context) {
             },
             onClick = { /* Handle click if necessary */ }
         )
-        /*
-        DropdownMenuItem(
-            text = { Text("Profile Management", color = Color.White) },
-            onClick = {
-                showProfileDialog = true  // Show profile dialog
-            }
-        )
-
-         */
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
@@ -299,116 +253,6 @@ fun BarOptions (context: Context) {
                     }
                 }
             )
-        }
-    }
-    if (showProfileDialog) {
-        Dialog(onDismissRequest = { showProfileDialog = false }) {
-            Column(
-                modifier = Modifier
-                    .background(Color.Black, shape = RoundedCornerShape(8.dp))
-                    .padding(16.dp)
-            ) {
-                Text("Manage Profiles", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // List of existing profiles
-                val profiles = listOf("default")
-                profiles.forEach { profile ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (profile == "default") {
-                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                                }
-                                showProfileDialog = false
-                            }
-                            .padding(8.dp)
-                    ) {
-                        Text(text = profile, color = Color.White)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Button to create a new profile
-                var newProfileName by remember { mutableStateOf("") }
-                TextField(
-                    value = newProfileName,
-                    onValueChange = { newProfileName = it },
-                    label = { Text("New Profile Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = {
-                    if (newProfileName.isNotBlank()) {
-                        if (newProfileName == "default") {
-                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(context, "Not Implemented yet.", Toast.LENGTH_LONG).show()
-                        }
-                        showProfileDialog = false
-                    }
-                }) {
-                    Text("Create New Profile")
-                }
-            }
-        }
-    }
-
-    if (showDialog2) {
-        AlertDialog(
-            onDismissRequest = { showDialog2 = false },
-            title = { Text("Confirm Action") },
-            text = {
-                if (directoryExists) {
-                    Text("Are you sure you want to uninstall Morrowind files?")
-                } else {
-                    Text("Are you sure you want to install Morrowind files? \nThis extracts from a Morrowind.zip in the download folder into the launcher assigned folder. \n\nOnly needed on strict devices.")
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDialog2 = false
-                        if (directoryExists) {
-                            File(destDirectory).deleteRecursively()
-                            directoryExists = false // Update the state
-                        } else {
-                            val zipFile = File(zipFilePath)
-                            if (!zipFile.exists()) {
-                                Toast.makeText(context, "Zip file does not exist.", Toast.LENGTH_LONG).show()
-                            } else {
-                                /*
-                                if (containsMorrowindFolder(zipFilePath)) {
-                                    showUnzipProgress = true
-                                } else {
-                                    Toast.makeText(context, "Zip file does not contain a Morrowind folder.", Toast.LENGTH_LONG).show()
-                                }
-                                 */
-                                TODO()
-                            }
-                        }
-                    }
-                ) {
-                    Text("Yes")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDialog2 = false }
-                ) {
-                    Text("No")
-                }
-            }
-        )
-        if (showUnzipProgress) {
-            UnzipWithProgress {
-                showUnzipProgress = false
-                directoryExists = true // Update the state after unzipping
-            }
         }
     }
 }

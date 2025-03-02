@@ -110,10 +110,10 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     }
                 }
 
-                // Fix Calender        
+                // Fix Calender
                 val file2 = File(Constants.OPENMW_BASE_CFG)
                 val lineToAdd = "data=${Constants.RESOURCES}/vfs-mw\n"
-                file2.appendText(lineToAdd)   
+                file2.appendText(lineToAdd)
 
                 val iniData = iniFile.uri.let { uri ->
                     context.contentResolver.openInputStream(uri)?.bufferedReader()

@@ -1,265 +1,45 @@
 package org.openmw.ui.controls
 
-import android.content.Context
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.rememberImagePainter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
-import org.libsdl.app.SDLActivity.onNativeKeyDown
-import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.Constants
-import org.openmw.ui.controls.UIStateManager.isCursorEnabled
-import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
+import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
 import kotlin.math.roundToInt
-
-@Suppress("DEPRECATION")
-@Composable
-fun Mouse(context: Context, sdlView: View) {
-    // State to hold the icon's offset
-    var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
-    var startX = SDLActivity.getMouseX().toFloat()
-    var startY = SDLActivity.getMouseY().toFloat()
-    var mouseScalingFactor by remember { mutableFloatStateOf(5000f) }
-    var autoMouseMode by remember { mutableStateOf("None") }
-    var expanded by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
-
-    // Initialize auto mouse mode from DataStore
-    LaunchedEffect(Unit) {
-        coroutineScope.launch {
-            try {
-                loadAutoMouseMode(context).collect { mode ->
-                    autoMouseMode = mode
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            //.border(2.dp, Color.Red)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    val displayMetrics = context.resources.displayMetrics
-                    val screenWidth = displayMetrics.widthPixels.toFloat()
-                    val screenHeight = displayMetrics.heightPixels.toFloat()
-
-                    var initialX = 0f
-                    var initialY = 0f
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val down = event.changes.firstOrNull()?.pressed == true
-
-                        if (down) {
-                            initialX = event.changes.firstOrNull()?.position?.x ?: 0f
-                            initialY = event.changes.firstOrNull()?.position?.y ?: 0f
-
-                            while (true) {
-                                val dragEvent = awaitPointerEvent()
-                                val dragChange = dragEvent.changes.firstOrNull()
-
-                                if (dragChange?.pressed == true) {
-                                    val newX = dragChange.position.x
-                                    val newY = dragChange.position.y
-
-                                    val movementX =
-                                        (newX - initialX) * mouseScalingFactor / screenWidth
-                                    val movementY =
-                                        (newY - initialY) * mouseScalingFactor / screenHeight
-
-                                    SDLActivity.sendRelativeMouseMotion(
-                                        movementX.roundToInt(),
-                                        movementY.roundToInt()
-                                    )
-
-                                    startX =
-                                        (startX + movementX).coerceIn(0f, screenWidth + 64.dp.toPx())
-                                    startY =
-                                        (startY + movementY).coerceIn(0f, screenHeight - 2.dp.toPx())
-
-                                    iconOffset = IntOffset(
-                                        (startX - 4.dp.toPx()).roundToInt(),
-                                        (startY + 4.dp.toPx()).roundToInt()
-                                    )
-
-                                    initialX = newX
-                                    initialY = newY
-                                } else {
-                                    break
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-    ) {
-        if (autoMouseMode != "None") {
-            MouseIcon()
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize(),
-            contentAlignment = Alignment.BottomStart // Align the Buttons to the bottom-left corner
-        ) {
-            when (autoMouseMode) {
-                "Automatic Mouse Mode" -> {
-                    Row(
-                        modifier = Modifier.padding(16.dp) // Add padding to position it properly
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                                onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
-                            },
-                            modifier = Modifier.padding(end = 8.dp), // Add space between buttons
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = Color.Black,
-                                contentColor = Color.White // White icon for contrast
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = if (isCursorEnabled) "Disable Cursor" else "Enable Cursor",
-                                tint = Color.White // White icon for contrast
-                            )
-                        }
-
-                        // Trigger MotionEvent Button
-                        Button(
-                            onClick = {
-                                val eventDown = MotionEvent.obtain(
-                                    SystemClock.uptimeMillis(),
-                                    SystemClock.uptimeMillis(),
-                                    MotionEvent.ACTION_DOWN,
-                                    startX,
-                                    startY,
-                                    1
-                                )
-                                sdlView.dispatchTouchEvent(eventDown)
-
-                                val eventUp = MotionEvent.obtain(
-                                    SystemClock.uptimeMillis(),
-                                    SystemClock.uptimeMillis(),
-                                    MotionEvent.ACTION_UP,
-                                    startX,
-                                    startY,
-                                    0
-                                )
-                                sdlView.dispatchTouchEvent(eventUp)
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Black, // Almost transparent black
-                                contentColor = Color.White // White text for contrast
-                            )
-                        ) {
-                            Text(text = "Button 1")
-                        }
-
-
-                    AnimatedVisibility(
-                        visible = expanded,
-                        enter = expandHorizontally(animationSpec = tween(300)),
-                        exit = shrinkHorizontally(animationSpec = tween(300))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Slider(
-                                value = mouseScalingFactor,
-                                onValueChange = { mouseScalingFactor = it },
-                                valueRange = 1000f..10000f,
-                                steps = 49,
-                                modifier = Modifier.width(150.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.Black, // Color of the thumb
-                                    activeTrackColor = Color.Black, // Color of the active track
-                                    inactiveTrackColor = Color.Black, // Color of the inactive track
-                                    activeTickColor = Color.Red, // Color of the active ticks
-                                    inactiveTickColor = Color.Red // Color of the inactive ticks
-                                )
-                            )
-                            Text(
-                                text = "${mouseScalingFactor.roundToInt()}",
-                                fontSize = 24.sp
-                            )
-
-                        }
-                    }
-                    IconButton(
-                        onClick = { expanded = !expanded }
-                    ) {
-                        @Suppress("DEPRECATION")
-                        Icon(
-                            imageVector = if (expanded) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
-                            contentDescription = if (expanded) "Collapse" else "Expand",
-                            modifier = Modifier.size(30.dp),
-                        )
-                    }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Suppress("DEPRECATION")
 @Composable
 fun MouseIcon() {
     // State to hold the icon's offset
     var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
+    val context = LocalContext.current
+    val offsetXMouse by getOffsetXMouse(context).collectAsState(initial = 0f)
+    val offsetYMouse by getOffsetYMouse(context).collectAsState(initial = 0f)
 
     LaunchedEffect(Unit) {
         while (true) {
-            val x = SDLActivity.getMouseX().toFloat()
-            val y = SDLActivity.getMouseY().toFloat()
+            val x = SDLActivity.getMouseX().toFloat() + (offsetXMouse ?: 0f)
+            val y = SDLActivity.getMouseY().toFloat() + (offsetYMouse ?: 0f)
             iconOffset = IntOffset(x.roundToInt(), y.roundToInt())
             delay(16L) // Update the position roughly every frame
         }

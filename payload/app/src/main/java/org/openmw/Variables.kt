@@ -10,13 +10,12 @@ const val UQM_MAIN_LIB = "libuqm.so"
 
 // Openmw Path Variables
 object Constants {
-    const val APP_PREFERENCES = "settings"
-    const val DEFAULT_CHARSET_PREF = "win1252"
-
     var USER_FILE_STORAGE = ""
+    var SECOND_USER_FILE_STORAGE = ""
     var DEFAULTS_BIN = ""
     var OPENMW_CFG = ""
     var SETTINGS_FILE = ""
+    var UMO_HELPER = ""
     var LOGCAT_FILE = ""
     var OPENMW_LOG = ""
     var OPENMW_BASE_CFG = ""
@@ -32,7 +31,6 @@ object Constants {
     var VERSION_STAMP = ""
     var CRASH_FILE = ""
     val CACHE_DIR: File = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS + "/OpenMW/CACHE")
-
 }
 
 class MyApp : Application() {
@@ -43,7 +41,7 @@ class MyApp : Application() {
 
         // Set up global paths
         Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/Alpha3/"
-        //Constants.USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
+        Constants.SECOND_USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
         Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"
@@ -53,6 +51,7 @@ class MyApp : Application() {
         Constants.LOGCAT_FILE = "${Constants.USER_CONFIG}/openmw_logcat.txt"
         Constants.OPENMW_LOG = "${Constants.USER_CONFIG}/openmw.log"
         Constants.CRASH_FILE = "${Constants.USER_CONFIG}/crash.log"
+        Constants.UMO_HELPER = "${Constants.USER_CONFIG}/UMOhelper.sh"
         Constants.DEFAULTS_BIN = File(filesDir, "config/defaults.bin").toString()
         Constants.OPENMW_CFG = File(filesDir, "config/openmw.cfg").absolutePath
         Constants.OPENMW_BASE_CFG = File(filesDir, "config/openmw.base.cfg").absolutePath

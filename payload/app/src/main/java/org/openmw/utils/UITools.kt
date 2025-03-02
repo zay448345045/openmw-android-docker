@@ -46,7 +46,6 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,15 +82,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.Constants
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
-import org.openmw.ui.controls.UIStateManager.isCursorVisable
+import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.saveResolutionX
 import org.openmw.utils.GameFilesPreferences.saveResolutionY
 import java.io.BufferedReader
@@ -121,7 +120,7 @@ fun addCustomLog(message: String, textSize: Int = 12, textColor: Color = Color.W
 }
 
 @Composable
-fun LogsBox(logs: StateFlow<List<LogEntry>>) {
+fun LogsBox(logs: StateFlow<List<LogEntry>>, fontSize: Float, boxWidth: Float, boxHeight: Float) {
     val logList by logs.collectAsState()
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -137,8 +136,8 @@ fun LogsBox(logs: StateFlow<List<LogEntry>>) {
 
     Box(
         modifier = Modifier
-            .width(200.dp)
-            .height(200.dp)  // Adjust height as needed
+            .width(boxWidth.dp)
+            .height(boxHeight.dp)
             .background(Color.Transparent)
             .padding(8.dp)
     ) {
@@ -147,7 +146,7 @@ fun LogsBox(logs: StateFlow<List<LogEntry>>) {
                 Text(
                     text = log.message,
                     color = log.textColor,
-                    fontSize = log.textSize.sp,
+                    fontSize = fontSize.sp,
                     style = TextStyle(fontWeight = FontWeight.Normal)
                 )
             }
@@ -175,14 +174,13 @@ fun startResourceInfoUpdates(context: Context) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage()
-            val gpuUsage = getGpuUsage() // Fetch GPU usage info
+            //val gpuUsage = getGpuUsage() // Fetch GPU usage info
 
             memoryInfoFlow.value = """
                 Total Device Memory: ${memoryInfo.totalMemory}
                 Available Memory: ${memoryInfo.availableMemory}
                 Total Used Memory: ${memoryInfo.usedMemory}
-                CPU Usage: ${cpuUsage}%
-                GPU Usage: $gpuUsage
+                CPU Usage: ${cpuUsage}%                
             """.trimIndent()
             cpuUsageFlow.value = cpuUsage
             delay(1000)
@@ -218,36 +216,6 @@ fun getDirectorySize(directory: File): Long {
         }
     }
     return totalSize
-}
-
-fun getGpuUsage(): String {
-    try {
-        val process = Runtime.getRuntime().exec("dumpsys gpu")
-        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-        var line: String?
-        val gpuInfo = StringBuilder()
-
-        while (bufferedReader.readLine().also { line = it } != null) {
-            gpuInfo.append(line).append("\n")
-        }
-
-        // Parse the output to extract relevant GPU usage information
-        return parseGpuUsage(gpuInfo.toString())
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-    return "N/A"
-}
-
-fun parseGpuUsage(gpuInfo: String): String {
-    // Example: Look for lines containing "GPU utilization" or similar
-    val lines = gpuInfo.split("\n")
-    for (line in lines) {
-        if (line.contains("utilization") || line.contains("usage")) {
-            return line.trim()
-        }
-    }
-    return "No GPU usage data found"
 }
 
 fun getCpuProcessUsage(): Int {
@@ -366,37 +334,12 @@ fun updateResolutionInConfig(width: Int, height: Int) {
             // Update lines based on the adjusted width and height
             line.startsWith("# Width of screen") -> "# Width recommended for your device = $adjustedWidth"
             line.startsWith("# Height of screen") -> "# Height recommended for your device = $adjustedHeight"
-            line.startsWith("resolution y = 0") -> "resolution y = $adjustedHeight"
-            line.startsWith("resolution x = 0") -> "resolution x = $adjustedWidth"
+            line.startsWith("resolution y =") && line.contains("0") -> "resolution y = $adjustedHeight"
+            line.startsWith("resolution x =") && line.contains("0") -> "resolution x = $adjustedWidth"
             else -> line
         }
     }
     file.writeText(lines.joinToString("\n"))
-}
-
-suspend fun readAndSaveResolutionFromConfig(context: Context): Pair<Int, Int> {
-    val file = File(Constants.SETTINGS_FILE)
-    var width = 0
-    var height = 0
-
-    file.forEachLine { line ->
-        when {
-            line.startsWith("resolution x = ") -> {
-                width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
-            }
-            line.startsWith("resolution y = ") -> {
-                height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
-            }
-        }
-    }
-
-    // Save the extracted values to DataStore
-    withContext(Dispatchers.IO) {
-        saveResolutionX(context, width)
-        saveResolutionY(context, height)
-    }
-
-    return Pair(width, height)
 }
 
 @Suppress("DEPRECATION")
@@ -585,25 +528,12 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     LaunchedEffect(logLines.size) { scrollState.animateScrollTo(scrollState.maxValue) }
 }
 
-@OptIn(DelicateCoroutinesApi::class)
-fun startMouseStateChecker() {
-    GlobalScope.launch(Dispatchers.IO) {
-        while (true) {
-            delay(100) // Check every 100 ms
-
-            if (isMouseShown() != 0) {
-                isCursorVisable = true
-            } else {
-                isCursorVisable = false
-            }
-        }
-    }
-}
-
 @Suppress("DEPRECATION")
 @Composable
 fun NoneBackground() {
-    val image: Painter = when (UIStateManager.tempCodeGroup) {
+    val context = LocalContext.current
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
         "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
         "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
@@ -615,7 +545,7 @@ fun NoneBackground() {
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize() // Fill the entire box
-                .background(color = Color.LightGray)
+                .background(color = customColor)
         )
     }
 }
@@ -623,7 +553,9 @@ fun NoneBackground() {
 @Suppress("DEPRECATION")
 @Composable
 fun RotatingImageBackground() {
-    val image: Painter = when (UIStateManager.tempCodeGroup) {
+    val context = LocalContext.current
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
         "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
         "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
@@ -662,7 +594,9 @@ fun RotatingImageBackground() {
 @Suppress("DEPRECATION")
 @Composable
 fun BouncingBackground() {
-    val image: Painter = when (UIStateManager.tempCodeGroup) {
+    val context = LocalContext.current
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
         "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
         "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
@@ -708,7 +642,9 @@ fun BouncingBackground() {
 @Suppress("DEPRECATION")
 @Composable
 fun CircularBackground() {
-    val image: Painter = when (UIStateManager.tempCodeGroup) {
+    val context = LocalContext.current
+    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
         "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
         "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)

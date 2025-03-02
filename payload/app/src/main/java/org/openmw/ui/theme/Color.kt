@@ -12,8 +12,6 @@ val Pink40 = Color(0xFF7D5260)
 val Black = Color.Black
 val White = Color.White
 
-val transparentBlack = Color(alpha = 0.8f, red = 0f, green = 0f, blue = 0f)
-
 val gradientColors = listOf(
     Color(0xFF42A5F5),
     Color(0xFF478DE0),

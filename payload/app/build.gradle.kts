@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -16,6 +17,7 @@ android {
         versionName = "2.6"
 
         ndk {
+            //noinspection ChromeOsAbiSupport
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
 
@@ -24,31 +26,31 @@ android {
             useSupportLibrary = true
         }
         multiDexEnabled = true
-        resourceConfigurations += setOf()
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            //isShrinkResources = true
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
         }
         debug {
-            isDebuggable = true
-            isMinifyEnabled = false
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
-            isJniDebuggable = true
+            isJniDebuggable = false
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures {
         compose = true
@@ -76,7 +78,7 @@ android {
         includeInBundle = true
     }
     ndkVersion = "27.2.12479018"
-    buildToolsVersion = "34.0.0"
+    buildToolsVersion = "35.0.0"
 }
 
 dependencies {
@@ -115,8 +117,10 @@ dependencies {
     implementation(libs.apache.commons.compress)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.mosaic.runtime)
+    implementation(libs.core)
     implementation(libs.termux.app)
     implementation(libs.xz)
+    implementation(libs.org.eclipse.jgit)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

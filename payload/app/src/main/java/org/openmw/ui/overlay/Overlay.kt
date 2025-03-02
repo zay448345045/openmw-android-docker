@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +46,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -56,10 +63,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +97,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -92,32 +107,48 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.Popup
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.R
+import org.openmw.ToggleFeatureSwitch
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
+import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.isCursorEnabled
-import org.openmw.ui.controls.UIStateManager.isCursorVisable
+import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
-import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.VIBRATION_STATE_KEY
+import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
+import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
+import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
+import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.saveVibrationState
+import org.openmw.utils.GameFilesPreferences.setOffsetXMouse
+import org.openmw.utils.GameFilesPreferences.setOffsetYMouse
+import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
+import org.openmw.utils.LogRepository
+import org.openmw.utils.LogsBox
 import org.openmw.utils.TravelMenuPopup
+import org.openmw.utils.dataStore
 import org.openmw.utils.getBatteryStatus
 import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.sendKeyEvent
@@ -143,16 +174,21 @@ fun OverlayUI(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     var containerWidth by remember { mutableFloatStateOf(0f) }
     var containerHeight by remember { mutableFloatStateOf(0f) }
-    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     var showWebView by remember { mutableStateOf(false) }
+    var showMouseMenu by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
-    var autoMouseMode by remember { mutableStateOf("None") }
+    val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
+    val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
+    var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
+    val offsetXMouseFlow = getOffsetXMouse(context).collectAsState(initial = 0f)
+    var offsetXMouse by remember { mutableFloatStateOf(offsetXMouseFlow.value ?: 0f) }
+    val offsetYMouseFlow = getOffsetYMouse(context).collectAsState(initial = 0f)
+    var offsetYMouse by remember { mutableFloatStateOf(offsetYMouseFlow.value ?: 0f) }
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
@@ -164,16 +200,14 @@ fun OverlayUI(
     }
     sendKeyEvent = onKeyEvent
 
-    LaunchedEffect(Unit) {
-        launch {
-            try {
-                GameFilesPreferences.loadAutoMouseMode(context).collect { option ->
-                    autoMouseMode = option ?: "None"
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+    LaunchedEffect(offsetYMouseFlow.value) {
+        offsetYMouse = offsetYMouseFlow.value ?: 0f
+    }
+    LaunchedEffect(offsetXMouseFlow.value) {
+        offsetXMouse = offsetXMouseFlow.value ?: 0f
+    }
+    LaunchedEffect(sensitivityMouseFlow.value) {
+        sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
     }
 
     // Collect in your UI layer
@@ -253,30 +287,9 @@ fun OverlayUI(
                             .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f))
                             .padding(5.dp)
                     ) {
+
                         PopUpWindow(
-                            expanded = expanded,
-                            context = context,
-                            onClose = { expanded = false },
-                            onToggleUI = {
-                                scope.launch {
-                                    GameFilesPreferences.saveUIState(context, !isUIHidden)
-                                }
-                            },
-                            onToggleVibration = {
-                                UIStateManager.isVibrationEnabled =
-                                    !UIStateManager.isVibrationEnabled
-                            },
-                            onToggleMemoryInfo = {
-                                UIStateManager.isMemoryInfoEnabled =
-                                    !UIStateManager.isMemoryInfoEnabled
-                            },
-                            onToggleBatteryStatus = {
-                                UIStateManager.isBatteryStatusEnabled =
-                                    !UIStateManager.isBatteryStatusEnabled
-                            },
-                            onToggleLogcat = {
-                                UIStateManager.isLoggingEnabled = !UIStateManager.isLoggingEnabled
-                            }
+                            onClose = { expanded = false }
                         )
                     }
                 }
@@ -365,46 +378,15 @@ fun OverlayUI(
                                         }
                                         if (showWebView) {
                                             WebViewComponent(
-                                                url = "https://en.uesp.net/wiki/Morrowind:Morrowind",
                                                 onClose = { showWebView = false }
                                             )
                                         }
                                     }
                                 }
-                                IconButton(
-                                    onClick = { showKeyboard(context) }
-                                ) {
-                                    val painter = rememberAsyncImagePainter(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
-                                            .build()
-                                    )
-                                    if (iconGlowChecked) {
-                                        Image(
-                                            painter = painter,
-                                            contentDescription = "Show Keyboard",
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .scale(scaleFactor)
-                                                .blur(blurRadius),
-                                            colorFilter = ColorFilter.tint(shadowColor)
-                                        )
-                                    }
-                                    Image(
-                                        painter = painter,
-                                        contentDescription = "Show Keyboard",
-                                        modifier = Modifier.size(24.dp),
-                                        colorFilter = if (matchIconColorChecked) {
-                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                        } else {
-                                            ColorFilter.tint(Color.Black)
-                                        }
-                                    )
-                                }
+                                if (isCursorVisible == 1) {
                                 IconButton(
                                     onClick = {
-                                        isCursorEnabled = !isCursorEnabled
-                                        tempIsUIHidden = !tempIsUIHidden
+                                        showMouseMenu = !showMouseMenu
                                     }
                                 ) {
                                     val painter = rememberAsyncImagePainter(
@@ -434,9 +416,176 @@ fun OverlayUI(
                                         }
                                     )
                                 }
+                                if (showMouseMenu) {
+                                    Column(
+                                        verticalArrangement = Arrangement.Top,
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier
+                                            .padding(top = 32.dp)
+                                            .background(color = Color.White, shape = RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(color = customColor)
+                                    ) {
+                                        Text(
+                                            text = "${sensitivityMouse.roundToInt()}",
+                                            fontSize = 24.sp,
+                                            color = Color.White
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Slider(
+                                                value = sensitivityMouse,
+                                                onValueChange = { newValue ->
+                                                    sensitivityMouse = newValue
+                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                        setSensitivityMouse(context, newValue)
+                                                    }
+                                                },
+                                                valueRange = 1000f..10000f,
+                                                steps = 49,
+                                                modifier = Modifier.width(150.dp),
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = Color.Black, // Color of the thumb
+                                                    activeTrackColor = Color.Black, // Color of the active track
+                                                    inactiveTrackColor = Color.Black, // Color of the inactive track
+                                                    activeTickColor = Color.Red, // Color of the active ticks
+                                                    inactiveTickColor = Color.Red // Color of the inactive ticks
+                                                )
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Set Offset X",
+                                            fontSize = 24.sp,
+                                            color = Color.White
+                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    offsetXMouse = (offsetXMouse - 1f).coerceIn(-100f..100f)
+                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                        setOffsetXMouse(context, offsetXMouse)
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ChevronLeft,
+                                                    contentDescription = "Decrease Offset X",
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = Color.White
+                                                )
+                                            }
+                                            Text(
+                                                text = "${offsetXMouse.roundToInt()}",
+                                                fontSize = 24.sp,
+                                                color = Color.White
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    offsetXMouse = (offsetXMouse + 1f).coerceIn(-100f..100f)
+                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                        setOffsetXMouse(context, offsetXMouse)
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ChevronRight,
+                                                    contentDescription = "Increase Offset X",
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = Color.White
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Set Offset Y",
+                                            fontSize = 24.sp,
+                                            color = Color.White
+                                        )
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(top = 16.dp)
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    offsetYMouse = (offsetYMouse - 1f).coerceIn(-100f..100f)
+                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                        setOffsetYMouse(context, offsetYMouse)
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ArrowDropDown,
+                                                    contentDescription = "Decrease Offset Y",
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = Color.White
+                                                )
+                                            }
+                                            Text(
+                                                text = "${offsetYMouse.roundToInt()}",
+                                                fontSize = 24.sp,
+                                                color = Color.White
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    offsetYMouse = (offsetYMouse + 1f).coerceIn(-100f..100f)
+                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                        setOffsetYMouse(context, offsetYMouse)
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ArrowDropUp,
+                                                    contentDescription = "Increase Offset Y",
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                    }
+
+                                if (context is Activity) {
+                                    IconButton(
+                                        onClick = { showKeyboard(context) }
+                                    ) {
+                                        val painter = rememberAsyncImagePainter(
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(R.drawable.keyboard_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                .build()
+                                        )
+                                        if (iconGlowChecked) {
+                                            Image(
+                                                painter = painter,
+                                                contentDescription = "Show Keyboard",
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .scale(scaleFactor)
+                                                    .blur(blurRadius),
+                                                colorFilter = ColorFilter.tint(shadowColor)
+                                            )
+                                        }
+                                        Image(
+                                            painter = painter,
+                                            contentDescription = "Show Keyboard",
+                                            modifier = Modifier.size(24.dp),
+                                            colorFilter = if (matchIconColorChecked) {
+                                                ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                            } else {
+                                                ColorFilter.tint(Color.Black)
+                                            }
+                                        )
+                                    }
+                                }
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
                             }
-
 
                             if (editMode) {
                                 IconButton(onClick = {
@@ -535,7 +684,10 @@ fun OverlayUI(
                     }
 
                     IconButton(
-                        onClick = { expanded2 = !expanded2 }
+                        onClick = {
+                            expanded2 = !expanded2
+                            showMouseMenu = false
+                        }
                     ) {
                         if (iconGlowChecked) {
                             @Suppress("DEPRECATION")
@@ -561,7 +713,7 @@ fun OverlayUI(
                             }
                         )
                     }
-                    if (isCursorVisable) {
+                    if (isMouseShown() == 1) {
                         when (autoMouseMode) {
                             "None" -> {
                                 Button(onClick = {
@@ -585,7 +737,7 @@ fun OverlayUI(
             verticalArrangement = Arrangement.Center
         ) {
             if (UIStateManager.isMemoryInfoEnabled) {
-                DraggableBox() { fontSize, textColor ->
+                DraggableBox { fontSize, textColor, boxWidth, boxHeight ->
                     Text(
                         text = UIStateManager.memoryInfoText,
                         color = textColor,
@@ -595,7 +747,7 @@ fun OverlayUI(
                 }
             }
             if (UIStateManager.isBatteryStatusEnabled) {
-                DraggableBox() { fontSize, textColor ->
+                DraggableBox { fontSize, textColor, boxWidth, boxHeight ->
                     Text(
                         text = UIStateManager.batteryStatus,
                         color = textColor,
@@ -605,10 +757,22 @@ fun OverlayUI(
                 }
             }
             if (UIStateManager.isLoggingEnabled) {
-                DraggableBox() { fontSize, textColor ->
+                DraggableBox { fontSize, textColor, boxWidth, boxHeight ->
                     Text(
                         text = UIStateManager.logMessagesText,
                         color = textColor,
+                        fontSize = fontSize.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+            if (UIStateManager.isAppLoggingEnabled) {
+                DraggableBox { fontSize, textColor, boxWidth, boxHeight ->
+                    LogsBox(logs = LogRepository.logs, fontSize = fontSize, boxWidth = boxWidth, boxHeight = boxHeight)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = UIStateManager.logMessagesText,
+                        //color = textColor,
                         fontSize = fontSize.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -619,14 +783,15 @@ fun OverlayUI(
 }
 
 @Suppress("DEPRECATION")
-fun showKeyboard(context: Context) {
-    val inputMethodManager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+fun showKeyboard(activity: Activity) {
+    val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     inputMethodManager.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
 }
 
 @Composable
 fun DraggableBox(
-    content: @Composable (Float, Color) -> Unit
+    content: @Composable (Float, Color, Float, Float) -> Unit
 ) {
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
@@ -680,7 +845,7 @@ fun DraggableBox(
                 contentAlignment = Alignment.Center
             ) {
                 val textColor = if (useBlackText) Color.Black else Color.White
-                content(fontSize, textColor)
+                content(fontSize, textColor, boxWidth, boxHeight)
             }
         }
 
@@ -752,107 +917,18 @@ fun DraggableBox(
     }
 }
 
-
-
 // This is the settings window while in-game when you hit the gear icon. (top left)
 @Composable
 fun PopUpWindow(
-    expanded: Boolean,
-    context: Context,
-    onClose: () -> Unit,
-    onToggleUI: () -> Unit,
-    onToggleVibration: () -> Unit,
-    onToggleMemoryInfo: () -> Unit,
-    onToggleBatteryStatus: () -> Unit,
-    onToggleLogcat: () -> Unit
+    onClose: () -> Unit
 ) {
-    val gradientColors = listOf(Color(0xFF42A5F5), Color(0xFF478DE0), Color(0xFF3F76D2), Color(0xFF3B5FBA))
-    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-    if (expanded) {
-        Dialog(onDismissRequest = onClose) {
-            Column(
-                modifier = Modifier
-                    .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f), shape = RoundedCornerShape(8.dp))
-                    .padding(16.dp)
-            ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3), // Three columns per row
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxSize()
-                ) {
-                    items(6) { index -> // Adjust the number of items as needed
-                        val (text, enabled) = when (index) {
-                            0 -> "Close" to false
-                            1 -> "Hide UI" to isUIHidden
-                            2 -> "Enable Vibration" to UIStateManager.isVibrationEnabled
-                            3 -> "Memory\n Info" to UIStateManager.isMemoryInfoEnabled
-                            4 -> "Battery Status" to UIStateManager.isBatteryStatusEnabled
-                            5 -> "Logcat" to UIStateManager.isLoggingEnabled
-                            else -> "" to false
-                        }
-
-                        Card(
-                            onClick = {
-                                when (index) {
-                                    0 -> onClose()
-                                    1 -> onToggleUI()
-                                    2 -> onToggleVibration()
-                                    3 -> onToggleMemoryInfo()
-                                    4 -> onToggleBatteryStatus()
-                                    5 -> onToggleLogcat()
-                                }
-                            },
-                            modifier = Modifier
-                                .padding(8.dp)
-                                .fillMaxWidth()
-                                .aspectRatio(1f) // Ensure circular shape
-                                .border(1.dp, Color.Black, CircleShape)
-                                .background(Brush.linearGradient(gradientColors), CircleShape),
-                            shape = CircleShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color.Transparent // Override container color to transparent
-                            ),
-                            elevation = CardDefaults.cardElevation(4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize()
-                                .background(Brush.linearGradient(gradientColors), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = text,
-                                    color = if (enabled) Color.Green else Color.Black,
-                                    fontSize = 17.sp,
-                                    textAlign = TextAlign.Center,
-                                    style = TextStyle(
-                                        shadow = Shadow(
-                                            color = Color.Black,
-                                            offset = Offset(2f, 2f),
-                                            blurRadius = 4f
-                                        )
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            // Conditionally display the "Exit to Launcher" button at the bottom center
-            if (configureControls) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 250.dp),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Button(
-                        onClick = { (context as? Activity)?.finish() }
-                    ) {
-                        Text("Exit to Launcher")
-                    }
-                }
-            }
+   Dialog(onDismissRequest = onClose) {
+    Column(
+        modifier = Modifier
+            .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f), shape = RoundedCornerShape(8.dp))
+            .padding(bottom = 32.dp)
+    ) {
+        ToggleFeatureSwitch()
         }
     }
 }
@@ -903,11 +979,11 @@ fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebViewComponent(url: String, onClose: () -> Unit) {
+fun WebViewComponent(onClose: () -> Unit) {
     val context = LocalContext.current
-    Popup(
-        alignment = Alignment.Center
-    ) {
+    //var url by remember { mutableStateOf("https://gamemap.uesp.net/mw/?x=-16384&y=40960&zoom=2.077") }
+    var url by remember { mutableStateOf("https://en.uesp.net/wiki/Morrowind:Morrowind") }
+    if (context is Activity) {
         Box(
             modifier = Modifier
                 .padding(1.dp)
@@ -915,19 +991,28 @@ fun WebViewComponent(url: String, onClose: () -> Unit) {
         ) {
             Column {
                 Box(
-                    modifier = Modifier.fillMaxWidth().background(color = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(color = Color.White),
                     contentAlignment = Alignment.TopEnd
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().background(color = Color.White),
-
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(color = Color.White)
                     ) {
                         IconButton(onClick = { showKeyboard(context) }) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowUp,
-                                contentDescription = "Show Keybaord"
+                                contentDescription = "Show Keyboard"
                             )
                         }
+                        TextField(
+                            value = url,
+                            onValueChange = { url = it },
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            label = { Text("Enter URL") }
+                        )
                         IconButton(onClick = { onClose() }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -955,3 +1040,4 @@ fun WebViewComponent(url: String, onClose: () -> Unit) {
         }
     }
 }
+

@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -22,12 +23,13 @@ import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -36,12 +38,13 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
-import org.openmw.ui.controls.Mouse
+import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
@@ -51,24 +54,20 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
-import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
-import org.openmw.ui.controls.UIStateManager.isCursorEnabled
-import org.openmw.ui.controls.UIStateManager.isCursorVisable
+import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
-import org.openmw.ui.controls.UIStateManager.tempIsUIHidden
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
-import org.openmw.utils.BouncingBackground
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
-import org.openmw.utils.LogRepository
-import org.openmw.utils.LogsBox
+import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
+import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.enableLogcat
-import org.openmw.utils.startMouseStateChecker
 import kotlin.math.roundToInt
 
+@Suppress("DEPRECATION")
 @InternalCoroutinesApi
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
@@ -85,7 +84,7 @@ class EngineActivity : SDLActivity() {
         } else if (UIStateManager.tempCodeGroup == "UQM") {
             arrayOf("GL", "SDL2", "SDL2_image", "c++_shared", "openal", "uqm")
         } else {
-            emptyArray()  // or provide a default set of libraries
+            emptyArray()
         }
 
         if (customGlDriverPath != null) {
@@ -100,7 +99,7 @@ class EngineActivity : SDLActivity() {
         return when (UIStateManager.tempCodeGroup) {
             "OpenMW" -> OPENMW_MAIN_LIB
             "UQM" -> UQM_MAIN_LIB
-            else -> ""  // or provide a default main shared object
+            else -> ""
         }
     }
 
@@ -157,33 +156,14 @@ class EngineActivity : SDLActivity() {
 
             // Adds Overlay menu for buttons and edit mode
             composeViewUI.setContent {
+                val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
 
-                startMouseStateChecker()
-
-                AutoMouseModeComposable(context = this@EngineActivity)
+                AutoMouseModeComposable()
                 val snapX = remember { mutableStateOf<Float?>(null) }
                 val snapY = remember { mutableStateOf<Float?>(null) }
 
                 if (configureControls) {
-                    BouncingBackground()
-                    /*
-
-                    val folderPath = "${Constants.USER_FILE_STORAGE}/resources/vfs/mygui/"
-                    val layoutFiles = remember { getLayoutFiles(folderPath) }
-                    var selectedWidgets by remember { mutableStateOf(emptyList<Widget>()) }
-
-                    Column {
-                        LayoutFileDropdown(
-                            files = layoutFiles,
-                            onFileSelected = { file ->
-                                selectedWidgets = parseLayout(file.inputStream())
-                            }
-                        )
-                        DisplayWidgetsFromLayout(selectedWidgets)
-                    }
-
-                     */
-
+                    BackgroundAnimation()
                 }
 
                 if (editMode && gridVisible.value) {
@@ -195,15 +175,10 @@ class EngineActivity : SDLActivity() {
                     )
                 }
 
-                if (isAppLoggingEnabled){
-                    LogsBox(LogRepository.logs)
-                }
-
-                if (isCursorEnabled) {
-                    Mouse(
-                        context = this@EngineActivity,
-                        sdlView = sdlView
-                    )
+                if (isCursorVisible == 1) {
+                    if (autoMouseMode != "None") {
+                        MouseIcon()
+                    }
                 }
 
                 OverlayUI(
@@ -239,7 +214,7 @@ class EngineActivity : SDLActivity() {
             updateComposeViewPosition(composeViewLeftThumb)
         } else if (UIStateManager.useNavmesh) {
             composeViewUI.setContent {
-                BouncingBackground()
+                BackgroundAnimation()
                 NavmeshScreen(onComplete = { navigateToLauncher() })
             }
         }
@@ -395,64 +370,30 @@ class EngineActivity : SDLActivity() {
 }
 
 @Composable
-fun AutoMouseModeComposable(context: Context) {
-    var autoMouseMode by remember { mutableStateOf("None") }
-    val coroutineScope = rememberCoroutineScope()
-
-    LaunchedEffect(Unit) {
-        coroutineScope.launch {
-            try {
-                GameFilesPreferences.loadAutoMouseMode(context).collect { option ->
-                    autoMouseMode = option ?: "None"
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
+fun AutoMouseModeComposable() {
+    var isMouseShown by remember { mutableIntStateOf(SDLActivity.isMouseShown()) }
+    // Launch a Choreographer callback to update isMouseShown in real-time
+    DisposableEffect(Unit) {
+        val choreographer = Choreographer.getInstance()
+        val frameCallback = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                isMouseShown = SDLActivity.isMouseShown()
+                isCursorVisible = isMouseShown
+                choreographer.postFrameCallback(this)
             }
+        }
+        choreographer.postFrameCallback(frameCallback)
+
+        onDispose {
+            choreographer.removeFrameCallback(frameCallback)
         }
     }
-
-    when (autoMouseMode) {
-        "None" -> {
-            if (isCursorVisable) {
-                isCursorEnabled = false
-                tempIsUIHidden = true
-            } else {
-                isCursorEnabled = false
-                tempIsUIHidden = false
-            }
-        }
-
-        "Automatic Mouse Mode" -> {
-            if (isCursorVisable) {
-                isCursorEnabled = true
-                tempIsUIHidden = true
-            } else {
-                isCursorEnabled = false
-                tempIsUIHidden = false
-            }
-        }
-
-        "Hybrid" -> {
-            if (isCursorVisable) {
-                isCursorEnabled = true
-                tempIsUIHidden = false
-            } else {
-                isCursorEnabled = false
-                tempIsUIHidden = false
-            }
-        }
-
-        else -> {
-            isCursorEnabled = false
-            tempIsUIHidden = false
-        }
-    }
-
 }
 
 @Composable
 fun Buttons(context: Context, containerWidth: Float, containerHeight: Float, sdlView: View) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
+
     buttonStates.values
         .filter { it.id !in listOf(99, 98) }
         .forEach { button ->
