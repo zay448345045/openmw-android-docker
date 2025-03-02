@@ -85,16 +85,16 @@ class MainActivity : ComponentActivity() {
 
         startObservingCodeGroup(this, uiScope)
 
+        val configFilePath = Constants.SETTINGS_FILE
+        configFileObserver = ConfigFileObserver(configFilePath)
+        configFileObserver.startWatching()
+
         setContent {
             val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
             if (newFeatureEnabledChecked) {
                 val pathToWatch = Constants.USER_FILE_STORAGE
                 fileObserver = RecursiveFileObserver(pathToWatch)
                 fileObserver.startWatching()
-
-                val configFilePath = Constants.SETTINGS_FILE
-                configFileObserver = ConfigFileObserver(configFilePath)
-                configFileObserver.startWatching()
             }
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
