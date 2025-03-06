@@ -1,5 +1,6 @@
 package org.openmw.utils
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
@@ -7,9 +8,11 @@ import android.content.Context.WINDOW_SERVICE
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Point
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.Process
 import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -65,6 +68,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,8 +100,10 @@ import org.openmw.utils.GameFilesPreferences.saveResolutionY
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.sin
 
 data class LogEntry(
     val message: String,
@@ -220,7 +226,7 @@ fun getDirectorySize(directory: File): Long {
 
 fun getCpuProcessUsage(): Int {
     try {
-        val pid = android.os.Process.myPid().toString()
+        val pid = Process.myPid().toString()
         val cores = Runtime.getRuntime().availableProcessors()
         val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
@@ -332,40 +338,28 @@ fun updateResolutionInConfig(width: Int, height: Int) {
     val lines = file.readLines().map { line ->
         when {
             // Update lines based on the adjusted width and height
-            line.startsWith("# Width of screen") -> "# Width recommended for your device = $adjustedWidth"
-            line.startsWith("# Height of screen") -> "# Height recommended for your device = $adjustedHeight"
-            line.startsWith("resolution y =") && line.contains("0") -> "resolution y = $adjustedHeight"
-            line.startsWith("resolution x =") && line.contains("0") -> "resolution x = $adjustedWidth"
+            line.startsWith("# Width recommended for your device") -> "# Width recommended for your device = $adjustedWidth"
+            line.startsWith("# Height recommended for your device") -> "# Height recommended for your device = $adjustedHeight"
+            line.startsWith("resolution y = 0") -> "resolution y = $adjustedHeight"
+            line.startsWith("resolution x = 0") -> "resolution x = $adjustedWidth"
             else -> line
         }
     }
     file.writeText(lines.joinToString("\n"))
 }
 
-@Suppress("DEPRECATION")
-fun getScreenWidthAndHeight(context: Context): Pair<Int, Int> {
-    val windowMetrics = WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(context)
-    val bounds = windowMetrics.bounds
-    var width = bounds.width()
-    var height = bounds.height()
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        val windowManager = context.getSystemService(WINDOW_SERVICE) as WindowManager
-        val windowInsets: WindowInsets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.currentWindowMetrics.windowInsets
-        } else {
-            // Handle versions below Android R
-            val displayMetrics = DisplayMetrics()
-            windowManager.defaultDisplay.getMetrics(displayMetrics)
-            return Pair(displayMetrics.widthPixels, displayMetrics.heightPixels)
-        }
-        val displayCutout = windowInsets.displayCutout
-        if (displayCutout != null) {
-            width += displayCutout.safeInsetLeft + displayCutout.safeInsetRight
-            height += displayCutout.safeInsetTop + displayCutout.safeInsetBottom
-        }
+fun WindowManager.currentDeviceRealSize(): Pair<Int, Int> {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Pair(
+            currentWindowMetrics.bounds.width(),
+            currentWindowMetrics.bounds.height()
+        )
+    } else {
+        val size = Point()
+        @Suppress("DEPRECATION")
+        defaultDisplay.getRealSize(size)
+        Pair(size.x, size.y)
     }
-    return Pair(width, height)
 }
 
 @Composable
@@ -395,7 +389,7 @@ fun CustomProgressIndicator(progress: Float) {
 }
 
 fun hasInternetPermission(context: Context): Boolean {
-    return ContextCompat.checkSelfPermission(context, android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
+    return ContextCompat.checkSelfPermission(context, Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
 }
 
 @Suppress("DEPRECATION")
@@ -665,8 +659,8 @@ fun CircularBackground() {
     LaunchedEffect(Unit) {
         while (true) {
             offset = Offset(
-                x = screenWidth / 2f + radius * kotlin.math.cos(angle),
-                y = screenHeight / 2f + radius * kotlin.math.sin(angle)
+                x = screenWidth / 2f + radius * cos(angle),
+                y = screenHeight / 2f + radius * sin(angle)
             )
             angle += speed // Adjust the speed by changing this value
 

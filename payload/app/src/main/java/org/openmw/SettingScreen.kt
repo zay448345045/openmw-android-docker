@@ -134,7 +134,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                     modifier = Modifier.padding(bottom = 40.dp)
                 ) {
                     if (codeGroupOption == "OpenMW" && orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                        ToggleFeatureSwitch()
+                        ToggleFeatureSwitch(context)
                         ReadAndDisplayIniValues()
                         ControlsMenu()
                         ImportAndExport()
@@ -142,9 +142,12 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                         if (newFeatureEnabledChecked) {
                             DeveloperMenu()
                         }
-                    } else if (codeGroupOption == "UQM") {
+                    } else if (codeGroupOption == "OpenMW") {
+                        navigateToHome()
+                    }
+                    else if (codeGroupOption == "UQM") {
                         UQM()
-                        ToggleFeatureSwitch()
+                        ToggleFeatureSwitch(context)
                         ControlsMenu()
                         if (newFeatureEnabledChecked) {
                             DeveloperMenu()
@@ -457,10 +460,12 @@ fun DeveloperMenu() {
 fun DevInsert() {
     var showPopup by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) }
+    var showFileBrowserGL by remember { mutableStateOf(false) }
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val customGlDriverPath by getCustomGLDriverPath(context).collectAsState(initial = "None")
+    val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
 
     Column {
         Row(
@@ -498,6 +503,44 @@ fun DevInsert() {
             )
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Don't inject resolution settings automatically",
+                    color = Color.White
+                )
+                Text(
+                    text = "This enables / disables the launcher overwriting resolution settings in settings.cfg on launch",
+                    color = Color.White,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+                )
+            }
+
+            Switch(
+                checked = avoidInsertion,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        GameFilesPreferences.writeResolutionInsertion(context, !avoidInsertion)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+
         Button(
             onClick = { showPopup = true },
             modifier = Modifier
@@ -563,52 +606,119 @@ fun DevInsert() {
                     }
                 } else {
                     // Show the file browser popup
-                    showFileBrowser = true
+                    showFileBrowserGL = true
                 }
             }) {
                 Text(if (customGlDriverPath != null) "Clear Driver" else "Select Driver")
             }
-
         }
-        // File Browser Popup
-        if (showFileBrowser) {
-            FileBrowserPopup(
-                initialDirectory = File(Environment.getExternalStorageDirectory().toString()),
-                onDismiss = { showFileBrowser = false },
-                onFileSelected = { file ->
-                    showFileBrowser = false
-                    scope.launch {
-                        setCustomGLDriverPath(context, customGlDriverPath!!)
-                    }
-                },
-                mode = FileBrowserMode.FILE
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Test Virtual Keyboard",
+                    color = Color.White
+                )
+                Text(
+                    text = "Test Virtual Keyboard.",
+                    color = Color.White,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+                )
+            }
+
+            Switch(
+                checked = UIStateManager.VirtualKB,
+                onCheckedChange = { checked ->
+                    UIStateManager.VirtualKB = checked
+                }
             )
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Test Virtual Left Joystick",
+                    color = Color.White
+                )
+                Text(
+                    text = "Test Virtual Left Joystick.",
+                    color = Color.White,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+                )
+            }
 
-
-        if (showPopup) {
-            DataStoreContentPopup(
-                context = context,
-                onDismiss = { showPopup = false })
-        }
-
-        if (showFileBrowser && selectedInitialDirectory == null) {
-            InitialDirectorySelection(
-                onSelect = { directory ->
-                    selectedInitialDirectory = directory
-                    showFileBrowser = true
-                },
-                onDismiss = { showFileBrowser = false }
+            Switch(
+                checked = UIStateManager.LeftJoy,
+                onCheckedChange = { checked ->
+                    UIStateManager.LeftJoy = checked
+                }
             )
         }
+    }
+    // File Browser Popup
+    if (showFileBrowserGL) {
+        FileBrowserPopup(
+            initialDirectory = File(Environment.getExternalStorageDirectory().toString()),
+            onDismiss = { showFileBrowserGL = false },
+            onFileSelected = { file ->
+                showFileBrowserGL = false
+                scope.launch {
+                    setCustomGLDriverPath(context, customGlDriverPath!!)
+                }
+            },
+            mode = FileBrowserMode.FILE
+        )
+    }
 
-        if (showFileBrowser && selectedInitialDirectory != null) {
-            FileBrowserPopup(
-                initialDirectory = selectedInitialDirectory!!,
-                onDismiss = { showFileBrowser = false }
 
-            )
-        }
+    if (showPopup) {
+        DataStoreContentPopup(
+            context = context,
+            onDismiss = { showPopup = false })
+    }
+
+    if (showFileBrowser && selectedInitialDirectory == null) {
+        InitialDirectorySelection(
+            onSelect = { directory ->
+                selectedInitialDirectory = directory
+                showFileBrowser = true
+            },
+            onDismiss = { showFileBrowser = false }
+        )
+    }
+
+    if (showFileBrowser && selectedInitialDirectory != null) {
+        FileBrowserPopup(
+            initialDirectory = selectedInitialDirectory!!,
+            onDismiss = { showFileBrowser = false }
+
+        )
     }
 }
 @SuppressLint("MutableCollectionMutableState")
@@ -697,7 +807,7 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun ToggleFeatureSwitch() {
+fun ToggleFeatureSwitch(context: Context) {
     var isColumnExpanded by remember { mutableStateOf(false) }
     if (launchedActivity) {
         isColumnExpanded = true
@@ -733,15 +843,14 @@ fun ToggleFeatureSwitch() {
         }
         }
         if (isColumnExpanded) {
-            FeaturesSwitches()
+            FeaturesSwitches(context)
         }
     }
 }
 
 @Composable
-fun FeaturesSwitches() {
+fun FeaturesSwitches(context: Context) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val isVibrationOn by GameFilesPreferences.loadVibrationState(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
@@ -749,6 +858,7 @@ fun FeaturesSwitches() {
     val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     var showDialog by remember { mutableStateOf(false) }
+    val controllerConnected = isControllerConnected(context)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     Column {
         if (!launchedActivity) {
@@ -911,7 +1021,11 @@ fun FeaturesSwitches() {
                 modifier = Modifier.weight(1f) // This ensures the Column takes up available space on the left
             ) {
                 Text(
-                    text = if (isUIHidden) "UI is Hidden" else "UI is Visible",
+                    text = if (controllerConnected || !isUIHidden) {
+                        "UI is Visible"
+                    } else {
+                        "UI is Hidden"
+                    },
                     color = Color.White
                 )
                 Text(
@@ -1008,9 +1122,6 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-
-
-
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             if (newFeatureEnabledChecked) {
                 CodeGroupOptionSelector()
@@ -1020,15 +1131,15 @@ fun FeaturesSwitches() {
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             TextureShrinkingOptionSelector()
             HorizontalDivider(color = Color.White, thickness = 1.dp)
-            AnimationSettings(context, scope)
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
 
             CharsetDropdownMenu { newEncoding ->
                 updateCharset(newEncoding)
             }
             HorizontalDivider(color = Color.White, thickness = 1.dp)
         }
-
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        AnimationSettings(context, scope)
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1143,12 +1254,23 @@ fun FeaturesSwitches() {
                 }
             )
         }
+        // Conditionally display the "Exit to Launcher" button at the bottom center
+        if (configureControls) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(),
+            ) {
+                Button(
+                    onClick = {
+                        launchedActivity = false
+                        (context as? Activity)?.finish()
+                    }
+                ) {
+                    Text("Return to Launcher")
+                }
+            }
+        }
         if (!launchedActivity) {
-
-
-
-
-
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             // Add the new feature enabled switch
             Row(
@@ -1226,24 +1348,6 @@ fun FeaturesSwitches() {
                         }
                     }
                 )
-            }
-        }
-        // Conditionally display the "Exit to Launcher" button at the bottom center
-        if (configureControls) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 250.dp),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                Button(
-                    onClick = {
-                        launchedActivity = false
-                        (context as? Activity)?.finish()
-                    }
-                ) {
-                    Text("Return to Launcher")
-                }
             }
         }
     }

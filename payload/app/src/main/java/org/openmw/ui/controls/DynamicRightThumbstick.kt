@@ -2,6 +2,7 @@ package org.openmw.ui.controls
 
 import android.content.Context
 import android.util.Log
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -68,20 +69,30 @@ import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
 import org.openmw.EngineActivity
+import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.globalColorChange
+import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
+import org.openmw.utils.GameFilesPreferences.getSensitivityRT
+import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
+import org.openmw.utils.GameFilesPreferences.setSensitivityRT
+import org.openmw.utils.currentDeviceRealSize
 import org.openmw.utils.fromHex
 import kotlin.math.roundToInt
 
@@ -112,20 +123,23 @@ fun ResizableDraggableRightThumbstick(
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-        val visibility = isUIHidden
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         val density = LocalDensity.current
         val radiusPx = with(density) { (buttonSize / 2).toPx() }
         val isDragging = remember { mutableStateOf(false) }
         val scrollState = rememberScrollState()
         val stateSB = rememberScrollAreaState(scrollState)
+        val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
-        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
-        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
+        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
+        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
+        val sensitivityRTFlow = getSensitivityRT(context).collectAsState(initial = 2500f)
+        var sensitivityRT by remember { mutableFloatStateOf(sensitivityRTFlow.value ?: 2500f) }
         val initialOffset =
             with(LocalDensity.current) { Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2) }
         var touchOffset by remember { mutableStateOf(initialOffset) }
         var showControlsPopup by remember { mutableStateOf(false) }
+        val controllerConnected = isControllerConnected(context)
         val rightThumbColor =
             if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.copy(
                 alpha = buttonAlpha
@@ -156,12 +170,15 @@ fun ResizableDraggableRightThumbstick(
         }
 
         LaunchedEffect(sensitivityMouseFlow.value) {
-            sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
+            sensitivityMouse = sensitivityMouseFlow.value ?: 900f
+        }
+        LaunchedEffect(sensitivityRTFlow.value) {
+            sensitivityRT = sensitivityRTFlow.value ?: 2500f
         }
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
-        LaunchedEffect(UIStateManager.globalColorChange) {
-            if (UIStateManager.globalColorChange) {
+        LaunchedEffect(globalColorChange) {
+            if (globalColorChange) {
                 hexCode = UIStateManager.globalColor
                 buttonColor = Color.fromHex(hexCode)
                 buttonAlpha = UIStateManager.globalAlpha
@@ -175,8 +192,19 @@ fun ResizableDraggableRightThumbstick(
         val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["Slide Vertically"] ?: error("Default animation not found"))
 
+        val visibilityState = if (isCursorVisible != 0 && autoMouseMode == "None") {
+            isUIHidden
+        } else {
+            !isUIHidden
+        }
+        val visibilityFinal = if (controllerConnected) {
+            isUIHidden
+        } else {
+            visibilityState
+        }
+
         AnimatedVisibility(
-            visible = !visibility,
+            visible = visibilityFinal,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {
@@ -231,11 +259,14 @@ fun ResizableDraggableRightThumbstick(
                                 if (!configureControls && !editMode) {
                                     Modifier.pointerInput(Unit) {
                                         awaitPointerEventScope {
-                                            val displayMetrics = context.resources.displayMetrics
-                                            val screenWidth = EngineActivity.resolutionX.toFloat()
-                                            val screenHeight = EngineActivity.resolutionY.toFloat()
-                                            val startX = SDLActivity.getMouseX().toFloat()
-                                            val startY = SDLActivity.getMouseY().toFloat()
+                                            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                                            val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
+                                            val sdlWidth = EngineActivity.resolutionX.toFloat()
+                                            val sdlHeight = EngineActivity.resolutionY.toFloat()
+
+                                            val startX = SDLActivity.getMouseX().toFloat() * (screenWidth / sdlWidth)
+                                            val startY = SDLActivity.getMouseY().toFloat() * (screenHeight / sdlHeight)
+
                                             var curX = startX
                                             var curY = startY
                                             var draggingStarted = false
@@ -256,10 +287,17 @@ fun ResizableDraggableRightThumbstick(
                                                                 curY = newY
                                                                 draggingStarted = true
                                                             }
-                                                            val movementX =
+                                                            val movementX = if (isCursorVisible != 0) {
                                                                 (newX - curX) * sensitivityMouse / screenWidth
-                                                            val movementY =
-                                                                (newY - curY) * sensitivityMouse / screenHeight
+                                                            } else {
+                                                                (newX - curX) * sensitivityRT / screenWidth
+                                                            }
+                                                            val movementY = if (isCursorVisible != 0) {
+                                                                (newY - curY) * sensitivityMouse / screenWidth
+                                                            } else {
+                                                                (newY - curY) * sensitivityRT / screenWidth
+                                                            }
+
                                                             touchOffset = Offset(newX, newY)
 
                                                             // Call the native function with updated coordinates
@@ -532,9 +570,14 @@ fun ResizableDraggableRightThumbstick(
                                                             horizontalArrangement = Arrangement.SpaceBetween
                                                         ) {
                                                             Slider(
-                                                                value = sensitivityMouse,
-                                                                onValueChange = { sensitivityMouse = it },
-                                                                valueRange = 1000f..10000f,
+                                                                value = sensitivityRT,
+                                                                onValueChange = { newValue ->
+                                                                    sensitivityRT = newValue
+                                                                    CoroutineScope(Dispatchers.Main).launch {
+                                                                        setSensitivityRT(context, newValue)
+                                                                    }
+                                                                },
+                                                                valueRange = 1000f..5000f,
                                                                 steps = 49,
                                                                 modifier = Modifier.width(150.dp),
                                                                 colors = SliderDefaults.colors(
@@ -546,7 +589,7 @@ fun ResizableDraggableRightThumbstick(
                                                                 )
                                                             )
                                                             Text(
-                                                                text = "${sensitivityMouse.roundToInt()}",
+                                                                text = "${sensitivityRT.roundToInt()}",
                                                                 fontSize = 24.sp,
                                                                 color = Color.White
                                                             )

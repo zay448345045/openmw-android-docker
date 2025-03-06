@@ -60,7 +60,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.libsdl.app.SDLActivity
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -150,6 +149,10 @@ object UIStateManager {
     var launchedActivity by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
+
+    // WIP stuff
+    var VirtualKB by mutableStateOf(false)
+    var LeftJoy by mutableStateOf(false)
 
     // Function to change all button colors and alpha
     fun changeAllButtonColorsAndAlpha(newColor: String, newAlpha: Float) {

@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
@@ -92,7 +92,6 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.utils.addCustomLog
 import org.openmw.utils.fromHex
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -134,6 +133,7 @@ fun ResizableDraggableThumbstick(
         var showControlsPopup by remember { mutableStateOf(false) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
+        val controllerConnected = isControllerConnected(context)
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
         LaunchedEffect(globalColorChange) {
@@ -188,18 +188,22 @@ fun ResizableDraggableThumbstick(
         }
         val selectedKeycodes by selectedKeycodesFlow.collectAsState(initial = emptyList())
         val isOnMouseScreen by derivedStateOf { 99 in selectedKeycodes }
-        val visibility = if (isCursorVisible == 0 && autoMouseMode == "Hybrid" || 99 in selectedKeycodes) {
-            !isUIHidden
-        } else if (isCursorVisible == 0 && autoMouseMode == "Hybrid" || 99 !in selectedKeycodes) {
+        val visibility = when {
+            isCursorVisible == 0 && autoMouseMode == "None" -> !isUIHidden // Set to isUIHidden if autoMouseMode is None
+            isCursorVisible == 0 && autoMouseMode == "Hybrid" || 99 in selectedKeycodes -> !isUIHidden
+            isCursorVisible == 0 && autoMouseMode == "Hybrid" || 99 !in selectedKeycodes -> isUIHidden
+            isCursorVisible == 0 -> !isUIHidden
+            else -> !isUIHidden
+        }
+
+        val visibilityFinal = if (controllerConnected) {
             isUIHidden
-        } else if (isCursorVisible == 0) {
-            !isUIHidden
         } else {
-            !isUIHidden
+            visibility
         }
 
         AnimatedVisibility(
-            visible = visibility,
+            visible = visibilityFinal,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {

@@ -51,7 +51,6 @@ import kotlinx.coroutines.launch
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
-import org.openmw.ui.controls.BoxGrid
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode

@@ -201,7 +201,7 @@ fun AnimationSettings(context: Context, scope: CoroutineScope) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = "Select Animation Style", color = Color.White)
+            Text(text = "Select Animation Style for buttons / thumbsticks", color = Color.White)
             Box(
                 modifier = Modifier
                     .clickable { expanded = true }

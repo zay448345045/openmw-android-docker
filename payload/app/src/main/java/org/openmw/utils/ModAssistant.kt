@@ -1080,7 +1080,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 .background(color = customColor),
                         ) {
                             item {
-                                FeaturesSwitches()
+                                FeaturesSwitches(context)
                             }
                         }
                     }

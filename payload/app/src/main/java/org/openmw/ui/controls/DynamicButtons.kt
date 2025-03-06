@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -83,6 +84,7 @@ import org.libsdl.app.SDLActivity.isMouseShown
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.EngineActivity
+import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
@@ -96,7 +98,9 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
 import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
+import org.openmw.utils.GameFilesPreferences.getSensitivityRT
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.currentDeviceRealSize
 import org.openmw.utils.fromHex
 import org.openmw.utils.vibrate
 import kotlin.collections.joinToString
@@ -143,17 +147,19 @@ fun ResizableDraggableButton(
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
-        val visibility = isUIHidden
         val scrollState = rememberScrollState()
         val stateSB = rememberScrollAreaState(scrollState)
+        val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
-        val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "None")
-        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
-        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
+        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
+        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
+        val sensitivityRTFlow = getSensitivityRT(context).collectAsState(initial = 5000f)
+        var sensitivityRT by remember { mutableFloatStateOf(sensitivityRTFlow.value ?: 5000f) }
         val isVibrationOn by GameFilesPreferences.loadVibrationState(context).collectAsState(initial = true)
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
         val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
+        val controllerConnected = isControllerConnected(context)
 
         // Get the selected key codes from the data store as a flow of lists of integers
         val selectedKeycodesFlow = getSelectedKeycodes(context).map { keycodeString ->
@@ -178,7 +184,10 @@ fun ResizableDraggableButton(
         }
 
         LaunchedEffect(sensitivityMouseFlow.value) {
-            sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
+            sensitivityMouse = sensitivityMouseFlow.value ?: 900f
+        }
+        LaunchedEffect(sensitivityRTFlow.value) {
+            sensitivityRT = sensitivityRTFlow.value ?: 5000f
         }
 
         val saveState = {
@@ -213,28 +222,23 @@ fun ResizableDraggableButton(
             UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
-        // Determine visibility based on keycodes and cursor visibility
-        val isVisible = derivedStateOf {
-            if (isCursorVisible != 0) {
-                keyCode in selectedKeycodes
-            } else {
-                true
-            }
-        }
         // Final visibility state
-        val finalVisible = if (state.group == UIStateManager.buttonsGroup) {
-            if (isUIHidden) {
-                false // Hide all buttons if UI is hidden
-            } else {
-                isVisible.value
-            }
-        } else {
-            false // Hide buttons that do not match the selected group
+        val isVisible = when {
+            isCursorVisible != 0 && autoMouseMode == "None" && state.group == UIStateManager.buttonsGroup && keyCode == 111 -> !isUIHidden
+            isCursorVisible == 0 && autoMouseMode == "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden
+            isCursorVisible != 0 && autoMouseMode != "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden && keyCode in selectedKeycodes
+            isCursorVisible != 0 && autoMouseMode != "None" && state.group != UIStateManager.buttonsGroup -> !isUIHidden && keyCode in selectedKeycodes
+            isCursorVisible == 0 && autoMouseMode != "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden
+            else -> false
         }
-        //val adjustedFinalVisible = if (buttonGroupSwitch) isVisible.value else !finalVisible
+        val visibilityFinal = if (controllerConnected) {
+            isUIHidden
+        } else {
+            isVisible
+        }
 
         AnimatedVisibility(
-            visible = finalVisible,
+            visible = visibilityFinal,
             enter = currentEnterAnimation,
             exit = currentExitAnimation
         ) {
@@ -317,22 +321,25 @@ fun ResizableDraggableButton(
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         if (!configureControls) {
-                                            val displayMetrics = context.resources.displayMetrics
-                                            val screenWidth = EngineActivity.resolutionX.toFloat()
-                                            val screenHeight = EngineActivity.resolutionY.toFloat()
+                                            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                                            val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
+                                            val sdlWidth = EngineActivity.resolutionX.toFloat()
+                                            val sdlHeight = EngineActivity.resolutionY.toFloat()
 
-                                            val startX = SDLActivity.getMouseX().toFloat()
-                                            val startY = SDLActivity.getMouseY().toFloat()
+                                            val startX = SDLActivity.getMouseX().toFloat() * (screenWidth / sdlWidth)
+                                            val startY = SDLActivity.getMouseY().toFloat() * (screenHeight / sdlHeight)
 
-                                            val mouseScalingFactor = sensitivityMouse // This can be configurable
                                             var curX = startX
                                             var curY = startY
                                             var draggingStarted = false
+                                            var downFrom = 0L
+
                                             while (true) {
                                                 val event = awaitPointerEvent()
                                                 val down = event.changes.firstOrNull()?.pressed == true
 
                                                 if (down) {
+                                                    downFrom = System.currentTimeMillis()
                                                     // Handle the onPress event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                         keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
@@ -350,20 +357,23 @@ fun ResizableDraggableButton(
                                                         onNativeKeyDown(keyCode)
                                                         onNativeKeyUp(keyCode)
                                                     }
-                                                    if (keyCode == KeyEvent.KEYCODE_Z) {
+                                                    if (keyCode == KeyEvent.KEYCODE_B) {
                                                         onNativeKeyDown(keyCode)
-                                                        onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-
                                                         if (isCursorVisible == 1) {
-                                                            sendMouseClick(sdlView)
+                                                            //sendMouseClick(sdlView)
+                                                            SDLActivity.sendMouseButton(1, 2)
                                                         }
-                                                        if (UIStateManager.isScaleView) {
-                                                            TODO()
+                                                    }
+                                                    if (keyCode == KeyEvent.KEYCODE_Z) {
+                                                        if (isCursorVisible == 1) {
+                                                            //sendMouseClick(sdlView)
+                                                            SDLActivity.sendMouseButton(1, 1)
                                                         } else {
-                                                            onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
-                                                        }
-                                                        if (isVibrationOn) {
-                                                            vibrate(context)
+                                                            onNativeKeyDown(keyCode)
+                                                            if (isVibrationOn) {
+                                                                vibrate(context)
+                                                            }
+                                                            //onNativeKeyDown(KeyEvent.KEYCODE_ENTER)
                                                         }
                                                     } else if (keyCode == KeyEvent.KEYCODE_E) {
                                                         onNativeKeyDown(keyCode)
@@ -385,23 +395,28 @@ fun ResizableDraggableButton(
                                                                 draggingStarted = true
                                                             }
 
-                                                            val movementX =
-                                                                (newX - curX) * mouseScalingFactor / screenWidth
-                                                            val movementY =
-                                                                (newY - curY) * mouseScalingFactor / screenHeight
+                                                            if (System.currentTimeMillis() - downFrom > 100) {
+                                                                val movementX = if (isCursorVisible != 0) {
+                                                                    (newX - curX) * sensitivityMouse / screenWidth
+                                                                } else {
+                                                                    (newX - curX) * sensitivityRT / screenWidth
+                                                                }
+                                                                val movementY = if (isCursorVisible != 0) {
+                                                                    (newY - curY) * sensitivityMouse / screenWidth
+                                                                } else {
+                                                                    (newY - curY) * sensitivityRT / screenWidth
+                                                                }
 
-                                                            // Call the native function with updated coordinates
-                                                            SDLActivity.sendRelativeMouseMotion(
-                                                                movementX.roundToInt().toInt(),
-                                                                movementY.roundToInt()
-                                                                    .toInt()
-                                                            )
+                                                                // Call the native function with updated coordinates
+                                                                SDLActivity.sendRelativeMouseMotion(
+                                                                    movementX.roundToInt(),
+                                                                    movementY.roundToInt()
+                                                                )
 
-                                                            // Update current positions
-                                                            curX = newX
-                                                            curY = newY
-
-                                                            //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
+                                                                // Update current positions
+                                                                curX = newX
+                                                                curY = newY
+                                                            }
                                                         } else {
                                                             // Consider it a tap if dragging did not start
                                                             if (!draggingStarted) {
@@ -412,7 +427,6 @@ fun ResizableDraggableButton(
                                                             break
                                                         }
                                                     }
-
                                                     // End the press event
                                                     if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
                                                         keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
@@ -422,12 +436,15 @@ fun ResizableDraggableButton(
                                                     } else {
                                                         onNativeKeyUp(keyCode)
                                                         if (isMouseShown() == 1) {
-                                                            sendMouseReleaseClick(sdlView)
+                                                            //sendMouseReleaseClick(sdlView)
+                                                            SDLActivity.sendMouseButton(0, 1)
+                                                            SDLActivity.sendMouseButton(0, 2)
                                                         }
                                                     }
                                                 }
                                             }
                                         }
+
                                     }
                                 },
 
@@ -563,6 +580,7 @@ fun ResizableDraggableButton(
                                                         modifier = Modifier.padding(16.dp).verticalScroll(scrollState)
                                                     ) {
                                                         if (options) {
+                                                            var showPicker by remember { mutableStateOf(false) }
                                                             Row(
                                                                 verticalAlignment = Alignment.CenterVertically,
                                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -725,14 +743,20 @@ fun ResizableDraggableButton(
                                                                 HorizontalDivider(color = Color.White, thickness = 1.dp)
                                                             }
                                                             Spacer(modifier = Modifier.height(2.dp))
-                                                            CustomIconPickerButton(
-                                                                context = context,
-                                                                buttonId = id,
-                                                                buttonUri = buttonUri,
-                                                                containerWidth = containerWidth,
-                                                                containerHeight = containerHeight
-
-                                                            )
+                                                            Button(
+                                                                onClick = { showPicker = true },
+                                                            ) {
+                                                                Text("Enable Pick Icon Button")
+                                                            }
+                                                            if (showPicker) {
+                                                                CustomIconPickerButton(
+                                                                    context = context,
+                                                                    buttonId = id,
+                                                                    buttonUri = buttonUri,
+                                                                    containerWidth = containerWidth,
+                                                                    containerHeight = containerHeight
+                                                                )
+                                                            }
                                                             Spacer(modifier = Modifier.height(2.dp))
                                                             Row {
                                                                 Button(
@@ -821,8 +845,6 @@ fun ResizableDraggableButton(
         }
     }
 }
-
-
 
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {

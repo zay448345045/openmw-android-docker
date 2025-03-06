@@ -47,10 +47,17 @@ object GameFilesPreferences {
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
+    // Developer Options
+    val AVOID_RESOLUTION_INSERTION = booleanPreferencesKey("avoidInsertion")
+
     // Mouse Settings
     val OFFSET_X_MOUSE = floatPreferencesKey("offset_x_mouse")
     val OFFSET_Y_MOUSE = floatPreferencesKey("offset_y_mouse")
     val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
+
+    // Right thumbstick
+    val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
+
     // Set functions
     suspend fun setOffsetXMouse(context: Context, offsetX: Float) {
         context.dataStore.edit { preferences ->
@@ -61,12 +68,6 @@ object GameFilesPreferences {
     suspend fun setOffsetYMouse(context: Context, offsetY: Float) {
         context.dataStore.edit { preferences ->
             preferences[OFFSET_Y_MOUSE] = offsetY
-        }
-    }
-
-    suspend fun setSensitivityMouse(context: Context, sensitivity: Float) {
-        context.dataStore.edit { preferences ->
-            preferences[SENSITIVITY_MOUSE] = sensitivity
         }
     }
 
@@ -83,12 +84,29 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun setSensitivityMouse(context: Context, sensitivity: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[SENSITIVITY_MOUSE] = sensitivity
+        }
+    }
+
     fun getSensitivityMouse(context: Context): Flow<Float?> {
         return context.dataStore.data.map { preferences ->
             preferences[SENSITIVITY_MOUSE]
         }
     }
 
+    suspend fun setSensitivityRT(context: Context, sensitivityRT: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[SENSITIVITY_RT] = sensitivityRT
+        }
+    }
+
+    fun getSensitivityRT(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SENSITIVITY_RT]
+        }
+    }
 
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
@@ -257,6 +275,19 @@ object GameFilesPreferences {
         }
     }
 
+    fun readResolutionInsertion(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[AVOID_RESOLUTION_INSERTION] ?: false // Default value is true
+            }
+    }
+
+    suspend fun writeResolutionInsertion(context: Context, avoidInsertion: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[AVOID_RESOLUTION_INSERTION] = avoidInsertion
+        }
+    }
+
     fun readTextureShrinkingOption(context: Context): Flow<String> {
         return context.dataStore.data
             .map { preferences ->
@@ -413,6 +444,9 @@ suspend fun initializePreferences(context: Context) {
         if (!preferences.contains(GameFilesPreferences.AVOID_16_BITS_KEY)) {
             preferences[GameFilesPreferences.AVOID_16_BITS_KEY] = false
         }
+        if (!preferences.contains(GameFilesPreferences.AVOID_RESOLUTION_INSERTION)) {
+            preferences[GameFilesPreferences.AVOID_RESOLUTION_INSERTION] = false
+        }
         if (!preferences.contains(GameFilesPreferences.TEXTURE_SHRINKING_KEY)) {
             preferences[GameFilesPreferences.TEXTURE_SHRINKING_KEY] = "None"
         }
@@ -435,7 +469,10 @@ suspend fun initializePreferences(context: Context) {
             preferences[GameFilesPreferences.OFFSET_Y_MOUSE] = 0f
         }
         if (!preferences.contains(GameFilesPreferences.SENSITIVITY_MOUSE)) {
-            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 5000f
+            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 900f
+        }
+        if (!preferences.contains(GameFilesPreferences.SENSITIVITY_RT)) {
+            preferences[GameFilesPreferences.SENSITIVITY_RT] = 2500f
         }
         if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
             preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"

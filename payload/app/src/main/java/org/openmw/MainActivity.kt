@@ -1,9 +1,11 @@
 package org.openmw
 
 import android.content.Context
-import android.os.Build
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Process
+import android.view.InputDevice.SOURCE_GAMEPAD
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,12 +43,12 @@ import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
 import org.openmw.utils.ModValue
+import org.openmw.utils.MultiPathFileObserver
 import org.openmw.utils.NoneBackground
 import org.openmw.utils.PermissionHelper
-import org.openmw.utils.RecursiveFileObserver
 import org.openmw.utils.RotatingImageBackground
 import org.openmw.utils.UserManageAssets
-import org.openmw.utils.getScreenWidthAndHeight
+import org.openmw.utils.currentDeviceRealSize
 import org.openmw.utils.initializePreferences
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
@@ -57,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val uiScope = CoroutineScope(Dispatchers.Main)
     private lateinit var configFileObserver: ConfigFileObserver
-    private lateinit var fileObserver: RecursiveFileObserver
+    private lateinit var fileObserver: MultiPathFileObserver
 
     @OptIn(DelicateCoroutinesApi::class)
     @ExperimentalFoundationApi
@@ -76,10 +78,8 @@ class MainActivity : ComponentActivity() {
             initializePreferences(this@MainActivity)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val (width, height) = getScreenWidthAndHeight(applicationContext)
-            updateResolutionInConfig(width, height)
-        }
+        val windowManager = this@MainActivity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val (width, height) = windowManager.currentDeviceRealSize()
 
         hideSystemBars(this)
 
@@ -91,10 +91,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
+            val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
             if (newFeatureEnabledChecked) {
-                val pathToWatch = Constants.USER_FILE_STORAGE
-                fileObserver = RecursiveFileObserver(pathToWatch)
+                // Convert File objects to their string paths
+                val pathsToWatch = listOf(
+                    Constants.USER_FILE_STORAGE,
+                    this.filesDir.absolutePath,
+                    this.filesDir.parentFile.absolutePath,
+                    Constants.SECOND_USER_FILE_STORAGE,
+                    this.applicationInfo.nativeLibraryDir
+                )
+
+                fileObserver = MultiPathFileObserver(pathsToWatch)
                 fileObserver.startWatching()
+            }
+            if (!avoidInsertion) {
+                updateResolutionInConfig(width, height)
             }
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -115,6 +127,18 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         uiScope.cancel()
     }
+}
+
+fun isControllerConnected(context: Context): Boolean {
+    val inputManager = context.getSystemService(Context.INPUT_SERVICE) as InputManager
+    val deviceIds = inputManager.inputDeviceIds
+    for (id in deviceIds) {
+        val device = inputManager.getInputDevice(id)
+        if (device?.sources?.and(SOURCE_GAMEPAD) == SOURCE_GAMEPAD) {
+            return true
+        }
+    }
+    return false
 }
 
 fun startObservingCodeGroup(context: Context, scope: CoroutineScope) {

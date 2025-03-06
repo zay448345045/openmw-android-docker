@@ -25,11 +25,11 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -38,17 +38,20 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
+import org.openmw.ui.controls.BoxGrid2
+import org.openmw.ui.controls.GamepadEmulatorScreen
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.LeftJoy
+import org.openmw.ui.controls.UIStateManager.VirtualKB
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
@@ -62,7 +65,6 @@ import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
-import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.enableLogcat
 import kotlin.math.roundToInt
@@ -109,6 +111,7 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchedActivity = true
+        val controllerConnected = isControllerConnected(this)
 
         setContentView(R.layout.engine_activity)
 
@@ -176,7 +179,7 @@ class EngineActivity : SDLActivity() {
                 }
 
                 if (isCursorVisible == 1) {
-                    if (autoMouseMode != "None") {
+                    if (autoMouseMode != "None" || controllerConnected) {
                         MouseIcon()
                     }
                 }
@@ -185,6 +188,10 @@ class EngineActivity : SDLActivity() {
                     context = this@EngineActivity,
                     onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                 )
+
+                if (VirtualKB) {
+                    BoxGrid2()
+                }
 
                 Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
 
@@ -203,11 +210,15 @@ class EngineActivity : SDLActivity() {
             initializeOffsetsFromStateFlow()
 
             composeViewLeftThumb.setContent {
-                ResizableDraggableThumbstick(
-                    context = this@EngineActivity,
-                    containerWidth = containerWidth,
-                    containerHeight = containerHeight
-                )
+                if (LeftJoy) {
+                    GamepadEmulatorScreen()
+                } else {
+                    ResizableDraggableThumbstick(
+                        context = this@EngineActivity,
+                        containerWidth = containerWidth,
+                        containerHeight = containerHeight
+                    )
+                }
             }
 
             sdlContainer.addView(composeViewLeftThumb)
@@ -313,7 +324,7 @@ class EngineActivity : SDLActivity() {
                             "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
                             "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
                             "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
-                            else -> Os.setenv("LIBGL_SHRINK", "0", true) // Default value
+                            else -> Os.setenv("LIBGL_SHRINK", "0", true)
                         }
                     }
             }
@@ -369,6 +380,7 @@ class EngineActivity : SDLActivity() {
     }
 }
 
+@SuppressLint("CoroutineCreationDuringComposition")
 @Composable
 fun AutoMouseModeComposable() {
     var isMouseShown by remember { mutableIntStateOf(SDLActivity.isMouseShown()) }

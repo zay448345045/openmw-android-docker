@@ -6,8 +6,6 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import android.widget.FrameLayout
-import androidx.compose.ui.platform.ComposeView
 
 class ScaleView(
     context: Context,
@@ -18,7 +16,6 @@ class ScaleView(
     private var offsetY = 0f
     private var scaleFactor = 1f
     var sdlView: View? = null
-    private var exitButtonView: ComposeView? = null
     private val scaleGestureDetector = ScaleGestureDetector(context, ScaleListener())
     private var centerX: Float = 0f
     private var centerY: Float = 0f
@@ -28,7 +25,7 @@ class ScaleView(
             scaleFactor = if (scale) 2f else 1f
             scaleX = scaleFactor
             scaleY = scaleFactor
-            if (!scale) resetPosition() // Reset position when unscaled
+            if (!scale) resetPosition()
         }
         logScaleAndPosition()
     }
@@ -52,49 +49,11 @@ class ScaleView(
             return true
         }
     }
-    /*
-
-    fun addExitButton() {
-        exitButtonView = ComposeView(context).apply {
-            setContent {
-                Box(
-                    contentAlignment = Alignment.TopEnd,
-                    modifier = Modifier.fillMaxSize().padding(16.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            scaleSdlView(false)
-                            UIStateManager.isUIHidden = false
-                            UIStateManager.visible = true
-                            removeExitButton()
-                        },
-                        modifier = Modifier
-                            .size(60.dp)
-                            .background(Color.Red, shape = CircleShape),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Red
-                        )
-                    ) {
-                        Text("X", color = Color.White)
-                    }
-                }
-            }
-        }
-        (parent as? FrameLayout)?.addView(exitButtonView)
-    }
-
-     */
-
-    fun removeExitButton() {
-        (parent as? FrameLayout)?.removeView(exitButtonView)
-        exitButtonView = null
-    }
 
     private fun logScaleAndPosition() {
         sdlView?.apply {
             centerX = width / 2f
             centerY = height / 2f
-            //Log.d("ScaleView", "Scale Factor: $scaleFactor, Center: X=$centerX, Y=$centerY, Position: X=$translationX, Y=$translationY")
         }
     }
 
@@ -113,7 +72,7 @@ class ScaleView(
                 sdlView?.translationX = newX
                 sdlView?.translationY = newY
                 logScaleAndPosition()
-                invalidate() // Redraw the view
+                invalidate()
                 return true
             }
             MotionEvent.ACTION_UP -> {

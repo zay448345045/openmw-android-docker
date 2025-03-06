@@ -11,6 +11,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.FileObserver
+import android.os.FileObserver.CREATE
+import android.os.FileObserver.DELETE
+import android.os.FileObserver.MODIFY
 import android.util.Log
 import android.widget.Toast
 import java.util.Base64
@@ -251,6 +254,7 @@ fun CustomIconPickerButton(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         val buttonAction = if (buttonState?.uri == null) {
             {
+                addCustomLog("FileBrowser.kt line 257 = ${buttonState?.uri} $showFileBrowser", textSize = 10, textColor = Color.Cyan)
                 showFileBrowser = true
             }
         } else {
@@ -259,6 +263,7 @@ fun CustomIconPickerButton(
                     val file = File(uri.path ?: "")
                     if (file.exists()) {
                         file.delete()
+                        addCustomLog("FileBrowser.kt line 265 = $file.absolutePath", textSize = 10, textColor = Color.Cyan)
                         Log.d("ImageDelete", "Image deleted from: ${file.absolutePath}")
                     }
                 }
@@ -274,6 +279,7 @@ fun CustomIconPickerButton(
 
         Button(onClick = { buttonAction() }) {
             Text(buttonText, color = buttonTextColor)
+            addCustomLog("FileBrowser.kt line 280 = $buttonText", textSize = 10, textColor = Color.Cyan)
         }
 
         buttonState?.uri?.let { uri ->
@@ -289,6 +295,7 @@ fun CustomIconPickerButton(
     }
 
     if (showFileBrowser) {
+        addCustomLog("FileBrowser.kt line 298 = $showFileBrowser", textSize = 10, textColor = Color.Cyan)
         FileBrowserPopup(
             onDismiss = { showFileBrowser = false },
             onFileSelected = { file ->
@@ -297,13 +304,16 @@ fun CustomIconPickerButton(
                     destinationDir.mkdirs()
                 }
                 val copiedFile = copyAndRenameImage(context, Uri.fromFile(file), destinationDir, buttonId)
+                addCustomLog("FileBrowser.kt line 307 $copiedFile", textSize = 10, textColor = Color.Cyan)
                 if (copiedFile != null) {
+                    addCustomLog("FileBrowser.kt line 309 = Image copied to: ${copiedFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
                     Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
                     UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
                     buttonUri.value = Uri.parse(copiedFile.absolutePath)
                     val updatedState = UIStateManager.buttonStates.value[buttonId]?.copy(uri = buttonUri.value)
                     updatedState?.let {
                         updateButtonState(buttonId, it)
+                        addCustomLog("FileBrowser.kt line 316 $updatedState", textSize = 10, textColor = Color.Cyan)
                     }
                 } else {
                     Log.e("ImageCopy", "Failed to copy image")
@@ -333,6 +343,7 @@ fun FileBrowserPopup(
         extensionsString.split(",")
     }
     val allowedExtensions by allowedExtensionsFlow.collectAsState(initial = emptyList())
+    addCustomLog("FileBrowser.kt line 346 $selectedFile", textSize = 10, textColor = Color.Cyan)
 
     val customColor = Color(0xFF1f1e23)
     Dialog(onDismissRequest = { onDismiss() }) {
@@ -647,14 +658,16 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     }
 }
 
-class RecursiveFileObserver(
-    private val rootPath: String
-) : FileObserver(rootPath, ALL_EVENTS) { // Watch all events
+class MultiPathFileObserver(
+    private val rootPaths: List<String>
+) {
 
     private val observers = mutableListOf<FileObserver>()
 
     init {
-        addObservers(File(rootPath))
+        rootPaths.forEach { rootPath ->
+            addObservers(File(rootPath))
+        }
     }
 
     private fun addObservers(file: File) {
@@ -671,10 +684,6 @@ class RecursiveFileObserver(
                 addObservers(it)
             }
         }
-    }
-
-    override fun onEvent(event: Int, path: String?) {
-        handleEvent(event, File(rootPath), path)
     }
 
     private fun handleEvent(event: Int, file: File, path: String?) {
@@ -696,16 +705,17 @@ class RecursiveFileObserver(
         }
     }
 
-    override fun startWatching() {
-        super.startWatching()
+    fun startWatching() {
         observers.forEach { it.startWatching() }
     }
 
-    override fun stopWatching() {
-        super.stopWatching()
+    fun stopWatching() {
         observers.forEach { it.stopWatching() }
     }
 }
+
+
+
 
 @OptIn(InternalCoroutinesApi::class)
 class ConfigFileObserver(

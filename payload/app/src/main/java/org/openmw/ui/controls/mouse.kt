@@ -1,8 +1,12 @@
+@file:OptIn(InternalCoroutinesApi::class)
+
 package org.openmw.ui.controls
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -20,26 +24,33 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberImagePainter
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity
 import org.openmw.Constants
+import org.openmw.EngineActivity
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
+import org.openmw.utils.currentDeviceRealSize
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
 @Composable
 fun MouseIcon() {
     // State to hold the icon's offset
-    var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
     val context = LocalContext.current
+    var iconOffset by remember { mutableStateOf(IntOffset.Zero) }
     val offsetXMouse by getOffsetXMouse(context).collectAsState(initial = 0f)
     val offsetYMouse by getOffsetYMouse(context).collectAsState(initial = 0f)
+    val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
+    val sdlWidth = EngineActivity.resolutionX.toFloat()
+    val sdlHeight = EngineActivity.resolutionY.toFloat()
 
     LaunchedEffect(Unit) {
         while (true) {
-            val x = SDLActivity.getMouseX().toFloat() + (offsetXMouse ?: 0f)
-            val y = SDLActivity.getMouseY().toFloat() + (offsetYMouse ?: 0f)
+            val x = (SDLActivity.getMouseX().toFloat() + (offsetXMouse ?: 0f)) * (screenWidth / sdlWidth)
+            val y = (SDLActivity.getMouseY().toFloat() + (offsetYMouse ?: 0f)) * (screenHeight / sdlHeight)
             iconOffset = IntOffset(x.roundToInt(), y.roundToInt())
             delay(16L) // Update the position roughly every frame
         }
@@ -56,44 +67,4 @@ fun MouseIcon() {
                 .size(32.dp)
         )
     }
-}
-
-@Suppress("DEPRECATION")
-fun sendMouseClick(sdlView: View) {
-    val location = IntArray(2)
-    sdlView.getLocationOnScreen(location)
-    val x = location[0].toFloat() + SDLActivity.getMouseX().toFloat()
-    val y = location[1].toFloat() + SDLActivity.getMouseY().toFloat()
-
-    val eventDown = MotionEvent.obtain(
-        SystemClock.uptimeMillis(),
-        SystemClock.uptimeMillis(),
-        MotionEvent.ACTION_DOWN,
-        x,
-        y,
-        1
-    )
-    sdlView.dispatchTouchEvent(eventDown)
-
-    eventDown.recycle()
-}
-
-@Suppress("DEPRECATION")
-fun sendMouseReleaseClick(sdlView: View) {
-    val location = IntArray(2)
-    sdlView.getLocationOnScreen(location)
-    val x = location[0].toFloat() + SDLActivity.getMouseX().toFloat()
-    val y = location[1].toFloat() + SDLActivity.getMouseY().toFloat()
-
-    val eventUp = MotionEvent.obtain(
-        SystemClock.uptimeMillis(),
-        SystemClock.uptimeMillis(),
-        MotionEvent.ACTION_UP,
-        x,
-        y,
-        0
-    )
-    sdlView.dispatchTouchEvent(eventUp)
-
-    eventUp.recycle()
 }

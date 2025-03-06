@@ -3,7 +3,6 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebSettings
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,15 +36,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -59,17 +53,11 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -89,17 +77,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -113,12 +95,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.libsdl.app.SDLActivity.onNativeKeyDown
-import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.libsdl.app.SDLActivity.isMouseShown
 import org.openmw.R
 import org.openmw.ToggleFeatureSwitch
 import org.openmw.ui.controls.DynamicButtonManager
@@ -136,19 +113,16 @@ import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.GameFilesPreferences.VIBRATION_STATE_KEY
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
 import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.utils.GameFilesPreferences.saveVibrationState
 import org.openmw.utils.GameFilesPreferences.setOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.setOffsetYMouse
 import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
 import org.openmw.utils.TravelMenuPopup
-import org.openmw.utils.dataStore
 import org.openmw.utils.getBatteryStatus
 import org.openmw.utils.hasInternetPermission
 import org.openmw.utils.sendKeyEvent
@@ -183,8 +157,8 @@ fun OverlayUI(
     var showMouseMenu by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
     val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
-    val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
-    var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
+    val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
+    var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
     val offsetXMouseFlow = getOffsetXMouse(context).collectAsState(initial = 0f)
     var offsetXMouse by remember { mutableFloatStateOf(offsetXMouseFlow.value ?: 0f) }
     val offsetYMouseFlow = getOffsetYMouse(context).collectAsState(initial = 0f)
@@ -207,7 +181,7 @@ fun OverlayUI(
         offsetXMouse = offsetXMouseFlow.value ?: 0f
     }
     LaunchedEffect(sensitivityMouseFlow.value) {
-        sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
+        sensitivityMouse = sensitivityMouseFlow.value ?: 900f
     }
 
     // Collect in your UI layer
@@ -289,6 +263,7 @@ fun OverlayUI(
                     ) {
 
                         PopUpWindow(
+                            context = context,
                             onClose = { expanded = false }
                         )
                     }
@@ -442,7 +417,7 @@ fun OverlayUI(
                                                         setSensitivityMouse(context, newValue)
                                                     }
                                                 },
-                                                valueRange = 1000f..10000f,
+                                                valueRange = 400f..9000f,
                                                 steps = 49,
                                                 modifier = Modifier.width(150.dp),
                                                 colors = SliderDefaults.colors(
@@ -554,7 +529,9 @@ fun OverlayUI(
 
                                 if (context is Activity) {
                                     IconButton(
-                                        onClick = { showKeyboard(context) }
+                                        onClick = {
+                                            showKeyboard(context)
+                                        }
                                     ) {
                                         val painter = rememberAsyncImagePainter(
                                             model = ImageRequest.Builder(LocalContext.current)
@@ -712,18 +689,6 @@ fun OverlayUI(
                                 Color.Black
                             }
                         )
-                    }
-                    if (isMouseShown() == 1) {
-                        when (autoMouseMode) {
-                            "None" -> {
-                                Button(onClick = {
-                                    onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                                    onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
-                                }, colors = ButtonDefaults.buttonColors(Color.Black)) {
-                                    Text("ESC", color = Color.White)
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -920,6 +885,7 @@ fun DraggableBox(
 // This is the settings window while in-game when you hit the gear icon. (top left)
 @Composable
 fun PopUpWindow(
+    context: Context,
     onClose: () -> Unit
 ) {
    Dialog(onDismissRequest = onClose) {
@@ -928,7 +894,7 @@ fun PopUpWindow(
             .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f), shape = RoundedCornerShape(8.dp))
             .padding(bottom = 32.dp)
     ) {
-        ToggleFeatureSwitch()
+        ToggleFeatureSwitch(context)
         }
     }
 }
@@ -1040,4 +1006,3 @@ fun WebViewComponent(onClose: () -> Unit) {
         }
     }
 }
-

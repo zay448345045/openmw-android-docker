@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -50,6 +52,7 @@ import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.EngineActivity
 import org.openmw.R
+import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
@@ -63,6 +66,7 @@ import java.io.File
 @ExperimentalMaterial3Api
 @Composable
 fun MyTopBar(context: Context) {
+    val controllerConnected = isControllerConnected(context)
     CenterAlignedTopAppBar(
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = transparentBlack,
@@ -77,6 +81,14 @@ fun MyTopBar(context: Context) {
             )
         },
         actions = {
+            if (controllerConnected) {
+                Image(
+                    painter = painterResource(id = R.drawable.stadia_controller_24dp_e8eaed_fill0_wght400_grad0_opsz24), // Replace with your icon resource ID
+                    contentDescription = "Icon",
+                    modifier = Modifier.size(24.dp),
+                    colorFilter = ColorFilter.tint(Color.Green) // Tint the icon green
+                )
+            }
             BarOptions(context)
         },
         modifier = Modifier.height(60.dp)
