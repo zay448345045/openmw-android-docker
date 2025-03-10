@@ -595,7 +595,6 @@ fun DynamicButtonManager(
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
     scaleFactor:Float = 1.2f,
 ) {
-    var showDialog by remember { mutableStateOf(false) }
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val offsetX by animateDpAsState(
@@ -613,12 +612,10 @@ fun DynamicButtonManager(
         val preferences = context.dataStore.data.first()
         value = preferences[ICON_GLOW_KEY] ?: false
     }
-
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
-                showDialog = !showDialog
-                UIStateManager.editMode = showDialog
+                UIStateManager.editMode = !UIStateManager.editMode
             }) {
                 if (iconGlow) {
                     Icon(
@@ -643,7 +640,7 @@ fun DynamicButtonManager(
                 )
             }
         }
-        if (showDialog) {
+        if (UIStateManager.editMode) {
             KeySelectionMenu(
                 onKeySelected = { keyCode ->
                     // Generate a new ID for the button
@@ -670,7 +667,6 @@ fun DynamicButtonManager(
                     UIStateManager.updateButtonState(newButtonState.id, newButtonState)
                     UIStateManager.saveButtonState(containerWidth, containerHeight)
 
-                    showDialog = false
                 },
                 usedKeys = buttonStates.values.map { it.keyCode },
                 context = context,
