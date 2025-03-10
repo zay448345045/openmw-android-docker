@@ -664,6 +664,9 @@ fun OverlayUI(
                         onClick = {
                             expanded2 = !expanded2
                             showMouseMenu = false
+                            if (!expanded2) {
+                                editMode = false
+                            }
                         }
                     ) {
                         if (iconGlowChecked) {
