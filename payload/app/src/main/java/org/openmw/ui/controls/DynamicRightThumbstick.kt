@@ -131,8 +131,8 @@ fun ResizableDraggableRightThumbstick(
         val stateSB = rememberScrollAreaState(scrollState)
         val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
-        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
-        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
+        val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
+        var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
         val sensitivityRTFlow = getSensitivityRT(context).collectAsState(initial = 2500f)
         var sensitivityRT by remember { mutableFloatStateOf(sensitivityRTFlow.value ?: 2500f) }
         val initialOffset =
@@ -170,7 +170,7 @@ fun ResizableDraggableRightThumbstick(
         }
 
         LaunchedEffect(sensitivityMouseFlow.value) {
-            sensitivityMouse = sensitivityMouseFlow.value ?: 900f
+            sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
         }
         LaunchedEffect(sensitivityRTFlow.value) {
             sensitivityRT = sensitivityRTFlow.value ?: 2500f

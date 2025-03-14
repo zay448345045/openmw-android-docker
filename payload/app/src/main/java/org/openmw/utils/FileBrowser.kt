@@ -254,7 +254,6 @@ fun CustomIconPickerButton(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         val buttonAction = if (buttonState?.uri == null) {
             {
-                addCustomLog("FileBrowser.kt line 257 = ${buttonState?.uri} $showFileBrowser", textSize = 10, textColor = Color.Cyan)
                 showFileBrowser = true
             }
         } else {
@@ -295,7 +294,6 @@ fun CustomIconPickerButton(
     }
 
     if (showFileBrowser) {
-        addCustomLog("FileBrowser.kt line 298 = $showFileBrowser", textSize = 10, textColor = Color.Cyan)
         FileBrowserPopup(
             onDismiss = { showFileBrowser = false },
             onFileSelected = { file ->

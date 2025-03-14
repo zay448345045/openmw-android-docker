@@ -33,6 +33,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.Surface;
 import android.view.SurfaceView;
@@ -51,9 +52,12 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import java.util.Hashtable;
 import java.util.Locale;
+
+import kotlin.Unit;
 
 /**
     SDL Activity
@@ -1886,6 +1890,10 @@ public class SDLActivity extends AppCompatActivity implements View.OnSystemUiVis
             return -1;
         }
         return 0;
+    }
+
+    public static void nativeCommitText(String text, int newCursorPosition) {
+        SDLInputConnection.nativeCommitText(text, newCursorPosition);
     }
 }
 

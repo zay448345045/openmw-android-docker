@@ -1055,19 +1055,21 @@ fun ModValuesList(modValues: List<ModValue>) {
                             color = if (logs) Color.Green else Color.White
                         )
                     }
-                    Button(
-                        onClick = {
-                            resetStates()
-                            dev = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Developer Menu",
-                            color = if (dev) Color.Green else Color.White
-                        )
+                    if (newFeatureEnabledChecked) {
+                        Button(
+                            onClick = {
+                                resetStates()
+                                dev = true
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = customColor
+                            )
+                        ) {
+                            Text(
+                                text = "Developer Menu",
+                                color = if (dev) Color.Green else Color.White
+                            )
+                        }
                     }
                 }
                 Column(

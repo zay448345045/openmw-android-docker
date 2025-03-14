@@ -44,6 +44,7 @@ import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
 import org.openmw.utils.ModValue
 import org.openmw.utils.MultiPathFileObserver
+import org.openmw.utils.MyAlertDialog
 import org.openmw.utils.NoneBackground
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.RotatingImageBackground
@@ -92,6 +93,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
             val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
+            val whatsNew by GameFilesPreferences.getWhatsNew(this).collectAsState(initial = false)
+            var showDialog = remember { mutableStateOf(true) }
             if (newFeatureEnabledChecked) {
                 // Convert File objects to their string paths
                 val pathsToWatch = listOf(
@@ -110,6 +113,9 @@ class MainActivity : ComponentActivity() {
             }
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    if (whatsNew) {
+                        MyAlertDialog(showDialog = showDialog)
+                    }
                     App(applicationContext, modValues)
                     if (UIStateManager.isAppLoggingEnabled) {
                         LogsBox(logs = LogRepository.logs, fontSize = 10f, boxWidth = 300f, boxHeight = 300f)
@@ -121,11 +127,11 @@ class MainActivity : ComponentActivity() {
 
     public override fun onDestroy() {
         finish()
-        Process.killProcess(Process.myPid())
         configFileObserver.stopWatching()
         fileObserver.stopWatching()
-        super.onDestroy()
         uiScope.cancel()
+        super.onDestroy()
+        Process.killProcess(Process.myPid())
     }
 }
 

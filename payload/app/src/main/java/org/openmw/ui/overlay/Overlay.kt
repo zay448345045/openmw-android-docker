@@ -11,8 +11,13 @@ import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -23,6 +28,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,6 +89,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -107,11 +115,14 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridSize
 import org.openmw.ui.controls.UIStateManager.gridVisible
+import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.theme.White
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
@@ -120,6 +131,8 @@ import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.setOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.setOffsetYMouse
 import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
+import org.openmw.utils.GameFilesPreferences.setTutorial
+import org.openmw.utils.GameFilesPreferences.setWhatsNew
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
 import org.openmw.utils.TravelMenuPopup
@@ -159,6 +172,7 @@ fun OverlayUI(
     val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
     val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
     var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
+    val tutorial by GameFilesPreferences.getTutorial(context).collectAsState(initial = false)
     val offsetXMouseFlow = getOffsetXMouse(context).collectAsState(initial = 0f)
     var offsetXMouse by remember { mutableFloatStateOf(offsetXMouseFlow.value ?: 0f) }
     val offsetYMouseFlow = getOffsetYMouse(context).collectAsState(initial = 0f)
@@ -166,6 +180,18 @@ fun OverlayUI(
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded2) 360f else -360f, animationSpec = tween(1000),
         label = ""
+    )
+
+    val infiniteTransition = rememberInfiniteTransition()
+
+    // Animate alpha for flashing effect
+    val alpha = infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        )
     )
 
     // Define the update functions and assign them to the lambdas
@@ -225,11 +251,100 @@ fun OverlayUI(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            //.border(1.dp, Color.Red)
     ) {
+        if (configureControls && tutorial) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0f, 0f, 0f, 0.6f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (highlightStep == 1) {
+                    Text(
+                        text = "This tutorial will show you how to add, delete and\nmodify all buttons and thumbsticks.\n\nStart by using the expand arrow.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 2) {
+                    Text(
+                        text = "Click this icon to enter and exit editMode.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 3) {
+                    Text(
+                        text = "This is editMode, Click the RED + to add buttons or\nenable the right thumbstick if it's not already on.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 4) {
+                    Text(
+                        text = "Now that a button is added, you can drag it by\nholding down and swiping it.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 5) {
+                    Text(
+                        text = "Now you try.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 6) {
+                    Text(
+                        text = "Perfect!. Now click the spinning Yellow dots\nto edit the button.",
+                        style = TextStyle(
+                            color = White,
+                            fontSize = 20.sp
+                        )
+                    )
+                }
+                if (highlightStep == 7) {
+                    var countdown by remember { mutableIntStateOf(5) }
+                    editMode = false
+
+                    LaunchedEffect(Unit) {
+                        while (countdown > 0) {
+                            delay(1000L)
+                            countdown -= 1
+                        }
+                        setWhatsNew(context, false)
+                        setTutorial(context, false)
+                        // After countdown reaches 0, execute these actions
+                        highlightStep = 0
+                        launchedActivity = false
+                        (context as? Activity)?.finish()
+                    }
+
+                    if (countdown > 0) {
+                        Text(
+                            text = "That's it for now, you have the basic UI tutorial finished. Closing in $countdown...",
+                            style = TextStyle(
+                                color = Color.White,
+                                fontSize = 20.sp
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
         Surface(
             color = Color.Transparent,
-            onClick = { expanded = !expanded }
         ) {
             AnimatedContent(
                 targetState = expanded,
@@ -261,7 +376,6 @@ fun OverlayUI(
                             .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f))
                             .padding(5.dp)
                     ) {
-
                         PopUpWindow(
                             context = context,
                             onClose = { expanded = false }
@@ -293,7 +407,8 @@ fun OverlayUI(
                             contentDescription = "Settings",
                             modifier = Modifier
                                 .size(30.dp)
-                                .rotate(rotationAngle),
+                                .rotate(rotationAngle)
+                                .clickable { expanded = !expanded },
                             tint = if (matchIconColorChecked) {
                                 menuColor.copy(alpha = menuAlpha)
                             } else {
@@ -359,173 +474,173 @@ fun OverlayUI(
                                     }
                                 }
                                 if (isCursorVisible == 1) {
-                                IconButton(
-                                    onClick = {
-                                        showMouseMenu = !showMouseMenu
-                                    }
-                                ) {
-                                    val painter = rememberAsyncImagePainter(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
-                                            .build()
-                                    )
-                                    if (iconGlowChecked) {
+                                    IconButton(
+                                        onClick = {
+                                            showMouseMenu = !showMouseMenu
+                                        }
+                                    ) {
+                                        val painter = rememberAsyncImagePainter(
+                                            model = ImageRequest.Builder(LocalContext.current)
+                                                .data(R.drawable.mouse_24dp_e8eaed_fill0_wght400_grad0_opsz24)
+                                                .build()
+                                        )
+                                        if (iconGlowChecked) {
+                                            Image(
+                                                painter = painter,
+                                                contentDescription = "Enable Cursor",
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .scale(scaleFactor)
+                                                    .blur(blurRadius),
+                                                colorFilter = ColorFilter.tint(shadowColor)
+                                            )
+                                        }
                                         Image(
                                             painter = painter,
                                             contentDescription = "Enable Cursor",
+                                            modifier = Modifier.size(24.dp),
+                                            colorFilter = if (matchIconColorChecked) {
+                                                ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
+                                            } else {
+                                                ColorFilter.tint(Color.Black)
+                                            }
+                                        )
+                                    }
+                                    if (showMouseMenu) {
+                                        Column(
+                                            verticalArrangement = Arrangement.Top,
+                                            horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
-                                                .size(30.dp)
-                                                .scale(scaleFactor)
-                                                .blur(blurRadius),
-                                            colorFilter = ColorFilter.tint(shadowColor)
-                                        )
-                                    }
-                                    Image(
-                                        painter = painter,
-                                        contentDescription = "Enable Cursor",
-                                        modifier = Modifier.size(24.dp),
-                                        colorFilter = if (matchIconColorChecked) {
-                                            ColorFilter.tint(menuColor.copy(alpha = menuAlpha))
-                                        } else {
-                                            ColorFilter.tint(Color.Black)
-                                        }
-                                    )
-                                }
-                                if (showMouseMenu) {
-                                    Column(
-                                        verticalArrangement = Arrangement.Top,
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .padding(top = 32.dp)
-                                            .background(color = Color.White, shape = RoundedCornerShape(8.dp))
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(color = customColor)
-                                    ) {
-                                        Text(
-                                            text = "${sensitivityMouse.roundToInt()}",
-                                            fontSize = 24.sp,
-                                            color = Color.White
-                                        )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically
+                                                .padding(top = 32.dp)
+                                                .background(color = Color.White, shape = RoundedCornerShape(8.dp))
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(color = customColor)
                                         ) {
-                                            Slider(
-                                                value = sensitivityMouse,
-                                                onValueChange = { newValue ->
-                                                    sensitivityMouse = newValue
-                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                        setSensitivityMouse(context, newValue)
-                                                    }
-                                                },
-                                                valueRange = 400f..9000f,
-                                                steps = 49,
-                                                modifier = Modifier.width(150.dp),
-                                                colors = SliderDefaults.colors(
-                                                    thumbColor = Color.Black, // Color of the thumb
-                                                    activeTrackColor = Color.Black, // Color of the active track
-                                                    inactiveTrackColor = Color.Black, // Color of the inactive track
-                                                    activeTickColor = Color.Red, // Color of the active ticks
-                                                    inactiveTickColor = Color.Red // Color of the inactive ticks
-                                                )
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Set Offset X",
-                                            fontSize = 24.sp,
-                                            color = Color.White
-                                        )
-
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            IconButton(
-                                                onClick = {
-                                                    offsetXMouse = (offsetXMouse - 1f).coerceIn(-100f..100f)
-                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                        setOffsetXMouse(context, offsetXMouse)
-                                                    }
-                                                }
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.ChevronLeft,
-                                                    contentDescription = "Decrease Offset X",
-                                                    modifier = Modifier.size(24.dp),
-                                                    tint = Color.White
-                                                )
-                                            }
                                             Text(
-                                                text = "${offsetXMouse.roundToInt()}",
+                                                text = "${sensitivityMouse.roundToInt()}",
                                                 fontSize = 24.sp,
                                                 color = Color.White
                                             )
-                                            IconButton(
-                                                onClick = {
-                                                    offsetXMouse = (offsetXMouse + 1f).coerceIn(-100f..100f)
-                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                        setOffsetXMouse(context, offsetXMouse)
-                                                    }
-                                                }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    Icons.Default.ChevronRight,
-                                                    contentDescription = "Increase Offset X",
-                                                    modifier = Modifier.size(24.dp),
-                                                    tint = Color.White
+                                                Slider(
+                                                    value = sensitivityMouse,
+                                                    onValueChange = { newValue ->
+                                                        sensitivityMouse = newValue
+                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                            setSensitivityMouse(context, newValue)
+                                                        }
+                                                    },
+                                                    valueRange = 400f..9000f,
+                                                    steps = 49,
+                                                    modifier = Modifier.width(150.dp),
+                                                    colors = SliderDefaults.colors(
+                                                        thumbColor = Color.Black, // Color of the thumb
+                                                        activeTrackColor = Color.Black, // Color of the active track
+                                                        inactiveTrackColor = Color.Black, // Color of the inactive track
+                                                        activeTickColor = Color.Red, // Color of the active ticks
+                                                        inactiveTickColor = Color.Red // Color of the inactive ticks
+                                                    )
                                                 )
                                             }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Set Offset Y",
-                                            fontSize = 24.sp,
-                                            color = Color.White
-                                        )
-
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 16.dp)
-                                        ) {
-                                            IconButton(
-                                                onClick = {
-                                                    offsetYMouse = (offsetYMouse - 1f).coerceIn(-100f..100f)
-                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                        setOffsetYMouse(context, offsetYMouse)
-                                                    }
-                                                }
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.ArrowDropDown,
-                                                    contentDescription = "Decrease Offset Y",
-                                                    modifier = Modifier.size(24.dp),
-                                                    tint = Color.White
-                                                )
-                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = "${offsetYMouse.roundToInt()}",
+                                                text = "Set Offset X",
                                                 fontSize = 24.sp,
                                                 color = Color.White
                                             )
-                                            IconButton(
-                                                onClick = {
-                                                    offsetYMouse = (offsetYMouse + 1f).coerceIn(-100f..100f)
-                                                    CoroutineScope(Dispatchers.Main).launch {
-                                                        setOffsetYMouse(context, offsetYMouse)
-                                                    }
-                                                }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    Icons.Default.ArrowDropUp,
-                                                    contentDescription = "Increase Offset Y",
-                                                    modifier = Modifier.size(24.dp),
-                                                    tint = Color.White
+                                                IconButton(
+                                                    onClick = {
+                                                        offsetXMouse = (offsetXMouse - 1f).coerceIn(-100f..100f)
+                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                            setOffsetXMouse(context, offsetXMouse)
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.ChevronLeft,
+                                                        contentDescription = "Decrease Offset X",
+                                                        modifier = Modifier.size(24.dp),
+                                                        tint = Color.White
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "${offsetXMouse.roundToInt()}",
+                                                    fontSize = 24.sp,
+                                                    color = Color.White
                                                 )
+                                                IconButton(
+                                                    onClick = {
+                                                        offsetXMouse = (offsetXMouse + 1f).coerceIn(-100f..100f)
+                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                            setOffsetXMouse(context, offsetXMouse)
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.ChevronRight,
+                                                        contentDescription = "Increase Offset X",
+                                                        modifier = Modifier.size(24.dp),
+                                                        tint = Color.White
+                                                    )
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = "Set Offset Y",
+                                                fontSize = 24.sp,
+                                                color = Color.White
+                                            )
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = 16.dp)
+                                            ) {
+                                                IconButton(
+                                                    onClick = {
+                                                        offsetYMouse = (offsetYMouse - 1f).coerceIn(-100f..100f)
+                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                            setOffsetYMouse(context, offsetYMouse)
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.ArrowDropDown,
+                                                        contentDescription = "Decrease Offset Y",
+                                                        modifier = Modifier.size(24.dp),
+                                                        tint = Color.White
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "${offsetYMouse.roundToInt()}",
+                                                    fontSize = 24.sp,
+                                                    color = Color.White
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        offsetYMouse = (offsetYMouse + 1f).coerceIn(-100f..100f)
+                                                        CoroutineScope(Dispatchers.Main).launch {
+                                                            setOffsetYMouse(context, offsetYMouse)
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.ArrowDropUp,
+                                                        contentDescription = "Increase Offset Y",
+                                                        modifier = Modifier.size(24.dp),
+                                                        tint = Color.White
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                                    }
 
                                 if (context is Activity) {
                                     IconButton(
@@ -664,11 +779,22 @@ fun OverlayUI(
                         onClick = {
                             expanded2 = !expanded2
                             showMouseMenu = false
+                            if (configureControls && tutorial && highlightStep == 1) {
+                                highlightStep++
+                            }
                             if (!expanded2) {
                                 editMode = false
                             }
                         }
                     ) {
+                        val iconTint = if (configureControls && tutorial && highlightStep == 1) {
+                            Color.Yellow
+                        } else if (matchIconColorChecked) {
+                            menuColor.copy(alpha = menuAlpha)
+                        } else {
+                            Color.Black
+                        }
+
                         if (iconGlowChecked) {
                             @Suppress("DEPRECATION")
                             Icon(
@@ -677,20 +803,20 @@ fun OverlayUI(
                                 modifier = Modifier
                                     .size(30.dp)
                                     .scale(scaleFactor)
-                                    .blur(blurRadius),
+                                    .blur(blurRadius)
+                                    .alpha(if (configureControls && tutorial && highlightStep == 1) alpha.value else 1f),
                                 tint = shadowColor,
                             )
                         }
+
                         @Suppress("DEPRECATION")
                         Icon(
                             imageVector = if (expanded2) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
                             contentDescription = if (expanded2) "Collapse" else "Expand",
-                            modifier = Modifier.size(30.dp),
-                            tint = if (matchIconColorChecked) {
-                                menuColor.copy(alpha = menuAlpha)
-                            } else {
-                                Color.Black
-                            }
+                            modifier = Modifier
+                                .size(30.dp)
+                                .alpha(if (configureControls && tutorial && highlightStep == 1) alpha.value else 1f),
+                            tint = iconTint
                         )
                     }
                 }

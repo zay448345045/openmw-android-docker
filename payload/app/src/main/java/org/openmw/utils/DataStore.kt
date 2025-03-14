@@ -40,12 +40,15 @@ object GameFilesPreferences {
     val SELECTED_MOUSE_KEYS = stringPreferencesKey("selected_mouse")
     val ALLOWED_TO_TEXT_EDITOR = stringPreferencesKey("allowed_to_edit")
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
-    val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
+    //val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
     private val _gameFilesUri = MutableStateFlow<String?>(null)
     val gameFilesUri: StateFlow<String?> = _gameFilesUri
     val BACKGROUND_ANIMATION_KEY = stringPreferencesKey("background_animation")
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
+
+    // Android 15 bug where game files not detected when launching
+    val BYPASS_GAME_FILES_KEY = booleanPreferencesKey("bypass_game_files_check")
 
     // Developer Options
     val AVOID_RESOLUTION_INSERTION = booleanPreferencesKey("avoidInsertion")
@@ -216,6 +219,18 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun saveBypassGameCheck(context: Context, iconGlow: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[BYPASS_GAME_FILES_KEY] = iconGlow
+        }
+    }
+
+    fun loadBypassGameCheck(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[BYPASS_GAME_FILES_KEY] ?: false
+        }
+    }
+
     suspend fun saveCommandLine(context: Context, commandLine: String) {
         context.dataStore.edit { preferences ->
             preferences[COMMAND_LINE_KEY] = commandLine
@@ -377,6 +392,7 @@ object GameFilesPreferences {
         }
     }
 
+    /*
     // Functions for handling theme preference
     fun getThemePreference(context: Context): String? {
         val dataStore = context.dataStore
@@ -391,6 +407,7 @@ object GameFilesPreferences {
             preferences[THEME_PREFERENCE_KEY] = theme
         }
     }
+     */
 
     fun getBackgroundAnimation(context: Context): String? {
         val dataStore = context.dataStore
@@ -411,15 +428,27 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun whatsNew(context: Context, isEnabled: Boolean) {
+    suspend fun setWhatsNew(context: Context, isEnabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[WHATS_NEW_KEY] = isEnabled
         }
     }
 
-    fun enableTutorial(context: Context): Flow<Boolean> {
+    fun getWhatsNew(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
-            preferences[TUTORIAL_KEY] ?: false
+            preferences[WHATS_NEW_KEY] != false
+        }
+    }
+
+    suspend fun setTutorial(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[TUTORIAL_KEY] = isEnabled
+        }
+    }
+
+    fun getTutorial(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[TUTORIAL_KEY] != false
         }
     }
 }
@@ -437,6 +466,9 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.ICON_GLOW_KEY)) {
             preferences[GameFilesPreferences.ICON_GLOW_KEY] = true
+        }
+        if (!preferences.contains(GameFilesPreferences.BYPASS_GAME_FILES_KEY)) {
+            preferences[GameFilesPreferences.BYPASS_GAME_FILES_KEY] = false
         }
         if (!preferences.contains(GameFilesPreferences.AUTO_MOUSE_MODE_KEY)) {
             preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = "Hybrid"
@@ -469,7 +501,7 @@ suspend fun initializePreferences(context: Context) {
             preferences[GameFilesPreferences.OFFSET_Y_MOUSE] = 0f
         }
         if (!preferences.contains(GameFilesPreferences.SENSITIVITY_MOUSE)) {
-            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 900f
+            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 5000f
         }
         if (!preferences.contains(GameFilesPreferences.SENSITIVITY_RT)) {
             preferences[GameFilesPreferences.SENSITIVITY_RT] = 2500f

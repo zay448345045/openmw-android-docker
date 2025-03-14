@@ -7,7 +7,9 @@ import android.view.KeyEvent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -62,7 +65,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
+import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
+import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
@@ -116,6 +121,9 @@ object UIStateManager {
     var isAppLoggingEnabled by mutableStateOf(false)
     val offsetXFlow = MutableStateFlow(0f)
     val offsetYFlow = MutableStateFlow(0f)
+
+    // Added highlightStep
+    var highlightStep by mutableIntStateOf(1)
 
     // Odd bug where dragging either thumbstick and a button at the same time removes one from the UI so lets
     // just lock them for now.
@@ -597,6 +605,7 @@ fun DynamicButtonManager(
 ) {
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
+    val tutorial by GameFilesPreferences.getTutorial(context).collectAsState(initial = false)
     val offsetX by animateDpAsState(
         targetValue = if (UIStateManager.editMode) 2.dp else 0.dp,
         animationSpec = infiniteRepeatable(
@@ -608,6 +617,26 @@ fun DynamicButtonManager(
         }, label = ""
     )
 
+    val infiniteTransition = rememberInfiniteTransition()
+
+    // Animate alpha for flashing effect
+    val alpha = infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
+
+    val iconTint = if (configureControls && tutorial && highlightStep == 2) {
+        Color.Yellow
+    } else if (matchIconColorChecked) {
+        menuColor.copy(alpha = menuAlpha)
+    } else {
+        Color.Black
+    }
+
     val iconGlow by produceState(initialValue = false) {
         val preferences = context.dataStore.data.first()
         value = preferences[ICON_GLOW_KEY] ?: false
@@ -616,6 +645,7 @@ fun DynamicButtonManager(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 UIStateManager.editMode = !UIStateManager.editMode
+                highlightStep++
             }) {
                 if (iconGlow) {
                     Icon(
@@ -631,12 +661,10 @@ fun DynamicButtonManager(
                 Icon(
                     imageVector = Icons.Default.Build,
                     contentDescription = "Button Menu",
-                    modifier = Modifier.offset(x = if (UIStateManager.editMode) offsetX else 0.dp),
-                    tint = if (matchIconColorChecked) {
-                        menuColor.copy(alpha = menuAlpha)
-                    } else {
-                        Color.Black
-                    }
+                    modifier = Modifier
+                        .offset(x = if (UIStateManager.editMode) offsetX else 0.dp)
+                        .alpha(if (configureControls && tutorial && highlightStep == 2) alpha.value else 1f),
+                    tint = iconTint
                 )
             }
         }
@@ -645,7 +673,11 @@ fun DynamicButtonManager(
                 onKeySelected = { keyCode ->
                     // Generate a new ID for the button
                     val existingIds = UIStateManager.buttonStates.value.keys.filter { it !in listOf(98, 99) }
-                    val newId = (1..Int.MAX_VALUE).first { it !in existingIds }
+                    val newId = if (configureControls && tutorial) {
+                        999
+                    } else {
+                        (1..Int.MAX_VALUE).first { it !in existingIds }
+                    }
 
                     // Create a new ButtonState
                     val newButtonState = ButtonState(
@@ -662,6 +694,8 @@ fun DynamicButtonManager(
                     )
 
                     onNewButtonAdded(newButtonState)
+
+                    highlightStep++
 
                     // Update the UIStateManager with the new button state
                     UIStateManager.updateButtonState(newButtonState.id, newButtonState)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,9 +30,11 @@ import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity
 import org.openmw.Constants
 import org.openmw.EngineActivity
+import org.openmw.R
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
 import org.openmw.utils.currentDeviceRealSize
+import java.io.File
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -58,13 +61,23 @@ fun MouseIcon() {
 
     Box {
         // Pointer icon with dynamic offset
+
+        val filePath = "file:${Constants.USER_UI}/pointer_arrow.png"
+        val painter = if (File(filePath.removePrefix("file:")).exists()) {
+            rememberImagePainter(data = filePath)
+        } else {
+            painterResource(id = R.drawable.pointer_arrow) // Fallback to drawable resource
+        }
+
         Image(
-            painter = rememberImagePainter(data = "file:${Constants.USER_UI}/pointer_arrow.png"),
+            painter = painter,
             contentDescription = "Pointer Icon",
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .offset { iconOffset }
                 .size(32.dp)
         )
+
+
     }
 }

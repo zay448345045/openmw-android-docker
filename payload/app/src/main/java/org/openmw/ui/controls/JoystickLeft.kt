@@ -22,7 +22,7 @@ import kotlin.math.sign
 fun GamepadEmulatorScreen() {
     var registered by remember { mutableStateOf(false) }
     val deviceId = 1384510555
-    var stickId by remember { mutableIntStateOf(0) }
+    var stickId = 0
 
     fun updateStick(stickId: Int, x: Float, y: Float) {
         if (!registered) {
@@ -34,9 +34,9 @@ fun GamepadEmulatorScreen() {
             addCustomLog("Joystick registered: $deviceId", textSize = 10, textColor = Color.Blue)
         }
 
-        SDLControllerManager.onNativeJoy(deviceId, 0 * 2, x)
-        SDLControllerManager.onNativeJoy(deviceId, 0 * 2 + 1, y)
-        addCustomLog("Stick updated: x=$x, y=$y", textSize = 10, textColor = Color.Yellow)
+        SDLControllerManager.onNativeJoy(deviceId, stickId * 2, x)
+        SDLControllerManager.onNativeJoy(deviceId, stickId * 2 + 1, y)
+        addCustomLog("Stick $stickId updated: x=$x, y=$y", textSize = 10, textColor = Color.Yellow)
     }
 
     Joystick(

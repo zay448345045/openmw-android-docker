@@ -464,6 +464,7 @@ fun DevInsert() {
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
     val customGlDriverPath by getCustomGLDriverPath(context).collectAsState(initial = "None")
     val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
 
@@ -540,7 +541,43 @@ fun DevInsert() {
             )
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Bypass the game files check for the launcher button",
+                    color = Color.White
+                )
+                Text(
+                    text = "This enables / disables the launcher files check on game launch. Odd bug with Andfroid 15?",
+                    color = Color.White,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+                )
+            }
 
+            Switch(
+                checked = bypassGameCheck,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        GameFilesPreferences.saveBypassGameCheck(context, !bypassGameCheck)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
         Button(
             onClick = { showPopup = true },
             modifier = Modifier
@@ -784,6 +821,8 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.SELECTED_MOUSE_KEYS.name -> GameFilesPreferences.setSelectedKeycodes(context, value)
                                     GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR.name -> GameFilesPreferences.setExtensionAllowedToEdit(context, value)
                                     GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
+                                    GameFilesPreferences.WHATS_NEW_KEY.name -> GameFilesPreferences.setWhatsNew(context, value.toBoolean())
+                                    GameFilesPreferences.TUTORIAL_KEY.name -> GameFilesPreferences.setTutorial(context, value.toBoolean())
                                 }
                             }
                             onDismiss()

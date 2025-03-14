@@ -112,6 +112,7 @@ fun MyFloatingActionButton() {
     val context = LocalContext.current
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
     val image: Painter = when (codeGroupOption) {
         "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
         "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
@@ -121,23 +122,34 @@ fun MyFloatingActionButton() {
     FloatingActionButton(
         onClick = {
             UIStateManager.configureControls = false
-            val uri = savedPath
-            if (uri != null) {
-                val intent = Intent(context, EngineActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                if (codeGroupOption == "OpenMW") {
-                    val morrowindIni = File(uri, "morrowind.ini")
-                    if (morrowindIni.exists()) {
+            val intent = Intent(context, EngineActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (!bypassGameCheck) {
+                val uri = savedPath
+                if (uri != null) {
+                    if (codeGroupOption == "OpenMW") {
+                        val morrowindIni = File(uri, "morrowind.ini")
+                        if (morrowindIni.exists()) {
+                            launchedActivity = true
+                            context.startActivity(intent)
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Morrowind folder not found. Please select game files.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } else if (codeGroupOption == "UQM") {
+                        // Additional logic for UQM can be added here if needed
                         launchedActivity = true
                         context.startActivity(intent)
-                    } else {
-                        Toast.makeText(
-                            context,
-                            "Morrowind folder not found. Please select game files.",
-                            Toast.LENGTH_LONG
-                        ).show()
                     }
+                }
+            } else {
+                if (codeGroupOption == "OpenMW") {
+                    launchedActivity = true
+                    context.startActivity(intent)
                 } else if (codeGroupOption == "UQM") {
                     // Additional logic for UQM can be added here if needed
                     launchedActivity = true

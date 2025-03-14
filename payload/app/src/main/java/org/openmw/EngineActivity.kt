@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
@@ -29,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -148,89 +148,90 @@ class EngineActivity : SDLActivity() {
 
         // Adding a Global Layout Listener to get container dimensions
         sdlContainer.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
-            override fun onGlobalLayout() {
-                val containerWidth = sdlContainer.width.toFloat()
-                val containerHeight = sdlContainer.height.toFloat()
+        override fun onGlobalLayout() {
+            val containerWidth = sdlContainer.width.toFloat()
+            val containerHeight = sdlContainer.height.toFloat()
 
-                // Load button states into UIStateManager with container dimensions
-                UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
+            // Load button states into UIStateManager with container dimensions
+            UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
 
-        if (!UIStateManager.useNavmesh) {
+            if (!UIStateManager.useNavmesh) {
 
-            // Adds Overlay menu for buttons and edit mode
-            composeViewUI.setContent {
-                val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
+                // Adds Overlay menu for buttons and edit mode
+                composeViewUI.setContent {
+                    val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
 
-                AutoMouseModeComposable()
-                val snapX = remember { mutableStateOf<Float?>(null) }
-                val snapY = remember { mutableStateOf<Float?>(null) }
+                    AutoMouseModeComposable()
+                    val snapX = remember { mutableStateOf<Float?>(null) }
+                    val snapY = remember { mutableStateOf<Float?>(null) }
 
-                if (configureControls) {
-                    BackgroundAnimation()
-                }
+                    if (configureControls) {
+                        BackgroundAnimation()
+                    }
 
-                if (editMode && gridVisible.value) {
-                    GridOverlay(
-                        gridSize = UIStateManager.gridSize.intValue,
-                        snapX = snapX.value,
-                        snapY = snapY.value,
-                        alpha = gridAlpha.floatValue
+                    if (editMode && gridVisible.value) {
+                        GridOverlay(
+                            gridSize = UIStateManager.gridSize.intValue,
+                            snapX = snapX.value,
+                            snapY = snapY.value,
+                            alpha = gridAlpha.floatValue
+                        )
+                    }
+
+                    if (isCursorVisible == 1) {
+                        if (autoMouseMode != "None" || controllerConnected) {
+                            MouseIcon()
+                        }
+                    }
+
+                    OverlayUI(
+                        context = this@EngineActivity,
+                        onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                     )
+
+                    if (VirtualKB) {
+                        BoxGrid2()
+                    }
+
+                    Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
+
+                    if (enableRightThumb) {
+                        ResizableDraggableRightThumbstick(
+                            context = this@EngineActivity,
+                            containerWidth = containerWidth,
+                            containerHeight = containerHeight
+                        )
+                    }
+
                 }
 
-                if (isCursorVisible == 1) {
-                    if (autoMouseMode != "None" || controllerConnected) {
-                        MouseIcon()
+                val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
+                (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
+
+                initializeOffsetsFromStateFlow()
+
+                composeViewLeftThumb.setContent {
+                    if (LeftJoy) {
+                        GamepadEmulatorScreen()
+                    } else {
+                        ResizableDraggableThumbstick(
+                            context = this@EngineActivity,
+                            containerWidth = containerWidth,
+                            containerHeight = containerHeight
+                        )
                     }
                 }
 
-                OverlayUI(
-                    context = this@EngineActivity,
-                    onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
-                )
-
-                if (VirtualKB) {
-                    BoxGrid2()
-                }
-
-                Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
-
-                if (enableRightThumb) {
-                    ResizableDraggableRightThumbstick(
-                        context = this@EngineActivity,
-                        containerWidth = containerWidth,
-                        containerHeight = containerHeight
-                    )
+                sdlContainer.addView(composeViewLeftThumb)
+                updateComposeViewPosition(composeViewLeftThumb)
+            } else if (UIStateManager.useNavmesh) {
+                composeViewUI.setContent {
+                    BackgroundAnimation()
+                    NavmeshScreen(onComplete = { navigateToLauncher() })
                 }
             }
-
-            val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
-            (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
-
-            initializeOffsetsFromStateFlow()
-
-            composeViewLeftThumb.setContent {
-                if (LeftJoy) {
-                    GamepadEmulatorScreen()
-                } else {
-                    ResizableDraggableThumbstick(
-                        context = this@EngineActivity,
-                        containerWidth = containerWidth,
-                        containerHeight = containerHeight
-                    )
-                }
-            }
-
-            sdlContainer.addView(composeViewLeftThumb)
-            updateComposeViewPosition(composeViewLeftThumb)
-        } else if (UIStateManager.useNavmesh) {
-            composeViewUI.setContent {
-                BackgroundAnimation()
-                NavmeshScreen(onComplete = { navigateToLauncher() })
-            }
-        }
-                // Remove the Global Layout Listener to prevent multiple calls
-                sdlContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
+            // Remove the Global Layout Listener to prevent multiple calls
+            sdlContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
             }
         })
     }
