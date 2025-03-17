@@ -27,14 +27,8 @@ This release will start at version 2.0-alpha
 
 # Known bugs.
 
+-   Check the issue tracker for latest bugs.
 
--   Using the zoom function "*" lets you enter zoom mode, hitting exit will leave zoom mode but you can still use the zoom functions with controls, you'll need to hit "*" again to reset and go to normal mode. This is a bug but I can see it being useful for ranged attacks maybe? idk.
-
-
-# Missing features. I will be adding these again.
-
--   Delta_Plugin 
--   Groundcoverify
 
 **If you discover any bugs or issues not listed here please reach out on discord @Duron27, or leave an issue here. new feature suggestions are also welcome!**
 
