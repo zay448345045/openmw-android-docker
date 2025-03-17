@@ -105,7 +105,7 @@ ENV NDK_BUILD_FLAGS \
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
-    echo "32a680a84cf76014915b3f8aa44e3e40731f3af92cd45eb0fcc6264fd257c428  rustup.sh" | sha256sum -c - && \
+    echo "b25b33de9e5678e976905db7f21b42a58fb124dd098b35a962f963734b790a9b  rustup.sh" | sha256sum -c - && \
     sh rustup.sh -y && rm rustup.sh && \
     ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
     ${HOME}/.cargo/bin/rustup toolchain install nightly && \
