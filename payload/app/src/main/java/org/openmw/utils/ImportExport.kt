@@ -1,20 +1,11 @@
 package org.openmw.utils
 
 import android.content.Context
-import android.net.Uri
-import android.os.Environment
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -29,14 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.openmw.Constants
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,83 +33,8 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 
-@Composable
-fun CfgImport() {
-    var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
-    var savedPath by remember { mutableStateOf<String?>(null) }
-
-    val openDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        selectedFileUri = uri
-    }
-
-    val context = LocalContext.current
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .wrapContentHeight()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Button(onClick = {
-                openDocumentLauncher.launch(arrayOf("*/*"))
-            }) {
-                Text(text = "Import", color = Color.White)
-            }
-
-            selectedFileUri?.let { uri ->
-                val destinationFile = File(Constants.USER_OPENMW_CFG)
-                copyFile(context, uri, destinationFile)
-                savedPath = destinationFile.absolutePath
-            }
-
-            savedPath?.let {
-                Toast.makeText(context, "Saved Path: $it", Toast.LENGTH_LONG).show()
-            }
-
-
-            Button(onClick = {
-                val downloadFolder =
-                    File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
-                val destinationFile = File(downloadFolder, "openmw.cfg")
-                try {
-                    copyFile(
-                        context,
-                        Uri.fromFile(File(Constants.USER_OPENMW_CFG)),
-                        destinationFile
-                    )
-                    Toast.makeText(context, "File exported to Download/OpenMW/Exports", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT)
-                        .show()
-                }
-            }) {
-                Text(text = "Export", color = Color.White)
-            }
-        }
-    }
-}
-
-fun copyFile(context: Context, uri: Uri, destinationFile: File) {
-    val inputStream: InputStream? = context.contentResolver.openInputStream(uri)
-    val outputStream: FileOutputStream = FileOutputStream(destinationFile)
-    inputStream?.use { input ->
-        outputStream.use { output ->
-            input.copyTo(output)
-        }
-    }
-}
-
 fun importSpecificFile(context: Context, filePattern: String) {
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
+    val downloadFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Exports")
     val regex = Regex(filePattern)
 
     try {
@@ -172,7 +85,7 @@ fun exportCrashAndLogcatFiles(context: Context) {
     val crashFile = File(Constants.CRASH_FILE)
     val logcatFile = File(Constants.LOGCAT_FILE)
     val openmwlog = File(Constants.OPENMW_LOG)
-    val downloadFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
+    val downloadFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Exports")
 
     try {
         if (crashFile.exists()) {
@@ -203,7 +116,7 @@ fun exportCrashAndLogcatFiles(context: Context) {
 fun ImportDialog(context: Context, onDismiss: () -> Unit) {
     var showDialog by remember { mutableStateOf(true) }
     var step by remember { mutableIntStateOf(1) }
-    val backupFiles = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports")
+    val backupFiles = File(Constants.USER_FILE_STORAGE, "OpenMW/Exports")
         .listFiles { _, name -> name.startsWith("openmw_") && name.endsWith(".zip") }
         ?.sortedByDescending { it.lastModified() }
         ?.toList() ?: emptyList()
@@ -359,7 +272,7 @@ fun ExportDialog(context: Context, onDismiss: () -> Unit) {
                     onClick = {
                         val rootDirectory = File(Constants.USER_FILE_STORAGE)
                         val zipFile = File(
-                            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Exports"),
+                            File(Constants.USER_FILE_STORAGE, "OpenMW/Exports"),
                             "openmw_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())}.zip"
                         )
                         val directoriesToZipFiles = selectedDirectories.map { File(it) }

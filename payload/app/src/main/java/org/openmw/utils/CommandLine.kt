@@ -43,41 +43,10 @@ fun CommandLineInputScreen(context: Context) {
     var commandLine by remember { mutableStateOf("") }
     val selectedOptions = remember { mutableStateListOf<String>() }
     var allOptions by remember { mutableStateOf(listOf(
-        "-n ${Constants.RESOURCES}/libuqm",
-        "--OSG_GL_ERROR_CHECKING=ONC",
-        "--E_PER_ATTRIBUTE",
-        "--OPENMW_CAMERA",
-        "--OPENMW_RENDERER",
-        "--OPENMW_NOBLEND",
-        "--OPENMW_FETCH=1",
-        "--ONECAMERS",
-        "--CLEAR_BLIT",
-        "--CLEAR_CAMERA=1",
-        "--TEST1=1",
-        "--PROJECTION=0",
-        "--EXTERNAL_TEXTURE=1",
-        "--PLAYER",
-        "--SKYBLEND",
-        "--LIBGL_ANTIALIAS",
         "--OSG_NOTIFY_LEVEL"
     )) }
 
     val optionDescriptions = mapOf(
-        "OSG_GL_ERROR_CHECKING=ONC" to "Enables OpenSceneGraph's OpenGL error checking.",
-        "E_PER_ATTRIBUTE" to "Configures environment per attribute.",
-        "OPENMW_CAMERA" to "Enables the OpenMW camera system.",
-        "OPENMW_RENDERER" to "Uses the OpenMW renderer.",
-        "OPENMW_NOBLEND" to "Disables blending in OpenMW.",
-        "OPENMW_FETCH=1" to "Enables fetching resources for OpenMW.",
-        "ONECAMERS" to "Enables a single camera setup.",
-        "CLEAR_BLIT" to "Clears the buffer with blit operation.",
-        "CLEAR_CAMERA=1" to "Clears the camera buffer.",
-        "TEST1=1" to "Enables test mode 1.",
-        "PROJECTION=0" to "Disables projection in rendering.",
-        "EXTERNAL_TEXTURE=1" to "Enables the use of external textures.",
-        "PLAYER" to "Activates player-specific settings.",
-        "SKYBLEND" to "Enables sky blending effects.",
-        "LIBGL_ANTIALIAS" to "Enables anti-aliasing in the OpenGL library.",
         "OSG_NOTIFY_LEVEL" to "Sets the notification level for OpenSceneGraph."
     )
 

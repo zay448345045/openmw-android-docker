@@ -60,24 +60,13 @@ fun MouseIcon() {
     }
 
     Box {
-        // Pointer icon with dynamic offset
-
-        val filePath = "file:${Constants.USER_UI}/pointer_arrow.png"
-        val painter = if (File(filePath.removePrefix("file:")).exists()) {
-            rememberImagePainter(data = filePath)
-        } else {
-            painterResource(id = R.drawable.pointer_arrow) // Fallback to drawable resource
-        }
-
         Image(
-            painter = painter,
+            painter = rememberImagePainter(data = "file:${Constants.USER_UI}/pointer_arrow.png"),
             contentDescription = "Pointer Icon",
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .offset { iconOffset }
                 .size(32.dp)
         )
-
-
     }
 }

@@ -1302,6 +1302,7 @@ fun FeaturesSwitches(context: Context) {
                 Button(
                     onClick = {
                         launchedActivity = false
+                        configureControls = false
                         (context as? Activity)?.finish()
                     }
                 ) {

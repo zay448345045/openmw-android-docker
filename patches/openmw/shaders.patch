@@ -1,26 +1,36 @@
+From 5b924d9c7dc10df49293efe88194c2944ecc40c5 Mon Sep 17 00:00:00 2001
+From: Duron27 <duron27@gmail.com>
+Date: Tue, 25 Mar 2025 07:30:00 -0400
+Subject: [PATCH] fix shader patch
+
+---
+ files/shaders/lib/core/fragment.h.glsl | 43 +++++++++++++++++++++-----
+ files/shaders/lib/core/vertex.h.glsl   | 20 +++++++++---
+ 2 files changed, 50 insertions(+), 13 deletions(-)
+
 diff --git a/files/shaders/lib/core/fragment.h.glsl b/files/shaders/lib/core/fragment.h.glsl
-index 1bc2a1f79ab..de41dbc7ab1 100644
+index 9b7ef768e6c..9b50408d23b 100644
 --- a/files/shaders/lib/core/fragment.h.glsl
 +++ b/files/shaders/lib/core/fragment.h.glsl
-@@ -1,20 +1,43 @@
+@@ -1,22 +1,49 @@
  #ifndef OPENMW_FRAGMENT_H_GLSL
  #define OPENMW_FRAGMENT_H_GLSL
-
+ 
 -@link "lib/core/fragment.glsl" if !@useOVR_multiview
 -@link "lib/core/fragment_multiview.glsl" if @useOVR_multiview
 +uniform sampler2D reflectionMap;
-
+ 
 -vec4 sampleReflectionMap(vec2 uv);
 +vec4 sampleReflectionMap(vec2 uv)
 +{
 +    return texture2D(reflectionMap, uv);
 +}
-
+ 
  #if @waterRefraction
 -vec4 sampleRefractionMap(vec2 uv);
 -float sampleRefractionDepthMap(vec2 uv);
 +uniform sampler2D refractionMap;
-+uniform highp sampler2D refractionDepthMap;
++uniform sampler2D refractionDepthMap;
 +
 +vec4 sampleRefractionMap(vec2 uv)
 +{
@@ -31,9 +41,8 @@ index 1bc2a1f79ab..de41dbc7ab1 100644
 +{
 +    return texture2D(refractionDepthMap, uv).x;
 +}
-+
  #endif
-
+ 
 -vec4 samplerLastShader(vec2 uv);
 +uniform sampler2D lastShader;
 +
@@ -41,7 +50,7 @@ index 1bc2a1f79ab..de41dbc7ab1 100644
 +{
 +    return texture2D(lastShader, uv);
 +}
-
+ 
  #if @skyBlending
 -vec3 sampleSkyColor(vec2 uv);
 +uniform sampler2D sky;
@@ -51,7 +60,15 @@ index 1bc2a1f79ab..de41dbc7ab1 100644
 +    return texture2D(sky, uv).xyz;
 +}
  #endif
-
+ 
+-vec4 sampleOpaqueDepthTex(vec2 uv);
++uniform sampler2D opaqueDepthTex;
++
++vec4 sampleOpaqueDepthTex(vec2 uv)
++{
++    return texture2D(opaqueDepthTex, uv);
++}
+ 
  #endif  // OPENMW_FRAGMENT_H_GLSL
 diff --git a/files/shaders/lib/core/vertex.h.glsl b/files/shaders/lib/core/vertex.h.glsl
 index 6e22f6deb15..c8a1080574d 100644
@@ -61,7 +78,7 @@ index 6e22f6deb15..c8a1080574d 100644
 -@link "lib/core/vertex.glsl" if !@useOVR_multiview
 -@link "lib/core/vertex_multiview.glsl" if @useOVR_multiview
 +uniform mat4 projectionMatrix;
-
+ 
 -vec4 modelToClip(vec4 pos);
 -vec4 modelToView(vec4 pos);
 -vec4 viewToClip(vec4 pos);
@@ -79,3 +96,6 @@ index 6e22f6deb15..c8a1080574d 100644
 +{
 +    return projectionMatrix * pos;
 +}
+-- 
+GitLab
+

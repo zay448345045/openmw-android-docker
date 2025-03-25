@@ -4,4 +4,3 @@ plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.compose.compiler) apply false
 }
-val sourceCompatibility by extra(JavaVersion.VERSION_17)

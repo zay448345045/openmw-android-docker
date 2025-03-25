@@ -40,44 +40,9 @@ object PermissionHelper {
             }
         }
     }
-
-    fun getInternetPermission(activity: Activity) {
-        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.INTERNET)) {
-                AlertDialog.Builder(activity)
-                    .setTitle("Permission Needed")
-                    .setMessage("This permission is needed to access the internet.")
-                    .setPositiveButton("OK") { dialog, _ ->
-                        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.INTERNET), 25)
-                    }
-                    .setNegativeButton("Cancel") { dialog, _ ->
-                        dialog.dismiss()
-                    }
-                    .create()
-                    .show()
-            } else {
-                ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.INTERNET), 25)
-            }
-        }
-    }
-
     fun getTermuxPermission(activity: Activity) {
         if (ContextCompat.checkSelfPermission(activity, "com.termux.permission.RUN_COMMAND") != PackageManager.PERMISSION_GRANTED) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(activity, "com.termux.permission.RUN_COMMAND")) {
-                AlertDialog.Builder(activity)
-                    .setTitle("Permission Needed")
-                    .setMessage("This permission is needed to run Termux commands.")
-                    .setPositiveButton("OK") { dialog, _ ->
-                        ActivityCompat.requestPermissions(activity, arrayOf("com.termux.permission.RUN_COMMAND"), 26)
-                    }
-                    .setNegativeButton("Cancel") { dialog, _ ->
-                        dialog.dismiss()
-                    }
-                    .create()
-                    .show()
-            } else {
-                ActivityCompat.requestPermissions(activity, arrayOf("com.termux.permission.RUN_COMMAND"), 26)
-            }
+            ActivityCompat.requestPermissions(activity, arrayOf("com.termux.permission.RUN_COMMAND"), 26)
         }
     }
 }

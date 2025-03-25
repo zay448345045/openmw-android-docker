@@ -58,10 +58,8 @@ object GameFilesPreferences {
     val OFFSET_Y_MOUSE = floatPreferencesKey("offset_y_mouse")
     val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
 
-    // Right thumbstick
     val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
 
-    // Set functions
     suspend fun setOffsetXMouse(context: Context, offsetX: Float) {
         context.dataStore.edit { preferences ->
             preferences[OFFSET_X_MOUSE] = offsetX
@@ -74,7 +72,6 @@ object GameFilesPreferences {
         }
     }
 
-    // Get functions
     fun getOffsetXMouse(context: Context): Flow<Float?> {
         return context.dataStore.data.map { preferences ->
             preferences[OFFSET_X_MOUSE]
@@ -280,7 +277,7 @@ object GameFilesPreferences {
     fun readAvoid16Bits(context: Context): Flow<Boolean> {
         return context.dataStore.data
             .map { preferences ->
-                preferences[AVOID_16_BITS_KEY] ?: false // Default value is true
+                preferences[AVOID_16_BITS_KEY] ?: false
             }
     }
 
@@ -293,7 +290,7 @@ object GameFilesPreferences {
     fun readResolutionInsertion(context: Context): Flow<Boolean> {
         return context.dataStore.data
             .map { preferences ->
-                preferences[AVOID_RESOLUTION_INSERTION] ?: false // Default value is true
+                preferences[AVOID_RESOLUTION_INSERTION] ?: false
             }
     }
 
@@ -329,7 +326,6 @@ object GameFilesPreferences {
         }
     }
 
-    // New functions for button group switch
     fun getButtonGroupSwitch(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[BUTTON_GROUP_SWITCH_KEY] ?: false
@@ -378,36 +374,17 @@ object GameFilesPreferences {
         }
     }
 
-    // Method to save new feature state
     suspend fun saveNewFeatureEnabledState(context: Context, isEnabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[NEW_FEATURE_ENABLED_KEY] = isEnabled
         }
     }
 
-    // Method to load new feature state
     fun loadNewFeatureEnabledState(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[NEW_FEATURE_ENABLED_KEY] ?: false
         }
     }
-
-    /*
-    // Functions for handling theme preference
-    fun getThemePreference(context: Context): String? {
-        val dataStore = context.dataStore
-        return runBlocking {
-            val preferences = dataStore.data.first()
-            preferences[THEME_PREFERENCE_KEY]
-        }
-    }
-
-    suspend fun setThemePreference(context: Context, theme: String) {
-        context.dataStore.edit { preferences ->
-            preferences[THEME_PREFERENCE_KEY] = theme
-        }
-    }
-     */
 
     fun getBackgroundAnimation(context: Context): String? {
         val dataStore = context.dataStore

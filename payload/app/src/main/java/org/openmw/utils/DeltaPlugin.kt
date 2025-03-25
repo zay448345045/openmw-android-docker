@@ -210,7 +210,7 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
             configFile.writeText(lines2.joinToString("\n"))
 
             val lines = configFile.readLines().toMutableList().apply {
-                removeAll { it.contains("groundcover=output_groundcover.omwaddon") || it.contains("content=output_deleted.omwaddon") }
+                removeAll { it.contains("groundcover=groundcover.omwaddon") || it.contains("content=deleted_groundcover.omwaddon") }
             }
 
             val grassIds = "grass|kelp|lilypad|fern|thirrlily|spartium|in_cave_plant|reedgroup"
@@ -220,13 +220,13 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
 
             val command = StringBuilder("./libdelta_plugin.so -v --verbose -c ")
                 .append("$configFile filter --all --output ")
-                .append("${Constants.USER_DELTA}/output_groundcover.omwaddon --desc \"Generated groundcover plugin\" match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" match Static --id \"$ids_expr\" --modify model \"^\" \"grass\\\\\"")
+                .append("${Constants.USER_DELTA}/groundcover.omwaddon --desc \"Generated groundcover plugin\" match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" match Static --id \"$ids_expr\" --modify model \"^\" \"grass\\\\\"")
             if (!pretend) {
                 command.append(" && ")
-                    .append("./libdelta_plugin.so -v --verbose -c $configFile filter --all --output ${Constants.USER_DELTA}/output_deleted.omwaddon match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" --delete")
+                    .append("./libdelta_plugin.so -v --verbose -c $configFile filter --all --output ${Constants.USER_DELTA}/deleted_groundcover.omwaddon match Cell --cellref-object-id \"$ids_expr\" --id \"$exteriorCellRegex\" --delete")
             }
             command.append(" && ")
-                .append("./libdelta_plugin.so -v --verbose -c $configFile query --input ${Constants.USER_DELTA}/output_groundcover.omwaddon --ignore ${Constants.USER_DELTA}/deleted_groundcover.omwaddon match Static")
+                .append("./libdelta_plugin.so -v --verbose -c $configFile query --input ${Constants.USER_DELTA}/groundcover.omwaddon --ignore ${Constants.USER_DELTA}/deleted_groundcover.omwaddon match Static")
 
             val output = shellExec(context, command.toString(), onOutputUpdate)
             val outputlines = output.split("\n")
@@ -271,8 +271,8 @@ fun groundcoverify(context: Context, pretend: Boolean = false, onOutputUpdate: s
                 }
             }
 
-            lines.add("content=output_deleted.omwaddon")
-            lines.add("groundcover=output_groundcover.omwaddon")
+            lines.add("content=deleted_groundcover.omwaddon")
+            lines.add("groundcover=groundcover.omwaddon")
             configFile.writeText(lines.joinToString("\n"))
 
             withContext(Dispatchers.Main) {
@@ -347,16 +347,16 @@ fun revertChanges(context: Context, onOutputUpdate: suspend (String) -> Unit) {
                     it.contains("content=delta-merged.omwaddon") ||
                             it.contains("data=${Constants.USER_DELTA}") ||
                             it.contains("data=\"$gamePath/Data Files\"") ||
-                            it.contains("groundcover=output_groundcover.omwaddon") ||
-                            it.contains("content=output_deleted.omwaddon")
+                            it.contains("groundcover=groundcover.omwaddon") ||
+                            it.contains("content=deleted_groundcover.omwaddon")
                 }
             }
             configFile.writeText(lines.joinToString("\n"))
 
             // Delete the generated files
             val deltaMergedFile = File("${Constants.USER_DELTA}/delta-merged.omwaddon")
-            val outputGroundcoverFile = File("${Constants.USER_DELTA}/output_groundcover.omwaddon")
-            val outputDeletedFile = File("${Constants.USER_DELTA}/output_deleted.omwaddon")
+            val outputGroundcoverFile = File("${Constants.USER_DELTA}/groundcover.omwaddon")
+            val outputDeletedFile = File("${Constants.USER_DELTA}/deleted_groundcover.omwaddon")
             val meshesFolder = File("${Constants.USER_DELTA}/Meshes")
 
             if (deltaMergedFile.exists()) deltaMergedFile.delete()

@@ -41,7 +41,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val file = File(fileName)
             val regexData = Regex("""^data\s*=\s*".*?"""")
             val replacementStringData = """data="${savedPath}/Data Files""""
-            val overridePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/OpenMW/Override"
+            val overridePath = Constants.USER_FILE_STORAGE + "/OpenMW/Override"
 
             if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                 // The path is already absolute, no need for Uri conversion
@@ -75,7 +75,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     if (line.contains("resources=./resources")) {
                         modifiedLine = modifiedLine.replace(
                             "resources=./resources",
-                            "resources=${Constants.RESOURCES}"
+                            "resources=${Constants.USER_RESOURCES}"
                         )
                     }
                     // Add more replacements if needed
@@ -112,7 +112,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
 
                 // Fix Calender
                 val file2 = File(Constants.OPENMW_BASE_CFG)
-                val lineToAdd = "data=${Constants.RESOURCES}/vfs-mw\n"
+                val lineToAdd = "data=${Constants.USER_RESOURCES}/vfs-mw\n"
                 file2.appendText(lineToAdd)
 
                 val iniData = iniFile.uri.let { uri ->

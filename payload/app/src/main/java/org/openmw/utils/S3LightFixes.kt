@@ -1,7 +1,6 @@
 package org.openmw.utils
 
 import android.content.Context
-import android.os.Environment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,8 +107,9 @@ fun S3LightFixes() {
 }
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
+    val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so"
+        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so -o $overrideFolder"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
@@ -127,7 +127,7 @@ fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) 
 suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (String) -> Unit): String {
     val output = StringBuilder()
     val workingDir = context.applicationInfo.nativeLibraryDir
-    val overrideFolder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Override")
+    val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
 
     // Ensure there's at least one empty line at the bottom of Constants.USER_OPENMW_CFG
     val userOpenMWCfgFile = File(Constants.USER_OPENMW_CFG)

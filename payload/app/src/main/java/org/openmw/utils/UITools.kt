@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Context.WINDOW_SERVICE
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -17,8 +16,6 @@ import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
-import android.util.DisplayMetrics
-import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -68,7 +65,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +72,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.window.layout.WindowMetricsCalculator
 import coil.compose.rememberImagePainter
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -95,8 +90,6 @@ import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.GameFilesPreferences.saveResolutionX
-import org.openmw.utils.GameFilesPreferences.saveResolutionY
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -285,25 +278,6 @@ fun getMessages(): List<String> {
     val logMessages = mutableListOf<String>()
     try {
         val process = Runtime.getRuntime().exec("logcat -d *:E") // Only show errors
-        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-
-        var line: String?
-        while (bufferedReader.readLine().also { line = it } != null) {
-            logMessages.add(line!!)
-        }
-        process.waitFor()
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-    return logMessages
-}
-
-fun getMessagesByLevel(logLevel: String): List<String> {
-    val logMessages = mutableListOf<String>()
-    try {
-        // Create the command with the specified log level
-        val command = "logcat -d *:$logLevel"
-        val process = Runtime.getRuntime().exec(command)
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
 
         var line: String?
@@ -538,7 +512,7 @@ fun NoneBackground() {
             painter = image,
             contentDescription = null,
             modifier = Modifier
-                .fillMaxSize() // Fill the entire box
+                .fillMaxSize()
                 .background(color = customColor)
         )
     }

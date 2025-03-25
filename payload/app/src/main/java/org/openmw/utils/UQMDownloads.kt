@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.openmw.Constants
 import java.io.File
 
 data class DownloadItem(
@@ -99,7 +100,7 @@ class DownloadManagerHelper(private val context: Context) {
     private val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
     fun startDownload(item: DownloadItem) {
-        val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), item.fileName)
+        val file = File(Constants.USER_FILE_STORAGE, item.fileName)
         if (file.exists()) {
             file.delete()
         }
@@ -108,7 +109,7 @@ class DownloadManagerHelper(private val context: Context) {
             .setTitle(item.title)
             .setDescription("Downloading ${item.size}")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, item.fileName)
+            .setDestinationInExternalFilesDir(context, Constants.USER_FILE_STORAGE, item.fileName)
 
         val downloadId = downloadManager.enqueue(request)
         observeDownloadProgress(downloadId, item)
@@ -135,7 +136,7 @@ class DownloadManagerHelper(private val context: Context) {
                             item.bytesDownloaded.value = bytesDownloaded
                             item.totalBytes.value = totalBytes
 
-                            val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), item.fileName)
+                            val file = File(Constants.USER_FILE_STORAGE, item.fileName)
                             if (file.exists() && progress == 100) {
                                 item.isDownloadComplete.value = true
                             } else {

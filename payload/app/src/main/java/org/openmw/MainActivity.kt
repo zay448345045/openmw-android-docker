@@ -68,51 +68,51 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        PermissionHelper.getManageExternalStoragePermission(this)
-        PermissionHelper.getInternetPermission(this)
-        PermissionHelper.getTermuxPermission(this)
-        Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
+        PermissionHelper.getManageExternalStoragePermission(this@MainActivity)
+        PermissionHelper.getTermuxPermission(this@MainActivity)
         UserManageAssets(applicationContext).onFirstLaunch()
-        val modValues = readModValues()
+        Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
 
         scope.launch {
             initializePreferences(this@MainActivity)
         }
 
-        val windowManager = this@MainActivity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val windowManager = this@MainActivity.getSystemService(WINDOW_SERVICE) as WindowManager
         val (width, height) = windowManager.currentDeviceRealSize()
 
         hideSystemBars(this)
 
-        startObservingCodeGroup(this, uiScope)
-
-        val configFilePath = Constants.SETTINGS_FILE
-        configFileObserver = ConfigFileObserver(configFilePath)
-        configFileObserver.startWatching()
-
         setContent {
-            val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
-            val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
-            val whatsNew by GameFilesPreferences.getWhatsNew(this).collectAsState(initial = false)
             var showDialog = remember { mutableStateOf(true) }
-            if (newFeatureEnabledChecked) {
-                // Convert File objects to their string paths
-                val pathsToWatch = listOf(
-                    Constants.USER_FILE_STORAGE,
-                    this.filesDir.absolutePath,
-                    this.filesDir.parentFile.absolutePath,
-                    Constants.SECOND_USER_FILE_STORAGE,
-                    this.applicationInfo.nativeLibraryDir
-                )
-
-                fileObserver = MultiPathFileObserver(pathsToWatch)
-                fileObserver.startWatching()
-            }
-            if (!avoidInsertion) {
-                updateResolutionInConfig(width, height)
-            }
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    val modValues = readModValues()
+                    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
+                    val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
+                    val whatsNew by GameFilesPreferences.getWhatsNew(this).collectAsState(initial = false)
+
+                    if (newFeatureEnabledChecked) {
+                        startObservingCodeGroup(this, uiScope)
+                        val configFilePath = Constants.SETTINGS_FILE
+                        configFileObserver = ConfigFileObserver(configFilePath)
+                        configFileObserver.startWatching()
+
+                        val pathsToWatch = listOf(
+                            Constants.USER_FILE_STORAGE,
+                            this.filesDir.absolutePath,
+                            this.filesDir.parentFile.absolutePath,
+                            Constants.SECOND_USER_FILE_STORAGE,
+                            this.applicationInfo.nativeLibraryDir
+                        )
+
+                        fileObserver = MultiPathFileObserver(pathsToWatch)
+                        fileObserver.startWatching()
+                    }
+
+                    if (!avoidInsertion) {
+                        updateResolutionInConfig(width, height)
+                    }
+
                     if (whatsNew) {
                         MyAlertDialog(showDialog = showDialog)
                     }

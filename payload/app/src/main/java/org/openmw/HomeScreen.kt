@@ -96,10 +96,12 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                             if (orientation != Configuration.ORIENTATION_LANDSCAPE && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
                                 OpenMW()
                             }
-                            //BoxGrid()
                             ModValuesList(modValues)
                         }
+                        /*
                         else -> UqmDownloads()
+
+                         */
                     }
                 }
 

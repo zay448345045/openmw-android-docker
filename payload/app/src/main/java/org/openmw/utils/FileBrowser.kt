@@ -9,17 +9,15 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.os.storage.StorageManager
 import android.os.FileObserver
 import android.os.FileObserver.CREATE
 import android.os.FileObserver.DELETE
 import android.os.FileObserver.MODIFY
+import android.os.storage.StorageManager
 import android.util.Log
 import android.widget.Toast
-import java.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -43,7 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -93,6 +89,7 @@ import org.openmw.utils.GameFilesPreferences.getExtensionAllowedToEdit
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.Base64
 
 enum class FileBrowserMode {
     FILE, FOLDER
@@ -711,9 +708,6 @@ class MultiPathFileObserver(
         observers.forEach { it.stopWatching() }
     }
 }
-
-
-
 
 @OptIn(InternalCoroutinesApi::class)
 class ConfigFileObserver(
