@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var configFileObserver: ConfigFileObserver
     private lateinit var fileObserver: MultiPathFileObserver
 
+    @Suppress("RECEIVER_NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
     @OptIn(DelicateCoroutinesApi::class)
     @ExperimentalFoundationApi
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,6 +78,11 @@ class MainActivity : ComponentActivity() {
             initializePreferences(this@MainActivity)
         }
 
+        startObservingCodeGroup(this, uiScope)
+        val configFilePath = Constants.SETTINGS_FILE
+        configFileObserver = ConfigFileObserver(configFilePath)
+        configFileObserver.startWatching()
+
         val windowManager = this@MainActivity.getSystemService(WINDOW_SERVICE) as WindowManager
         val (width, height) = windowManager.currentDeviceRealSize()
 
@@ -84,35 +90,29 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var showDialog = remember { mutableStateOf(true) }
+            val modValues = readModValues()
+            val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
+            val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
+            val whatsNew by GameFilesPreferences.getWhatsNew(this).collectAsState(initial = false)
+
+            if (newFeatureEnabledChecked) {
+                val pathsToWatch = listOf(
+                    Constants.USER_FILE_STORAGE,
+                    this.filesDir.absolutePath,
+                    this.filesDir.parentFile.absolutePath,
+                    Constants.SECOND_USER_FILE_STORAGE,
+                    this.applicationInfo.nativeLibraryDir
+                )
+
+                fileObserver = MultiPathFileObserver(pathsToWatch)
+                fileObserver.startWatching()
+            }
+
+            if (!avoidInsertion) {
+                updateResolutionInConfig(width, height)
+            }
             OpenMWTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val modValues = readModValues()
-                    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(this).collectAsState(initial = false)
-                    val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this).collectAsState(initial = false)
-                    val whatsNew by GameFilesPreferences.getWhatsNew(this).collectAsState(initial = false)
-
-                    if (newFeatureEnabledChecked) {
-                        startObservingCodeGroup(this, uiScope)
-                        val configFilePath = Constants.SETTINGS_FILE
-                        configFileObserver = ConfigFileObserver(configFilePath)
-                        configFileObserver.startWatching()
-
-                        val pathsToWatch = listOf(
-                            Constants.USER_FILE_STORAGE,
-                            this.filesDir.absolutePath,
-                            this.filesDir.parentFile.absolutePath,
-                            Constants.SECOND_USER_FILE_STORAGE,
-                            this.applicationInfo.nativeLibraryDir
-                        )
-
-                        fileObserver = MultiPathFileObserver(pathsToWatch)
-                        fileObserver.startWatching()
-                    }
-
-                    if (!avoidInsertion) {
-                        updateResolutionInConfig(width, height)
-                    }
-
                     if (whatsNew) {
                         MyAlertDialog(showDialog = showDialog)
                     }
