@@ -111,7 +111,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 }
 
                 // Fix Calender
-                val file2 = File(Constants.OPENMW_BASE_CFG)
+                val file2 = File(Constants.OPENMW_CFG)
                 val lineToAdd = "data=${Constants.USER_RESOURCES}/vfs-mw\n"
                 file2.appendText(lineToAdd)
 
