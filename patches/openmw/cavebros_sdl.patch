@@ -10,7 +10,7 @@ Subject: [PATCH] openmw changes
  .../java/org/libsdl/app/HIDDeviceUSB.java     |   0
  .../app/src/main/java/org/libsdl/app/SDL.java |   0
  .../main/java/org/libsdl/app/SDLActivity.java | 106 ++++++++++++------
- .../java/org/libsdl/app/SDLAudioManager.java  |   3 +
+ .../java/org/libsdl/app/SDLAudioManager.java  |   0
  .../org/libsdl/app/SDLControllerManager.java  |   0
  .../main/java/org/libsdl/app/SDLSurface.java  |  56 ++++++++-
  9 files changed, 129 insertions(+), 36 deletions(-)
@@ -271,30 +271,8 @@ Subject: [PATCH] openmw changes
 -
      }
  }
- 
-diff --git a/android-project/app/src/main/java/org/libsdl/app/SDLAudioManager.java b/android-project/app/src/main/java/org/libsdl/app/SDLAudioManager.java
-old mode 100644
-new mode 100755
-index 7c821a4..08e4185
---- a/android-project/app/src/main/java/org/libsdl/app/SDLAudioManager.java
-+++ b/android-project/app/src/main/java/org/libsdl/app/SDLAudioManager.java
-@@ -13,6 +13,9 @@ import android.util.Log;
- 
- import java.util.Arrays;
- 
-+import org.openmw.MainActivity;
-+import org.openmw.EngineActivity;
-+
- public class SDLAudioManager {
-     protected static final String TAG = "SDLAudio";
- 
-diff --git a/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java b/android-project/app/src/main/java/org/libsdl/app/SDLControllerManager.java
-old mode 100644
-new mode 100755
+
 diff --git a/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java b/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
-old mode 100644
-new mode 100755
-index 0857e4b..58619c3
 --- a/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
 +++ b/android-project/app/src/main/java/org/libsdl/app/SDLSurface.java
 @@ -20,6 +20,8 @@ import android.view.SurfaceView;
