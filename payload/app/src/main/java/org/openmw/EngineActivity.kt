@@ -66,6 +66,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.enableLogcat
+import java.io.File
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -80,27 +81,55 @@ class EngineActivity : SDLActivity() {
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     override fun getLibraries(): Array<String> {
         val customGlDriverPath = getCustomGlDriverPathSync(this)
+        val libsPath = "${Constants.USER_FILE_STORAGE}/libs/"
+
         val jniLibsArray = if (UIStateManager.tempCodeGroup == "OpenMW") {
-            arrayOf("GL", "SDL2", "c++_shared", "openal", "openmw")
+            arrayOf("SDL2", "c++_shared", "openal", "openmw")
         } else if (UIStateManager.tempCodeGroup == "UQM") {
-            arrayOf("GL", "SDL2", "c++_shared", "openal", "uqm")
+            arrayOf("SDL2", "c++_shared", "openal", "uqm")
         } else {
             emptyArray()
         }
 
+        jniLibsArray.forEach { libName ->
+            val customLibFile = File(libsPath + "lib$libName.so")
+            if (customLibFile.exists()) {
+                Log.d("LibraryLoader", "Loading custom library: ${customLibFile.absolutePath}")
+                System.load(customLibFile.absolutePath)
+            } else {
+                Log.d("LibraryLoader", "Custom library NOT FOUND: ${customLibFile.absolutePath}")
+                Log.d("LibraryLoader", "Loading library from APK: lib$libName.so")
+                System.loadLibrary(libName)
+            }
+        }
+
         if (customGlDriverPath != null) {
+            Log.d("LibraryLoader", "Loading custom GL driver: $customGlDriverPath")
             System.load(customGlDriverPath)
         } else {
+            Log.d("LibraryLoader", "Loading default GL library from APK: libGL.so")
             System.loadLibrary("GL")
         }
+
         return jniLibsArray
     }
 
+
     override fun getMainSharedObject(): String {
-        return when (UIStateManager.tempCodeGroup) {
+        val libsPath = Constants.USER_FILE_STORAGE + "/libs"
+        val sharedObjectName = when (UIStateManager.tempCodeGroup) {
             "OpenMW" -> OPENMW_MAIN_LIB
             "UQM" -> UQM_MAIN_LIB
             else -> ""
+        }
+
+        val customLibFile = File(libsPath + "lib$sharedObjectName.so")
+        return if (customLibFile.exists()) {
+            Log.d("SharedObjectLoader", "Loading shared object from custom directory: ${customLibFile.absolutePath}")
+            customLibFile.absolutePath
+        } else {
+            Log.d("SharedObjectLoader", "Loading shared object from APK: $sharedObjectName")
+            sharedObjectName
         }
     }
 

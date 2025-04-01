@@ -207,7 +207,7 @@ fun getDirectorySize(directory: File): Long {
             for (file in files) {
                 totalSize += try {
                     if (file.isDirectory) getDirectorySize(file) else file.length()
-                } catch (e: SecurityException) {
+                } catch (_: SecurityException) {
                     // If we encounter a security exception, we ignore the size of that particular file/directory
                     0
                 }
@@ -231,13 +231,13 @@ fun getCpuProcessUsage(): Int {
             }
             line = bufferedReader.readLine()
         }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         return 0
     }
     return 0
 }
 
-fun getAvailableStorageSpace(context: Context): String {
+fun getAvailableStorageSpace(): String {
     val storageDirectory = Environment.getExternalStorageDirectory()
     val stat = StatFs(storageDirectory.toString())
     val availableBytes = stat.availableBytes
@@ -336,6 +336,7 @@ fun WindowManager.currentDeviceRealSize(): Pair<Int, Int> {
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun CustomProgressIndicator(progress: Float) {
     Box(
@@ -374,7 +375,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val fileSizeFlow = remember { MutableStateFlow(0L) }
     val memoryInfoFlow = remember { MutableStateFlow(MemoryInfo("", "", "")) }
     val context = LocalContext.current
-    val availableSpace = getAvailableStorageSpace(context)
+    val availableSpace = getAvailableStorageSpace()
     val logLinesFlow = remember { MutableStateFlow<List<String>>(emptyList()) }
     val scrollState = rememberScrollState()
     val progress by progressFlow.collectAsState()

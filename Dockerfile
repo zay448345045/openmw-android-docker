@@ -12,7 +12,7 @@ ARG OPENAL_VERSION=1.23.1
 ARG BOOST_VERSION=1.86.0
 ARG LIBICU_VERSION=70-1
 ARG FFMPEG_VERSION=6.1
-ARG SDL2_VERSION=2.30.7
+ARG SDL2_VERSION=2.32.4
 ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.12.5
@@ -504,6 +504,7 @@ RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
 RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.fallback.cfg" "${DST}/openmw/"
 RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"

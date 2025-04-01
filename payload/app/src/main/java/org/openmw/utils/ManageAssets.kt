@@ -2,6 +2,7 @@ package org.openmw.utils
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.ui.graphics.Color
 import org.openmw.Constants
 import java.io.File
 import java.io.FileOutputStream
@@ -27,6 +28,7 @@ class ManageAssets(private val context: Context) {
         val destinationFile = File(dst)
         if (destinationFile.exists()) {
             Log.d("ManageAssets", "File $dst already exists, skipping copy.")
+            addCustomLog("ManageAssets, File $dst already exists, skipping copy.", textSize = 10, textColor = Color.White)
             return
         }
         try {
@@ -36,6 +38,7 @@ class ManageAssets(private val context: Context) {
                 }
             }
             Log.d("ManageAssets", "Copied file from $src to $dst")
+            addCustomLog("ManageAssets Copied file from $src to $dst", textSize = 10, textColor = Color.White)
         } catch (e: IOException) {
             Log.e("ManageAssets", "Error copying file from $src to $dst", e)
         }
@@ -77,12 +80,10 @@ class UserManageAssets(val context: Context) {
     }
 
     fun onFirstLaunch() {
-        if (!File(Constants.GLOBAL_CONFIG).isDirectory) {
-            assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
-        }
+        assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 
         // Setup storage directories
-        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods", "OpenMW/Exports", "ui", "delta", "config").forEach { dir ->
+        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods", "OpenMW/Exports", "ui", "delta", "config", "libs").forEach { dir ->
             ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
         }
 
@@ -90,12 +91,10 @@ class UserManageAssets(val context: Context) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
 
-        if (!File(Constants.USER_RESOURCES).isDirectory) {
-            assetCopier.copy("libopenmw/resources", Constants.USER_RESOURCES)
-        }
-
+        assetCopier.copy("libopenmw/resources", Constants.USER_RESOURCES)
         assetCopier.copy("libopenmw/ui", Constants.USER_UI)
         copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
+        copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
     }
 
     fun resetUI() {

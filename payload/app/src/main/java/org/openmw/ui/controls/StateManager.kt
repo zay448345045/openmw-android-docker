@@ -148,6 +148,7 @@ object UIStateManager {
     var isLoggingEnabled by mutableStateOf(false)
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
+    var firstLaunch by mutableStateOf(false)
     val gridSize = mutableIntStateOf(50)
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)

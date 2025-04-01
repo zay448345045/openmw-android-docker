@@ -362,7 +362,13 @@ fun readModValues(): List<ModValue> {
     val values = mutableListOf<ModValue>()
     val validCategories = setOf("data", "content", "groundcover")
 
-    File(Constants.USER_OPENMW_CFG).forEachLine { line ->
+    // Check if the file exists
+    val configFile = File(Constants.USER_OPENMW_CFG)
+    if (!configFile.exists()) {
+        return values // Return an empty list if the file doesn't exist
+    }
+
+    configFile.forEachLine { line ->
         val trimmedLine = line.trim()
         if ("=" in trimmedLine) {
             val isChecked = !trimmedLine.startsWith("#")
@@ -374,6 +380,7 @@ fun readModValues(): List<ModValue> {
     }
     return values
 }
+
 
 fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList: List<String>) {
     val file = File(filePath)

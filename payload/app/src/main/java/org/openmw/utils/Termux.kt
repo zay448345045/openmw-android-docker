@@ -1,6 +1,7 @@
 package org.openmw.utils
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.IntentService
 import android.app.PendingIntent
 import android.content.ClipData
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.map
+import org.openmw.MainActivity
 import org.openmw.R
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
 import java.io.File
@@ -133,6 +135,8 @@ fun TermuxView(context: Context) {
 
     // Load existing value from DataStore
     LaunchedEffect(Unit) {
+        // Continue executing the remaining logic inside the coroutine
+        PermissionHelper.getTermuxPermission(context as Activity)
         context.dataStore.data.map { preferences ->
             preferences[NEXUS_API_KEY] ?: ""
         }.collect { storedApiKey ->

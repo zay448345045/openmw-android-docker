@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +39,6 @@ object GameFilesPreferences {
     val SELECTED_MOUSE_KEYS = stringPreferencesKey("selected_mouse")
     val ALLOWED_TO_TEXT_EDITOR = stringPreferencesKey("allowed_to_edit")
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
-    //val THEME_PREFERENCE_KEY = stringPreferencesKey("theme_preference")
     private val _gameFilesUri = MutableStateFlow<String?>(null)
     val gameFilesUri: StateFlow<String?> = _gameFilesUri
     val BACKGROUND_ANIMATION_KEY = stringPreferencesKey("background_animation")

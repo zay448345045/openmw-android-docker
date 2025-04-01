@@ -61,6 +61,7 @@ import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
 import org.openmw.utils.UqmDownloads
+import org.openmw.utils.UserManageAssets
 import java.io.File
 
 @InternalCoroutinesApi
@@ -72,9 +73,9 @@ import java.io.File
 fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: () -> Unit) {
     val orientation = LocalConfiguration.current.orientation
     val paddingModifier = if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-        Modifier.padding(top = 65.dp, bottom = 45.dp).fillMaxSize() // Apply padding for portrait mode
+        Modifier.padding(top = 65.dp, bottom = 45.dp).fillMaxSize()
     } else {
-        Modifier.fillMaxSize() // Apply different padding for landscape mode, if needed
+        Modifier.fillMaxSize()
     }
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
@@ -100,7 +101,6 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                         }
                         /*
                         else -> UqmDownloads()
-
                          */
                     }
                 }
@@ -138,7 +138,6 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
     )
 }
 
-@SuppressLint("SuspiciousIndentation")
 @Composable
 fun OpenMW() {
     var showFileBrowser by remember { mutableStateOf(false) }
