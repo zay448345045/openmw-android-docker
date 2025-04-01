@@ -95,6 +95,7 @@ class UserManageAssets(val context: Context) {
         assetCopier.copy("libopenmw/ui", Constants.USER_UI)
         copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
         copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
+        copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
     }
 
     fun resetUI() {
