@@ -5,28 +5,29 @@ FROM rockylinux:9
 ENV BUILD_TYPE=release
 
 # App versions - change settings here
-ARG LIBJPEG_TURBO_VERSION=3.0.2
-ARG LIBPNG_VERSION=1.6.42
-ARG FREETYPE2_VERSION=2.13.2
-ARG OPENAL_VERSION=1.23.1
-ARG BOOST_VERSION=1.86.0
+ARG LIBJPEG_TURBO_VERSION=3.1.0
+ARG LIBPNG_VERSION=1.6.48
+ARG FREETYPE2_VERSION=2.13.3
+ARG OBOE_VERSION=1.9.3
+ARG OPENAL_VERSION=1.24.3
+ARG BOOST_VERSION=1.88.0
 ARG LIBICU_VERSION=70-1
-ARG FFMPEG_VERSION=6.1
+ARG FFMPEG_VERSION=7.1.1
 ARG SDL2_VERSION=2.32.4
 ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
-ARG LIBXML2_VERSION=2.12.5
+ARG LIBXML2_VERSION=2.14.3
 ARG MYGUI_VERSION=3.4.3
 ARG GL4ES_VERSION=3e9cee8122a99b60b0abea8878262e13810cb11c
 ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
-ARG LZ4_VERSION=1.9.3
+ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
 ARG OPENMW_VERSION=fe047d98b144ade8b301543f3f199403fc26b232
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
-
+# NDK 29 29.0.13113456
 # Version of Release
 ARG APP_VERSION=Alpha
 
@@ -181,6 +182,9 @@ RUN wget -c https://github.com/GNOME/libxml2/archive/refs/tags/v${LIBXML2_VERSIO
         -DLIBXML2_WITH_ZLIB=ON && \
     make -j $(nproc) && make install
 
+# Setup OBOE
+RUN wget -c https://github.com/google/oboe/archive/refs/tags/${OBOE_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+
 # Setup OPENAL
 RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/openal-soft-${OPENAL_VERSION}/build && cd $_ && \
@@ -190,7 +194,9 @@ RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz
         -DALSOFT_TESTS=OFF \
         -DALSOFT_UTILS=OFF \
         -DALSOFT_NO_CONFIG_UTIL=ON \
-        -DALSOFT_BACKEND_OPENSL=ON \
+        -DALSOFT_BACKEND_OPENSL=OFF \
+        -DALSOFT_BACKEND_OBOE=ON \
+        -DOBOE_SOURCE=${HOME}/src/oboe-${OBOE_VERSION} \
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
