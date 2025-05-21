@@ -22,8 +22,8 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=3.6.5.1
 ARG LZ4_VERSION=1.9.3
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=4c11dcdd7d856d381272e2b389c7b96ccccfb952
-ARG NDK_VERSION=26.3.11579264
+ARG OPENMW_VERSION=6d97ea01b2b067836a8af73eccf1bab4a0060f45
+ARG NDK_VERSION=27.1.12297006
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG PLATFORM_TOOLS_VERSION=29.0.0
 ARG JAVA_VERSION=17
@@ -105,7 +105,7 @@ ENV NDK_BUILD_FLAGS \
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
-    echo "32a680a84cf76014915b3f8aa44e3e40731f3af92cd45eb0fcc6264fd257c428  rustup.sh" | sha256sum -c - && \
+    echo "17247e4bcacf6027ec2e11c79a72c494c9af69ac8d1abcc1b271fa4375a106c2  rustup.sh" | sha256sum -c - && \
     sh rustup.sh -y && rm rustup.sh && \
     ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
     ${HOME}/.cargo/bin/rustup toolchain install nightly && \
@@ -244,6 +244,7 @@ RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | t
 
 # Setup SDL2_VERSION
 RUN wget -c https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-${SDL2_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+    patch -d ${HOME}/src/SDL2-${SDL2_VERSION} -p1 -t -N < /root/patches/sdl2-sensor.patch && \
     mkdir -p ${HOME}/src/SDL2-${SDL2_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
         -DSDL_STATIC=OFF \
@@ -416,7 +417,7 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DBUILD_MWINIIMPORTER=0 \
         -DBUILD_ESSIMPORTER=0 \
         -DBUILD_OPENCS=0 \
-        -DBUILD_NAVMESHTOOL=1 \
+        -DBUILD_NAVMESHTOOL=0 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
         -DBUILD_BULLETOBJECTTOOL=0 \
@@ -437,7 +438,7 @@ COPY --chmod=0755 mods /root/mods
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libopenmw.so is a special case
-RUN cp /root/src/openmw-${OPENMW_VERSION}/build/lib{openmw,openmw-navmeshtool}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
 RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/

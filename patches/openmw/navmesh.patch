@@ -1,40 +1,36 @@
-From a9a9bf0196f08239c4d953a9337f61775cd01242 Mon Sep 17 00:00:00 2001
+From 8a20e23e13dd9fe59c0c336be5da761ec8e5cb0d Mon Sep 17 00:00:00 2001
 From: Duron27 <duron27@gmail.com>
-Date: Tue, 29 Oct 2024 20:25:57 -0400
+Date: Thu, 15 May 2025 22:56:59 -0400
 Subject: [PATCH] navmesh
 
 ---
- apps/navmeshtool/CMakeLists.txt |  8 ++------
+ apps/navmeshtool/CMakeLists.txt |  4 ++--
  apps/navmeshtool/main.cpp       |  9 +++++----
- apps/navmeshtool/navmesh.cpp    |  4 ++++
+ apps/navmeshtool/navmesh.cpp    |  3 +++
  apps/navmeshtool/navmesh.hpp    |  2 ++
  apps/openmw/CMakeLists.txt      |  4 ++++
  apps/openmw/main.cpp            | 14 ++++++++++++++
- 6 files changed, 31 insertions(+), 10 deletions(-)
+ 6 files changed, 30 insertions(+), 6 deletions(-)
 
 diff --git a/apps/navmeshtool/CMakeLists.txt b/apps/navmeshtool/CMakeLists.txt
-index 090fc00f36a..e8f9b6ba5d2 100644
+index f056c936859..7bd9d9dcb81 100644
 --- a/apps/navmeshtool/CMakeLists.txt
 +++ b/apps/navmeshtool/CMakeLists.txt
-@@ -5,14 +5,10 @@ set(NAVMESHTOOL
- )
- source_group(apps\\navmeshtool FILES ${NAVMESHTOOL})
+@@ -5,10 +5,10 @@ set(NAVMESHTOOL_LIB
  
--add_library(openmw-navmeshtool-lib STATIC
--    ${NAVMESHTOOL}
--)
+ source_group(apps\\navmeshtool FILES ${NAVMESHTOOL_LIB} main.cpp)
+ 
+-add_library(openmw-navmeshtool-lib STATIC ${NAVMESHTOOL_LIB})
 +add_library(openmw-navmeshtool-lib STATIC ${NAVMESHTOOL})
  
  if (ANDROID)
--    add_library(openmw-navmeshtool SHARED
--        main.cpp
--    )
+-    add_library(openmw-navmeshtool SHARED main.cpp)
 +    add_library(openmw-navmeshtool SHARED ${NAVMESHTOOL})
  else()
-     openmw_add_executable(openmw-navmeshtool ${NAVMESHTOOL})
+     openmw_add_executable(openmw-navmeshtool main.cpp)
  endif()
 diff --git a/apps/navmeshtool/main.cpp b/apps/navmeshtool/main.cpp
-index 27f84104acf..35f6129f1ae 100644
+index e148e60d541..57bd7d746a6 100644
 --- a/apps/navmeshtool/main.cpp
 +++ b/apps/navmeshtool/main.cpp
 @@ -52,8 +52,8 @@
@@ -48,7 +44,7 @@ index 27f84104acf..35f6129f1ae 100644
          namespace bpo = boost::program_options;
  
          using StringsVector = std::vector<std::string>;
-@@ -255,9 +255,9 @@ namespace NavMeshTool
+@@ -254,9 +254,9 @@ namespace NavMeshTool
  
              return 0;
          }
@@ -60,23 +56,22 @@ index 27f84104acf..35f6129f1ae 100644
  #ifdef ANDROID
  extern "C" int SDL_main(int argc, char* argv[])
  #else
-@@ -266,3 +266,4 @@ int main(int argc, char* argv[])
+@@ -265,3 +265,4 @@ int main(int argc, char* argv[])
  {
      return Debug::wrapApplication(NavMeshTool::runNavMeshTool, argc, argv, NavMeshTool::applicationName);
  }
 +*/
 diff --git a/apps/navmeshtool/navmesh.cpp b/apps/navmeshtool/navmesh.cpp
-index 6a4a708ef97..ce99cd0f969 100644
+index 6a4a708ef97..06936ef902c 100644
 --- a/apps/navmeshtool/navmesh.cpp
 +++ b/apps/navmeshtool/navmesh.cpp
-@@ -53,6 +53,10 @@ namespace NavMeshTool
+@@ -53,6 +53,9 @@ namespace NavMeshTool
              Log(Debug::Info) << provided << "/" << expected << " ("
                               << (static_cast<double>(provided) / static_cast<double>(expected) * 100)
                               << "%) navmesh tiles are generated";
 +
 +            std::string message = std::to_string((static_cast<double>(provided) / static_cast<double>(expected) * 100));
 +            setenv("NAVMESHTOOL_MESSAGE", message.c_str(), true);
-+
          }
  
          template <class T>
@@ -109,7 +104,7 @@ index 37de0abeab7..fcee66adaf0 100644
  
  add_library(openmw-lib STATIC
 diff --git a/apps/openmw/main.cpp b/apps/openmw/main.cpp
-index 4fa4e4f39ff..f3504646915 100644
+index 812a6ffd856..df2bcc2ccbf 100644
 --- a/apps/openmw/main.cpp
 +++ b/apps/openmw/main.cpp
 @@ -28,6 +28,9 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x
@@ -119,10 +114,10 @@ index 4fa4e4f39ff..f3504646915 100644
 +// Android navmeshtool hack
 +#include "../navmeshtool/navmesh.hpp"
 +
- using namespace Fallback;
- 
  /**
-@@ -228,6 +231,17 @@ int runApplication(int argc, char* argv[])
+  * \brief Parses application command line and calls \ref Cfg::ConfigurationManager
+  * to parse configuration files.
+@@ -219,6 +222,17 @@ int runApplication(int argc, char* argv[])
      Files::ConfigurationManager cfgMgr;
      std::unique_ptr<OMW::Engine> engine = std::make_unique<OMW::Engine>(cfgMgr);
  
@@ -137,9 +132,8 @@ index 4fa4e4f39ff..f3504646915 100644
 +        return 0;
 +    }
 +
+     engine->setRecastMaxLogLevel(Debug::getRecastMaxLogLevel());
+ 
      if (parseOptions(argc, argv, *engine, cfgMgr))
-     {
-         if (!Misc::checkRequiredOSGPluginsArePresent())
 -- 
 GitLab
-
