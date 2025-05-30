@@ -18,9 +18,9 @@ ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.14.3
 ARG MYGUI_VERSION=3.4.3
-ARG GL4ES_VERSION=3e9cee8122a99b60b0abea8878262e13810cb11c
+ARG GL4ES_VERSION=320b5b832342f18b92bab6722eec5dc887a37677
 ARG COLLADA_DOM_VERSION=2.5.0
-ARG OSG_VERSION=3.6.5.1
+ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
 ARG OPENMW_VERSION=fe047d98b144ade8b301543f3f199403fc26b232
@@ -271,10 +271,13 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
     make -j $(nproc) && make install
 
 # Setup GL4ES_VERSION
-RUN wget -c https://github.com/Duron27/gl4es/archive/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/gl4es-${GL4ES_VERSION}/build && cd $_ && \
+RUN wget -c https://github.com/Duron27/NG-GL4ES/archive/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
+    make -j $(nproc) && cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/libraries/arm64-v8a/*.so ${PREFIX}/lib/ &&\
+    cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build/*.so ${PREFIX}/lib/ && \
+    cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/ && \
+    cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/include/gl4es
 
 # Setup MYGUI
 RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
@@ -322,37 +325,6 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
 
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
-# Begin Star Control 2 Port
-
-# Setup Libogg
-RUN wget -c https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libogg-1.3.5 && \
-    mkdir -p ${HOME}/src/libogg-1.3.5/build && cd $_ && \
-    cmake .. \
-        ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
-
-# Setup Vorbis
-RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.3.7.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libvorbis-1.3.7 && \
-    mkdir -p ${HOME}/src/libvorbis-1.3.7/build && cd $_ && \
-    cmake .. \
-        ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
-
-# Setup SDL_image
-RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.4/SDL2_image-2.8.4.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/SDL2_image-2.8.4 && \
-    mkdir -p ${HOME}/src/SDL2_image-2.8.4/build && cd $_ && \
-    cmake .. \
-        ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
-
-RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
-    mkdir sc2-uqm/build && cd $_ && \
-    cmake ../ \
-        ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc)
-
-# End Port
-
 # Setup LIBCOLLADA_VERSION
 # The 3 sed commands are required for boost 1.85.0
 RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
@@ -384,11 +356,11 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 #RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
 # Setup OPENSCENEGRAPH_VERSION
-RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_PROFILE=GL1 \
+        -DOPENGL_PROFILE=GL2 \
         -DDYNAMIC_OPENTHREADS=OFF \
         -DDYNAMIC_OPENSCENEGRAPH=OFF \
         -DBUILD_OSG_PLUGIN_OSG=ON \
@@ -404,7 +376,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
         -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
         -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
         -DOSG_GL1_AVAILABLE=ON \
-        -DOSG_GL2_AVAILABLE=OFF \
+        -DOSG_GL2_AVAILABLE=ON \
         -DOSG_GL3_AVAILABLE=OFF \
         -DOSG_GLES1_AVAILABLE=OFF \
         -DOSG_GLES2_AVAILABLE=OFF \
@@ -419,6 +391,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
         -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
         -DOSG_FIND_3RD_PARTY_DEPS=OFF \
         -DOPENGL_INCLUDE_DIR=${PREFIX}/include/gl4es/ \
+        -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
         -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
@@ -429,19 +402,21 @@ RUN wget -c https://github.com/Duron27/osg/archive/refs/tags/${OSG_VERSION}.tar.
 #ARG OPENMW_VERSION=3e804042c42312a5463e259c68f62e658424bc8a
 
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
+#COPY --chmod=0755 openmw /root/src/openmw
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
 RUN cd /root/src && git clone https://github.com/OpenMW/openmw
 
+RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4367.diff
 RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/androidPath.patch
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/shaders.patch
+#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/shaders.patch
 RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/context_fix.patch
 RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4307.diff
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4335.diff
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/fix_shadows.patch
+#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4335.diff
+#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/fix_shadows.patch
 RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw/apps/openmw/android_main.cpp
 
 # sed commands
@@ -468,6 +443,8 @@ RUN mkdir -p ${HOME}/src/openmw/build && cd $_ && \
         -DOPENMW_USE_SYSTEM_SQLITE3=OFF \
         -DOPENMW_USE_SYSTEM_YAML_CPP=OFF \
         -DOPENMW_USE_SYSTEM_ICU=ON \
+        -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
+        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
         -DOPENAL_INCLUDE_DIR=${PREFIX}/include/AL/ \
         -DBullet_INCLUDE_DIR=${PREFIX}/include/bullet/ \
         -DOSG_STATIC=TRUE \
@@ -484,11 +461,8 @@ RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 # libopenmw.so and libopenmw-navmeshtool.so are special cases
 RUN cp /root/src/openmw/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libuqm.so is a special cases
-RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
-
 # copy over libs we compiled
-RUN cp ${PREFIX}/lib/lib{openal,SDL2,GL,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
@@ -531,3 +505,4 @@ RUN zip -r New_Launcher.zip /root/payload
 RUN cd /root/payload/ && ./gradlew assembleDebug
 
 RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+
