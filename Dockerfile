@@ -325,6 +325,37 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
 
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
+# Begin Star Control 2 Port
+
+# Setup Libogg
+RUN wget -c https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libogg-1.3.5 && \
+    mkdir -p ${HOME}/src/libogg-1.3.5/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+# Setup Vorbis
+RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.3.7.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libvorbis-1.3.7 && \
+    mkdir -p ${HOME}/src/libvorbis-1.3.7/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+# Setup SDL_image
+RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.4/SDL2_image-2.8.4.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/SDL2_image-2.8.4 && \
+    mkdir -p ${HOME}/src/SDL2_image-2.8.4/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
+    mkdir sc2-uqm/build && cd $_ && \
+    cmake ../ \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc)
+
+# End Port
+
 # Setup LIBCOLLADA_VERSION
 # The 3 sed commands are required for boost 1.85.0
 RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/collada-dom-${COLLADA_DOM_VERSION} && \
@@ -458,8 +489,11 @@ COPY --chmod=0755 mods /root/mods
 # Prepare Launcher
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libopenmw.so and libopenmw-navmeshtool.so are special cases
+# libopenmw.so is a special cases
 RUN cp /root/src/openmw/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+
+# libuqm.so is a special cases
+RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
 RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
