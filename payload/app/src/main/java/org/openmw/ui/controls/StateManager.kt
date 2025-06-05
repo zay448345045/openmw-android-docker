@@ -116,7 +116,7 @@ object UIStateManager {
     val memoryInfoFlow = MutableStateFlow("")
     val cpuUsageFlow = MutableStateFlow(0)
     var cpuUsageText by mutableStateOf("CPU Usage: 0%")
-    var languageSet by mutableStateOf("cs")
+    var languageSet by mutableStateOf("en")
     val logMessagesFlow = MutableStateFlow("")
     var logMessagesText by mutableStateOf("")
     var isAppLoggingEnabled by mutableStateOf(false)
