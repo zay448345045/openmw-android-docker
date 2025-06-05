@@ -27,6 +27,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -217,6 +219,8 @@ fun IniSettings() {
     val settings = remember { mutableStateOf(readIniValues()) }
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
     LazyColumn {
         items(settings.value.entries.toList()) { (section, sectionSettings) ->
             var isExpanded by remember { mutableStateOf(false) }
@@ -258,6 +262,27 @@ fun IniSettings() {
                         val backgroundColor = if (index % 2 == 0) darkGray else lightGray
                         settings.value = readIniValues()
 
+                        var translatedText by remember { mutableStateOf("") }
+                        var translatedTextCOM by remember { mutableStateOf("") }
+                        if (translationChecked) {
+                            TranslateText(
+                                context = context,
+                                inputText = extractedPropertyKey, // Pass modValue.value here
+                                onTranslationResult = { result ->
+                                    translatedText =
+                                        result // Update the state with the translated text
+                                }
+                            )
+                            TranslateText(
+                                context = context,
+                                inputText = "$comment", // Pass modValue.value here
+                                onTranslationResult = { result ->
+                                    translatedTextCOM =
+                                        result // Update the state with the translated text
+                                }
+                            )
+                        }
+
                         when (value) {
                             is Boolean -> {
                                 var switchState by remember { mutableStateOf(value) }
@@ -275,7 +300,7 @@ fun IniSettings() {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = extractedPropertyKey,
+                                            text = if (translationChecked) translatedText else extractedPropertyKey,
                                             fontWeight = FontWeight.Bold,
                                             color = if (value.toString() == "false") Color.Red else Color.Green,
                                             fontSize = 16.sp,
@@ -307,7 +332,7 @@ fun IniSettings() {
                                     }
                                     if (comment != null) {
                                         Text(
-                                            text = comment,
+                                            text = if (translationChecked) translatedTextCOM else comment,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             fontSize = 14.sp,
@@ -326,7 +351,7 @@ fun IniSettings() {
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
-                                        text = extractedPropertyKey,
+                                        text = if (translationChecked) translatedText else extractedPropertyKey,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.Green,
                                         fontSize = 16.sp,
@@ -367,7 +392,7 @@ fun IniSettings() {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     if (comment != null) {
                                         Text(
-                                            text = comment,
+                                            text = if (translationChecked) translatedTextCOM else comment,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             fontSize = 14.sp,
@@ -386,7 +411,7 @@ fun IniSettings() {
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
-                                        text = extractedPropertyKey,
+                                        text = if (translationChecked) translatedText else extractedPropertyKey,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.Green,
                                         fontSize = 16.sp,
@@ -425,7 +450,7 @@ fun IniSettings() {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     if (comment != null) {
                                         Text(
-                                            text = comment,
+                                            text = if (translationChecked) translatedTextCOM else comment,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             fontSize = 14.sp,
@@ -437,7 +462,7 @@ fun IniSettings() {
 
                             else -> {
                                 Text(
-                                    text = "$extractedPropertyKey = $value",
+                                    text = if (translationChecked) "$translatedText = $value" else "$extractedPropertyKey = $value",
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     fontSize = 16.sp,
@@ -448,7 +473,7 @@ fun IniSettings() {
                                 )
                                 if (comment != null) {
                                     Text(
-                                        text = comment,
+                                        text = if (translationChecked) translatedTextCOM else comment,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
                                         fontSize = 16.sp,

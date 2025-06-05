@@ -33,7 +33,7 @@ ARG APP_VERSION=Alpha
 
 RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
 RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
-    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch
+    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch
 
 
 RUN mkdir -p ${HOME}/prefix
@@ -54,6 +54,13 @@ RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 #Setup ICU for the Host
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
 ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+
+#Setup Python for the Host
+RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.4.tar.xz && \
+    tar -xf Python-3.13.4.tar.xz && \
+    cd Python-3.13.4 && \
+    ./configure --prefix=${HOME}/src/python-host-install && \
+    make -j$(nproc) && make install
 
 # NDK Settings
 ENV API=24
@@ -103,6 +110,20 @@ ENV NDK_BUILD_FLAGS \
     "APP_BUILD_SCRIPT=./Android.mk" \
     "APP_PLATFORM=${API}" \
     "APP_ABI=${ABI}"
+
+# Setup Python for Android
+RUN cd ${HOME}/src/Python-3.13.4 && make clean && rm -rf Modules/_hacl/*.o Modules/_hacl/*.a
+RUN cd ${HOME}/src/Python-3.13.4 && \
+    ./configure \
+  --host=aarch64-linux-android \
+  --build=x86_64-linux-gnu \
+  --prefix=/src/python-install \
+  --enable-shared \
+  --disable-ipv6 \
+  --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
+  ac_cv_file__dev_ptmx=no \
+  ac_cv_file__dev_ptc=no && \
+  make -j$(nproc)
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
@@ -351,7 +372,9 @@ RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.
 RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
     mkdir sc2-uqm/build && cd $_ && \
     cmake ../ \
-        ${COMMON_CMAKE_ARGS} && \
+        ${COMMON_CMAKE_ARGS} \
+        -DOPENGL_opengl_LIBRARY=${PREFIX}/include/gl4es/ \
+        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so && \
     make -j $(nproc)
 
 # End Port
@@ -522,7 +545,7 @@ RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.fallback.cfg" "${DST}/openmw/"
 RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
 RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
-RUN echo "${APP_VERSION}" >> ${DST}/resources/version
+RUN echo "${APP_VERSION}-$RANDOM" >> ${DST}/resources/version
 #RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
 RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
 

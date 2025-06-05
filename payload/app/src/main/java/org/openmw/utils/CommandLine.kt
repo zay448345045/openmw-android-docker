@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,14 +37,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.openmw.Constants
+import org.openmw.utils.GameFilesPreferences.saveARGLine
+import org.openmw.utils.GameFilesPreferences.saveENVLine
 import java.io.File
 
 @Composable
 fun CommandLineInputScreen(context: Context) {
-    var commandLine by remember { mutableStateOf("") }
+    var argLine by remember { mutableStateOf("") }
     val selectedOptions = remember { mutableStateListOf<String>() }
+    var envLine by remember { mutableStateOf("") }
     var allOptions by remember { mutableStateOf(listOf(
         "--OSG_NOTIFY_LEVEL"
     )) }
@@ -50,23 +59,46 @@ fun CommandLineInputScreen(context: Context) {
         "OSG_NOTIFY_LEVEL" to "Sets the notification level for OpenSceneGraph."
     )
 
+    var isEditingEnv by remember { mutableStateOf(true) }
     var showDialog by remember { mutableStateOf(false) }
+    var showDialogENV by remember { mutableStateOf(false) }
     val saveGameOptions by remember { mutableStateOf(emptyList<String>()) }
     val allOptionsCombined = allOptions + saveGameOptions
 
-    Row(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier) {
         // Button styled as text field
+        // Toggle button
+        Button(
+            onClick = { isEditingEnv = !isEditingEnv },
+            modifier = Modifier
+                .size(48.dp)
+                .align(Alignment.CenterVertically),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(
+                text = if (isEditingEnv) "ENV" else "ARG",
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .background(MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small)
-                .clickable { showDialog = true }
+                .clickable {
+                    if (isEditingEnv) {
+                        showDialogENV = true
+                    } else {
+                        showDialog = true
+                    }
+                }
                 .padding(16.dp)
         ) {
             Text(
-                text = if (commandLine.isEmpty()) "Enter ENV Flags " else commandLine,
+                text = if (isEditingEnv) "Enter Environmental Variables"
+                else if (argLine.isEmpty()) "Enter Command Args"
+                else argLine,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (commandLine.isEmpty()) Color.Gray else Color.White
+                color = if (argLine.isEmpty()) Color.Gray else Color.White
             )
         }
 
@@ -85,10 +117,10 @@ fun CommandLineInputScreen(context: Context) {
                     Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Column {
                             OutlinedTextField(
-                                value = commandLine,
+                                value = argLine,
                                 onValueChange = {
-                                    commandLine = it
-                                    val parts = commandLine.split(" ").filter { it in allOptionsCombined }
+                                    argLine = it
+                                    val parts = argLine.split(" ").filter { it in allOptionsCombined }
                                     selectedOptions.clear()
                                     selectedOptions.addAll(parts)
                                 },
@@ -109,8 +141,8 @@ fun CommandLineInputScreen(context: Context) {
                                                 } else {
                                                     selectedOptions.add(option)
                                                 }
-                                                val textFieldParts = commandLine.split(" ").filter { it !in allOptions }
-                                                commandLine = (textFieldParts + selectedOptions).distinct().joinToString(" ")
+                                                val textFieldParts = argLine.split(" ").filter { it !in allOptions }
+                                                argLine = (textFieldParts + selectedOptions).distinct().joinToString(" ")
                                             }
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -126,8 +158,8 @@ fun CommandLineInputScreen(context: Context) {
                                                 }
                                                 // Also remove the option from the commandLine and selectedOptions
                                                 selectedOptions.remove(option)
-                                                val textFieldParts = commandLine.split(" ").filter { it != option }
-                                                commandLine = textFieldParts.joinToString(" ")
+                                                val textFieldParts = argLine.split(" ").filter { it != option }
+                                                argLine = textFieldParts.joinToString(" ")
                                             }) {
                                                 Icon(Icons.Default.Delete, contentDescription = "Delete")
                                             }
@@ -148,13 +180,13 @@ fun CommandLineInputScreen(context: Context) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val finalCommandLine = commandLine
+                            val finalCommandLine = argLine
                             runBlocking {
                                 // Save command line
-                                GameFilesPreferences.saveCommandLine(context, finalCommandLine)
+                                saveARGLine(context, finalCommandLine)
 
                                 // Extract new options without leading/trailing spaces and avoid empty entries
-                                val newOptions = commandLine.split(" ").map { it.trim() }.filter { it.isNotEmpty() && it !in allOptions }.toSet()
+                                val newOptions = argLine.split(" ").map { it.trim() }.filter { it.isNotEmpty() && it !in allOptions }.toSet()
                                 if (newOptions.isNotEmpty()) {
                                     GameFilesPreferences.saveUserOptions(context, newOptions)
                                     allOptions = (allOptions + newOptions).distinct()
@@ -173,6 +205,46 @@ fun CommandLineInputScreen(context: Context) {
                 }
             )
         }
+
+        if (showDialogENV) {
+            AlertDialog(
+                onDismissRequest = { showDialogENV = false },
+                title = { Text(text = "Environmental Variables") },
+                text = {
+                    Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Column {
+                            OutlinedTextField(
+                                value = envLine, // Use envLine directly
+                                onValueChange = { newValue ->
+                                    envLine = newValue // Update state with user input
+                                },
+                                label = { Text("Enter Environmental Variables") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            CoroutineScope(Dispatchers.IO).launch {
+                                saveENVLine(context, envLine) // Save the envLine string
+                            }
+                            showDialogENV = false
+                        }
+                    ) {
+                        Text("Save")
+                    }
+                },
+                dismissButton = {
+                    Button(onClick = { showDialogENV = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+
     }
 }
 

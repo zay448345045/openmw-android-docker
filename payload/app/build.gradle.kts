@@ -14,11 +14,11 @@ android {
 
         targetSdk = 35
         versionCode = 2
-        versionName = "2.6"
+        versionName = "2.7"
 
         ndk {
             //noinspection ChromeOsAbiSupport
-            abiFilters += listOf("arm64-v8a", "x86", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -121,6 +121,7 @@ dependencies {
     implementation(libs.termux.app)
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)
+    implementation("com.google.mlkit:translate:17.0.3")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
     private fun proceedWithNextSteps() {
         lifecycleScope.launch {
             initializePreferences(this@MainActivity)
+            GameFilesPreferences.initialize(this@MainActivity)
 
             firstLaunch = true
             withContext(Dispatchers.Default) {
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 fileObserver = MultiPathFileObserver(pathsToWatch)
                 fileObserver.startWatching()
 
-                var showDialog = remember { mutableStateOf(true) }
+                val showDialog = remember { mutableStateOf(true) }
                 val modValues = readModValues()
                 val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
                 val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)

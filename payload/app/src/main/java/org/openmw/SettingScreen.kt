@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -87,6 +88,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.clearCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
+import org.openmw.utils.GameFilesPreferences.getLanguageFlow
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.readTextureShrinkingOption
@@ -128,10 +130,13 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
             Box(
                 modifier = Modifier
                     .background(customColor)
+                    .fillMaxSize()
                     .padding(top = 65.dp, bottom = 45.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(bottom = 40.dp)
+                    modifier = Modifier
+                        .background(customColor)
+                        .padding(bottom = 45.dp),
                 ) {
                     if (codeGroupOption == "OpenMW" && orientation != Configuration.ORIENTATION_LANDSCAPE) {
                         ToggleFeatureSwitch(context)
@@ -427,6 +432,7 @@ fun DeveloperMenu() {
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, Color.Black)
+            .verticalScroll(rememberScrollState())
             .background(color = customColor)
             .clickable { isColumnExpanded = !isColumnExpanded },
         horizontalAlignment = Alignment.CenterHorizontally
@@ -558,7 +564,7 @@ fun DevInsert() {
                     color = Color.White
                 )
                 Text(
-                    text = "This enables / disables the launcher files check on game launch. Odd bug with Andfroid 15?",
+                    text = "This enables / disables the launcher files check on game launch. Odd bug with Android 15?",
                     color = Color.White,
                     style = TextStyle(
                         fontSize = 12.sp,
@@ -812,7 +818,8 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.RESOLUTION_X_KEY.name -> GameFilesPreferences.saveResolutionX(context, value.toInt())
                                     GameFilesPreferences.RESOLUTION_Y_KEY.name -> GameFilesPreferences.saveResolutionY(context, value.toInt())
                                     GameFilesPreferences.ICON_GLOW_KEY.name -> saveIconGlow(context, value.toBoolean())
-                                    GameFilesPreferences.COMMAND_LINE_KEY.name -> GameFilesPreferences.saveCommandLine(context, value)
+                                    GameFilesPreferences.ARG_LINE_KEY.name -> GameFilesPreferences.saveARGLine(context, value)
+                                    GameFilesPreferences.ENV_LINE_KEY.name -> GameFilesPreferences.saveENVLine(context, value)
                                     GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
                                     GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> saveAutoMouseMode(context, value)
                                     GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
@@ -822,7 +829,9 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR.name -> GameFilesPreferences.setExtensionAllowedToEdit(context, value)
                                     GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
                                     GameFilesPreferences.WHATS_NEW_KEY.name -> GameFilesPreferences.setWhatsNew(context, value.toBoolean())
+                                    GameFilesPreferences.TRANSLATION_ENABLED_KEY.name -> GameFilesPreferences.saveTranslationState(context, value.toBoolean())
                                     GameFilesPreferences.TUTORIAL_KEY.name -> GameFilesPreferences.setTutorial(context, value.toBoolean())
+                                    GameFilesPreferences.SUPPORTED_LANGUAGES.name -> GameFilesPreferences.setSupportedLanguages(context, value)
                                 }
                             }
                             onDismiss()
@@ -899,6 +908,7 @@ fun FeaturesSwitches(context: Context) {
     var showDialog by remember { mutableStateOf(false) }
     val controllerConnected = isControllerConnected(context)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
+    val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
     Column {
         if (!launchedActivity) {
             OpenMW()
@@ -1166,11 +1176,52 @@ fun FeaturesSwitches(context: Context) {
                 CodeGroupOptionSelector()
             }
             HorizontalDivider(color = Color.White, thickness = 1.dp)
+            // Add the new feature enabled switch
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Enable Translation",
+                        color = Color.White
+                    )
+                    Text(
+                        text = "This enables language translation (Experimental).",
+                        color = Color.White,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif
+                        )
+                    )
+                }
+
+                Switch(
+                    checked = translationChecked,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            GameFilesPreferences.saveTranslationState(context, !translationChecked)
+                        }
+                    }
+                )
+            }
+            if (translationChecked) {
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                LanguageSelector(context)
+            }
+            HorizontalDivider(color = Color.White, thickness = 1.dp)
             BackgroundAnimationOptionSelector()
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             TextureShrinkingOptionSelector()
             HorizontalDivider(color = Color.White, thickness = 1.dp)
-
             CharsetDropdownMenu { newEncoding ->
                 updateCharset(newEncoding)
             }
@@ -1477,9 +1528,9 @@ fun TextureShrinkingOptionSelector() {
 }
 
 @Composable
-fun BackgroundAnimationOptionSelector() {
-    val context = LocalContext.current
-    val backgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
+fun LanguageSelector(context: Context) {
+    val languageSelection by getLanguageFlow(context).collectAsState(initial = "en")
+    val supportedLanguages by GameFilesPreferences.getSupportedLanguagesFlow(context).collectAsState(initial = listOf("en,ru,hr,fr"))
     var expanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -1492,66 +1543,34 @@ fun BackgroundAnimationOptionSelector() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Background Animations", color = Color.White)
+            Text("Select Language", color = Color.White)
             Box(
                 modifier = Modifier
                     .clickable { expanded = true }
             ) {
-                Text(backgroundAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(languageSelection, modifier = Modifier.padding(8.dp), color = Color.White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
                     modifier = Modifier
                         .border(1.dp, Color.Black)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("None", color = Color.White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setBackgroundAnimation(context, "None")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
+                    supportedLanguages.forEach { language ->
+                        DropdownMenuItem(
+                            text = { Text(language, color = Color.White) },
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        GameFilesPreferences.setLanguage(context, language)
+                                        println("Language set to: $language")
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                    }
                                 }
+                                expanded = false
                             }
-                            expanded = false
-                        })
-                    DropdownMenuItem(
-                        text = { Text("Bouncing Background", color = Color.White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setBackgroundAnimation(context, "BouncingBackground")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
-                    DropdownMenuItem(
-                        text = { Text("Rotating Image Background", color = Color.White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setBackgroundAnimation(context, "RotatingImageBackground")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
-                    DropdownMenuItem(
-                        text = { Text("Circular Background", color = Color.White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setBackgroundAnimation(context, "CircularBackground")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                        )
+                    }
                 }
             }
         }
@@ -1916,6 +1935,91 @@ fun ControlsMenu() {
         }
     }
 }
+
+
+
+@Composable
+fun BackgroundAnimationOptionSelector() {
+    val context = LocalContext.current
+    val backgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
+    var expanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(color = customColor)
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Background Animations", color = Color.White)
+            Box(
+                modifier = Modifier
+                    .clickable { expanded = true }
+            ) {
+                Text(backgroundAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier
+                        .border(1.dp, Color.Black)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None", color = Color.White) },
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "None")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Bouncing Background", color = Color.White) },
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "BouncingBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Rotating Image Background", color = Color.White) },
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "RotatingImageBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Circular Background", color = Color.White) },
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    GameFilesPreferences.setBackgroundAnimation(context, "CircularBackground")
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                            }
+                            expanded = false
+                        })
+                }
+            }
+        }
+    }
+}
+
 
 @Composable
 fun ControlsInsert() {

@@ -64,6 +64,7 @@ import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
+import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.enableLogcat
 import java.io.File
@@ -307,10 +308,6 @@ class EngineActivity : SDLActivity() {
         }
     }
 
-    private suspend fun getCommandLine(context: Context): String {
-        return GameFilesPreferences.getCommandLine(context).first() ?: ""
-    }
-
     private fun setEnvironmentVariables(context: Context) {
         if (UIStateManager.tempCodeGroup == "OpenMW") {
             try {
@@ -323,6 +320,27 @@ class EngineActivity : SDLActivity() {
 
                 Os.setenv("OPENMW_GLES_VERSION", "3", true)
                 Os.setenv("LIBGL_ES", "3", true)
+
+                // Get the command line string from DataStore
+                val envLine = getENVLine(context)
+
+                envLine?.let {
+                    if (it.isNotEmpty()) {
+                        // Split the command line string by commas to get individual key-value pairs
+                        envLine.split(" ").forEach { pair ->
+                            // Split each pair by '=' to separate key and value
+                            val keyValue = pair.trim().split("=")
+                            if (keyValue.size == 2) {
+                                val key = keyValue[0].trim()
+                                val value = keyValue[1].trim()
+                                if (key.isNotEmpty() && value.isNotEmpty()) {
+                                    Os.setenv(key, value, true)
+                                }
+                            }
+                        }
+                    }
+                }
+
             } catch (e: ErrnoException) {
                 Log.e("OpenMW", "Failed setting environment variables.")
                 e.printStackTrace()
@@ -331,21 +349,6 @@ class EngineActivity : SDLActivity() {
             //Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
 
             CoroutineScope(Dispatchers.IO).launch {
-                val commandLine: String = getCommandLine(context).toString()
-                withContext(Dispatchers.Main) {
-                    if (commandLine.isNotEmpty()) {
-                        val envs: List<String> = commandLine.split(" ", "\n")
-                        var i = 0
-
-                        repeat(envs.count())
-                        {
-                            val env: List<String> = envs[i].split("=")
-                            if (env.count() == 2) Os.setenv(env[0], env[1], true)
-                            i = i + 1
-                        }
-                    }
-                }
-
                 GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
                     if (avoid16bits) {
                         Os.setenv("LIBGL_AVOID16BITS", "1", true)
@@ -394,7 +397,7 @@ class EngineActivity : SDLActivity() {
 
     override fun getArguments(): Array<String> {
         val commandLineArgs = runBlocking {
-            GameFilesPreferences.getCommandLine(this@EngineActivity).first() ?: ""
+            GameFilesPreferences.getARGLine(this@EngineActivity).first() ?: ""
         }
 
         // Check if command-line arguments are valid

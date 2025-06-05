@@ -1,6 +1,7 @@
 package org.openmw.utils
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,12 +10,19 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.openmw.ui.controls.UIStateManager
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "game_files_prefs")
 
@@ -27,7 +35,8 @@ object GameFilesPreferences {
     val RESOLUTION_X_KEY = intPreferencesKey("resolution_x")
     val RESOLUTION_Y_KEY = intPreferencesKey("resolution_y")
     val ICON_GLOW_KEY = booleanPreferencesKey("icon_glow")
-    val COMMAND_LINE_KEY = stringPreferencesKey("commandLine")
+    val ARG_LINE_KEY = stringPreferencesKey("argLine")
+    val ENV_LINE_KEY = stringPreferencesKey("envLine")
     val USER_OPTIONS_KEY = stringPreferencesKey("userOptions")
     val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("autoMouseMode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
@@ -39,9 +48,12 @@ object GameFilesPreferences {
     val SELECTED_MOUSE_KEYS = stringPreferencesKey("selected_mouse")
     val ALLOWED_TO_TEXT_EDITOR = stringPreferencesKey("allowed_to_edit")
     val NEW_FEATURE_ENABLED_KEY = booleanPreferencesKey("new_feature_enabled")
+    val TRANSLATION_ENABLED_KEY = booleanPreferencesKey("translation_enabled")
     private val _gameFilesUri = MutableStateFlow<String?>(null)
     val gameFilesUri: StateFlow<String?> = _gameFilesUri
     val BACKGROUND_ANIMATION_KEY = stringPreferencesKey("background_animation")
+    val LANGUAGE_KEY = stringPreferencesKey("language")
+    val SUPPORTED_LANGUAGES = stringPreferencesKey("supported_languages")
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
@@ -57,6 +69,22 @@ object GameFilesPreferences {
     val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
 
     val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
+
+    fun initialize(context: Context) {
+        // Collect DataStore changes to update UIStateManager.languageSet
+        CoroutineScope(Dispatchers.Main).launch {
+            context.dataStore.data
+                .map { preferences ->
+                    preferences[LANGUAGE_KEY] ?: "en"
+                }
+                .collect { newLanguage ->
+                    if (UIStateManager.languageSet != newLanguage) {
+                        Log.d("LanguageDebug", "Updating UIStateManager.languageSet to: $newLanguage")
+                        UIStateManager.languageSet = newLanguage
+                    }
+                }
+        }
+    }
 
     suspend fun setOffsetXMouse(context: Context, offsetX: Float) {
         context.dataStore.edit { preferences ->
@@ -106,6 +134,49 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun setLanguage(context: Context, language: String) {
+        context.dataStore.edit { preferences ->
+            preferences[LANGUAGE_KEY] = language
+            println("DataStore set to: $language")
+        }
+    }
+
+    fun getLanguageFlow(context: Context): StateFlow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[LANGUAGE_KEY] ?: "en"
+        }.stateIn(
+            scope = CoroutineScope(Dispatchers.Main),
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = "en"
+        )
+    }
+
+    fun getLanguage(context: Context): Flow<String?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[LANGUAGE_KEY]
+        }
+    }
+
+    suspend fun setSupportedLanguages(context: Context, languages: String) {
+        context.dataStore.edit { preferences ->
+            preferences[SUPPORTED_LANGUAGES] = languages
+            println("Supported languages set to: $languages")
+        }
+    }
+
+    fun getSupportedLanguagesFlow(context: Context): Flow<List<String>> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SUPPORTED_LANGUAGES]?.split(",")?.map { it.trim() } ?: run {
+                val defaultLanguages = "en,ru,hr,fr"
+                context.dataStore.edit { prefs ->
+                    prefs[SUPPORTED_LANGUAGES] = defaultLanguages
+                    println("Initialized supported languages: $defaultLanguages")
+                }
+                defaultLanguages.split(",").map { it.trim() }
+            }
+        }
+    }
+
     fun getGameFilesUri(context: Context): String? {
         val dataStoreKey = GAME_FILES_URI_KEY
         val dataStore = context.dataStore
@@ -147,6 +218,20 @@ object GameFilesPreferences {
     suspend fun clearCustomGLDriverPath(context: Context) {
         context.dataStore.edit { preferences ->
             preferences.remove(CUSTOM_GL_DRIVER_KEY)
+        }
+    }
+
+    // Synchronous function to get env line string from DataStore
+    fun getENVLine(context: Context): String? {
+        return runBlocking {
+            context.dataStore.data.first()[ENV_LINE_KEY]
+        }
+    }
+
+    // Function to save env line string to DataStore
+    suspend fun saveENVLine(context: Context, envLine: String) {
+        context.dataStore.edit { preferences ->
+            preferences[ENV_LINE_KEY] = envLine
         }
     }
 
@@ -226,15 +311,15 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun saveCommandLine(context: Context, commandLine: String) {
+    suspend fun saveARGLine(context: Context, argLine: String) {
         context.dataStore.edit { preferences ->
-            preferences[COMMAND_LINE_KEY] = commandLine
+            preferences[ARG_LINE_KEY] = argLine
         }
     }
 
-    fun getCommandLine(context: Context): Flow<String?> {
+    fun getARGLine(context: Context): Flow<String?> {
         return context.dataStore.data.map { settings ->
-            settings[COMMAND_LINE_KEY]
+            settings[ARG_LINE_KEY]
         }
     }
 
@@ -384,6 +469,18 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun saveTranslationState(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[TRANSLATION_ENABLED_KEY] = isEnabled
+        }
+    }
+
+    fun loadTranslationState(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[TRANSLATION_ENABLED_KEY] ?: false
+        }
+    }
+
     fun getBackgroundAnimation(context: Context): String? {
         val dataStore = context.dataStore
         return runBlocking {
@@ -487,6 +584,9 @@ suspend fun initializePreferences(context: Context) {
         if (!preferences.contains(GameFilesPreferences.NEW_FEATURE_ENABLED_KEY)) {
             preferences[GameFilesPreferences.NEW_FEATURE_ENABLED_KEY] = false
         }
+        if (!preferences.contains(GameFilesPreferences.TRANSLATION_ENABLED_KEY)) {
+            preferences[GameFilesPreferences.TRANSLATION_ENABLED_KEY] = false
+        }
         if (!preferences.contains(GameFilesPreferences.WHATS_NEW_KEY)) {
             preferences[GameFilesPreferences.WHATS_NEW_KEY] = true
         }
@@ -495,6 +595,12 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.BACKGROUND_ANIMATION_KEY)) {
             preferences[GameFilesPreferences.BACKGROUND_ANIMATION_KEY] = "BouncingBackground"
+        }
+        if (!preferences.contains(GameFilesPreferences.LANGUAGE_KEY)) {
+            preferences[GameFilesPreferences.LANGUAGE_KEY] = "en"
+        }
+        if (!preferences.contains(GameFilesPreferences.SUPPORTED_LANGUAGES)) {
+            preferences[GameFilesPreferences.SUPPORTED_LANGUAGES] = "en,ru,hr,fr,es,de,it,pt,ja,zh,ar,hi,pl,uk,vi,ko,th,bn,ta,ur,cs"
         }
         if (!preferences.contains(GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR)) {
             preferences[GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR] = "sh,txt,db,xml,cfg,json,py,yaml,lua,omwscripts,log,frag,vert,layout,glsl,omwfx"
