@@ -138,16 +138,17 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 data class ModValue(
-    var id: Int,
+    val id: Int,
     val category: String,
     val value: String,
-    val isChecked: Boolean,
-    var originalIndex: Int
+    val isChecked: Boolean
 ) {
     companion object {
-        fun updateUIFromModValues(categories: List<String>): List<List<ModValue>> {
-            val newModValues = readModValues()
-            return newModValues.categorizeModValues(categories)
+        fun updateUIFromModValues(
+            categories: List<String>,
+            configPath: String = Constants.USER_OPENMW_CFG
+        ): List<List<ModValue>> {
+            return readModValues(configPath).categorizeModValues(categories)
         }
     }
 }
@@ -343,16 +344,87 @@ fun modPathSelection(context: Context, directory: File, onPathPersisted: (String
             val files = findFilesWithExtensions(selectedDirectory, extensions)
             val modPath = directory.absolutePath
 
-            val modValues = files.mapIndexed { index, file ->
+            // Read existing content from the file as raw lines
+            val file = File(Constants.USER_OPENMW_CFG)
+            val existingLines = if (file.exists()) {
+                file.readLines().toMutableList()
+            } else {
+                mutableListOf()
+            }
+
+            // Create new mod values
+            val newModValues = files.mapIndexed { index, file ->
                 val fileName = file.name ?: ""
                 val nameWithoutExtension = fileName.substringBeforeLast(".")
                 val extension = fileName.substringAfterLast(".")
-                ModValue(index, "content", "$nameWithoutExtension.$extension", isChecked = true, originalIndex = index + 1) // Set isChecked as needed
-            }.toMutableList()
+                ModValue(index + 1, "content", "$nameWithoutExtension.$extension", isChecked = true)
+            }.toMutableList().filter { it.value !in ignoreList }.toMutableList()
 
-            modValues.add(ModValue(modValues.size, "data", modPath ?: "", isChecked = true, originalIndex = modValues.size + 1)) // Set isChecked as needed
+            newModValues.add(ModValue(newModValues.size + 1, "data", modPath, isChecked = true))
 
-            writeModValuesToFile(modValues, Constants.USER_OPENMW_CFG, ignoreList)
+            // Convert new mod values to file lines
+            val newContentLines = newModValues
+                .filter { it.category == "content" }
+                .map { "content=${it.value}" }
+                .toSet()
+
+            val newDataLines = newModValues
+                .filter { it.category == "data" }
+                .map { "data=\"${it.value}\"" }
+                .toSet()
+
+            // Find insertion points for each category
+            val lastContentIndex = existingLines.indexOfLast { it.startsWith("content=") }
+            val lastDataIndex = existingLines.indexOfLast { it.startsWith("data=") }
+
+            // Create a new list with inserted lines
+            val updatedLines = existingLines.toMutableList()
+
+            // Insert new content lines after the last existing content line
+            newContentLines.forEach { line ->
+                if (!existingLines.contains(line)) {
+                    if (lastContentIndex != -1) {
+                        updatedLines.add(lastContentIndex + 1, line)
+                    } else {
+                        // If no existing content lines, find or create the Plugins section
+                        val pluginsSectionIndex = existingLines.indexOfFirst { it.contains("## Plugins") }
+                        if (pluginsSectionIndex != -1) {
+                            // Add after the section header
+                            updatedLines.add(pluginsSectionIndex + 1, line)
+                        } else {
+                            // Add at the end if no section found
+                            updatedLines.add(line)
+                        }
+                    }
+                }
+            }
+
+            // Insert new data lines after the last existing data line
+            newDataLines.forEach { line ->
+                if (!existingLines.contains(line)) {
+                    if (lastDataIndex != -1) {
+                        updatedLines.add(lastDataIndex + 1, line)
+                    } else {
+                        // If no existing data lines, find or create the Data Paths section
+                        val dataSectionIndex = existingLines.indexOfFirst { it.contains("## Data Paths") }
+                        if (dataSectionIndex != -1) {
+                            // Add after the section header
+                            updatedLines.add(dataSectionIndex + 1, line)
+                        } else {
+                            // Add at the end if no section found
+                            updatedLines.add(line)
+                        }
+                    }
+                }
+            }
+
+            // Write the updated lines back to the file
+            file.bufferedWriter().use { writer ->
+                updatedLines.forEach { line ->
+                    writer.write(line)
+                    writer.newLine()
+                }
+            }
 
             if (files.isNotEmpty()) {
                 onPathPersisted(modPath)
@@ -366,74 +438,95 @@ fun modPathSelection(context: Context, directory: File, onPathPersisted: (String
     }
 }
 
-fun readModValues(): List<ModValue> {
-    val values = mutableListOf<ModValue>()
-    val validCategories = setOf("data", "content", "groundcover")
+/**
+ * Finds the start and end line numbers of a given category in the file.
+ * Returns a Pair<Int, Int> (startLine, endLine), or null if not found.
+ */
+private fun findCategoryBounds(file: File, category: String): Pair<Int, Int>? {
+    val lines = file.readLines()
+    var start = -1
+    var end = -1
 
-    // Check if the file exists
-    val configFile = File(Constants.USER_OPENMW_CFG)
-    if (!configFile.exists()) {
-        return values // Return an empty list if the file doesn't exist
+    lines.forEachIndexed { index, line ->
+        val trimmedLine = line.trim()
+        if (trimmedLine.startsWith(category) || trimmedLine.startsWith(";$category")) {
+            if (start == -1) start = index
+            end = index
+        } else if (start != -1 && "=" in trimmedLine && !trimmedLine.startsWith(" ") && !trimmedLine.startsWith("#")) {
+            // Stop if we hit a different category (new unindented key-value line)
+            return@forEachIndexed
+        }
     }
+
+    return if (start != -1) Pair(start, end) else null
+}
+
+fun readModValues(
+    configPath: String = Constants.USER_OPENMW_CFG,
+    validCategories: Set<String> = setOf("data", "content", "groundcover")
+): List<ModValue> {
+    val values = mutableListOf<ModValue>()
+    val configFile = File(configPath)
+
+    if (!configFile.exists()) return emptyList()
 
     configFile.forEachLine { line ->
         val trimmedLine = line.trim()
         if ("=" in trimmedLine) {
-            val isChecked = !trimmedLine.startsWith("#")
-            val (category, value) = trimmedLine.removePrefix("#").split("=", limit = 2).map { it.trim() }
-            if (category in validCategories) {
-                values.add(ModValue(values.size, category, value, isChecked, values.size + 1))
+            try {
+                val isChecked = !trimmedLine.startsWith(";")
+                val (category, value) = trimmedLine.removePrefix(";").split("=", limit = 2).map { it.trim() }
+                if (category in validCategories) {
+                    values.add(ModValue(values.size + 1, category, value, isChecked))
+                }
+            } catch (e: Exception) {
+                // Log or handle malformed lines if needed
+                println("Skipping malformed line: $trimmedLine")
             }
         }
     }
     return values
 }
 
-
-fun writeModValuesToFile(modValues: List<ModValue>, filePath: String, ignoreList: List<String>) {
+fun writeModValuesToFile(
+    modValues: List<ModValue>,
+    filePath: String = Constants.USER_OPENMW_CFG,
+    targetCategory: String? = null  // If set, only updates this category's section
+) {
     val file = File(filePath)
+    if (!file.exists()) return
 
-    // Read existing lines while maintaining order and categories
-    val existingLines = mutableListOf<String>().apply {
-        if (file.exists()) {
-            file.forEachLine { line ->
-                if (line.trim().isNotEmpty()) {
-                    add(line.trim())
-                }
+    val lines = file.readLines().toMutableList()
+
+    // If a targetCategory is specified, only modify that section
+    if (targetCategory != null) {
+        val (start, end) = findCategoryBounds(file, targetCategory) ?: return
+
+        // Filter modValues for the target category
+        val newCategoryLines = modValues
+            .filter { it.category == targetCategory }
+            .sortedBy { it.id }
+            .map { modValue ->
+                if (modValue.isChecked) "${modValue.category}=${modValue.value}"
+                else ";${modValue.category}=${modValue.value}"
             }
-        }
-    }
 
-    val sortedModValues = modValues.sortedWith(compareBy({ it.category }, { it.originalIndex }))
-    val categorizedModValues = sortedModValues.groupBy { it.category }
-    val orderedCategories = listOf("data", "content", "groundcover")
-
-    // Create a map to track already present lines per category
-    val existingCategoryLines = orderedCategories.associateWith { category ->
-        existingLines.filter { it.startsWith(category) }.toMutableList()
-    }
-
-    // Append new lines to existing category lines
-    orderedCategories.forEach { category ->
-        categorizedModValues[category]?.sortedBy { it.originalIndex }?.forEach { modValue ->
-            val line = "${modValue.category}=${modValue.value}" // Ignore isChecked
-            val lineWithoutPrefix = line.removePrefix("#")
-            val duplicates = existingCategoryLines[category]?.map { it.removePrefix("#") } ?: emptyList()
-            if (!duplicates.contains(lineWithoutPrefix) && !ignoreList.contains(modValue.value)) { // Add only if it's not a duplicate and not in ignore list
-                existingCategoryLines[category]!!.add(line)
+        // Replace only the target section
+        lines.subList(start, end + 1).clear()
+        lines.addAll(start, newCategoryLines)
+    } else {
+        // Fallback: Full rewrite (original behavior)
+        val newLines = modValues
+            .sortedBy { it.id }
+            .map { modValue ->
+                if (modValue.isChecked) "${modValue.category}=${modValue.value}"
+                else ";${modValue.category}=${modValue.value}"
             }
-        }
+        lines.clear()
+        lines.addAll(newLines)
     }
 
-    // Combine final lines preserving the order
-    val finalLines = mutableListOf<String>()
-    orderedCategories.forEach { category ->
-        finalLines.addAll(existingCategoryLines[category]!!)
-        finalLines.add("") // Add a newline between categories
-    }
-
-    // Write all lines back to the file
-    file.writeText(finalLines.joinToString("\n"))
+    file.writeText(lines.joinToString("\n"))
 }
 
 fun searchMods(query: String, modValues: List<ModValue>, category: String?): List<ModValue> {
@@ -783,7 +876,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                         // Reload the mod values
                         categorizedModValues = categories.map { category ->
-                            newModValues.filter { it.category == category }
+                            readModValues().filter { it.category == category }
                         }
                     }
                     showFileBrowser = false
@@ -874,7 +967,8 @@ fun ModValuesList(modValues: List<ModValue>) {
         if (downloader) {
             if (hasInternetPermission(context)) {
                 //DownloadAndRunApp()
-                TermuxView(context)
+                runPythonCode(context)
+
                 //ModFilterAndDisplay()
             } else {
                 Text("Enable internet for the options here.", color = Color.White)
@@ -1162,14 +1256,14 @@ fun ModValuesList(modValues: List<ModValue>) {
                 modifier = Modifier
                     .fillMaxSize(),
                 state = lazyListState,
-                contentPadding = PaddingValues(8.dp, bottom = 45.dp),
+                contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (showMods) {
                     items(
                         categorizedModValues[selectedTabIndex],
-                        key = { it.originalIndex }) { modValue ->
-                        ReorderableItem(reorderableLazyListState, key = modValue.originalIndex) {
+                        key = { it.id }) { modValue ->
+                        ReorderableItem(reorderableLazyListState, key = modValue.id) {
                             var isDragging by remember { mutableStateOf(false) }
                             var showPopup by remember { mutableStateOf(false) }
                             var showDialog2 by remember { mutableStateOf(false) }
@@ -1206,48 +1300,36 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         checked = isChecked,
                                         onCheckedChange = { checked ->
                                             isChecked = checked
-                                            val currentList =
-                                                categorizedModValues[selectedTabIndex].toMutableList()
-                                            val index =
-                                                currentList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+
+                                            // Update in-memory state
+                                            val currentList = categorizedModValues[selectedTabIndex].toMutableList()
+                                            val index = currentList.indexOfFirst { it.id == modValue.id }
                                             if (index != -1) {
-                                                currentList[index] =
-                                                    currentList[index].copy(isChecked = checked)
-                                            }
-                                            categorizedModValues =
-                                                categorizedModValues.toMutableList().apply {
+                                                currentList[index] = currentList[index].copy(isChecked = checked)
+                                                categorizedModValues = categorizedModValues.toMutableList().apply {
                                                     this[selectedTabIndex] = currentList
                                                 }
+                                            }
 
-                                            // Update file
+                                            // Directly modify just this line in the file
                                             val file = File(Constants.USER_OPENMW_CFG)
-                                            val existingLines = mutableListOf<String>()
                                             if (file.exists()) {
-                                                file.forEachLine { line ->
-                                                    if (line.trim().isNotEmpty()) {
-                                                        existingLines.add(line.trim())
+                                                val lines = file.readLines()
+                                                val newLines = lines.map { line ->
+                                                    val trimmed = line.trim()
+                                                    when {
+                                                        trimmed == "${modValue.category}=${modValue.value}" && !checked ->
+                                                            ";${modValue.category}=${modValue.value}"
+                                                        trimmed == ";${modValue.category}=${modValue.value}" && checked ->
+                                                            "${modValue.category}=${modValue.value}"
+                                                        else -> line
                                                     }
                                                 }
+                                                file.writeText(newLines.joinToString("\n"))
                                             }
-                                            val updatedLines = existingLines.map { line ->
-                                                if (line.contains(modValue.value)) {
-                                                    if (checked) {
-                                                        modValue.category + "=" + modValue.value
-                                                    } else {
-                                                        "#" + modValue.category + "=" + modValue.value
-                                                    }
-                                                } else {
-                                                    line
-                                                }
-                                            }
-                                            file.writeText(updatedLines.joinToString("\n") + "\n")
-
-                                            // Reload the mod values and update the UI
-                                            categorizedModValues = ModValue.updateUIFromModValues(categories)
-
                                         }
                                     )
-                                    Column(modifier = Modifier.padding(16.dp).weight(1f)) {
+                                    Column(modifier = Modifier.padding(4.dp).weight(1f)) {
                                         var translatedText by remember { mutableStateOf("") }
                                         if (translationChecked) {
                                             TranslateText(
@@ -1260,11 +1342,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             )
                                         }
                                         Text(
-                                            text = if (translationChecked) translatedText else modValue.value,
+                                            text = if (translationChecked) translatedText else modValue.value.replace("/storage/emulated/0/", ""),
                                             style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                         )
                                         Text(
-                                            text = "Load Order: ${modValue.originalIndex}",
+                                            text = "Load Order: ${modValue.id}",
                                             style = MaterialTheme.typography.bodySmall.copy(color = Color.White)
                                         )
                                     }
@@ -1286,40 +1368,31 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         vibrate(context)
                                                     }
 
-                                                    val currentList =
-                                                        categorizedModValues[selectedTabIndex].toMutableList()
+                                                    val currentList = categorizedModValues[selectedTabIndex].toMutableList()
 
-                                                    // Update the original indexes based on current list order
+                                                    // Update IDs based on new order
                                                     currentList.forEachIndexed { index, item ->
-                                                        currentList[index] =
-                                                            item.copy(originalIndex = index + 1)
+                                                        currentList[index] = item.copy(id = index + 1)
                                                     }
 
-                                                    categorizedModValues =
-                                                        categorizedModValues.toMutableList().apply {
-                                                            this[selectedTabIndex] = currentList
-                                                        }
+                                                    categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                        this[selectedTabIndex] = currentList
+                                                    }
 
-                                                    // Update the file with the new order
-                                                    val file = File(Constants.USER_OPENMW_CFG)
-                                                    val finalLines = categorizedModValues.flatten()
-                                                        .sortedWith(
-                                                            compareBy(
-                                                                { categories.indexOf(it.category) },
-                                                                { it.originalIndex })
-                                                        )
-                                                        .map { modValue ->
-                                                            if (modValue.isChecked) {
-                                                                "${modValue.category}=${modValue.value}"
-                                                            } else {
-                                                                "#${modValue.category}=${modValue.value}"
-                                                            }
-                                                        }
-                                                    file.writeText(finalLines.joinToString("\n") + "\n")
+                                                    // Get the category being modified (e.g., "data", "content", "groundcover")
+                                                    val modifiedCategory = categories[selectedTabIndex]
 
-                                                    // Reload the mod values and update the UI
+                                                    // Write ONLY the modified category's section
+                                                    writeModValuesToFile(
+                                                        modValues = categorizedModValues.flatten(),
+                                                        filePath = Constants.USER_OPENMW_CFG,
+                                                        targetCategory = modifiedCategory  // This ensures only that section is updated
+                                                    )
+
+                                                    // Reload the UI
                                                     categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
+
                                             ),
                                             onClick = { showDialog2 = true },
                                         ) {
@@ -1362,40 +1435,43 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 Button(
                                                     onClick = {
                                                         // Handle the switch category action
-                                                        val updatedList =
-                                                            categorizedModValues[selectedTabIndex].toMutableList()
-                                                        val index =
-                                                            updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                        val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                        val index = updatedList.indexOfFirst { it.id == modValue.id }
                                                         if (index != -1) {
-                                                            val newCategory =
-                                                                if (modValue.category == "content") "groundcover" else "content"
-                                                            updatedList[index] =
-                                                                updatedList[index].copy(category = newCategory)
-                                                            categorizedModValues =
-                                                                categorizedModValues.toMutableList()
-                                                                    .apply {
-                                                                        this[selectedTabIndex] =
-                                                                            updatedList
-                                                                    }
+                                                            val newCategory = if (modValue.category == "content") "groundcover" else "content"
+                                                            updatedList[index] = updatedList[index].copy(category = newCategory)
+                                                            categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                                this[selectedTabIndex] = updatedList
+                                                            }
 
-                                                            // Update the file directly with the new category values
+                                                            // Update the file by removing the matching line and appending to the correct category
                                                             val file = File(Constants.USER_OPENMW_CFG)
-                                                            val existingLines = mutableListOf<String>()
+                                                            val updatedLines = mutableListOf<String>()
                                                             if (file.exists()) {
                                                                 file.forEachLine { line ->
-                                                                    if (line.trim().isNotEmpty()) {
-                                                                        existingLines.add(line.trim())
+                                                                    // Skip the line that matches the modValue to remove it
+                                                                    if (line.trim() != ";${modValue.category}=${modValue.value}" && line.trim() != "${modValue.category}=${modValue.value}") {
+                                                                        updatedLines.add(line)
                                                                     }
                                                                 }
                                                             }
 
-                                                            // Update file with new categories
-                                                            val finalLines =
-                                                                categorizedModValues.flatten()
-                                                                    .map { modValue ->
-                                                                        "${modValue.category}=${modValue.value}"
-                                                                    }
-                                                            file.writeText(finalLines.joinToString("\n") + "\n")
+                                                            // Find the last line with the new category to append after it
+                                                            val newLine = "${newCategory}=${modValue.value}"
+                                                            val lastCategoryIndex = updatedLines.indexOfLast { it.trim().startsWith("$newCategory=") }
+                                                            val appendIndex = if (lastCategoryIndex != -1) {
+                                                                // Append after the last line of the new category
+                                                                lastCategoryIndex + 1
+                                                            } else {
+                                                                // If no lines exist for the new category, append at the end
+                                                                updatedLines.size
+                                                            }
+
+                                                            // Insert the new line at the determined index
+                                                            updatedLines.add(appendIndex, newLine)
+
+                                                            // Write the updated content back to the file
+                                                            file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
                                                             categorizedModValues = ModValue.updateUIFromModValues(categories)
@@ -1408,7 +1484,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                     )
                                                 }
-
                                                 Spacer(modifier = Modifier.height(8.dp))
 
                                                 Button(
@@ -1459,25 +1534,28 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             Button(
                                                 onClick = {
                                                     // Handle the delete action
-                                                    val updatedList =
-                                                        categorizedModValues[selectedTabIndex].toMutableList()
-                                                    val index =
-                                                        updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                    val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                    val index = updatedList.indexOfFirst { it.id == modValue.id }
                                                     if (index != -1) {
                                                         updatedList.removeAt(index)
-                                                        categorizedModValues =
-                                                            categorizedModValues.toMutableList().apply {
-                                                                this[selectedTabIndex] = updatedList
-                                                            }
+                                                        categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                            this[selectedTabIndex] = updatedList
+                                                        }
 
-                                                        // Update the file after deletion
+                                                        // Update the file by removing the matching line
                                                         val file = File(Constants.USER_OPENMW_CFG)
-                                                        val finalLines =
-                                                            categorizedModValues.flatten()
-                                                                .map { modValue ->
-                                                                    "${modValue.category}=${modValue.value}"
+                                                        val updatedLines = mutableListOf<String>()
+                                                        if (file.exists()) {
+                                                            file.forEachLine { line ->
+                                                                // Skip the line that matches the modValue to remove it
+                                                                if (line.trim() != ";${modValue.category}=${modValue.value}" && line.trim() != "${modValue.category}=${modValue.value}") {
+                                                                    updatedLines.add(line)
                                                                 }
-                                                        file.writeText(finalLines.joinToString("\n") + "\n")
+                                                            }
+                                                        }
+
+                                                        // Write the updated content back to the file, ensuring no trailing empty line
+                                                        file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
                                                         categorizedModValues = ModValue.updateUIFromModValues(categories)
@@ -1499,7 +1577,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 if (showMoveDialog) {
                                     // Get the initial index of the mod
                                     val initialIndex =
-                                        categorizedModValues[selectedTabIndex].indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                        categorizedModValues[selectedTabIndex].indexOfFirst { it.id == modValue.id }
                                     selectedIndex = initialIndex
 
                                     AlertDialog(
@@ -1588,68 +1666,67 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 onClick = {
                                                     // Handle the move action if the positions are different
                                                     if (!isSamePosition) {
-                                                        val updatedList =
-                                                            categorizedModValues[selectedTabIndex].toMutableList()
-                                                        val currentIndex =
-                                                            updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                        val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                        val currentIndex = updatedList.indexOfFirst { it.id == modValue.id }
 
                                                         if (currentIndex != -1) {
                                                             // Implement the logic to move the mod to the new position
                                                             val newPosition = selectedIndex
-                                                            Log.d(
-                                                                "MoveDialog",
-                                                                "Moving mod from $currentIndex to $newPosition"
-                                                            )
-                                                            val movedMod =
-                                                                updatedList.removeAt(currentIndex)
+                                                            Log.d("MoveDialog", "Moving mod from $currentIndex to $newPosition")
+                                                            val movedMod = updatedList.removeAt(currentIndex)
                                                             updatedList.add(newPosition, movedMod)
 
-                                                            // Update originalIndex for all mods
+                                                            // Update id for all mods
                                                             updatedList.forEachIndexed { index, modValue ->
-                                                                modValue.originalIndex = index
-                                                                Log.d(
-                                                                    "MoveDialog",
-                                                                    "Mod at index $index has originalIndex ${modValue.originalIndex}"
-                                                                )
+                                                                Log.d("MoveDialog", "Mod at index $index has id ${modValue.id}")
                                                             }
 
                                                             // Update the mod values
-                                                            categorizedModValues =
-                                                                categorizedModValues.toMutableList()
-                                                                    .apply {
-                                                                        this[selectedTabIndex] =
-                                                                            updatedList
-                                                                    }
+                                                            categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                                this[selectedTabIndex] = updatedList
+                                                            }
 
-                                                            // Update the file with the new positions
+                                                            // Update the file by removing the matching line and inserting at the new position
                                                             val file = File(Constants.USER_OPENMW_CFG)
-                                                            val finalLines =
-                                                                categorizedModValues.flatten()
-                                                                    .map { modValue ->
-                                                                        "${modValue.category}=${modValue.value}"
+                                                            val updatedLines = mutableListOf<String>()
+                                                            if (file.exists()) {
+                                                                file.forEachLine { line ->
+                                                                    // Skip the line that matches the modValue to remove it
+                                                                    if (line.trim() != ";${modValue.category}=${modValue.value}" && line.trim() != "${modValue.category}=${modValue.value}") {
+                                                                        updatedLines.add(line)
                                                                     }
-                                                            Log.d(
-                                                                "MoveDialog",
-                                                                "Writing to file: $finalLines"
-                                                            )
-                                                            file.writeText(finalLines.joinToString("\n") + "\n")
+                                                                }
+                                                            }
+
+                                                            // Find the insertion point for the new position among same-category lines
+                                                            val categoryLines = updatedLines.withIndex().filter { it.value.trim().startsWith("${modValue.category}=") }
+                                                            val insertIndex = if (categoryLines.isNotEmpty() && newPosition < categoryLines.size) {
+                                                                // Insert after the line at newPosition for the same category
+                                                                categoryLines[newPosition].index + 1
+                                                            } else if (categoryLines.isNotEmpty()) {
+                                                                // If newPosition is beyond the last same-category line, append after the last one
+                                                                categoryLines.last().index + 1
+                                                            } else {
+                                                                // If no lines exist for the category, append at the end
+                                                                updatedLines.size
+                                                            }
+
+                                                            // Insert the new line at the determined index
+                                                            updatedLines.add(insertIndex, "${modValue.category}=${modValue.value}")
+
+                                                            // Write the updated content back to the file
+                                                            file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
                                                             categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                             Log.d("MoveDialog", "Mod values reloaded")
                                                         } else {
-                                                            Log.d(
-                                                                "MoveDialog",
-                                                                "Mod with value not found."
-                                                            )
+                                                            Log.d("MoveDialog", "Mod with value not found.")
                                                         }
                                                         showMoveDialog = false
                                                         showPopup = false
                                                     } else {
-                                                        Log.d(
-                                                            "MoveDialog",
-                                                            "Selected index is the same as the current index."
-                                                        )
+                                                        Log.d("MoveDialog", "Selected index is the same as the current index.")
                                                     }
                                                 },
                                                 enabled = !isSamePosition
@@ -1671,38 +1748,44 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         confirmButton = {
                                             Button(
                                                 onClick = {
-                                                    val updatedList =
-                                                        categorizedModValues[selectedTabIndex].toMutableList()
-                                                    val index =
-                                                        updatedList.indexOfFirst { it.originalIndex == modValue.originalIndex }
+                                                    // Handle the switch category action
+                                                    val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
+                                                    val index = updatedList.indexOfFirst { it.id == modValue.id }
                                                     if (index != -1) {
-                                                        val newCategory =
-                                                            if (modValue.category == "content") "groundcover" else "content"
-                                                        updatedList[index] =
-                                                            updatedList[index].copy(category = newCategory)
-                                                        categorizedModValues =
-                                                            categorizedModValues.toMutableList().apply {
-                                                                this[selectedTabIndex] = updatedList
-                                                            }
+                                                        val newCategory = if (modValue.category == "content") "groundcover" else "content"
+                                                        updatedList[index] = updatedList[index].copy(category = newCategory)
+                                                        categorizedModValues = categorizedModValues.toMutableList().apply {
+                                                            this[selectedTabIndex] = updatedList
+                                                        }
 
-                                                        // Update the file directly with the new category values
+                                                        // Update the file by removing the matching line and appending to the correct category
                                                         val file = File(Constants.USER_OPENMW_CFG)
-                                                        val existingLines = mutableListOf<String>()
+                                                        val updatedLines = mutableListOf<String>()
                                                         if (file.exists()) {
                                                             file.forEachLine { line ->
-                                                                if (line.trim().isNotEmpty()) {
-                                                                    existingLines.add(line.trim())
+                                                                // Skip the line that matches the modValue to remove it
+                                                                if (line.trim() != ";${modValue.category}=${modValue.value}" && line.trim() != "${modValue.category}=${modValue.value}") {
+                                                                    updatedLines.add(line)
                                                                 }
                                                             }
                                                         }
 
-                                                        // Update file with new categories
-                                                        val finalLines =
-                                                            categorizedModValues.flatten()
-                                                                .map { modValue ->
-                                                                    "${modValue.category}=${modValue.value}"
-                                                                }
-                                                        file.writeText(finalLines.joinToString("\n") + "\n")
+                                                        // Find the last line with the new category to append after it
+                                                        val newLine = "${newCategory}=${modValue.value}"
+                                                        val lastCategoryIndex = updatedLines.indexOfLast { it.trim().startsWith("$newCategory=") }
+                                                        val appendIndex = if (lastCategoryIndex != -1) {
+                                                            // Append after the last line of the new category
+                                                            lastCategoryIndex + 1
+                                                        } else {
+                                                            // If no lines exist for the new category, append at the end
+                                                            updatedLines.size
+                                                        }
+
+                                                        // Insert the new line at the determined index
+                                                        updatedLines.add(appendIndex, newLine)
+
+                                                        // Write the updated content back to the file
+                                                        file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
                                                         categorizedModValues = ModValue.updateUIFromModValues(categories)
