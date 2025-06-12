@@ -110,6 +110,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -540,17 +541,27 @@ fun navigateToMod(
     categorizedModValues: List<List<ModValue>>,
     setSelectedTabIndex: (Int) -> Unit,
     lazyListState: LazyListState,
-    coroutineScope: CoroutineScope
+    coroutineScope: CoroutineScope,
+    setHighlightedCardId: (Int?) -> Unit  // New parameter
 ) {
-    val tabIndex = categorizedModValues.indexOfFirst { categoryList -> categoryList.any { it.id == modValue.id } }
+    setHighlightedCardId(modValue.id)  // Set the highlighted card
+
+    // Reset after 3 seconds
+    coroutineScope.launch {
+        delay(3000)
+        setHighlightedCardId(null)
+    }
+
+    val tabIndex = categorizedModValues.indexOfFirst { categoryList ->
+        categoryList.any { it.id == modValue.id }
+    }
     if (tabIndex != -1) {
         setSelectedTabIndex(tabIndex)
         val itemIndex = categorizedModValues[tabIndex].indexOfFirst { it.id == modValue.id }
         if (itemIndex != -1) {
             coroutineScope.launch {
                 try {
-                    addCustomLog("Scrolling to ${modValue.id} at index: $itemIndex", textSize = 14, textColor = Color.Magenta)
-                    lazyListState.scrollToItem(itemIndex)  // Use scrollToItem for testing
+                    lazyListState.scrollToItem(itemIndex)
                 } catch (e: Exception) {
                     addCustomLog("Error scrolling: ${e.message}", textSize = 14, textColor = Color.Red)
                 }
@@ -629,6 +640,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     }
 
     val coroutineScope = rememberCoroutineScope()
+    var highlightedCardId by remember { mutableStateOf<Int?>(null) }
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context)
         .collectAsState(initial = false)
@@ -886,11 +898,12 @@ fun ModValuesList(modValues: List<ModValue>) {
         }
         fun handleSearchResult(modValue: ModValue) {
             navigateToMod(
-                modValue,
-                categorizedModValues,
+                modValue = modValue,
+                categorizedModValues = categorizedModValues,
                 setSelectedTabIndex = { selectedTabIndex = it },
                 lazyListState = lazyListState,
-                coroutineScope = coroutineScope  // Pass the CoroutineScope
+                coroutineScope = coroutineScope,
+                setHighlightedCardId = { id -> highlightedCardId = id }  // Pass the state setter
             )
             showSearchDialog = false
             showMods = true
@@ -911,16 +924,16 @@ fun ModValuesList(modValues: List<ModValue>) {
                 ) {
                     // Category Filter Checkboxes
                     categories.forEach { category ->
-                        var isChecked by remember { mutableStateOf(false) }
+                        val isChecked = selectedCategory == category
                         Checkbox(
                             checked = isChecked,
                             onCheckedChange = { checked ->
-                                isChecked = checked
                                 selectedCategory = if (checked) category else null
-                                searchResults = if (selectedCategory != null) {
-                                    searchMods(searchQuery, modValues, selectedCategory)
+                                // Trigger search update when category changes
+                                searchResults = if (checked) {
+                                    searchMods(searchQuery, modValues, category)  // Show only selected category
                                 } else {
-                                    searchMods(searchQuery, modValues, null)
+                                    emptyList()  // Or use searchMods(searchQuery, modValues, null) to show all
                                 }
                             }
                         )
@@ -932,6 +945,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                     value = searchQuery,
                     onValueChange = {
                         searchQuery = it
+                        // Always include selectedCategory in the search
                         searchResults = searchMods(it, modValues, selectedCategory)
                     },
                     label = { Text("Search") },
@@ -944,7 +958,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         .fillMaxWidth()
                         .background(color = Color.Black)
                 ) {
-                    items(searchResults) { result ->
+                    items(searchResults, key = { it.id }) { result ->
                         Text(
                             text = result.value,
                             modifier = Modifier
@@ -1270,9 +1284,10 @@ fun ModValuesList(modValues: List<ModValue>) {
                             var isChecked by remember { mutableStateOf(modValue.isChecked) }
                             var showDeleteConfirmation by remember { mutableStateOf(false) }
                             var showMoveDialog by remember { mutableStateOf(false) }
-
+                            val isHighlighted = modValue.id == highlightedCardId
                             val backgroundColor by animateColorAsState(
                                 when {
+                                    isHighlighted -> Color(0xFF4CAF50)
                                     isDragging -> Color(0xFF8BC34A) // Color during drag
                                     modValue.isChecked -> Color.DarkGray
                                     else -> MaterialTheme.colorScheme.surface
@@ -1288,7 +1303,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         scaleY = pulse
                                     ) else Modifier
                                 ),
-                                elevation = CardDefaults.cardElevation(4.dp),
+                                elevation = CardDefaults.cardElevation(
+                                    if (isHighlighted) 8.dp else 4.dp
+                                ),
                                 onClick = { showPopup = true },
                             ) {
                                 Row(
