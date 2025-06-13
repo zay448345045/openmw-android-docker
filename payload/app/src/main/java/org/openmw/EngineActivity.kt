@@ -52,6 +52,8 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.LeftJoy
 import org.openmw.ui.controls.UIStateManager.VirtualKB
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.containerGlobalHeight
+import org.openmw.ui.controls.UIStateManager.containerGlobalWidth
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
@@ -180,6 +182,9 @@ class EngineActivity : SDLActivity() {
             override fun onGlobalLayout() {
                 val containerWidth = sdlContainer.width.toFloat()
                 val containerHeight = sdlContainer.height.toFloat()
+
+                containerGlobalHeight.value = sdlContainer.height.toFloat()
+                containerGlobalWidth.value = sdlContainer.width.toFloat()
 
                 // Load button states into UIStateManager with container dimensions
                 UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)

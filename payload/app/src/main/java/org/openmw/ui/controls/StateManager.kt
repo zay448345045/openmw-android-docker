@@ -66,6 +66,8 @@ import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.configureControls
+import org.openmw.ui.controls.UIStateManager.containerGlobalHeight
+import org.openmw.ui.controls.UIStateManager.containerGlobalWidth
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.ui.controls.UIStateManager.menuAlpha
@@ -140,6 +142,9 @@ object UIStateManager {
     val transparent = Color(alpha = 0.0f, red = 0f, green = 0f, blue = 0f)
     val darkGray = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val lightGray = Color(alpha = 0.4f, red = 0f, green = 0f, blue = 0f)
+
+    var containerGlobalHeight = mutableFloatStateOf(1.0f)
+    var containerGlobalWidth = mutableFloatStateOf(1.0f)
 
     // Add the shared states
     var memoryInfoText by mutableStateOf("")
@@ -599,8 +604,6 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
 fun DynamicButtonManager(
     context: Context,
     onNewButtonAdded: (ButtonState) -> Unit,
-    containerWidth: Float,
-    containerHeight: Float,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
     scaleFactor:Float = 1.2f,
@@ -701,13 +704,15 @@ fun DynamicButtonManager(
 
                     // Update the UIStateManager with the new button state
                     UIStateManager.updateButtonState(newButtonState.id, newButtonState)
-                    UIStateManager.saveButtonState(containerWidth, containerHeight)
+                    addCustomLog("Saving with containerWidth=${containerGlobalWidth.value}, containerHeight=${containerGlobalHeight.value}", textSize = 10, textColor = Color.Yellow)
+
+                    UIStateManager.saveButtonState(containerGlobalWidth.value, containerGlobalHeight.value)
 
                 },
                 usedKeys = buttonStates.values.map { it.keyCode },
                 context = context,
-                containerWidth = containerWidth,
-                containerHeight = containerHeight
+                containerWidth = containerGlobalWidth.value,
+                containerHeight = containerGlobalHeight.value
             )
         }
     }

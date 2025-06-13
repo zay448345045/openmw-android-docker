@@ -1,8 +1,11 @@
 package org.openmw
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.Context
 import android.content.res.Configuration
+import android.util.Log
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -48,6 +51,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
@@ -162,7 +166,126 @@ fun OpenMW() {
     Column {
         Button(
             onClick = {
-                showFileBrowser = true
+                // Show loading indicator (modern alternative to ProgressDialog)
+                val progressDialog = AlertDialog.Builder(context)
+                    .setView(ProgressBar(context).apply {
+                        isIndeterminate = true
+                    })
+                    .setMessage("Searching for Morrowind.esm...")
+                    .setCancelable(false)
+                    .create()
+
+                progressDialog.show()
+
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val configFile = File(Constants.USER_OPENMW_CFG)
+
+                        if (!configFile.exists()) {
+                            withContext(Dispatchers.Main) {
+                                progressDialog.dismiss()
+                                AlertDialog.Builder(context)
+                                    .setTitle("Config File Missing")
+                                    .setMessage("OpenMW config file not found.\nPlease select your game files manually.")
+                                    .setPositiveButton("OK") { _, _ ->
+                                        showFileBrowser = true
+                                    }
+                                    .show()
+                            }
+                            return@launch
+                        }
+
+                        val lines = configFile.readLines()
+                        val dataPaths = mutableListOf<String>()
+                        var containsMorrowindEsm = false
+
+                        // Parse config file
+                        lines.forEach { line ->
+                            when {
+                                line.trim().startsWith("content=Morrowind.esm") -> containsMorrowindEsm = true
+                                line.trim().startsWith("data=") -> {
+                                    val path = line.removePrefix("data=\"").removeSuffix("\"").trim()
+                                    if (path.isNotEmpty()) dataPaths.add(path)
+                                }
+                            }
+                        }
+
+                        withContext(Dispatchers.Main) {
+                            progressDialog.dismiss()
+
+                            if (!containsMorrowindEsm) {
+                                AlertDialog.Builder(context)
+                                    .setTitle("Morrowind.esm Not Found")
+                                    .setMessage("The config file doesn't list Morrowind.esm.\nWould you like to select the folder manually?")
+                                    .setPositiveButton("Yes") { _, _ ->
+                                        showFileBrowser = true
+                                    }
+                                    .setNegativeButton("Cancel", null)
+                                    .show()
+                                return@withContext
+                            }
+
+                            // Show searching dialog again for the second part
+                            val searchDialog = AlertDialog.Builder(context)
+                                .setView(ProgressBar(context).apply {
+                                    isIndeterminate = true
+                                })
+                                .setMessage("Checking data paths...")
+                                .setCancelable(false)
+                                .create()
+                            searchDialog.show()
+
+                            // Search in background thread
+                            CoroutineScope(Dispatchers.IO).launch {
+                                val foundPath = findMorrowindEsm(dataPaths)
+
+                                withContext(Dispatchers.Main) {
+                                    searchDialog.dismiss()
+                                    foundPath?.let { path ->
+                                        AlertDialog.Builder(context)
+                                            .setTitle("Game Files Found")
+                                            .setMessage("Found Morrowind.esm at:\n\n$path\n\nUse this location?")
+                                            .setPositiveButton("Yes") { _, _ ->
+                                                CoroutineScope(Dispatchers.IO).launch {
+                                                    storeGameFilesPath(context, path)
+                                                    withContext(Dispatchers.Main) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Game files location set",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                }
+                                            }
+                                            .setNegativeButton("No") { _, _ ->
+                                                showFileBrowser = true
+                                            }
+                                            .show()
+                                    } ?: run {
+                                        AlertDialog.Builder(context)
+                                            .setTitle("Not Found")
+                                            .setMessage("Morrowind.esm not found in any data paths.\nPlease select manually.")
+                                            .setPositiveButton("OK") { _, _ ->
+                                                showFileBrowser = true
+                                            }
+                                            .show()
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            progressDialog.dismiss()
+                            AlertDialog.Builder(context)
+                                .setTitle("Error")
+                                .setMessage("Failed to process config file: ${e.localizedMessage}")
+                                .setPositiveButton("OK") { _, _ ->
+                                    showFileBrowser = true
+                                }
+                                .show()
+                        }
+                    }
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,6 +365,25 @@ fun OpenMW() {
                 },
                 mode = FileBrowserMode.FOLDER
             )
+        }
+    }
+}
+
+// Helper function to search for Morrowind.esm
+private suspend fun findMorrowindEsm(dataPaths: List<String>): String? {
+    return withContext(Dispatchers.IO) {
+        dataPaths.firstNotNullOfOrNull { dataPath ->
+            try {
+                val dataDir = File(dataPath)
+                if (!dataDir.exists()) return@firstNotNullOfOrNull null
+
+                dataDir.walk()
+                    .firstOrNull {
+                        it.isFile && it.name.equals("Morrowind.esm", ignoreCase = true)
+                    }?.parentFile?.absolutePath
+            } catch (e: Exception) {
+                null
+            }
         }
     }
 }

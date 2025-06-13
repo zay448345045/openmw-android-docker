@@ -161,8 +161,6 @@ fun OverlayUI(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var expanded2 by remember { mutableStateOf(false) }
-    var containerWidth by remember { mutableFloatStateOf(0f) }
-    var containerHeight by remember { mutableFloatStateOf(0f) }
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
@@ -428,10 +426,7 @@ fun OverlayUI(
                                 context = context,
                                 onNewButtonAdded = { newButtonState ->
                                     UIStateManager.addButtonState(newButtonState)
-                                },
-                                containerWidth = containerWidth,
-                                containerHeight = containerHeight
-
+                                }
                             )
                             if (!editMode && !configureControls) {
                                 if (newFeatureEnabledChecked) {

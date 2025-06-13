@@ -1,13 +1,9 @@
-/*
-@file:Suppress("DEPRECATION")
-
 package org.openmw.utils
 
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Environment
 import android.util.Log
-import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -75,14 +71,14 @@ import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.compressors.CompressorStreamFactory
+import org.apache.commons.compress.archivers.ArchiveInputStream
+import org.apache.commons.compress.utils.IOUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.openmw.Constants
 import org.openmw.R
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
-import org.openmw.utils.GameFilesPreferences.getCookies
-import org.openmw.utils.GameFilesPreferences.saveCookies
 import java.io.*
 import java.io.File
 import java.io.FileOutputStream
@@ -93,6 +89,9 @@ import java.net.URL
 import java.util.regex.Pattern
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.FileInputStream
 
 @Serializable
 data class ModArchive(
@@ -237,6 +236,7 @@ fun ModFilterAndDisplay() {
     val isDownloading = remember { mutableStateOf(false) }
     val downloadResult = remember { mutableStateOf<Boolean?>(null) }
     val configFile = File(Constants.USER_OPENMW_CFG)
+    val cacheDir = File(Constants.CACHE_DIR)
     val readableSize = remember { MutableStateFlow("") }
     val readableSizeState by readableSize.collectAsState()
     var apiKey by remember { mutableStateOf("") }
@@ -377,69 +377,6 @@ fun ModFilterAndDisplay() {
                             )
                         }
                     }
-                    /*
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        // Iterate through each item in filteredModData
-                        val filteredModData = modData?.mapValues { (_, entries) ->
-                            entries.filterIsInstance<ModArchive>()
-                                .filter { it.on_lists.contains(selectedList) && it.name !in blockedModNames }
-                        }?.filterValues { it.isNotEmpty() } ?: emptyMap()
-
-                        coroutineScope.launch {
-                            filteredModData.forEach { (key, items) ->
-                                items.forEach { item ->
-                                    // Perform actions for each item, like downloading and extracting
-                                    val fileName = item.url.substringAfterLast("/")
-                                    val outputFile = File(Constants.CACHE_DIR, fileName)
-                                    val extractionProgress = MutableStateFlow(0f)
-                                    val dataPath = item.data_paths?.joinToString() ?: "Data"
-                                    val initialDirectory = getInitialDirectory(dataPath)
-                                    val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-
-                                    if (outputFile.exists()) {
-                                        extractArchive(outputFile, extractionDir) { extractedSize, totalSize ->
-                                            val progress = ((extractedSize * 100) / totalSize).toInt()
-                                            extractionProgress.value = extractedSize / totalSize.toFloat()
-                                            withContext(Dispatchers.Main) {
-                                                // Update UI with extraction progress
-                                                outputLog.value += "Extraction progress: $progress%\n"
-                                            }
-                                        }
-                                    } else {
-                                        downloadFile(item.url, Constants.CACHE_DIR, { progress ->
-                                            CoroutineScope(Dispatchers.IO).launch {
-                                                // Update UI with download progress
-                                                downloadStatus = "Downloading: $progress%"
-                                            }
-                                        }) { success ->
-                                            if (success) {
-                                                CoroutineScope(Dispatchers.IO).launch {
-                                                    extractArchive(outputFile, extractionDir) { extractedSize, totalSize ->
-                                                        val progress = ((extractedSize * 100) / totalSize).toInt()
-                                                        extractionProgress.value = extractedSize / totalSize.toFloat()
-                                                        withContext(Dispatchers.Main) {
-                                                            // Update UI with extraction progress
-                                                            outputLog.value += "Extraction progress: $progress%\n"
-                                                        }
-                                                    }
-                                                }
-                                            } else {
-                                                CoroutineScope(Dispatchers.IO).launch {
-                                                    // Update UI with download failure status
-                                                    downloadStatus = "Download failed"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }) {
-                        Text("Install")
-                    }
-
-                     */
                 }
             }
             if (selectedList != null) {
@@ -617,7 +554,7 @@ fun ModFilterAndDisplay() {
                                                                     isDownloading.value = true
                                                                     downloadFile(
                                                                         item.url,
-                                                                        Constants.CACHE_DIR,
+                                                                        cacheDir,
                                                                         onProgress = {
                                                                             progress.intValue = it
                                                                         },
@@ -1220,28 +1157,11 @@ fun WebViewPopup(
                                 return true
                             }
                         }
-                        // Enable cookies
-                        val cookieManager = CookieManager.getInstance()
-                        cookieManager.setAcceptCookie(true)
-                        cookieManager.setAcceptThirdPartyCookies(this, true)
-
-                        // Load cookies from DataStore
-                        scope.launch {
-                            val cookies = getCookies(context)
-                            cookies.forEach { cookie ->
-                                cookieManager.setCookie("https://www.nexusmods.com", cookie)
-                            }
-                        }
 
                         // Save cookies when the WebView is loaded
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
-                                val newCookies = cookieManager.getCookie(url)
-                                val cookieSet = newCookies?.split(";")?.toSet() ?: emptySet()
-                                scope.launch {
-                                    saveCookies(context, cookieSet)
-                                }
                             }
                         }
 
@@ -1396,6 +1316,3 @@ suspend fun extractFile(
         }
     }
 }
-
-
- */

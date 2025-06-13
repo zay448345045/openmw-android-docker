@@ -118,7 +118,6 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.mosaic.runtime)
     implementation(libs.core)
-    implementation(libs.termux.app)
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)
     implementation("com.google.mlkit:translate:17.0.3")

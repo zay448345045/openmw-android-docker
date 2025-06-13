@@ -129,8 +129,9 @@ fun MyFloatingActionButton() {
                 val uri = savedPath
                 if (uri != null) {
                     if (codeGroupOption == "OpenMW") {
-                        val morrowindIni = File(uri, "morrowind.ini")
-                        if (morrowindIni.exists()) {
+                        val morrowindEsm = File(uri, "Morrowind.esm")
+                        val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
+                        if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                             launchedActivity = true
                             context.startActivity(intent)
                         } else {

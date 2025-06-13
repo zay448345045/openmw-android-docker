@@ -30,6 +30,7 @@ object Constants {
     var VERSION_STAMP = ""
     var CRASH_FILE = ""
     var INTERNAL_CRASH_FILE = ""
+    val CACHE_DIR = Environment.getExternalStorageDirectory().toString() + "/Alpha3/OpenMW/CACHE"
 }
 
 class MyApp : Application() {
