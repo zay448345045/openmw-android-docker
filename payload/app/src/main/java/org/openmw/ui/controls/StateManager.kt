@@ -105,7 +105,6 @@ val DeletedButtonState = ButtonState(
 )
 
 object UIStateManager {
-    var isScaleView by mutableStateOf(false)
     var useNavmesh by mutableStateOf(false)
     var buttonsGroup by mutableIntStateOf(1)
     var globalColorChange by mutableStateOf(false)
@@ -122,6 +121,7 @@ object UIStateManager {
     val logMessagesFlow = MutableStateFlow("")
     var logMessagesText by mutableStateOf("")
     var isAppLoggingEnabled by mutableStateOf(false)
+    var customCFG by mutableStateOf(false)
     val offsetXFlow = MutableStateFlow(0f)
     val offsetYFlow = MutableStateFlow(0f)
 
@@ -166,7 +166,6 @@ object UIStateManager {
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 
     // WIP stuff
-    var VirtualKB by mutableStateOf(false)
     var LeftJoy by mutableStateOf(false)
 
     // Function to change all button colors and alpha

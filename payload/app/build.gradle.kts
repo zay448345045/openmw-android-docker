@@ -116,6 +116,7 @@ dependencies {
     implementation(libs.colorpicker.compose)
     implementation(libs.apache.commons.compress)
     implementation(libs.androidx.material.icons.extended)
+    implementation("com.nomanr:animate-compose:0.0.1")
     implementation(libs.mosaic.runtime)
     implementation(libs.core)
     implementation(libs.xz)

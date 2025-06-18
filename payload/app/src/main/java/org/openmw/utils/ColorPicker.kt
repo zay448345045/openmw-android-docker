@@ -66,12 +66,6 @@ fun ColorPickerWheel(initialColor: Color, onColorSelected: (Color, String, Float
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Select a Color",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White
-        )
-
         HsvColorPicker(
             modifier = Modifier
                 .width(200.dp)
@@ -92,28 +86,23 @@ fun ColorPickerWheel(initialColor: Color, onColorSelected: (Color, String, Float
             initialColor = initialColor
         )
 
-        Text(
-            text = "#$hexCode",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-        )
-
         AlphaSlider(
             modifier = Modifier
                 .testTag("HSV_AlphaSlider")
                 .fillMaxWidth()
-                .padding(10.dp)
-                .height(35.dp),
+                .padding(5.dp)
+                .height(15.dp),
             controller = controller,
+            initialColor = initialColor
         )
 
         BrightnessSlider(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
-                .height(35.dp),
+                .padding(5.dp)
+                .height(15.dp),
             controller = controller,
+            initialColor = initialColor
         )
     }
 }

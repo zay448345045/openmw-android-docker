@@ -113,6 +113,8 @@ import org.openmw.utils.vibrate
 import kotlin.collections.joinToString
 import kotlin.math.roundToInt
 
+private const val TAG = "ButtonInput"
+
 @OptIn(InternalCoroutinesApi::class)
 @Suppress("DEPRECATION")
 @Composable
@@ -415,6 +417,7 @@ fun ResizableDraggableButton(
                                                             }
                                                         }
                                                         onNativeKeyDown(keyCode)
+                                                        Log.d(TAG, "keyCode: $keyCode")
                                                         if (keyCode == KeyEvent.KEYCODE_B) {
                                                             onNativeKeyUp(keyCode)
                                                             if (isCursorVisible == 1) {
@@ -551,7 +554,8 @@ fun ResizableDraggableButton(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(300.dp)
+                                                .fillMaxHeight()
+                                                .width(300.dp)
                                                 .offset { offset }
                                                 .padding(top = 5.dp)
                                                 .background(Color.Black.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
@@ -565,12 +569,13 @@ fun ResizableDraggableButton(
                                                         change.consume()
                                                         offset = IntOffset(
                                                             offset.x + dragAmount.x.roundToInt(),
-                                                            offset.y + dragAmount.y.roundToInt()
+                                                            offset.y // + dragAmount.y.roundToInt()
                                                         )
                                                     }
                                                 }
                                         ) {
                                             Column {
+                                                /*
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.Center,
@@ -581,6 +586,8 @@ fun ResizableDraggableButton(
                                                         color = Color.White
                                                     )
                                                 }
+
+                                                 */
                                                 ScrollableTabRow(
                                                     selectedTabIndex = when {
                                                         options -> 0
@@ -639,7 +646,7 @@ fun ResizableDraggableButton(
                                                                 modifier = Modifier.height(32.dp)
                                                             ) {
                                                                 Text(
-                                                                    text = "Is this button ($keyCode) added to the mouse UI?",
+                                                                    text = "show in mouse UI?",
                                                                     color = Color.White,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -842,7 +849,6 @@ fun ResizableDraggableButton(
                                                             }
                                                         }
                                                         if (colors) {
-                                                            Spacer(modifier = Modifier.height(4.dp))
                                                             ColorPickerWheel(
                                                                 initialColor = buttonColor,
                                                                 onColorSelected = { color, hex, alphaValue ->

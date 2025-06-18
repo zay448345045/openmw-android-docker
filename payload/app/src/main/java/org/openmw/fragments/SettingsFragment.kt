@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.utils.IniConverter
 import org.openmw.utils.dataStore
 import java.io.File
@@ -96,17 +97,19 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     }
                 }
 
-                // Write .esm content lines to a separate file
-                val esmFile = File(Constants.USER_OPENMW_CFG)
-                esmFile.bufferedWriter().use { writer ->
-                    // Write replacementStringData at the top
-                    writer.write(replacementStringData)
-                    writer.newLine()
-
-                    // Write esm content lines
-                    esmContentLines.forEach { line ->
-                        writer.write(line)
+                if (!customCFG) {
+                    // Write .esm content lines to a separate file
+                    val esmFile = File(Constants.USER_OPENMW_CFG)
+                    esmFile.bufferedWriter().use { writer ->
+                        // Write replacementStringData at the top
+                        writer.write(replacementStringData)
                         writer.newLine()
+
+                        // Write esm content lines
+                        esmContentLines.forEach { line ->
+                            writer.write(line)
+                            writer.newLine()
+                        }
                     }
                 }
 

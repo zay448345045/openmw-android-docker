@@ -95,6 +95,7 @@ import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.fromHex
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -134,6 +135,7 @@ fun ResizableDraggableThumbstick(
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
         val controllerConnected = isControllerConnected(context)
+        var isShiftPressed by remember { mutableStateOf(false) }
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
         LaunchedEffect(globalColorChange) {
@@ -264,27 +266,24 @@ fun ResizableDraggableThumbstick(
 
                                                         val xRatio = touchState.x / radiusPx
                                                         val yRatio = touchState.y / radiusPx
+                                                        val distanceFromCenter = sqrt(xRatio * xRatio + yRatio * yRatio)
 
-                                                        when {
-                                                            abs(yRatio) > abs(xRatio) -> {
-                                                                if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
-                                                                if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
-                                                                if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
-                                                                if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
+                                                        // Handle shift key (90%+ tilt in any direction)
+                                                        if (distanceFromCenter > 0.9f) {
+                                                            if (!isShiftPressed) {
+                                                                onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT)
+                                                                isShiftPressed = true
                                                             }
-                                                            abs(xRatio) > 0.9f -> {
-                                                                if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
-                                                                if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
-                                                                if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
-                                                                if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
-                                                            }
-                                                            else -> {
-                                                                if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
-                                                                if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
-                                                                if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
-                                                                if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
-                                                            }
+                                                        } else if (isShiftPressed) {
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
+                                                            isShiftPressed = false
                                                         }
+
+                                                        // Handle movement keys (always)
+                                                        if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
+                                                        if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
+                                                        if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
+                                                        if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
                                                     }
                                                     PointerEventType.Release, PointerEventType.Exit -> {
                                                         touchState = Offset.Zero
@@ -292,6 +291,10 @@ fun ResizableDraggableThumbstick(
                                                         onNativeKeyUp(KeyEvent.KEYCODE_A)
                                                         onNativeKeyUp(KeyEvent.KEYCODE_S)
                                                         onNativeKeyUp(KeyEvent.KEYCODE_D)
+                                                        if (isShiftPressed) {
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
+                                                            isShiftPressed = false
+                                                        }
                                                     }
                                                     else -> Unit
                                                 }

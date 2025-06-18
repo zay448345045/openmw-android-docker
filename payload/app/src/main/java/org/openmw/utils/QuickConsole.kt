@@ -232,7 +232,7 @@ fun automateCommands(command: String) {
     }
 }
 
-private fun Char.toKeyCode(): Int {
+fun Char.toKeyCode(): Int {
     return when (this) {
         'a' -> KeyEvent.KEYCODE_A
         'b' -> KeyEvent.KEYCODE_B

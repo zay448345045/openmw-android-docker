@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
+import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
@@ -166,6 +167,7 @@ fun OpenMW() {
     Column {
         Button(
             onClick = {
+                customCFG = true
                 // Show loading indicator (modern alternative to ProgressDialog)
                 val progressDialog = AlertDialog.Builder(context)
                     .setView(ProgressBar(context).apply {

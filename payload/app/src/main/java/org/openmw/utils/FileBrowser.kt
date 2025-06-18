@@ -18,6 +18,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
@@ -341,10 +343,12 @@ fun FileBrowserPopup(
     addCustomLog("FileBrowser.kt line 346 $selectedFile", textSize = 10, textColor = Color.Cyan)
 
     val customColor = Color(0xFF1f1e23)
-    Dialog(onDismissRequest = { onDismiss() }) {
+    Popup(onDismissRequest = { onDismiss() }) {
         Surface(
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.wrapContentHeight(),
+            modifier = Modifier
+                .wrapContentHeight()
+                .padding(8.dp),
             color = customColor
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -479,10 +483,15 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     val lines = remember(textContent) { textContent.split("\n").toMutableStateList() }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
+    val customColor = Color(0xFF1f1e23)
 
-    Dialog(onDismissRequest = { onDismiss() }) {
+    Popup(onDismissRequest = { onDismiss() }) {
         Surface(
-            shape = MaterialTheme.shapes.medium
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .wrapContentHeight()
+                .padding(8.dp),
+            color = customColor
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -530,7 +539,9 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                                     lines.forEachIndexed { index, _ ->
                                         Text(
                                             text = "${index + 1}",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 14.sp
+                                            ),
                                             color = LocalContentColor.current
                                         )
                                     }

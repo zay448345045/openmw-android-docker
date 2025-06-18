@@ -107,6 +107,7 @@ import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.ToggleFeatureSwitch
 import org.openmw.ui.controls.DynamicButtonManager
+import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
@@ -637,10 +638,18 @@ fun OverlayUI(
                                     }
                                 }
 
-                                if (context is Activity) {
+
+
+
                                     IconButton(
                                         onClick = {
+                                            if (UIKeyboard.VirtualKB) {
+                                                UIKeyboard.showVKB = !UIKeyboard.showVKB
+                                            } else {
+                                                if (context is Activity) {
                                             showKeyboard(context)
+                                                    }
+                                            }
                                         }
                                     ) {
                                         val painter = rememberAsyncImagePainter(
@@ -670,7 +679,7 @@ fun OverlayUI(
                                             }
                                         )
                                     }
-                                }
+
                                 TravelMenuPopup(onKeyEvent = onKeyEvent)
                             }
 

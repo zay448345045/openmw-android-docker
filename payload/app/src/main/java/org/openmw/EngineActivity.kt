@@ -42,15 +42,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.openmw.navigation.NavmeshScreen
-import org.openmw.ui.controls.BoxGrid2
 import org.openmw.ui.controls.GamepadEmulatorScreen
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
+import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.LeftJoy
-import org.openmw.ui.controls.UIStateManager.VirtualKB
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.containerGlobalHeight
 import org.openmw.ui.controls.UIStateManager.containerGlobalWidth
@@ -62,8 +61,10 @@ import org.openmw.ui.controls.UIStateManager.isCursorVisible
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
+import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
+import org.openmw.ui.overlay.showKeyboard
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
@@ -223,10 +224,6 @@ class EngineActivity : SDLActivity() {
                             onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                         )
 
-                        if (VirtualKB) {
-                            BoxGrid2()
-                        }
-
                         Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
 
                         if (enableRightThumb) {
@@ -235,6 +232,9 @@ class EngineActivity : SDLActivity() {
                                 containerWidth = containerWidth,
                                 containerHeight = containerHeight
                             )
+                        }
+                        if (UIKeyboard.showVKB){
+                            VirtualKeyboard()
                         }
 
                     }

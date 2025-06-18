@@ -71,6 +71,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.navigation.MyFloatingActionButton
 import org.openmw.navigation.MyTopBar
+import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -668,11 +669,11 @@ fun DevInsert() {
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = "Test Virtual Keyboard",
+                    text = "Use Virtual Keyboard",
                     color = Color.White
                 )
                 Text(
-                    text = "Test Virtual Keyboard.",
+                    text = "Use Virtual Keyboard.",
                     color = Color.White,
                     style = TextStyle(
                         fontSize = 12.sp,
@@ -683,9 +684,9 @@ fun DevInsert() {
             }
 
             Switch(
-                checked = UIStateManager.VirtualKB,
+                checked = UIKeyboard.VirtualKB,
                 onCheckedChange = { checked ->
-                    UIStateManager.VirtualKB = checked
+                    UIKeyboard.VirtualKB = checked
                 }
             )
         }
@@ -1096,6 +1097,41 @@ fun FeaturesSwitches(context: Context) {
                 }
             )
         }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+        Column(
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = "Use Virtual Keyboard",
+                color = Color.White
+            )
+            Text(
+                text = "Use Virtual Keyboard.",
+                color = Color.White,
+                style = TextStyle(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Serif
+                )
+            )
+        }
+
+        Switch(
+            checked = UIKeyboard.VirtualKB,
+            onCheckedChange = { checked ->
+                UIKeyboard.VirtualKB = checked
+            }
+        )
+    }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier

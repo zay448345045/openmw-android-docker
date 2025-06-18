@@ -54,6 +54,7 @@ import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager
+import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
@@ -132,6 +133,7 @@ fun MyFloatingActionButton() {
                         val morrowindEsm = File(uri, "Morrowind.esm")
                         val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
                         if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
+                            editMode = false
                             launchedActivity = true
                             context.startActivity(intent)
                         } else {
