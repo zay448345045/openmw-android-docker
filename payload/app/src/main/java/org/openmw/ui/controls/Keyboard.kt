@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -44,12 +45,14 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.view.KeyEventDispatcher.dispatchKeyEvent
 import kotlinx.coroutines.delay
+import org.libsdl.app.SDLActivity.nativeCommitText
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.EngineActivity
@@ -62,7 +65,7 @@ import kotlin.random.Random
 object UIKeyboard {
     var showVKB by mutableStateOf(false)
     var VirtualKB by mutableStateOf(true)
-    var isShiftPressed by mutableStateOf(true)
+    var isShiftPressed by mutableStateOf(false)
     var isCapsLock by mutableStateOf(false)
     var darkMode by mutableStateOf(false)
 }
@@ -80,12 +83,12 @@ fun VirtualKeyboard() {
             .then(
                 Modifier.pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = {  },
+                        onDragStart = { },
                         onDrag = { _, dragAmount ->
                             offsetX += dragAmount.x
                             offsetY += dragAmount.y
                         },
-                        onDragEnd = {  }
+                        onDragEnd = { }
                     )
                 }
             )
@@ -185,13 +188,14 @@ fun VirtualKeyboard() {
             val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
             //KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_1)
 
+            val mKeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
             Box(
                 modifier = Modifier
                     .width(700.dp)
             ) {
                 Row {
                     charsNormal.zip(sizes).forEach { (char, sizeModifier) ->
-                        val keyCode = charToKeyCode(char)
+                        val keyEvent = mKeyCharacterMap.getEvents(char.toCharArray())
                         val offset = Random.nextFloat() * 0.5f  // Random offset for wave effect
                         val animatedColor by animateColorAsState(
                             targetValue = getCurrentColor(offset)
@@ -206,17 +210,25 @@ fun VirtualKeyboard() {
                                 .clickable {
                                     when (char) {
                                         "⚙" -> showSettingsDialog = true
-                                        "`" -> onNativeKeyDown(keyCode)
+                                        "SHIFT" -> UIKeyboard.isShiftPressed
+                                        "␣" -> sendKeyEvent(KeyEvent.KEYCODE_SPACE)
+                                        "`" -> sendKeyEvent(KeyEvent.KEYCODE_GRAVE)
+                                        "TAB" -> sendKeyEvent(KeyEvent.KEYCODE_TAB)
+                                        "⌫" -> sendKeyEvent(KeyEvent.KEYCODE_DEL)
+                                        "⏎" -> sendKeyEvent(KeyEvent.KEYCODE_ENTER)
+                                        "↑" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_UP)
+                                        "↓" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_DOWN)
+                                        "→" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT)
+                                        "←" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_LEFT)
                                         "CAPS" -> {
-                                            onNativeKeyDown(keyCode)
-                                            sendKeyEvent(keyCode)
                                             UIKeyboard.isCapsLock = !UIKeyboard.isShiftPressed
                                             UIKeyboard.isShiftPressed = UIKeyboard.isCapsLock
                                         }
                                         else -> {
-                                            onNativeKeyDown(keyCode)
-                                            onNativeKeyUp(keyCode)
-                                            sendKeyEvent(keyCode)
+                                            onNativeKeyDown(keyEvent[0].keyCode)
+                                            onNativeKeyUp(keyEvent[0].keyCode)
+                                            nativeCommitText(char, 0)
+                                            //nativeCommitText("thisIsaTest", 0)
                                         }
                                     }
                                 }
@@ -388,47 +400,5 @@ fun VirtualKeyboard() {
             charsNormal = fifthRowChars,
             sizes = fifthRowSizes
         )
-
-
-    }
-}
-
-fun charToKeyCode(key: String): Int {
-    return when (key) {
-        in "F1".."F12" -> KeyEvent.KEYCODE_F1 + (key.substring(1).toInt() - 1)
-        "SHIFT" -> KeyEvent.KEYCODE_SHIFT_LEFT
-        "CAPS" -> KeyEvent.KEYCODE_CAPS_LOCK
-        "SHIFT-R" -> KeyEvent.KEYCODE_SHIFT_RIGHT
-        "Ctrl-L" -> KeyEvent.KEYCODE_CTRL_LEFT
-        "Ctrl-R" -> KeyEvent.KEYCODE_CTRL_RIGHT
-        "Alt-L" -> KeyEvent.KEYCODE_ALT_LEFT
-        "Alt-R" -> KeyEvent.KEYCODE_ALT_RIGHT
-        "␣" -> KeyEvent.KEYCODE_SPACE
-        "Escape" -> KeyEvent.KEYCODE_ESCAPE
-        "`" -> KeyEvent.KEYCODE_GRAVE
-        "~" -> KeyEvent.KEYCODE_GRAVE
-        "TAB" -> KeyEvent.KEYCODE_TAB
-        "↑" -> KeyEvent.KEYCODE_DPAD_UP
-        "←" -> KeyEvent.KEYCODE_DPAD_LEFT
-        "↓" -> KeyEvent.KEYCODE_DPAD_DOWN
-        "→" -> KeyEvent.KEYCODE_DPAD_RIGHT
-        "⏎" -> KeyEvent.KEYCODE_ENTER
-        "," -> KeyEvent.KEYCODE_COMMA
-        "." -> KeyEvent.KEYCODE_PERIOD
-        "⌫" -> KeyEvent.KEYCODE_DEL
-        "-" -> KeyEvent.KEYCODE_MINUS
-        "=" -> KeyEvent.KEYCODE_EQUALS
-        "[" -> KeyEvent.KEYCODE_LEFT_BRACKET
-        "]" -> KeyEvent.KEYCODE_RIGHT_BRACKET
-        "\\" -> KeyEvent.KEYCODE_BACKSLASH
-        ";" -> KeyEvent.KEYCODE_SEMICOLON
-        "/" -> KeyEvent.KEYCODE_SLASH
-        "#" -> KeyEvent.KEYCODE_POUND
-        in "0".."9" -> KeyEvent.KEYCODE_0 + key.toInt()
-        else -> if (key.length == 1 && key[0] in 'A'..'Z') {
-            KeyEvent.KEYCODE_A + (key[0].code - 'A'.code)
-        } else {
-            -1 // Invalid key
-        }
     }
 }
