@@ -198,7 +198,7 @@ fun ResizableDraggableThumbstick(
             else -> !isUIHidden
         }
 
-        val visibilityFinal = if (controllerConnected) {
+        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB) {
             isUIHidden
         } else {
             visibility
