@@ -82,7 +82,6 @@ import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.CircularBackground
 import org.openmw.utils.CommandLineInputScreen
-import org.openmw.utils.ExportDialog
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
@@ -96,15 +95,11 @@ import org.openmw.utils.GameFilesPreferences.readTextureShrinkingOption
 import org.openmw.utils.GameFilesPreferences.saveAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.saveIconGlow
 import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
-import org.openmw.utils.ImportDialog
 import org.openmw.utils.InitialDirectorySelection
-import org.openmw.utils.KeyBindings
 import org.openmw.utils.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.utils.RotatingImageBackground
 import org.openmw.utils.UserManageAssets
-import org.openmw.utils.exportCrashAndLogcatFiles
-import org.openmw.utils.importSpecificFile
 import java.io.File
 
 @InternalCoroutinesApi
@@ -143,8 +138,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                         ToggleFeatureSwitch(context)
                         ReadAndDisplayIniValues()
                         ControlsMenu()
-                        ImportAndExport()
-                        InspectLogs()
+
                         if (newFeatureEnabledChecked) {
                             DeveloperMenu()
                         }
@@ -194,234 +188,6 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
         }
     )
 }
-
-@SuppressLint("MutableCollectionMutableState")
-@Composable
-fun InspectLogs() {
-    var isColumnExpanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, Color.Black)
-            .background(color = customColor)
-            .clickable { isColumnExpanded = !isColumnExpanded },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Inspect Logs",
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                color = Color.White
-            )
-            Icon(
-                imageVector = if (isColumnExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isColumnExpanded) "Collapse" else "Expand"
-            )
-        }
-        if (isColumnExpanded) {
-            Logs()
-        }
-    }
-}
-
-@Composable
-fun Logs() {
-    var showDialogOpenMW by remember { mutableStateOf(false) }
-    val logContent = remember { mutableStateOf("") }
-    var showDialogLC by remember { mutableStateOf(false) }
-    val logContentLC = remember { mutableStateOf("") }
-    var showDialogCrash by remember { mutableStateOf(false) }
-    val logContentCrash = remember { mutableStateOf("") }
-    val context = LocalContext.current
-    Button(
-        onClick = {
-            showDialogLC = true
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text("Open Logcat Log", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = {
-            showDialogOpenMW = true
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text("Open OpenMW Log", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = {
-            showDialogCrash = true
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text("Open Crash Log", color = Color.White)
-    }
-
-    if (showDialogCrash) {
-        logContentCrash.value = readLogFile(Constants.CRASH_FILE)
-        AlertDialog(
-            onDismissRequest = { showDialogCrash = false },
-            title = { Text("Crash Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContentCrash.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(onClick = { showDialogCrash = false }) {
-                        Text("OK")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            copyToClipboard(context, logContentCrash.value)
-                        }) {
-                        Text("Copy")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        clearLogFile(context)
-                        showDialogCrash = false
-                    }) {
-                        Text("Clear Log")
-                    }
-                }
-            }
-        )
-    }
-
-    if (showDialogOpenMW) {
-        logContent.value = readLogFile(Constants.OPENMW_LOG)
-        AlertDialog(
-            onDismissRequest = { showDialogOpenMW = false },
-            title = { Text("OpenMW Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContent.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(onClick = { showDialogOpenMW = false }) {
-                        Text("OK")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        copyToClipboard(context, logContent.value)
-                    }) {
-                        Text("Copy")
-                    }
-                }
-            }
-        )
-    }
-
-    if (showDialogLC) {
-        logContentLC.value = readLogFile(Constants.LOGCAT_FILE)
-        AlertDialog(
-            onDismissRequest = { showDialogLC = false },
-            title = { Text("Logcat Log") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = logContentLC.value,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            },
-            confirmButton = {
-                Row {
-                    Button(
-                        onClick = { showDialogLC = false }
-                    ) {
-                        Text("OK")
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        copyToClipboard(context, logContentLC.value)
-                    }) {
-                        Text("Copy")
-                    }
-                }
-            }
-        )
-    }
-}
-
-fun clearLogFile(context: Context) {
-    val logFile = File(Constants.CRASH_FILE)
-    if (logFile.exists()) {
-        logFile.delete()
-        Toast.makeText(context, "Log file deleted", Toast.LENGTH_SHORT).show()
-    } else {
-        Toast.makeText(context, "Log file does not exist", Toast.LENGTH_SHORT).show()
-    }
-}
-
-fun copyToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText("Log Content", text)
-    clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
-}
-
-fun readLogFile(logFilePath: String): String {
-    return try {
-        File(logFilePath).readText()
-    } catch (e: Exception) {
-        "Failed to read log file: ${e.message}"
-    }
-}
-
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
@@ -1747,124 +1513,6 @@ fun AutoMouseModeOptionSelector() {
     }
 }
 
-@SuppressLint("MutableCollectionMutableState")
-@Composable
-fun ImportAndExport() {
-    var isColumnExpanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, Color.Black)
-            .background(color = customColor)
-            .clickable { isColumnExpanded = !isColumnExpanded },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Import / Export",
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                color = Color.White
-            )
-            Icon(
-                imageVector = if (isColumnExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isColumnExpanded) "Collapse" else "Expand"
-            )
-        }
-        if (isColumnExpanded) {
-            ImportExportInsert()
-        }
-    }
-}
-
-@Composable
-fun ImportExportInsert() {
-    val context = LocalContext.current
-    var showExportDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    Button(
-        onClick = { exportCrashAndLogcatFiles(context) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text(text = "Export all logs", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = { importSpecificFile(context, """.*\.omwsave$""") },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    )
-    {
-        Text(text = "Import save game", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = { showExportDialog = true },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text(text = "Backup files and directories", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = { showImportDialog = true },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text(text = "Restore files and directories", color = Color.White)
-    }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = { importSpecificFile(context, "settings.cfg") },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    )
-    {
-        Text(text = "Import settings.cfg", color = Color.White)
-    }
-
-    if (showExportDialog) {
-        ExportDialog(context = context, onDismiss = { showExportDialog = false })
-    }
-    if (showImportDialog) {
-        ImportDialog(context = context, onDismiss = { showImportDialog = false })
-    }
-}
-
 @Composable
 fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -2097,25 +1745,7 @@ fun ControlsInsert() {
         Text("Reset Controls", color = Color.White)
     }
     HorizontalDivider(color = Color.White, thickness = 1.dp)
-    Button(
-        onClick = {
-            showKeyBindings = true
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RectangleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        )
-    ) {
-        Text("Key Bindings", color = Color.White)
-    }
 
-
-    if (showKeyBindings) {
-        KeyBindings(context)
-    }
     if (showDialog2) {
         AlertDialog(
             onDismissRequest = {

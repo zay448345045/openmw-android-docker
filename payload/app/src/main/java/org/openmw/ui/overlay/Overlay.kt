@@ -3,8 +3,10 @@ package org.openmw.ui.overlay
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -1100,7 +1102,9 @@ fun WebViewComponent(onClose: () -> Unit) {
                             .fillMaxWidth()
                             .background(color = Color.White)
                     ) {
-                        IconButton(onClick = { showKeyboard(context) }) {
+                        IconButton(
+                            onClick = { showKeyboard(context) }
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowUp,
                                 contentDescription = "Show Keyboard"
@@ -1123,15 +1127,26 @@ fun WebViewComponent(onClose: () -> Unit) {
 
                 AndroidView(factory = { context ->
                     WebView(context).apply {
+                        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                         settings.javaScriptEnabled = true
-                        webViewClient = WebViewClient()
-                        settings.setSupportZoom(true)
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
                         settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
+                        settings.setSupportZoom(true)
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+
+                        // Important for Google Maps
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
                         settings.allowContentAccess = true
-                        settings.cacheMode= WebSettings.LOAD_NO_CACHE
+                        settings.allowFileAccess = true
+                        settings.setGeolocationEnabled(true)
+
+                        // Try changing the user agent
+                        settings.userAgentString = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36"
+
+                        webViewClient = WebViewClient()
+                        webChromeClient = WebChromeClient()
+
                         loadUrl(url)
                     }
                 })

@@ -239,18 +239,37 @@ fun OpenMW() {
 
                             // Search in background thread
                             CoroutineScope(Dispatchers.IO).launch {
-                                val foundPath = findMorrowindEsm(dataPaths)
+                                val foundDir = findMorrowindEsm(dataPaths)
 
                                 withContext(Dispatchers.Main) {
                                     searchDialog.dismiss()
-                                    foundPath?.let { path ->
+                                    foundDir?.let { folder ->
                                         AlertDialog.Builder(context)
                                             .setTitle("Game Files Found")
-                                            .setMessage("Found Morrowind.esm at:\n\n$path\n\nUse this location?")
+                                            .setMessage("Found Morrowind.esm at:\n\n$folder\n\nUse this location?")
                                             .setPositiveButton("Yes") { _, _ ->
                                                 CoroutineScope(Dispatchers.IO).launch {
-                                                    storeGameFilesPath(context, path)
-                                                    withContext(Dispatchers.Main) {
+                                                    // Attempt to locate Morrowind.ini in the current or parent directory
+                                                    val iniFile = listOf(
+                                                        File(folder, "Morrowind.ini"),
+                                                        folder.parentFile?.let { File(it, "Morrowind.ini") }
+                                                    ).firstOrNull { it?.exists() == true }
+
+                                                    // Use the directory that contains Morrowind.ini if found, otherwise default
+                                                    val iniDirectory = iniFile?.parentFile ?: folder
+
+                                                    // Store the chosen path
+                                                    storeGameFilesPath(context, iniDirectory.absolutePath)
+
+                                                    // Use the ini directory for folder processing
+                                                    processSelectedFolder(
+                                                        context,
+                                                        iniDirectory,
+                                                        onUriPersisted = { persistedPath = it }
+                                                    )
+
+                                                    CoroutineScope(Dispatchers.Main).launch {
+
                                                         Toast.makeText(
                                                             context,
                                                             "Game files location set",
@@ -336,17 +355,12 @@ fun OpenMW() {
                         CoroutineScope(Dispatchers.IO).launch {
                             storeGameFilesPath(context, folder.absolutePath)
                         }
-                        showFileBrowser = false
+
                         Toast.makeText(
                             context,
                             "Selected Folder: ${folder.name}",
                             Toast.LENGTH_SHORT
                         ).show()
-
-                        // Save to DataStore
-                        CoroutineScope(Dispatchers.IO).launch {
-                            storeGameFilesPath(context, folder.absolutePath)
-                        }
 
                         // Re-trigger processing
                         processSelectedFolder(
@@ -354,6 +368,7 @@ fun OpenMW() {
                             folder,
                             onUriPersisted = { persistedPath = it })
 
+                        showFileBrowser = false
                     } else {
                         CoroutineScope(Dispatchers.IO).launch {
                             storeGameFilesPath(context, "")
@@ -371,8 +386,7 @@ fun OpenMW() {
     }
 }
 
-// Helper function to search for Morrowind.esm
-private suspend fun findMorrowindEsm(dataPaths: List<String>): String? {
+private suspend fun findMorrowindEsm(dataPaths: List<String>): File? {
     return withContext(Dispatchers.IO) {
         dataPaths.firstNotNullOfOrNull { dataPath ->
             try {
@@ -382,7 +396,7 @@ private suspend fun findMorrowindEsm(dataPaths: List<String>): String? {
                 dataDir.walk()
                     .firstOrNull {
                         it.isFile && it.name.equals("Morrowind.esm", ignoreCase = true)
-                    }?.parentFile?.absolutePath
+                    }?.parentFile
             } catch (e: Exception) {
                 null
             }

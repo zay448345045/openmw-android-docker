@@ -45,57 +45,50 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val overridePath = Constants.USER_FILE_STORAGE + "/OpenMW/Override"
 
             if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
-                // The path is already absolute, no need for Uri conversion
-                val uriString = context.dataStore.data.map { preferences ->
-                    preferences[dataStoreKey]
-                }.first()
+                // Get URI string from data store (simplified flow)
+                val uriString = context.dataStore.data.first()[dataStoreKey]
                 onUriPersisted(uriString)
 
-                // Prepare content lines
+                // Predefined file lists
                 val orderedEsmFiles = listOf("Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm")
-                val esmContentLines = orderedEsmFiles.filter { name ->
-                    files.any { file -> file.name == name }
-                }.map { name ->
-                    "content=$name"
-                }
-
-                // Prepare fallback-archive lines
                 val orderedBsaFiles = listOf("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
-                val fallbackArchiveLines = orderedBsaFiles.filter { name ->
-                    files.any { file -> file.name == name }
-                }.map { name ->
-                    "fallback-archive=$name"
+
+                // Create sets of existing files for faster lookup
+                val existingFiles = files.map { it.name }.toSet()
+
+                // Prepare content lines using intersection
+                val esmContentLines = orderedEsmFiles
+                    .intersect(existingFiles)
+                    .map { "content=$it" }
+
+                // Prepare fallback-archive lines using intersection
+                val fallbackArchiveLines = orderedBsaFiles
+                    .intersect(existingFiles)
+                    .map { "fallback-archive=$it" }
+
+                // Read and process lines in one pass
+                val modifiedLines = file.useLines { lines ->
+                    lines.map { line ->
+                        when {
+                            line.contains(regexData) -> line.replace(regexData, replacementStringData)
+                            line.contains("resources=./resources") -> line.replace(
+                                "resources=./resources",
+                                "resources=${Constants.USER_RESOURCES}"
+                            )
+                            else -> line
+                        }
+                    }.toList()
                 }
 
-                // Read and replace lines in the file
-                val lines = file.readLines().map { line ->
-                    var modifiedLine = line
-                    if (line.contains(regexData)) {
-                        modifiedLine = modifiedLine.replace(regexData, replacementStringData)
-                    }
-                    if (line.contains("resources=./resources")) {
-                        modifiedLine = modifiedLine.replace(
-                            "resources=./resources",
-                            "resources=${Constants.USER_RESOURCES}"
-                        )
-                    }
-                    // Add more replacements if needed
-                    modifiedLine
-                }
-
-                // Write modified lines back to the file
-                file.bufferedWriter().use { writer ->
-                    lines.forEach { line ->
-                        writer.write(line)
-                        writer.newLine()
-                    }
+                // Write everything in one operation
+                file.writeText(buildString {
+                    // Original modified content
+                    modifiedLines.forEach { appendLine(it) }
 
                     // Append fallback-archive lines
-                    fallbackArchiveLines.forEach { line ->
-                        writer.write(line)
-                        writer.newLine()
-                    }
-                }
+                    fallbackArchiveLines.forEach { appendLine(it) }
+                })
+
 
                 if (!customCFG) {
                     // Write .esm content lines to a separate file
@@ -113,43 +106,43 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                     }
                 }
 
-                // Fix Calender
+                // Fix Calendar
                 val file2 = File(Constants.OPENMW_CFG)
-                val lineToAdd = "data=${Constants.USER_RESOURCES}/vfs-mw\n"
-                file2.appendText(lineToAdd)
+                file2.appendText("data=${Constants.USER_RESOURCES}/vfs-mw\n")
 
-                val iniData = iniFile.uri.let { uri ->
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()
-                    .use { it?.readText() }
-                }
-                val converter = IniConverter(iniData ?: "")
+                val iniData = context.contentResolver.openInputStream(iniFile.uri)?.use {
+                    it.bufferedReader().readText()
+                } ?: ""
+
+                val converter = IniConverter(iniData)
                 val convertedData = converter.convert()
 
-                listOf(
-                    "openmw.cfg",
-                    "openmw.base.cfg",
-                    "openmw.fallback.cfg"
-                ).forEach { outputFileName ->
-                    val outputFile = File(Constants.GLOBAL_CONFIG, outputFileName)
-                    val currentContent = outputFile.readText()
+                val outputFile = File(Constants.GLOBAL_CONFIG, "openmw.cfg")
+                val currentContent = outputFile.takeIf { it.exists() }?.readText() ?: ""
 
-                    // Append convertedData if not already in the file
+                // Prepare all content to append in one operation
+                val contentToAppend = buildString {
                     if (!currentContent.contains(convertedData)) {
-                        outputFile.appendText(convertedData + "\n")
+                        append(convertedData)
+                        appendLine()
                     }
 
-                    // Append "data-local=$overridePath\n" if not already in the file
-                    val dataLocalString = "data-local=$overridePath\n"
+                    val dataLocalString = "data-local=$overridePath"
                     if (!currentContent.contains(dataLocalString)) {
-                        outputFile.appendText(dataLocalString)
+                        append(dataLocalString)
+                        appendLine()
                     }
+                }
+
+                // Only write if there's something to append
+                if (contentToAppend.isNotEmpty()) {
+                    outputFile.appendText(contentToAppend)
                 }
             } else {
                 context.dataStore.edit { preferences ->
                     preferences[dataStoreKey] = ""
                 }
                 onUriPersisted("")
-                //Toast.makeText(context, "Please select a folder with Morrowind.ini.", Toast.LENGTH_SHORT).show()
             }
         }
     } catch (e: Exception) {

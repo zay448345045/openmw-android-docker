@@ -121,8 +121,6 @@ import org.openmw.ControlsInsert
 import org.openmw.DevInsert
 import org.openmw.EngineActivity
 import org.openmw.FeaturesSwitches
-import org.openmw.ImportExportInsert
-import org.openmw.Logs
 import org.openmw.R
 import org.openmw.navigation.BarOptions
 import org.openmw.ui.controls.UIStateManager
@@ -1086,16 +1084,12 @@ fun ModValuesList(modValues: List<ModValue>) {
         var switches by remember { mutableStateOf(false) }
         var iniValues by remember { mutableStateOf(false) }
         var controls by remember { mutableStateOf(false) }
-        var importexport by remember { mutableStateOf(false) }
-        var logs by remember { mutableStateOf(false) }
         var dev by remember { mutableStateOf(false) }
 
         fun resetStates() {
             switches = false
             iniValues = false
             controls = false
-            importexport = false
-            logs = false
             dev = false
         }
 
@@ -1151,34 +1145,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                             color = if (controls) Color.Green else Color.White
                         )
                     }
-                    Button(
-                        onClick = {
-                            resetStates()
-                            importexport = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Import / Export",
-                            color = if (importexport) Color.Green else Color.White
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            resetStates()
-                            logs = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Logs",
-                            color = if (logs) Color.Green else Color.White
-                        )
-                    }
                     if (newFeatureEnabledChecked) {
                         Button(
                             onClick = {
@@ -1224,17 +1190,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                             }
                         }
                     }
-                    if (importexport) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .background(color = customColor),
-                        ) {
-                            item {
-                                ImportExportInsert()
-                            }
-                        }
-                    }
                     if (dev) {
                         LazyColumn(
                             modifier = Modifier
@@ -1243,17 +1198,6 @@ fun ModValuesList(modValues: List<ModValue>) {
                         ) {
                             item {
                                 DevInsert()
-                            }
-                        }
-                    }
-                    if (logs) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .background(color = customColor),
-                        ) {
-                            item {
-                                Logs()
                             }
                         }
                     }

@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.libsdl.app.SDLActivity.nativeCommitText
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
@@ -186,7 +187,7 @@ fun TravelMenuPopup(
                     Button(onClick = { automateCommands("tgm") }) {
                         Text("Enable / Disable Godmode")
                     }
-                    /*
+
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(onClick = { automateCommands("player->setspeed 400") }) {
                         Text("Speed Increase")
@@ -195,22 +196,10 @@ fun TravelMenuPopup(
                     Button(onClick = { automateCommands("player->setspeed 100") }) {
                         Text("Default Speed")
                     }
-
-                     */
                 }
             }
         }
     }
-}
-
-fun runCommand(command: String, delayBetweenKeys: Long = 10L) {
-    Log.d("CommandUtils", "Executing command: $command")
-    command.forEach { char ->
-        sendKeyEvent(char.toKeyCode())
-        // Add a delay between each key press
-        Thread.sleep(delayBetweenKeys)
-    }
-    updateConsoleOutput("$command\n")
 }
 
 fun automateCommands(command: String) {
@@ -219,8 +208,8 @@ fun automateCommands(command: String) {
         sendKeyEvent(KeyEvent.KEYCODE_GRAVE)
         delay(100) // Delay for 100 ms
 
-        // Send each character in the provided command
-        runCommand(command, 10L)
+        // Send command
+        nativeCommitText(command, 0)
         delay(100) // Delay for 100 ms
 
         // Send the enter key
@@ -229,64 +218,6 @@ fun automateCommands(command: String) {
 
         // Send the escape key
         sendKeyEvent(KeyEvent.KEYCODE_ESCAPE)
-    }
-}
-
-fun Char.toKeyCode(): Int {
-    return when (this) {
-        'a' -> KeyEvent.KEYCODE_A
-        'b' -> KeyEvent.KEYCODE_B
-        'c' -> KeyEvent.KEYCODE_C
-        'd' -> KeyEvent.KEYCODE_D
-        'e' -> KeyEvent.KEYCODE_E
-        'f' -> KeyEvent.KEYCODE_F
-        'g' -> KeyEvent.KEYCODE_G
-        'h' -> KeyEvent.KEYCODE_H
-        'i' -> KeyEvent.KEYCODE_I
-        'j' -> KeyEvent.KEYCODE_J
-        'k' -> KeyEvent.KEYCODE_K
-        'l' -> KeyEvent.KEYCODE_L
-        'm' -> KeyEvent.KEYCODE_M
-        'n' -> KeyEvent.KEYCODE_N
-        'o' -> KeyEvent.KEYCODE_O
-        'p' -> KeyEvent.KEYCODE_P
-        'q' -> KeyEvent.KEYCODE_Q
-        'r' -> KeyEvent.KEYCODE_R
-        's' -> KeyEvent.KEYCODE_S
-        't' -> KeyEvent.KEYCODE_T
-        'u' -> KeyEvent.KEYCODE_U
-        'v' -> KeyEvent.KEYCODE_V
-        'w' -> KeyEvent.KEYCODE_W
-        'x' -> KeyEvent.KEYCODE_X
-        'y' -> KeyEvent.KEYCODE_Y
-        'z' -> KeyEvent.KEYCODE_Z
-        '0' -> KeyEvent.KEYCODE_0
-        '1' -> KeyEvent.KEYCODE_1
-        '2' -> KeyEvent.KEYCODE_2
-        '3' -> KeyEvent.KEYCODE_3
-        '4' -> KeyEvent.KEYCODE_4
-        '5' -> KeyEvent.KEYCODE_5
-        '6' -> KeyEvent.KEYCODE_6
-        '7' -> KeyEvent.KEYCODE_7
-        '8' -> KeyEvent.KEYCODE_8
-        '9' -> KeyEvent.KEYCODE_9
-        ' ' -> KeyEvent.KEYCODE_SPACE
-        '-' -> KeyEvent.KEYCODE_MINUS
-        '=' -> KeyEvent.KEYCODE_EQUALS
-        '[' -> KeyEvent.KEYCODE_LEFT_BRACKET
-        ']' -> KeyEvent.KEYCODE_RIGHT_BRACKET
-        '\\' -> KeyEvent.KEYCODE_BACKSLASH
-        ';' -> KeyEvent.KEYCODE_SEMICOLON
-        '\'' -> KeyEvent.KEYCODE_APOSTROPHE
-        '/' -> KeyEvent.KEYCODE_SLASH
-        ',' -> KeyEvent.KEYCODE_COMMA
-        '.' -> KeyEvent.KEYCODE_PERIOD
-        '<' -> KeyEvent.KEYCODE_SHIFT_LEFT
-        '>' -> KeyEvent.KEYCODE_SHIFT_RIGHT
-        '@' -> KeyEvent.KEYCODE_AT
-        '#' -> KeyEvent.KEYCODE_POUND
-        '+' -> KeyEvent.KEYCODE_PLUS
-        else -> KeyEvent.KEYCODE_UNKNOWN
     }
 }
 

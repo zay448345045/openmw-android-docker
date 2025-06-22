@@ -18,8 +18,6 @@ object Constants {
     var UMO_HELPER = ""
     var LOGCAT_FILE = ""
     var OPENMW_LOG = ""
-    var OPENMW_BASE_CFG = ""
-    var OPENMW_FALLBACK_CFG = ""
     var GLOBAL_CONFIG = ""
     var USER_CONFIG = ""
     var USER_UI = ""
@@ -56,9 +54,7 @@ class MyApp : Application() {
         Constants.DEFAULTS_BIN = File(filesDir, "config/defaults.bin").toString()
         Constants.INTERNAL_CRASH_FILE = File(filesDir, "config/crash.log").absolutePath
         Constants.OPENMW_CFG = File(filesDir, "config/openmw.cfg").absolutePath
-        Constants.OPENMW_BASE_CFG = File(filesDir, "config/openmw.base.cfg").absolutePath
-        Constants.OPENMW_FALLBACK_CFG = File(filesDir, "config/openmw.fallback.cfg").absolutePath
-        Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
+	Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
     }
 
