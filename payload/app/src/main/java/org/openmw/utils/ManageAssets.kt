@@ -83,7 +83,7 @@ class UserManageAssets(val context: Context) {
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 
         // Setup storage directories
-        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods", "OpenMW/Exports", "ui", "delta", "config", "libs").forEach { dir ->
+        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->
             ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
         }
 

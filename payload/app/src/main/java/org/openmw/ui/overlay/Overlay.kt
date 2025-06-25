@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,8 @@ import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -99,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import kotlinx.coroutines.CoroutineScope
@@ -171,6 +175,8 @@ fun OverlayUI(
     var showMouseMenu by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
     val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
+    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
     val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
     var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
     val tutorial by GameFilesPreferences.getTutorial(context).collectAsState(initial = false)
@@ -1084,72 +1090,134 @@ fun WebViewComponent(onClose: () -> Unit) {
     val context = LocalContext.current
     //var url by remember { mutableStateOf("https://gamemap.uesp.net/mw/?x=-16384&y=40960&zoom=2.077") }
     var url by remember { mutableStateOf("https://en.uesp.net/wiki/Morrowind:Morrowind") }
+    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
+
+    // Position state for dragging
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+
+    // Size state
+    var width by remember { mutableStateOf(600.dp) }
+
     if (context is Activity) {
         Box(
-            modifier = Modifier
-                .padding(1.dp)
-                .fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopStart
         ) {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(color = Color.White),
-                    contentAlignment = Alignment.TopEnd
+            // Draggable surface
+            Surface(
+                modifier = Modifier
+                    .width(width)
+                    .fillMaxHeight()
+                    .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+                    .zIndex(Float.MAX_VALUE),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
                 ) {
+                    // Draggable header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(color = Color.White)
+                            .background(Color.LightGray)
+                            .height(48.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        offsetX += dragAmount.x
+                                        offsetY += dragAmount.y
+                                    }
+                                )
+                            },
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = { showKeyboard(context) }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowUp,
-                                contentDescription = "Show Keyboard"
-                            )
-                        }
+                        // Drag handle
+                        Icon(
+                            imageVector = Icons.Default.DragHandle,
+                            contentDescription = "Drag Handle",
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .size(36.dp)
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            offsetX += dragAmount.x
+                                            offsetY += dragAmount.y
+                                        }
+                                    )
+                                }
+                        )
+
+                        Spacer(modifier = Modifier.weight(0.5f))
+
+                        // URL field
                         TextField(
                             value = url,
                             onValueChange = { url = it },
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                            label = { Text("Enter URL") }
+                            modifier = Modifier
+                                .weight(2f)
+                                .padding(horizontal = 8.dp),
+                            label = { Text("Enter URL") },
+                            singleLine = true
                         )
-                        IconButton(onClick = { onClose() }) {
+
+                        Spacer(modifier = Modifier.weight(0.5f))
+
+                        // Keyboard button
+                        IconButton(
+                            onClick = { showKeyboard(context) },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Keyboard,
+                                contentDescription = "Show Keyboard"
+                            )
+                        }
+
+                        // Close button
+                        IconButton(
+                            onClick = {
+                                onClose()
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close WebView"
                             )
                         }
                     }
+
+                    // WebView content
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            WebView(context).apply {
+                                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.setSupportZoom(true)
+                                settings.builtInZoomControls = true
+                                settings.displayZoomControls = false
+                                settings.useWideViewPort = true
+                                settings.loadWithOverviewMode = true
+                                settings.allowContentAccess = true
+                                settings.allowFileAccess = true
+                                settings.setGeolocationEnabled(true)
+                                settings.userAgentString = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36"
+
+                                webViewClient = WebViewClient()
+                                webChromeClient = WebChromeClient()
+
+                                loadUrl(url)
+                            }
+                        }
+                    )
                 }
-
-                AndroidView(factory = { context ->
-                    WebView(context).apply {
-                        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.setSupportZoom(true)
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-
-                        // Important for Google Maps
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-                        settings.allowContentAccess = true
-                        settings.allowFileAccess = true
-                        settings.setGeolocationEnabled(true)
-
-                        // Try changing the user agent
-                        settings.userAgentString = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36"
-
-                        webViewClient = WebViewClient()
-                        webChromeClient = WebChromeClient()
-
-                        loadUrl(url)
-                    }
-                })
             }
         }
     }

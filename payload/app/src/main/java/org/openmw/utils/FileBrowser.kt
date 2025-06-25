@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -273,9 +274,24 @@ fun CustomIconPickerButton(
         }
 
         val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
-        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
+        val buttonTextColor = if (buttonState?.uri == null) White else Color.Red
 
-        Button(onClick = { buttonAction() }) {
+        Button(
+            onClick = {
+                buttonAction()
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(202, 165, 96),
+                contentColor = White,
+                disabledContainerColor = Color.Gray,
+                disabledContentColor = White.copy(alpha = 0.5f)
+            ),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 8.dp,
+                disabledElevation = 0.dp
+            )
+        ) {
             Text(buttonText, color = buttonTextColor)
             addCustomLog("FileBrowser.kt line 280 = $buttonText", textSize = 10, textColor = Color.Cyan)
         }

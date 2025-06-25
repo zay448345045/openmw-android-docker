@@ -55,6 +55,7 @@ object GameFilesPreferences {
     val LANGUAGE_KEY = stringPreferencesKey("language")
     val SUPPORTED_LANGUAGES = stringPreferencesKey("supported_languages")
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
+    val AUTO_RUN = booleanPreferencesKey("auto_run")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
     // Android 15 bug where game files not detected when launching
@@ -512,6 +513,18 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun setAutoRun(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[AUTO_RUN] = isEnabled
+        }
+    }
+
+    fun getAutoRun(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[AUTO_RUN] != false
+        }
+    }
+
     suspend fun setTutorial(context: Context, isEnabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[TUTORIAL_KEY] = isEnabled
@@ -589,6 +602,9 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.WHATS_NEW_KEY)) {
             preferences[GameFilesPreferences.WHATS_NEW_KEY] = true
+        }
+        if (!preferences.contains(GameFilesPreferences.AUTO_RUN)) {
+            preferences[GameFilesPreferences.AUTO_RUN] = true
         }
         if (!preferences.contains(GameFilesPreferences.TUTORIAL_KEY)) {
             preferences[GameFilesPreferences.TUTORIAL_KEY] = true

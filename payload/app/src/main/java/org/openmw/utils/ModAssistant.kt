@@ -733,15 +733,15 @@ fun ModValuesList(modValues: List<ModValue>) {
                     },
                     text = { Text("Search / Repair") }
                 )
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        downloader = true
+                    },
+                    text = { Text("Mod Downloader") }
+                )
             }
-            Tab(
-                selected = false,
-                onClick = {
-                    resetStates()
-                    downloader = true
-                },
-                text = { Text("Mod Downloader") }
-            )
             Tab(
                 selected = false,
                 onClick = {

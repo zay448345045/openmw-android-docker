@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -38,16 +39,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -146,6 +160,7 @@ fun ResizableDraggableButton(
         var showControlsPopup by remember { mutableStateOf(false) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         val isDragging = remember { mutableStateOf(false) }
+        val isLocked = remember { mutableStateOf(state.isLocked) }
         val isToggle = remember { mutableStateOf(false) }
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
@@ -197,6 +212,10 @@ fun ResizableDraggableButton(
             }
         }
 
+        LaunchedEffect(state.isLocked) {
+            isLocked.value = state.isLocked
+        }
+
         LaunchedEffect(sensitivityMouseFlow.value) {
             sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
         }
@@ -238,6 +257,7 @@ fun ResizableDraggableButton(
                 size = buttonSize.value.value,
                 offsetX = offsetX.floatValue,
                 offsetY = offsetY.floatValue,
+                isLocked = state.isLocked,
                 color = hexCode, // Use the hex string conversion
                 alpha = buttonAlpha,
                 uri = buttonUri.value,
@@ -250,18 +270,22 @@ fun ResizableDraggableButton(
         // Manage whats in the tabs here
         var options by remember { mutableStateOf(true) }
         var colors by remember { mutableStateOf(false) }
-        var info by remember { mutableStateOf(false) }
 
         fun resetStates() {
             options = false
             colors = false
-            info = false
         }
 
         // Separate function to save group changes
         val saveGroup = { group: Int ->
             val updatedState = state.copy(group = group)
             updateButtonState(buttonState.id, updatedState)
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
+        }
+
+        val saveToggle = { isLocked: Boolean ->
+            val updatedState = state.copy(isLocked = isLocked)
+            updateButtonState(state.id, updatedState)
             UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
 
@@ -387,10 +411,7 @@ fun ResizableDraggableButton(
                                                 if (down) {
                                                     downFrom = System.currentTimeMillis()
                                                     // Handle the onPress event
-                                                    if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
-                                                        keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
-                                                    ) {
+                                                    if (isLocked.value) {
                                                         isPressed = !isPressed
                                                         if (isPressed) {
                                                             onNativeKeyDown(keyCode)
@@ -472,10 +493,7 @@ fun ResizableDraggableButton(
                                                     }
                                                 }
                                                 // End the press event
-                                                if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-                                                    keyCode == KeyEvent.KEYCODE_ALT_LEFT || keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
-                                                    keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT
-                                                ) {
+                                                if (isLocked.value) {
                                                     // Do nothing for SHIFT or ALT keys as they toggle
                                                 } else {
                                                     onNativeKeyUp(keyCode)
@@ -507,14 +525,14 @@ fun ResizableDraggableButton(
                             } else {
                                 Text(
                                     text = keyCodeToChar(keyCode),
-                                    color = Color.White,
+                                    color = White,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
                             }
                             if (editMode) {
                                 Text(
                                     text = "ID: $id, Key: ${keyCodeToChar(keyCode)}",
-                                    color = Color.White
+                                    color = White
                                 )
                             }
                         }
@@ -550,7 +568,6 @@ fun ResizableDraggableButton(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(Color.Transparent),
-                                        //.verticalScroll(rememberScrollState())
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -561,7 +578,7 @@ fun ResizableDraggableButton(
                                                 .background(Color.Black.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
                                                 .border(
                                                     2.dp,
-                                                    Color.White,
+                                                    Color(202, 165, 96),
                                                     shape = RoundedCornerShape(8.dp)
                                                 )
                                                 .pointerInput(Unit) {
@@ -575,59 +592,96 @@ fun ResizableDraggableButton(
                                                 }
                                         ) {
                                             Column {
-                                                /*
                                                 Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center,
-                                                    modifier = Modifier.height(32.dp).padding(start = 20.dp)
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(
-                                                        text = "ID: $id, Key: ${keyCodeToChar(keyCode)}, Size: ${buttonSize.value}",
-                                                        color = Color.White
-                                                    )
-                                                }
-
-                                                 */
-                                                ScrollableTabRow(
-                                                    selectedTabIndex = when {
+                                                    val selectedTabIndex = when {
                                                         options -> 0
                                                         colors -> 1
-                                                        info -> 2
                                                         else -> 0
-                                                    },
-                                                    edgePadding = 1.dp,
-                                                    contentColor = Color.White,
-                                                    containerColor = customColor
-                                                ) {
-                                                    Tab(
-                                                        selected = options,
+                                                    }
+                                                    ScrollableTabRow(
+                                                        selectedTabIndex = selectedTabIndex,
+                                                        edgePadding = 1.dp,
+                                                        contentColor = White,
+                                                        containerColor = Color.Transparent,
+                                                        modifier = Modifier.weight(1f),
+                                                        indicator = { tabPositions ->
+                                                            TabRowDefaults.Indicator(
+                                                                Modifier.tabIndicatorOffset(
+                                                                    tabPositions[selectedTabIndex]
+                                                                ),
+                                                                color = Color(202, 165, 96)
+                                                            )
+                                                        }
+                                                    ) {
+                                                        Tab(
+                                                            selected = options,
+                                                            onClick = {
+                                                                resetStates()
+                                                                options = true
+                                                            },
+                                                            text = { Text("Options") }
+                                                        )
+                                                        Tab(
+                                                            selected = colors,
+                                                            onClick = {
+                                                                resetStates()
+                                                                colors = true
+                                                            },
+                                                            text = { Text("Colors") }
+                                                        )
+                                                    }
+
+                                                    if (buttonGroupSwitch && !isOnMouseScreen) {
+                                                        val text = if (state.group == 1) "${state.group} -> 2" else "${state.group} -> 1"
+                                                        IconButton(
+                                                            onClick = {
+                                                                if (state.group == 1) {
+                                                                    saveGroup(2)
+                                                                } else {
+                                                                    saveGroup(1)
+                                                                }
+                                                            }
+                                                        ) {
+                                                            Text(
+                                                                text = text,
+                                                                color = White,
+                                                                modifier = Modifier.padding(4.dp),
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.width(10.dp))
+                                                    }
+
+
+                                                    IconButton(
                                                         onClick = {
-                                                            resetStates()
-                                                            options = true
-                                                        },
-                                                        text = { Text("Options") }
-                                                    )
-                                                    Tab(
-                                                        selected = colors,
-                                                        onClick = {
-                                                            resetStates()
-                                                            colors = true
-                                                        },
-                                                        text = { Text("Colors") }
-                                                    )
-                                                    Tab(
-                                                        selected = info,
-                                                        onClick = {
-                                                            resetStates()
-                                                            info = true
-                                                        },
-                                                        text = { Text("Info") }
-                                                    )
+                                                            showControlsPopup = false
+                                                            saveState()
+                                                            if (configureControls && tutorial && id == 999) {
+                                                                highlightStep++
+                                                                onDelete(id)
+                                                                scope.launch {
+                                                                    setWhatsNew(context, false)
+                                                                    setTutorial(context, false)
+                                                                }
+                                                            }
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Close,
+                                                            contentDescription = "Close",
+                                                            tint = White
+                                                        )
+                                                    }
                                                 }
 
                                                 ScrollArea(state = stateSB) {
                                                     Column(
-                                                        modifier = Modifier.padding(16.dp).verticalScroll(scrollState)
+                                                        modifier = Modifier.padding(8.dp).verticalScroll(scrollState)
                                                     ) {
                                                         if (highlightStep == 6 && id == 999) {
                                                             Text(
@@ -639,212 +693,169 @@ fun ResizableDraggableButton(
                                                             )
                                                         }
                                                         if (options) {
-                                                            var showPicker by remember { mutableStateOf(false) }
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                modifier = Modifier.height(32.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = "show in mouse UI?",
-                                                                    color = Color.White,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                                // Checkbox to add/remove keyCode from data store
-                                                                Checkbox(
-                                                                    checked = isOnMouseScreen,
-                                                                    onCheckedChange = { checked ->
-                                                                        val updatedKeycodes = if (checked) {
-                                                                            selectedKeycodes + keyCode
-                                                                        } else {
-                                                                            selectedKeycodes - keyCode
-                                                                        }.joinToString(",")
-
-                                                                        CoroutineScope(Dispatchers.Main).launch {
-                                                                            GameFilesPreferences.setSelectedKeycodes(context, updatedKeycodes)
-                                                                        }
-                                                                    }
-                                                                )
-                                                            }
-                                                            HorizontalDivider(color = Color.White, thickness = 1.dp)
-                                                            Spacer(modifier = Modifier.height(4.dp))
-                                                            Text(
-                                                                text = "Increase / Decrease Size",
-                                                                color = Color.White,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                modifier = Modifier.height(32.dp)
-                                                            ) {
-                                                                // + button
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .size(30.dp)
-                                                                        .background(
-                                                                            Color.Black,
-                                                                            shape = CircleShape
-                                                                        )
-                                                                        .clickable {
-                                                                            buttonSize.value += 10.dp
-                                                                            saveState()
-                                                                        }
-                                                                        .border(
-                                                                            2.dp,
-                                                                            Color.White,
-                                                                            shape = CircleShape
-                                                                        ),
-                                                                    contentAlignment = Alignment.Center
-                                                                ) {
-                                                                    Text(
-                                                                        text = "+",
-                                                                        color = Color.White,
-                                                                        fontWeight = FontWeight.Bold
-                                                                    )
-                                                                }
-                                                                Spacer(modifier = Modifier.width(10.dp))
-
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .size(30.dp)
-                                                                        .background(
-                                                                            Color.Black,
-                                                                            shape = CircleShape
-                                                                        )
-                                                                        .clickable {
-                                                                            buttonSize.value -= 10.dp
-                                                                            if (buttonSize.value < 50.dp) buttonSize.value =
-                                                                                30.dp // Minimum size
-                                                                            saveState()
-                                                                        }
-                                                                        .border(
-                                                                            2.dp,
-                                                                            Color.White,
-                                                                            shape = CircleShape
-                                                                        ),
-                                                                    contentAlignment = Alignment.Center
-                                                                ) {
-                                                                    Text(
-                                                                        text = "-",
-                                                                        color = Color.White,
-                                                                        fontWeight = FontWeight.Bold
-                                                                    )
-                                                                }
-                                                                Spacer(modifier = Modifier.weight(1f))
-                                                                Text(
-                                                                    text = "Delete Button",
-                                                                    color = Color.White,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .size(30.dp)
-                                                                        .background(
-                                                                            Color.Red,
-                                                                            shape = CircleShape
-                                                                        )
-                                                                        .clickable {
-                                                                            onDelete(id)
-                                                                        }
-                                                                        .border(
-                                                                            2.dp,
-                                                                            Color.White,
-                                                                            shape = CircleShape
-                                                                        ),
-                                                                    contentAlignment = Alignment.Center
-                                                                ) {
-                                                                    Text(
-                                                                        text = "X",
-                                                                        color = Color.White,
-                                                                        fontWeight = FontWeight.Bold
-                                                                    )
-                                                                }
-                                                            }
-                                                            if (buttonGroupSwitch) {
-                                                                Spacer(modifier = Modifier.height(10.dp))
+                                                            if (keyCode !in listOf(54, 111)) {
                                                                 Row(
                                                                     verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp), // Reduced spacing
-                                                                    modifier = Modifier.height(32.dp)
+                                                                    horizontalArrangement = Arrangement.spacedBy(
+                                                                        8.dp
+                                                                    ),
+                                                                    modifier = Modifier
+                                                                        .height(40.dp)
+                                                                        .fillMaxWidth()
                                                                 ) {
                                                                     Text(
-                                                                        text = "Select Button Group:",
-                                                                        color = Color.White
+                                                                        text = "show in mouse UI?",
+                                                                        color = White,
+                                                                        fontWeight = FontWeight.Bold
                                                                     )
-                                                                    Spacer(modifier = Modifier.weight(1f))
-                                                                    Row(
-                                                                        verticalAlignment = Alignment.CenterVertically,
-                                                                        horizontalArrangement = Arrangement.spacedBy(4.dp) // Reduced spacing between radio buttons and texts
-                                                                    ) {
-                                                                        RadioButton(
-                                                                            selected = state.group == 1,
-                                                                            onClick = {
-                                                                                saveGroup(1)
-                                                                            },
-                                                                            colors = RadioButtonDefaults.colors(
-                                                                                selectedColor = Color.White
-                                                                            )
+                                                                    Spacer(
+                                                                        modifier = Modifier.weight(
+                                                                            1f
                                                                         )
-                                                                        Text(text = "1", color = Color.White)
-                                                                        RadioButton(
-                                                                            selected = state.group == 2,
-                                                                            onClick = {
-                                                                                saveGroup(2)
-                                                                            },
-                                                                            colors = RadioButtonDefaults.colors(
-                                                                                selectedColor = Color.White
-                                                                            )
+                                                                    )
+                                                                    Switch(
+                                                                        checked = isOnMouseScreen,
+                                                                        onCheckedChange = { checked ->
+                                                                            val updatedKeycodes = if (checked) {
+                                                                                selectedKeycodes + keyCode
+                                                                            } else {
+                                                                                selectedKeycodes - keyCode
+                                                                            }.joinToString(",")
+
+                                                                            CoroutineScope(Dispatchers.Main).launch {
+                                                                                GameFilesPreferences.setSelectedKeycodes(context, updatedKeycodes)
+                                                                            }
+                                                                        }
+                                                                        ,
+                                                                        colors = SwitchDefaults.colors(
+                                                                            checkedThumbColor = Color(202,165,96),
+                                                                            uncheckedThumbColor = Color.Red,
+                                                                            checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                                                            uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                                                            checkedBorderColor = White,
+                                                                            uncheckedBorderColor = White
                                                                         )
-                                                                        Text(text = "2", color = Color.White)
-                                                                    }
+                                                                    )
                                                                 }
-                                                                HorizontalDivider(color = Color.White, thickness = 1.dp)
                                                             }
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Button(
-                                                                onClick = { showPicker = true },
+                                                            HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(
+                                                                    8.dp
+                                                                ),
+                                                                modifier = Modifier
+                                                                    .height(40.dp)
+                                                                    .fillMaxWidth()
                                                             ) {
-                                                                Text("Enable Pick Icon Button")
-                                                            }
-                                                            if (showPicker) {
-                                                                CustomIconPickerButton(
-                                                                    context = context,
-                                                                    buttonId = id,
-                                                                    buttonUri = buttonUri,
-                                                                    containerWidth = containerWidth,
-                                                                    containerHeight = containerHeight
+                                                                Text(
+                                                                    text = "toggleable?",
+                                                                    color = White,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                                Switch(
+                                                                    checked = state.isLocked,
+                                                                    onCheckedChange = {
+                                                                        if (state.isLocked) {
+                                                                            saveToggle(false)
+                                                                        } else {
+                                                                            saveToggle(true)
+                                                                        }
+                                                                    },
+                                                                    colors = SwitchDefaults.colors(
+                                                                        checkedThumbColor = Color(202,165,96),
+                                                                        uncheckedThumbColor = Color.Red,
+                                                                        checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                                                        uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                                                        checkedBorderColor = White,
+                                                                        uncheckedBorderColor = White
+                                                                    )
                                                                 )
                                                             }
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Row {
-                                                                Button(
-                                                                    onClick = {
-                                                                        UIStateManager.changeAllButtonColorsAndAlpha(hexCode, buttonAlpha)
-                                                                        // Force a recomposition by toggling the state
-                                                                        globalColorChange = !globalColorChange
-                                                                    },
-                                                                    modifier = Modifier.width(IntrinsicSize.Max) // Adjust to the button's intrinsic width
+                                                            HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+
+                                                            CustomIconPickerButton(
+                                                                context = context,
+                                                                buttonId = id,
+                                                                buttonUri = buttonUri,
+                                                                containerWidth = containerWidth,
+                                                                containerHeight = containerHeight
+                                                            )
+                                                            Spacer(modifier = Modifier.height(4.dp))
+                                                            Column(
+                                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(8.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Increase Size / Delete / Decrease Size",
+                                                                    color = White,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    modifier = Modifier.padding(bottom = 8.dp)
+                                                                )
+                                                                Row(
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.SpaceEvenly, // Even spacing
+                                                                    modifier = Modifier
+                                                                        .height(48.dp)
+                                                                        .fillMaxWidth()
                                                                 ) {
-                                                                    Text(
-                                                                        text = "Apply Globally",
-                                                                        color = Color.White,
-                                                                        fontSize = 12.sp // Smaller font size to fit the text
-                                                                    )
-                                                                }
-                                                                Button(onClick = {
-                                                                    showControlsPopup = false
-                                                                    saveState()
-                                                                    if (configureControls && tutorial && id == 999) {
-                                                                        highlightStep++
-                                                                        onDelete(id)
-                                                                        scope.launch {
-                                                                            setWhatsNew(context, false)
-                                                                            setTutorial(context, false)
-                                                                        }
+                                                                    // Increase size button (+)
+                                                                    IconButton(
+                                                                        onClick = {
+                                                                            buttonSize.value += 10.dp
+                                                                            saveState()
+                                                                        },
+                                                                        modifier = Modifier
+                                                                            .size(40.dp)
+                                                                            .background(Color.Black, CircleShape)
+                                                                            .border(2.dp, White, CircleShape)
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Add,
+                                                                            contentDescription = "Increase size",
+                                                                            tint = White,
+                                                                            modifier = Modifier.size(24.dp)
+                                                                        )
                                                                     }
-                                                                }) {
-                                                                    Text("Close", color = Color.White)
+
+                                                                    // Delete button (center)
+                                                                    IconButton(
+                                                                        onClick = { onDelete(id) },
+                                                                        modifier = Modifier
+                                                                            .size(40.dp)
+                                                                            .background(Color.Red, CircleShape)
+                                                                            .border(2.dp, White, CircleShape)
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Delete,
+                                                                            contentDescription = "Delete",
+                                                                            tint = White,
+                                                                            modifier = Modifier.size(24.dp)
+                                                                        )
+                                                                    }
+
+                                                                    // Decrease size button (-)
+                                                                    IconButton(
+                                                                        onClick = {
+                                                                            buttonSize.value -= 10.dp
+                                                                            if (buttonSize.value < 50.dp) buttonSize.value = 30.dp
+                                                                            saveState()
+                                                                        },
+                                                                        modifier = Modifier
+                                                                            .size(40.dp)
+                                                                            .background(Color.Black, CircleShape)
+                                                                            .border(2.dp, White, CircleShape)
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Remove,
+                                                                            contentDescription = "Decrease size",
+                                                                            tint = White,
+                                                                            modifier = Modifier.size(24.dp)
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -855,37 +866,35 @@ fun ResizableDraggableButton(
                                                                     hexCode = hex
                                                                     buttonAlpha = alphaValue
                                                                     buttonColor = color
-                                                                    saveState()  // Save state whenever color changes
+                                                                    saveState()
                                                                     Log.d("ColorWheel", "Selected Color: $color, Hex: $hex, Alpha: $alphaValue")
                                                                 }
                                                             )
-                                                        }
-                                                        if (info) {
                                                             Spacer(modifier = Modifier.height(2.dp))
-                                                            Text(
-                                                                text = "offsetX: ${offsetX.floatValue}\noffsetY: ${offsetY.floatValue}",
-                                                                color = Color.White,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Text(
-                                                                text = "button keycode = ($keyCode)",
-                                                                color = Color.White,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            Text(
-                                                                text = "Belongs to button Group = (${state.group})",
-                                                                color = Color.White,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                            Spacer(modifier = Modifier.height(2.dp))
-                                                            if (buttonState.uri != null) {
-                                                                Text(
-                                                                    "Icon Selected: ${buttonState.uri}",
-                                                                    color = Color.White,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
+                                                            Row {
+                                                                Button(
+                                                                    onClick = {
+                                                                        UIStateManager.changeAllButtonColorsAndAlpha(hexCode, buttonAlpha)
+                                                                        globalColorChange = !globalColorChange
+                                                                    },
+                                                                    modifier = Modifier.width(IntrinsicSize.Max),
+                                                                    colors = ButtonDefaults.buttonColors(
+                                                                        containerColor = Color(202, 165, 96),
+                                                                        contentColor = White,
+                                                                        disabledContainerColor = Color.Gray,
+                                                                        disabledContentColor = White.copy(alpha = 0.5f)
+                                                                    ),
+                                                                    elevation = ButtonDefaults.buttonElevation(
+                                                                        defaultElevation = 4.dp,
+                                                                        pressedElevation = 8.dp,
+                                                                        disabledElevation = 0.dp
+                                                                    )
+                                                                ) {
+                                                                    Text(
+                                                                        text = "Apply Globally",
+                                                                        fontSize = 12.sp
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -894,7 +903,7 @@ fun ResizableDraggableButton(
                                                     ) {
                                                         Thumb(
                                                             modifier = Modifier.background(
-                                                                Color.Red.copy(0.3f), RoundedCornerShape(100)
+                                                                Color(202, 165, 96).copy(0.3f), RoundedCornerShape(100)
                                                             ),
                                                         )
                                                     }

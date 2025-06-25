@@ -422,40 +422,7 @@ fun DevInsert() {
                 Text(if (customGlDriverPath != null) "Clear Driver" else "Select Driver")
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = "Use Virtual Keyboard",
-                    color = Color.White
-                )
-                Text(
-                    text = "Use Virtual Keyboard.",
-                    color = Color.White,
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
-                    )
-                )
-            }
 
-            Switch(
-                checked = UIKeyboard.VirtualKB,
-                onCheckedChange = { checked ->
-                    UIKeyboard.VirtualKB = checked
-                }
-            )
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

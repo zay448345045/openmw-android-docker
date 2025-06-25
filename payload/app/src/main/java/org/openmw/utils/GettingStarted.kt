@@ -47,7 +47,7 @@ fun MyAlertDialog(
         AlertDialog(
             onDismissRequest = {
                 // Close the dialog when the user touches outside or presses the back button
-                showDialog.value = false
+                //showDialog.value = false
             },
             title = {
                 Text(text = "Welcome to Alpha-3 Launcher!")
@@ -76,8 +76,8 @@ fun MyAlertDialog(
                             checked = !isChecked,
                             onCheckedChange = { checked ->
                                 scope.launch {
-                                    setWhatsNew(context, !checked)
-                                    setTutorial(context, !checked)
+                                    setWhatsNew(context, false)
+                                    setTutorial(context, false)
                                 }
                             }
                         )

@@ -142,6 +142,7 @@ object UIStateManager {
     val transparent = Color(alpha = 0.0f, red = 0f, green = 0f, blue = 0f)
     val darkGray = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
     val lightGray = Color(alpha = 0.4f, red = 0f, green = 0f, blue = 0f)
+    val gold = Color(202, 165, 96)
 
     var containerGlobalHeight = mutableFloatStateOf(1.0f)
     var containerGlobalWidth = mutableFloatStateOf(1.0f)
