@@ -1,40 +1,28 @@
 package org.openmw.ui.controls
 
-import android.util.Log
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -59,13 +45,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.core.view.KeyEventDispatcher.dispatchKeyEvent
 import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity.nativeCommitText
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
-import org.openmw.EngineActivity
-import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.TranslateText
 import org.openmw.utils.sendKeyEvent
@@ -91,24 +74,29 @@ fun cycleBackLight() {
     }
 }
 
+fun cycleColorTheme() {
+    UIKeyboard.themeMode = when (UIKeyboard.themeMode) {
+        "darkMode" -> "lightMode"
+        "lightMode" -> "RGB"
+        "RGB" -> "gold"
+        "gold" -> "darkMode"
+        else -> "darkMode" // fallback
+    }
+}
+
 @Composable
 fun VirtualKeyboard() {
+    var functionKEYS by remember { mutableStateOf(false) }
+    var numROWS by remember { mutableIntStateOf(if (functionKEYS) 6 else 5) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var showSettingsDialog by remember { mutableStateOf(false) }
-    var boxHeight by remember { mutableFloatStateOf(200f) }
-    var boxWidth by remember { mutableFloatStateOf(700f) }
+    var boxHeight by remember { mutableFloatStateOf(numROWS* 40f) }
+    var boxWidth by remember { mutableFloatStateOf(boxHeight * 3.5f) }
     var expanded by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    var isDragging by remember { mutableStateOf(false) }
-    var isResizing by remember { mutableStateOf(false) }
-
-
 
     Column(
         modifier = Modifier
-
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .then(
                 Modifier.pointerInput(Unit) {
@@ -159,93 +147,109 @@ fun VirtualKeyboard() {
         @Composable
         fun createRow(
             charsNormal: List<String>,
-            sizes: List<Modifier>
+            sizes: List<Modifier>,
+            modifier: Modifier = Modifier
         ) {
             val context = LocalContext.current
             val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
-            //KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_1)
-
             val mKeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+
             Box(
-                modifier = Modifier
-                    .width((boxHeight.dp / 5) * 17.5f)
+                modifier = modifier
+                    .width((boxHeight.dp / numROWS) * 17.5f)
             ) {
                 Row {
                     charsNormal.zip(sizes).forEach { (char, sizeModifier) ->
                         val keyEvent = mKeyCharacterMap.getEvents(char.toCharArray())
-                        val offset = Random.nextFloat() * 0.5f  // Random offset for wave effect
+                        var isPressed by remember { mutableStateOf(false) }
+                        val offset = remember { Random.nextFloat() * 0.5f } // Cache random offset
                         val animatedColor by animateColorAsState(
                             targetValue = getCurrentColor(offset)
                         )
+
                         Box(
                             modifier = sizeModifier
-                                .background(Color.Black.copy(0.25f))
+                                .background(Color.Black.copy(alpha = 0.25f))
                                 .border(
-                                    2.dp,
-                                    when (UIKeyboard.themeMode) {
-                                        "darkMode" -> if (UIKeyboard.backLight == 1f) Color.Black else Color.Black.copy(alpha = UIKeyboard.backLight)
-                                        "lightMode" -> if (UIKeyboard.backLight == 1f) Color.White else Color.White.copy(alpha = UIKeyboard.backLight)
-                                        "RGB" -> if (UIKeyboard.backLight == 1f) animatedColor else animatedColor.copy(alpha = UIKeyboard.backLight)
-                                        "gold" -> if (UIKeyboard.backLight == 1f) Color(202, 165, 96) else Color(202, 165, 96).copy(alpha = UIKeyboard.backLight)
-                                        else -> if (UIKeyboard.backLight == 1f) Color.LightGray else Color.LightGray.copy(alpha = UIKeyboard.backLight)
+                                    width = 2.dp,
+                                    color = when (UIKeyboard.themeMode) {
+                                        "darkMode" -> Color.Black.copy(alpha = UIKeyboard.backLight)
+                                        "lightMode" -> Color.White.copy(alpha = UIKeyboard.backLight)
+                                        "RGB" -> animatedColor.copy(alpha = UIKeyboard.backLight)
+                                        "gold" -> Color(202, 165, 96).copy(alpha = UIKeyboard.backLight)
+                                        else -> Color.LightGray.copy(alpha = UIKeyboard.backLight)
                                     }
                                 )
-                                /*
-                                .pointerInput(Unit) {
-                                    if (char == "SHIFT") {
-                                        awaitPointerEventScope {
-                                            var downFrom = 0L
-                                            while (true) {
-                                                val event = awaitPointerEvent()
-                                                val down =
-                                                    event.changes.firstOrNull()?.pressed == true
-                                                if (down) {
-                                                    downFrom = System.currentTimeMillis()
-                                                    UIKeyboard.isShiftPressed = true
+                                .pointerInput(char) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val down = event.changes.firstOrNull()?.pressed == true
+
+                                            if (down && !isPressed) {
+                                                isPressed = true
+                                                when (char) {
+                                                    "ALPHA" -> cycleBackLight()
+                                                    "␣" -> sendKeyEvent(KeyEvent.KEYCODE_SPACE)
+                                                    "`" -> sendKeyEvent(KeyEvent.KEYCODE_GRAVE)
+                                                    "TAB" -> sendKeyEvent(KeyEvent.KEYCODE_TAB)
+                                                    "⌫" -> sendKeyEvent(KeyEvent.KEYCODE_DEL)
+                                                    "⏎" -> sendKeyEvent(KeyEvent.KEYCODE_ENTER)
+                                                    "↑" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_UP)
+                                                    "↓" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_DOWN)
+                                                    "→" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT)
+                                                    "←" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_LEFT)
+                                                    "ESC" ->  sendKeyEvent(KeyEvent.KEYCODE_ESCAPE)
+                                                    "F1" -> sendKeyEvent(KeyEvent.KEYCODE_F1)
+                                                    "F2" -> sendKeyEvent(KeyEvent.KEYCODE_F2)
+                                                    "F3" -> sendKeyEvent(KeyEvent.KEYCODE_F3)
+                                                    "F4" -> sendKeyEvent(KeyEvent.KEYCODE_F4)
+                                                    "F5" -> sendKeyEvent(KeyEvent.KEYCODE_F5)
+                                                    "F6" -> sendKeyEvent(KeyEvent.KEYCODE_F6)
+                                                    "F7" -> sendKeyEvent(KeyEvent.KEYCODE_F7)
+                                                    "F8" -> sendKeyEvent(KeyEvent.KEYCODE_F8)
+                                                    "F9" -> sendKeyEvent(KeyEvent.KEYCODE_F9)
+                                                    "F10" -> sendKeyEvent(KeyEvent.KEYCODE_F10)
+                                                    "F11" -> sendKeyEvent(KeyEvent.KEYCODE_F11)
+                                                    "F12" -> sendKeyEvent(KeyEvent.KEYCODE_F12)
+                                                    "CAPS" -> {
+                                                        UIKeyboard.isCapsLock = !UIKeyboard.isCapsLock
+                                                        UIKeyboard.isShiftPressed = UIKeyboard.isCapsLock
+                                                    }
+                                                    "Fn" -> functionKEYS = !functionKEYS
+                                                    "⚙" -> cycleColorTheme() //showSettingsDialog = true
+
+                                                    else -> keyEvent?.firstOrNull()?.let {
+                                                        onNativeKeyDown(it.keyCode)
+                                                        nativeCommitText(char, 0)
+                                                    }
                                                 }
-                                                UIKeyboard.isShiftPressed = false
+                                            } else if (!down && isPressed) {
+                                                isPressed = false
+                                                keyEvent?.firstOrNull()?.let {
+                                                    onNativeKeyUp(it.keyCode)
+                                                }
                                             }
                                         }
                                     }
                                 }
-
-                                 */
-                                .clickable {
-                                    when (char) {
-                                        "⚙" -> showSettingsDialog = true
-                                        "ALPHA" -> { cycleBackLight() }
-                                        "␣" -> sendKeyEvent(KeyEvent.KEYCODE_SPACE)
-                                        "`" -> sendKeyEvent(KeyEvent.KEYCODE_GRAVE)
-                                        "TAB" -> sendKeyEvent(KeyEvent.KEYCODE_TAB)
-                                        "⌫" -> sendKeyEvent(KeyEvent.KEYCODE_DEL)
-                                        "⏎" -> sendKeyEvent(KeyEvent.KEYCODE_ENTER)
-                                        "↑" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_UP)
-                                        "↓" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_DOWN)
-                                        "→" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT)
-                                        "←" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_LEFT)
-                                        "CAPS" -> {
-                                            UIKeyboard.isCapsLock = !UIKeyboard.isShiftPressed
-                                            UIKeyboard.isShiftPressed = UIKeyboard.isCapsLock
+                                .then(
+                                    if (char == "SCALE") {
+                                        Modifier.pointerInput(Unit) {
+                                            detectDragGestures(
+                                                onDragStart = { },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    boxWidth += dragAmount.x
+                                                    boxHeight += dragAmount.y
+                                                },
+                                                onDragEnd = { }
+                                            )
                                         }
-                                        else -> {
-                                            onNativeKeyDown(keyEvent[0].keyCode)
-                                            onNativeKeyUp(keyEvent[0].keyCode)
-                                            nativeCommitText(char, 0)
-                                        }
+                                    } else {
+                                        Modifier
                                     }
-                                }
-                                .pointerInput(Unit) {
-                                    if (char == "⚙") {
-                                        detectDragGestures(
-                                            onDragStart = { isResizing = true },
-                                            onDrag = { _, dragAmount ->
-                                                boxWidth += dragAmount.x
-                                                boxHeight += dragAmount.y
-                                            },
-                                            onDragEnd = { isResizing = false }
-                                        )
-                                    }
-                                }
+                                )
                         ) {
                             var translatedText by remember { mutableStateOf("") }
 
@@ -279,6 +283,50 @@ fun VirtualKeyboard() {
             }
         }
 
+        val fnKEYS =  listOf("ESC", " ", "F1", "F2", "F3", "F4", " ", "F5", "F6", "F7", "F8", " ", "F9", "F10", "F11", "F12")
+        val fnKEYSSizes = listOf(
+            Modifier
+                .padding(all = 2.dp)
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 1.5f)
+        ) + listOf(
+            Modifier
+                .padding(all = 2.dp)
+                .height(boxHeight.dp / numROWS)
+                .alpha(0.0f)
+                .weight(1f)
+        ) + List(4) {
+            Modifier
+                .padding(all = 2.dp)
+                .size(boxHeight.dp / numROWS)
+        } + listOf(
+            Modifier
+                .padding(all = 2.dp)
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) / 2)
+                .alpha(0.0f)
+        ) + List(4) {
+            Modifier
+                .padding(all = 2.dp)
+                .size(boxHeight.dp / numROWS)
+        } + listOf(
+            Modifier
+                .padding(all = 2.dp)
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) / 2)
+                .alpha(0.0f)
+        ) + List(4) {
+            Modifier
+                .padding(all = 2.dp)
+                .size(boxHeight.dp / numROWS)
+        }
+
+        if (functionKEYS){
+            createRow(
+                charsNormal = fnKEYS,
+                sizes = fnKEYSSizes
+            )
+        }
 
         val topRowNormal = when {
             UIKeyboard.isShiftPressed -> listOf("~", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+", "⌫")
@@ -287,11 +335,11 @@ fun VirtualKeyboard() {
         val topRowSizes = List(13) {
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         } + listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
+                .height(boxHeight.dp / numROWS)
                 .weight(1f)
         )
         createRow(
@@ -307,16 +355,16 @@ fun VirtualKeyboard() {
             // Tab Key
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .width((boxHeight.dp / 5) * 1.125f),
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 1.125f),
         ) + List(12) {
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         } + listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
+                .height(boxHeight.dp / numROWS)
                 .weight(1f)
         )
         createRow(
@@ -331,16 +379,16 @@ fun VirtualKeyboard() {
         val thirdRowSizes = listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .width((boxHeight.dp / 5) * 1.5f)
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 1.5f)
         ) + List(11) {
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         } + listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
+                .height(boxHeight.dp / numROWS)
                 .weight(1f)
         )
         createRow(
@@ -356,12 +404,12 @@ fun VirtualKeyboard() {
         val fourthRowSizes = listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .width((boxHeight.dp / 5) * 2f)
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 2f)
         ) + List(10) {
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         } + listOf(
             Modifier
                 .padding(all = 2.dp)
@@ -370,45 +418,45 @@ fun VirtualKeyboard() {
         ) + listOf(
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         ) + listOf(
             Modifier
                 .padding(all = 2.dp)
                 .alpha(0.0f)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         )
         createRow(
             charsNormal = fourthRowNormal,
             sizes = fourthRowSizes
         )
 
-        val fifthRowChars = listOf("⚙", "", "␣", "", "←", "↓", "→")
+        val fifthRowChars = listOf("⚙", "Fn", "␣", "SCALE", "←", "↓", "→")
         val fifthRowSizes = listOf(
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .width((boxHeight.dp / 5) * 2f),
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 2f),
             // Spacer
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .alpha(0.0f)
-                .width((boxHeight.dp / 5) * 2f),
+                .height(boxHeight.dp / numROWS)
+                //.alpha(0.0f)
+                .width((boxHeight.dp / numROWS) * 2f),
             // Space bar
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .width((boxHeight.dp / 5) * 7.5f),
+                .height(boxHeight.dp / numROWS)
+                .width((boxHeight.dp / numROWS) * 7.5f),
             // Spacer
             Modifier
                 .padding(all = 2.dp)
-                .height(boxHeight.dp / 5)
-                .alpha(0.0f)
+                .height(boxHeight.dp / numROWS)
+                //.alpha(0.0f)
                 .weight(1f)
         ) + List(3) {
             Modifier
                 .padding(all = 2.dp)
-                .size(boxHeight.dp / 5)
+                .size(boxHeight.dp / numROWS)
         }
 
         createRow(
@@ -421,8 +469,7 @@ fun VirtualKeyboard() {
             Dialog(onDismissRequest = { showSettingsDialog = false }) {
                 Surface(
                     modifier = Modifier
-                        .width(300.dp)
-                        .height(400.dp),
+                        .size(300.dp),
                     shape = RoundedCornerShape(8.dp),
                     color = Color(0xFF2C2C2E)
                 ) {

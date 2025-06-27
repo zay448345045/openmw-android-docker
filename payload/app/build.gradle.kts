@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    kotlin("plugin.serialization") version "2.2.0"
 }
 
 android {
@@ -117,7 +118,8 @@ dependencies {
     implementation(libs.apache.commons.compress)
     implementation(libs.androidx.material.icons.extended)
     implementation("com.nomanr:animate-compose:0.0.1")
-    implementation(libs.mosaic.runtime)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
+    //implementation(libs.mosaic.runtime)
     implementation(libs.core)
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)

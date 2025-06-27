@@ -681,8 +681,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             if (codeGroupOption == "OpenMW") {
-                                val morrowindIni = File(uri, "morrowind.ini")
-                                if (morrowindIni.exists()) {
+                                val morrowindEsm = File(uri, "Morrowind.esm")
+                                val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
+                                if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                                     UIStateManager.launchedActivity = true
                                     context.startActivity(intent)
                                 } else {

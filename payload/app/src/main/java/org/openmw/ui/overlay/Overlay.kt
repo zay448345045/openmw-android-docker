@@ -7,7 +7,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedContent
@@ -47,23 +46,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -71,6 +75,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -95,6 +100,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -129,6 +135,7 @@ import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
+import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.theme.White
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
@@ -171,7 +178,6 @@ fun OverlayUI(
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
-    var showWebView by remember { mutableStateOf(false) }
     var showMouseMenu by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
     val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
@@ -655,8 +661,8 @@ fun OverlayUI(
                                                 UIKeyboard.showVKB = !UIKeyboard.showVKB
                                             } else {
                                                 if (context is Activity) {
-                                            showKeyboard(context)
-                                                    }
+                                                    showKeyboard(context)
+                                                }
                                             }
                                         }
                                     ) {
@@ -1084,14 +1090,13 @@ fun GridOverlay(gridSize: Int, snapX: Float?, snapY: Float?, alpha: Float) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebViewComponent(onClose: () -> Unit) {
     val context = LocalContext.current
-    //var url by remember { mutableStateOf("https://gamemap.uesp.net/mw/?x=-16384&y=40960&zoom=2.077") }
     var url by remember { mutableStateOf("https://en.uesp.net/wiki/Morrowind:Morrowind") }
-    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-    val scope = rememberCoroutineScope()
+    var webView by remember { mutableStateOf<WebView?>(null) }
 
     // Position state for dragging
     var offsetX by remember { mutableStateOf(0f) }
@@ -1117,7 +1122,6 @@ fun WebViewComponent(onClose: () -> Unit) {
                 Column(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    // Draggable header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1134,7 +1138,6 @@ fun WebViewComponent(onClose: () -> Unit) {
                             },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Drag handle
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = "Drag Handle",
@@ -1151,9 +1154,7 @@ fun WebViewComponent(onClose: () -> Unit) {
                                     )
                                 }
                         )
-
                         Spacer(modifier = Modifier.weight(0.5f))
-
                         // URL field
                         TextField(
                             value = url,
@@ -1162,11 +1163,18 @@ fun WebViewComponent(onClose: () -> Unit) {
                                 .weight(2f)
                                 .padding(horizontal = 8.dp),
                             label = { Text("Enter URL") },
-                            singleLine = true
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    // Load the new URL in the WebView
+                                    webView?.loadUrl(url)
+                                }
+                            )
                         )
-
                         Spacer(modifier = Modifier.weight(0.5f))
-
                         // Keyboard button
                         IconButton(
                             onClick = { showKeyboard(context) },
@@ -1177,7 +1185,6 @@ fun WebViewComponent(onClose: () -> Unit) {
                                 contentDescription = "Show Keyboard"
                             )
                         }
-
                         // Close button
                         IconButton(
                             onClick = {
@@ -1195,8 +1202,8 @@ fun WebViewComponent(onClose: () -> Unit) {
                     // WebView content
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            WebView(context).apply {
+                        factory = { ctx ->
+                            WebView(ctx).apply {
                                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
@@ -1207,14 +1214,18 @@ fun WebViewComponent(onClose: () -> Unit) {
                                 settings.loadWithOverviewMode = true
                                 settings.allowContentAccess = true
                                 settings.allowFileAccess = true
-                                settings.setGeolocationEnabled(true)
-                                settings.userAgentString = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36"
 
                                 webViewClient = WebViewClient()
                                 webChromeClient = WebChromeClient()
 
                                 loadUrl(url)
+                                // Store the WebView instance
+                                webView = this
                             }
+                        },
+                        update = { view ->
+                            // Update WebView if needed
+                            webView = view
                         }
                     )
                 }

@@ -1587,8 +1587,6 @@ fun ControlsMenu() {
     }
 }
 
-
-
 @Composable
 fun BackgroundAnimationOptionSelector() {
     val context = LocalContext.current
@@ -1671,11 +1669,9 @@ fun BackgroundAnimationOptionSelector() {
     }
 }
 
-
 @Composable
 fun ControlsInsert() {
     val context = LocalContext.current
-    var showKeyBindings by remember { mutableStateOf(false) }
     var showDialog2 by remember { mutableStateOf(false) }
     HorizontalDivider(color = Color.White, thickness = 1.dp)
     Button(
@@ -1749,8 +1745,6 @@ fun ControlsInsert() {
         )
     }
 }
-
-
 
 @Composable
 fun UQM() {

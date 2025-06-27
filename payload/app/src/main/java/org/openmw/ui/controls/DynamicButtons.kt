@@ -109,6 +109,7 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -298,7 +299,7 @@ fun ResizableDraggableButton(
             isCursorVisible == 0 && autoMouseMode != "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden
             else -> false
         }
-        val visibilityFinal = if (controllerConnected) {
+        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB || showWebView) {
             isUIHidden
         } else {
             isVisible

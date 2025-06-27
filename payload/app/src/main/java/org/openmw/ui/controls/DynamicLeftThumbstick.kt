@@ -100,6 +100,7 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
+import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -215,7 +216,7 @@ fun ResizableDraggableThumbstick(
             else -> !isUIHidden
         }
 
-        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB) {
+        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB || showWebView) {
             isUIHidden
         } else {
             visibility

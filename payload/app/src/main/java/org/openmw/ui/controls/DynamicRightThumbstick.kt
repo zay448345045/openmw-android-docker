@@ -96,6 +96,7 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -209,7 +210,7 @@ fun ResizableDraggableRightThumbstick(
         } else {
             !isUIHidden
         }
-        val visibilityFinal = if (controllerConnected) {
+        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB || showWebView) {
             isUIHidden
         } else {
             visibilityState

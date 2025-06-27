@@ -136,6 +136,9 @@ object UIStateManager {
     // isMouseShown() toggles this on and off at EngineActivity line 372.
     var isCursorVisible by mutableIntStateOf(0)
 
+    // webview hook, overlay.kt line 444
+    var showWebView by mutableStateOf(false)
+
     // Colors
     val customColor = Color(0xFF1f1e23)
     val transparentBlack = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f)
