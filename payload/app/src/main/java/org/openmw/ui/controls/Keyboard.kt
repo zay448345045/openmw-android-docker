@@ -192,7 +192,10 @@ fun VirtualKeyboard() {
                                                     "ALPHA" -> cycleBackLight()
                                                     "␣" -> sendKeyEvent(KeyEvent.KEYCODE_SPACE)
                                                     "`" -> sendKeyEvent(KeyEvent.KEYCODE_GRAVE)
-                                                    "TAB" -> sendKeyEvent(KeyEvent.KEYCODE_TAB)
+                                                    "TAB" -> {
+                                                        sendKeyEvent(KeyEvent.KEYCODE_TAB)
+                                                        onNativeKeyDown(KeyEvent.KEYCODE_TAB)
+                                                    }
                                                     "⌫" -> sendKeyEvent(KeyEvent.KEYCODE_DEL)
                                                     "⏎" -> sendKeyEvent(KeyEvent.KEYCODE_ENTER)
                                                     "↑" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_UP)
@@ -228,6 +231,11 @@ fun VirtualKeyboard() {
                                                 isPressed = false
                                                 keyEvent?.firstOrNull()?.let {
                                                     onNativeKeyUp(it.keyCode)
+                                                    when (char) {
+                                                        "TAB" -> {
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_TAB)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }

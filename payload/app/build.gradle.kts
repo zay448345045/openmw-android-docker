@@ -119,6 +119,7 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation("com.nomanr:animate-compose:0.0.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
+    implementation("io.coil-kt:coil-gif:2.6.0")
     //implementation(libs.mosaic.runtime)
     implementation(libs.core)
     implementation(libs.xz)

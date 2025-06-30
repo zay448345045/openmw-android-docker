@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -78,6 +79,9 @@ import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
+import coil.compose.rememberImagePainter
+import coil.decode.GifDecoder
+import coil.request.ImageRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -183,14 +187,14 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                             model = file,
                             contentDescription = file.name,
                             modifier = Modifier.size(48.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
+                            //colorFilter = ColorFilter.tint(Color.White)
                         )
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                             contentDescription = "File",
                             modifier = Modifier.size(24.dp),
-                            colorFilter = ColorFilter.tint(Color.White)
+                            //colorFilter = ColorFilter.tint(Color.White)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -217,25 +221,44 @@ fun formatFileSize(size: Long): String {
 
 fun copyAndRenameImage(context: Context, sourceUri: Uri, destinationDir: File, buttonId: Int): File? {
     val contentResolver = context.contentResolver
-    val inputStream: InputStream? = contentResolver.openInputStream(sourceUri)
+    val inputStream = contentResolver.openInputStream(sourceUri) ?: return null
 
-    val destinationFile = File(destinationDir, "$buttonId.png")
+    try {
+        val isGif = contentResolver.getType(sourceUri) == "image/gif" ||
+                sourceUri.toString().endsWith(".gif", ignoreCase = true)
 
-    return if (inputStream != null) {
-        val bitmap = BitmapFactory.decodeStream(inputStream)
-        inputStream.close()
+        val destinationFile = if (isGif) {
+            File(destinationDir, "$buttonId.gif")
+        } else {
+            File(destinationDir, "$buttonId.png")
+        }
 
         if (!destinationDir.exists()) {
             destinationDir.mkdirs()
         }
 
-        val outputStream = FileOutputStream(destinationFile)
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-        outputStream.close()
+        if (isGif) {
+            inputStream.use { input ->
+                FileOutputStream(destinationFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+        } else {
+            val bitmap = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
 
-        destinationFile
-    } else {
-        null
+            FileOutputStream(destinationFile).use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            }
+            bitmap.recycle()
+        }
+
+        return destinationFile
+    } catch (e: Exception) {
+        e.printStackTrace()
+        return null
+    } finally {
+        inputStream.close()
     }
 }
 
@@ -297,7 +320,17 @@ fun CustomIconPickerButton(
         }
 
         buttonState?.uri?.let { uri ->
-            val painter = rememberAsyncImagePainter(model = uri)
+            val painter: Painter = if (uri.toString().endsWith(".gif", ignoreCase = true)) {
+                rememberAsyncImagePainter(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .decoderFactory(GifDecoder.Factory())
+                        .build()
+                )
+            } else {
+                rememberImagePainter(uri)
+            }
+
             Image(
                 painter = painter,
                 contentDescription = "Selected Image",

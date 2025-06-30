@@ -173,7 +173,6 @@ fun startResourceInfoUpdates(context: Context) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage()
-            //val gpuUsage = getGpuUsage() // Fetch GPU usage info
 
             memoryInfoFlow.value = """
                 Total Device Memory: ${memoryInfo.totalMemory}

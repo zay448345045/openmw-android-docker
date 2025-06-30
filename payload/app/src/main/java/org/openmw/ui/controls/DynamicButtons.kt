@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -78,20 +79,30 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import coil.compose.AsyncImagePainter
+import coil.compose.LocalImageLoader
+import coil.compose.rememberAsyncImagePainter
 import coil.compose.rememberImagePainter
+import coil.decode.GifDecoder
+import coil.request.ImageRequest
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
+import com.nomanr.animate.compose.animated.Animated
+import com.nomanr.animate.compose.presets.fadeinentrances.FadeIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -120,6 +131,7 @@ import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
 import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
 import org.openmw.utils.GameFilesPreferences.getSensitivityRT
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.loadButtonShape
 import org.openmw.utils.GameFilesPreferences.setTutorial
 import org.openmw.utils.GameFilesPreferences.setWhatsNew
 import org.openmw.utils.currentDeviceRealSize
@@ -129,6 +141,20 @@ import kotlin.collections.joinToString
 import kotlin.math.roundToInt
 
 private const val TAG = "ButtonInput"
+
+fun stringToShape(shapeName: String): Shape {
+    return when (shapeName.lowercase()) {
+        "circleshape" -> CircleShape
+        "roundedcornershape" -> RoundedCornerShape(percent = 50)
+        "rectangleshape" -> RectangleShape
+        "stadiumshape" -> RoundedCornerShape(50)
+        "chamferedshape" -> CutCornerShape(8.dp)
+        else -> {
+            println("Unknown shape, defaulting to CircleShape")
+            CircleShape
+        }
+    }
+}
 
 @OptIn(InternalCoroutinesApi::class)
 @Suppress("DEPRECATION")
@@ -167,7 +193,20 @@ fun ResizableDraggableButton(
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
         val snapX = remember { mutableStateOf<Float?>(null) }
         val snapY = remember { mutableStateOf<Float?>(null) }
-        val painter: Painter? = state.uri?.let { rememberImagePainter(it) }
+        val painter: Painter? = state.uri?.let { uri ->
+            if (uri.toString().endsWith(".gif", ignoreCase = true)) {
+                // Use Coil's GIF decoder for animated GIFs
+                rememberAsyncImagePainter(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .decoderFactory(GifDecoder.Factory())
+                        .build()
+                )
+            } else {
+                // Regular image handling
+                rememberImagePainter(uri)
+            }
+        }
         val buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
@@ -175,6 +214,8 @@ fun ResizableDraggableButton(
         val scrollState = rememberScrollState()
         val stateSB = rememberScrollAreaState(scrollState)
         val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
+        val buttonShape by loadButtonShape(context).collectAsState(initial = "CircleShape")
+        val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
         val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
         var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
@@ -334,7 +375,7 @@ fun ResizableDraggableButton(
                             .border(
                                 2.dp,
                                 if (isDragging.value && painter == null) Color.Red else if (painter == null) Color.Black else Color.Transparent,
-                                shape = CircleShape
+                                shape = stringToShape(buttonShape)
                             )
                             .size(buttonSize.value)
                             .then(
@@ -387,11 +428,11 @@ fun ResizableDraggableButton(
                                             alpha = buttonAlpha
                                         )
                                     },
-                                    shape = CircleShape
+                                    shape = stringToShape(buttonShape)
                                 )
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
-                                        if (!configureControls) {
+                                        if (!configureControls && !isDragging.value) {
                                             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                                             val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
                                             val sdlWidth = EngineActivity.resolutionX.toFloat()
@@ -517,10 +558,14 @@ fun ResizableDraggableButton(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .alpha(buttonAlpha),
-                                    colorFilter = if (isToggle.value) {
-                                        ColorFilter.tint(buttonColor.copy(alpha = 1.0f))
+                                    colorFilter = if (buttonTint) {
+                                        if (isToggle.value) {
+                                            ColorFilter.tint(buttonColor.copy(alpha = 1.0f))
+                                        } else {
+                                            ColorFilter.tint(buttonColor.copy(alpha = buttonAlpha))
+                                        }
                                     } else {
-                                        ColorFilter.tint(buttonColor.copy(alpha = buttonAlpha))
+                                        null
                                     }
                                 )
                             } else {
@@ -547,9 +592,9 @@ fun ResizableDraggableButton(
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .size(30.dp)
-                                    .background(Color.Black, shape = CircleShape)
+                                    .background(Color.Black, shape = stringToShape(buttonShape))
                                     .clickable { showControlsPopup = true }
-                                    .border(2.dp, Color.DarkGray, shape = CircleShape),
+                                    .border(2.dp, Color.DarkGray, shape = stringToShape(buttonShape)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -811,8 +856,8 @@ fun ResizableDraggableButton(
                                                                         },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Black, CircleShape)
-                                                                            .border(2.dp, White, CircleShape)
+                                                                            .background(Color.Black, stringToShape(buttonShape))
+                                                                            .border(2.dp, White, stringToShape(buttonShape))
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Add,
@@ -827,8 +872,8 @@ fun ResizableDraggableButton(
                                                                         onClick = { onDelete(id) },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Red, CircleShape)
-                                                                            .border(2.dp, White, CircleShape)
+                                                                            .background(Color.Red, stringToShape(buttonShape))
+                                                                            .border(2.dp, White, stringToShape(buttonShape))
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Delete,
@@ -847,8 +892,8 @@ fun ResizableDraggableButton(
                                                                         },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Black, CircleShape)
-                                                                            .border(2.dp, White, CircleShape)
+                                                                            .background(Color.Black, stringToShape(buttonShape))
+                                                                            .border(2.dp, White, stringToShape(buttonShape))
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Remove,

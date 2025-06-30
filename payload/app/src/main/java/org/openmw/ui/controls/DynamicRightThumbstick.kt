@@ -189,6 +189,11 @@ fun ResizableDraggableRightThumbstick(
             sensitivityRT = sensitivityRTFlow.value ?: 2500f
         }
 
+        LaunchedEffect(buttonColor, buttonAlpha) {
+            Mouse.scrollColor = buttonColor
+            Mouse.scrollAlpha = buttonAlpha
+        }
+
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
         LaunchedEffect(globalColorChange) {
             if (globalColorChange) {

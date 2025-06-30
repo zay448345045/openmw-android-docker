@@ -366,7 +366,7 @@ fun ResizableDraggableThumbstick(
                         ) {
                             Text(
                                 text = "${UIStateManager.buttonsGroup}",
-                                color = Color.White,
+                                color = White,
                                 fontSize = 8.sp,
                                 modifier = Modifier.padding(4.dp)
                             )

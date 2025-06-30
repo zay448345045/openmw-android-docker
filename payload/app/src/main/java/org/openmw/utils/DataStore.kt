@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -69,7 +68,16 @@ object GameFilesPreferences {
     val OFFSET_Y_MOUSE = floatPreferencesKey("offset_y_mouse")
     val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
 
+    // Mouse Scroll Settings
+    val OFFSET_X_SCROLL = floatPreferencesKey("offset_x_scroll")
+    val OFFSET_Y_SCROLL = floatPreferencesKey("offset_y_scroll")
+
     val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
+
+    val SELECTED_MOD_LIST_KEY = stringPreferencesKey("selected_mod_list")
+
+    val BUTTON_SHAPE = stringPreferencesKey("button_shape")
+    val BUTTON_TINT = booleanPreferencesKey("button_tint")
 
     fun initialize(context: Context) {
         // Collect DataStore changes to update UIStateManager.languageSet
@@ -84,6 +92,25 @@ object GameFilesPreferences {
                         UIStateManager.languageSet = newLanguage
                     }
                 }
+        }
+    }
+
+    suspend fun saveScrollOffsets(context: Context, offsetX: Float, offsetY: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[OFFSET_X_SCROLL] = offsetX
+            preferences[OFFSET_Y_SCROLL] = offsetY
+        }
+    }
+
+    fun getOffsetXScroll(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_X_SCROLL]
+        }
+    }
+
+    fun getOffsetYScroll(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_Y_SCROLL]
         }
     }
 
@@ -152,9 +179,15 @@ object GameFilesPreferences {
         )
     }
 
-    fun getLanguage(context: Context): Flow<String?> {
+    suspend fun saveButtonShape(context: Context, buttonShape: String) {
+        context.dataStore.edit { preferences ->
+            preferences[BUTTON_SHAPE] = buttonShape
+        }
+    }
+
+    fun loadButtonShape(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[LANGUAGE_KEY]
+            preferences[BUTTON_SHAPE] ?: "RectangleShape"
         }
     }
 
@@ -297,6 +330,18 @@ object GameFilesPreferences {
     fun loadIconGlow(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[ICON_GLOW_KEY] ?: true
+        }
+    }
+
+    suspend fun saveButtonTint(context: Context, buttonTint: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[BUTTON_TINT] = buttonTint
+        }
+    }
+
+    fun loadButtonTint(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[BUTTON_TINT] ?: true
         }
     }
 
@@ -581,6 +626,12 @@ suspend fun initializePreferences(context: Context) {
         }
         if (!preferences.contains(GameFilesPreferences.OFFSET_X_MOUSE)) {
             preferences[GameFilesPreferences.OFFSET_X_MOUSE] = 0f
+        }
+        if (!preferences.contains(GameFilesPreferences.OFFSET_Y_SCROLL)) {
+            preferences[GameFilesPreferences.OFFSET_Y_SCROLL] = 100f
+        }
+        if (!preferences.contains(GameFilesPreferences.OFFSET_X_SCROLL)) {
+            preferences[GameFilesPreferences.OFFSET_X_SCROLL] = 100f
         }
         if (!preferences.contains(GameFilesPreferences.OFFSET_Y_MOUSE)) {
             preferences[GameFilesPreferences.OFFSET_Y_MOUSE] = 0f

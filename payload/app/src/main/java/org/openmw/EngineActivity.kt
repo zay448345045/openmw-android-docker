@@ -7,13 +7,17 @@ import android.app.Activity
 import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import android.view.Choreographer
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.MotionEvent.ACTION_SCROLL
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -22,6 +26,12 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -30,7 +40,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -47,6 +62,7 @@ import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
 import org.openmw.ui.controls.ResizableDraggableThumbstick
+import org.openmw.ui.controls.ScrollWheelIndicator
 import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.LeftJoy
@@ -69,6 +85,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.ModValuesList
 import org.openmw.utils.enableLogcat
 import java.io.File
 import kotlin.math.roundToInt
@@ -234,9 +251,17 @@ class EngineActivity : SDLActivity() {
                             )
                         }
                         if (UIKeyboard.showVKB){
-                            VirtualKeyboard()
+                            Box(modifier = Modifier.wrapContentSize()) {
+                                VirtualKeyboard()
+                            }
                         }
 
+                        Box(modifier = Modifier.wrapContentSize()) {
+                            ScrollWheelIndicator(
+                                containerWidth = containerWidth,
+                                containerHeight = containerHeight
+                            )
+                        }
                     }
 
                     val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)

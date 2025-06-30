@@ -27,6 +27,74 @@ private fun findFilesWithExtensions(directory: DocumentFile?, extensions: Array<
     } ?: emptyList()
 }
 
+fun modifyFileLineByNumber(filePath: String, lineNumber: Int, newContent: String) {
+    val lines = File(filePath).readLines().toMutableList()
+    if (lineNumber in 1..lines.size) {
+        lines[lineNumber - 1] = newContent
+        File(filePath).writeText(lines.joinToString("\n"))
+    } else {
+        println("Line number out of range")
+    }
+}
+
+/**
+ * Searches for a line containing `searchString` and replaces it with `newContent`.
+ * @param filePath Path to the file
+ * @param searchString String to search for in the file
+ * @param newContent New content to replace the matching line
+ * @param replaceAll If true, replaces all matching lines; if false, replaces only the first match
+ * @return true if replacement was made, false if no match was found
+ */
+fun modifyFileLine(
+    filePath: String,
+    searchString: String,
+    newContent: String,
+    replaceAll: Boolean = false
+): Boolean {
+    val file = File(filePath)
+    val lines = file.readLines().toMutableList()
+    var replacementMade = false
+
+    for (i in lines.indices) {
+        if (lines[i].contains(searchString)) {
+            lines[i] = newContent
+            replacementMade = true
+            if (!replaceAll) break
+        }
+    }
+
+    if (replacementMade) {
+        file.writeText(lines.joinToString("\n"))
+    }
+
+    return replacementMade
+}
+
+fun modifyFileLineExactMatch(
+    filePath: String,
+    exactLineContent: String,
+    newContent: String,
+    replaceAll: Boolean = false
+): Boolean {
+    val file = File(filePath)
+    val lines = file.readLines().toMutableList()
+    var replacementMade = false
+
+    for (i in lines.indices) {
+        if (lines[i] == exactLineContent) {
+            lines[i] = newContent
+            replacementMade = true
+            if (!replaceAll) break
+        }
+    }
+
+    if (replacementMade) {
+        file.writeText(lines.joinToString("\n"))
+    }
+
+    return replacementMade
+}
+
 fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (String?) -> Unit) {
     val dataStoreKey = stringPreferencesKey("game_files_uri")
     try {
@@ -40,9 +108,11 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
             val files = findFilesWithExtensions(modDirectory, extensions)
             val fileName = Constants.OPENMW_CFG
             val file = File(fileName)
+            val esmFile = File(Constants.USER_OPENMW_CFG)
             val regexData = Regex("""^data\s*=\s*".*?"""")
             val replacementStringData = """data="${savedPath}/Data Files""""
             val overridePath = Constants.USER_FILE_STORAGE + "/OpenMW/Override"
+            val defaultLine = "# This is the user openmw.cfg. Feel free to modify it as you wish."
 
             if (iniFile != null && dataFilesFolder != null && dataFilesFolder.isDirectory) {
                 // Get URI string from data store (simplified flow)
@@ -90,9 +160,7 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
                 })
 
 
-                if (!customCFG) {
-                    // Write .esm content lines to a separate file
-                    val esmFile = File(Constants.USER_OPENMW_CFG)
+                if (!customCFG || esmFile.readText().trim() == defaultLine) {
                     esmFile.bufferedWriter().use { writer ->
                         // Write replacementStringData at the top
                         writer.write(replacementStringData)

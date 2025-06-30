@@ -203,15 +203,16 @@ object UIStateManager {
         //Log.d("RemoveButtonState", "Button with ID $buttonId removed from state.")
 
         // Delete the associated image file
-        val imageFile = File(Constants.USER_UI, "$buttonId.png")
-        if (imageFile.exists()) {
-            if (imageFile.delete()) {
-                addCustomLog("Image file deleted: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
-            } else {
-                addCustomLog("Failed to delete image file: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Red)
+        val imageExtensions = listOf("png", "gif")
+        imageExtensions.forEach { extension ->
+            val imageFile = File(Constants.USER_UI, "$buttonId.$extension")
+            if (imageFile.exists()) {
+                if (imageFile.delete()) {
+                    addCustomLog("Image file deleted: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
+                } else {
+                    addCustomLog("Failed to delete image file: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Red)
+                }
             }
-        } else {
-            addCustomLog("Image file does not exist: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
         }
 
         // Save the updated state

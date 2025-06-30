@@ -77,6 +77,7 @@ import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
@@ -90,6 +91,7 @@ import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getLanguageFlow
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
+import org.openmw.utils.GameFilesPreferences.loadButtonShape
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.readTextureShrinkingOption
 import org.openmw.utils.GameFilesPreferences.saveAutoMouseMode
@@ -642,6 +644,7 @@ fun FeaturesSwitches(context: Context) {
     var showDialog by remember { mutableStateOf(false) }
     val controllerConnected = isControllerConnected(context)
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
+    val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
     Column {
         if (!launchedActivity) {
@@ -865,6 +868,7 @@ fun FeaturesSwitches(context: Context) {
             }
         )
     }
+
         HorizontalDivider(color = Color.White, thickness = 1.dp)
         Row(
             modifier = Modifier
@@ -1112,6 +1116,49 @@ fun FeaturesSwitches(context: Context) {
                     }
                 }
             )
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Allow Button Tint",
+                    color = Color.White
+                )
+                Text(
+                    text = "Disable this to use multi colored icons.",
+                    color = Color.White,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif
+                    )
+                )
+            }
+
+            Switch(
+                checked = buttonTint,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        GameFilesPreferences.saveButtonTint(context, !buttonTint)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        ButtonShapeDropdownMenu { selectedShape ->
+            scope.launch {
+                GameFilesPreferences.saveButtonShape(context, selectedShape)
+            }
         }
         // Conditionally display the "Exit to Launcher" button at the bottom center
         if (configureControls) {
@@ -1430,7 +1477,7 @@ fun AutoMouseModeOptionSelector() {
                     color = Color.White
                 )
                 Text(
-                    text = "\n\nNone: no mouse cursor, you just click with your fingers. (the UI will be hidden)\n\nHybrid: like Auto except the UI will be visable",
+                    text = "\n\nNone: no mouse cursor, you just click with your fingers. (the UI will be hidden)",
                     color = Color.White,
                     style = TextStyle(
                         fontSize = 12.sp,
@@ -1763,5 +1810,58 @@ fun UQM() {
         }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
             Text("Install UQM base files.", color = Color.White)
         }
+    }
+}
+
+
+@Composable
+fun ButtonShapeDropdownMenu(updateShape: (String) -> Unit) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val shapes = listOf("CircleShape", "RoundedCornerShape", "RectangleShape", "StadiumShape", "ChamferedShape")
+    val currentShape by loadButtonShape(context).collectAsState(initial = "StadiumShape")
+    var feedbackMessage by remember { mutableStateOf("") }
+    val buttonShape = stringToShape(currentShape)
+
+    Row(
+        modifier = Modifier
+            .padding(16.dp)
+            .background(color = customColor)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Select Button Shape", color = Color.White, modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
+        Button(
+            onClick = { expanded = true },
+            modifier = Modifier,
+            shape = buttonShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = customColor,
+                contentColor = Color.Black
+            )
+        ) {
+            Text("Shape", color = Color.White)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.border(1.dp, Color.Black).background(color = customColor)
+        ) {
+            shapes.forEach { shape ->
+                DropdownMenuItem(
+                    text = { Text(shape, color = Color.White) },
+                    onClick = {
+                        updateShape(shape)
+                        expanded = false
+                        feedbackMessage = "Button shape changed to $shape"
+                    }
+                )
+            }
+        }
+    }
+
+    if (feedbackMessage.isNotEmpty()) {
+        Text(feedbackMessage, color = Color.Green, modifier = Modifier.padding(8.dp))
     }
 }
