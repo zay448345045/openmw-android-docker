@@ -391,12 +391,25 @@ private suspend fun findMorrowindEsm(dataPaths: List<String>): File? {
         dataPaths.firstNotNullOfOrNull { dataPath ->
             try {
                 val dataDir = File(dataPath)
-                if (!dataDir.exists()) return@firstNotNullOfOrNull null
+                if (!dataDir.exists() || !dataDir.isDirectory) return@firstNotNullOfOrNull null
 
-                dataDir.walk()
+                // Check root directory first
+                val rootFile = dataDir.walk()
                     .firstOrNull {
                         it.isFile && it.name.equals("Morrowind.esm", ignoreCase = true)
-                    }?.parentFile
+                    }
+                if (rootFile != null) return@firstNotNullOfOrNull rootFile.parentFile
+
+                // Then check Data Files subfolder
+                val dataFilesDir = File(dataPath, "Data Files")
+                if (dataFilesDir.exists() && dataFilesDir.isDirectory) {
+                    dataFilesDir.walk()
+                        .firstOrNull {
+                            it.isFile && it.name.equals("Morrowind.esm", ignoreCase = true)
+                        }?.parentFile
+                } else {
+                    null
+                }
             } catch (e: Exception) {
                 null
             }

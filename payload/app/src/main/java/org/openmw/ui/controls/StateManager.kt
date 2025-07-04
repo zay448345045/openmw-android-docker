@@ -169,9 +169,6 @@ object UIStateManager {
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 
-    // WIP stuff
-    var LeftJoy by mutableStateOf(false)
-
     // Function to change all button colors and alpha
     fun changeAllButtonColorsAndAlpha(newColor: String, newAlpha: Float) {
         val updatedStates = _buttonStates.value.mapValues { (_, buttonState) ->

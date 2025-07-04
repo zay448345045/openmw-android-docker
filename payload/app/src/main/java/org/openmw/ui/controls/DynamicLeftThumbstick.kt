@@ -111,6 +111,7 @@ import org.openmw.utils.GameFilesPreferences.getSelectedKeycodes
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.setTutorial
 import org.openmw.utils.GameFilesPreferences.setWhatsNew
+import org.openmw.utils.GameFilesPreferences.writeVirtualLeftThumbstick
 import org.openmw.utils.fromHex
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -153,6 +154,7 @@ fun ResizableDraggableThumbstick(
         var touchState by remember { mutableStateOf(Offset(0f, 0f)) }
         var showControlsPopup by remember { mutableStateOf(false) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        val isVirtualLeft by GameFilesPreferences.getVirtualLeftThumbstick(context).collectAsState(initial = true)
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
         val controllerConnected = isControllerConnected(context)
         var isShiftPressed by remember { mutableStateOf(false) }
@@ -276,44 +278,63 @@ fun ResizableDraggableThumbstick(
                                                         val newY = (location.y - radiusPx).coerceIn(-radiusPx, radiusPx)
                                                         touchState = Offset(newX, newY)
 
-                                                        // Handle touch actions
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_W)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_A)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_S)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_D)
-
                                                         val xRatio = touchState.x / radiusPx
                                                         val yRatio = touchState.y / radiusPx
                                                         val distanceFromCenter = sqrt(xRatio * xRatio + yRatio * yRatio)
 
-                                                        if (autoRUN) {
-                                                            // Handle shift key (90%+ tilt in any direction)
-                                                            if (distanceFromCenter > 0.9f) {
-                                                                if (!isShiftPressed) {
-                                                                    onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT)
-                                                                    isShiftPressed = true
+                                                        if (isVirtualLeft) {
+                                                            val clampedX = xRatio.coerceIn(-1f, 1f)
+                                                            val clampedY = yRatio.coerceIn(-1f, 1f)
+                                                            updateStickTest(0, clampedX, clampedY)
+                                                        } else {
+                                                            // Handle touch actions
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_W)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_A)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_S)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_D)
+
+                                                            if (autoRUN) {
+                                                                // Handle shift key (90%+ tilt in any direction)
+                                                                if (distanceFromCenter > 0.9f) {
+                                                                    if (!isShiftPressed) {
+                                                                        onNativeKeyDown(KeyEvent.KEYCODE_SHIFT_LEFT)
+                                                                        isShiftPressed = true
+                                                                    }
+                                                                } else if (isShiftPressed) {
+                                                                    onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
+                                                                    isShiftPressed = false
                                                                 }
-                                                            } else if (isShiftPressed) {
+                                                            }
+
+                                                            // Handle movement keys (always)
+                                                            if (touchState.y < -deadZone) onNativeKeyDown(
+                                                                KeyEvent.KEYCODE_W
+                                                            )
+                                                            if (touchState.y > deadZone) onNativeKeyDown(
+                                                                KeyEvent.KEYCODE_S
+                                                            )
+                                                            if (touchState.x < -deadZone) onNativeKeyDown(
+                                                                KeyEvent.KEYCODE_A
+                                                            )
+                                                            if (touchState.x > deadZone) onNativeKeyDown(
+                                                                KeyEvent.KEYCODE_D
+                                                            )
+                                                        }
+                                                    }
+                                                    PointerEventType.Release, PointerEventType.Exit -> {
+                                                        if (isVirtualLeft) {
+                                                            touchState = Offset.Zero
+                                                            updateStickTest(0, 0f, 0f)
+                                                        } else {
+                                                            touchState = Offset.Zero
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_W)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_A)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_S)
+                                                            onNativeKeyUp(KeyEvent.KEYCODE_D)
+                                                            if (isShiftPressed) {
                                                                 onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
                                                                 isShiftPressed = false
                                                             }
-                                                        }
-
-                                                        // Handle movement keys (always)
-                                                        if (touchState.y < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_W)
-                                                        if (touchState.y > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_S)
-                                                        if (touchState.x < -deadZone) onNativeKeyDown(KeyEvent.KEYCODE_A)
-                                                        if (touchState.x > deadZone) onNativeKeyDown(KeyEvent.KEYCODE_D)
-                                                    }
-                                                    PointerEventType.Release, PointerEventType.Exit -> {
-                                                        touchState = Offset.Zero
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_W)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_A)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_S)
-                                                        onNativeKeyUp(KeyEvent.KEYCODE_D)
-                                                        if (isShiftPressed) {
-                                                            onNativeKeyUp(KeyEvent.KEYCODE_SHIFT_LEFT)
-                                                            isShiftPressed = false
                                                         }
                                                     }
                                                     else -> Unit
@@ -536,6 +557,37 @@ fun ResizableDraggableThumbstick(
                                                                 onCheckedChange = { isChecked ->
                                                                     CoroutineScope(Dispatchers.Main).launch {
                                                                         GameFilesPreferences.setAutoRun(context, isChecked)
+                                                                    }
+                                                                },
+                                                                colors = SwitchDefaults.colors(
+                                                                    checkedThumbColor = Color(202, 165, 96),
+                                                                    uncheckedThumbColor = Color.Red,
+                                                                    checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                                                    uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                                                    checkedBorderColor = White,
+                                                                    uncheckedBorderColor = White
+                                                                )
+                                                            )
+                                                        }
+                                                        HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            modifier = Modifier
+                                                                .height(40.dp)
+                                                                .fillMaxWidth()
+                                                        ) {
+                                                            Text(
+                                                                text = "Virtual Left Thumbstick:\n ${if (isVirtualLeft) "use W, A, S, D instead?" else "use Virtual Joystick instead?"}",
+                                                                color = White,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                            Spacer(modifier = Modifier.weight(1f))
+                                                            Switch(
+                                                                checked = isVirtualLeft,
+                                                                onCheckedChange = { isChecked ->
+                                                                    CoroutineScope(Dispatchers.IO).launch {
+                                                                        writeVirtualLeftThumbstick(context, isChecked)
                                                                     }
                                                                 },
                                                                 colors = SwitchDefaults.colors(

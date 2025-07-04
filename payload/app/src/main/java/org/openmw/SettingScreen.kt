@@ -235,12 +235,10 @@ fun DeveloperMenu() {
 fun DevInsert() {
     var showPopup by remember { mutableStateOf(false) }
     var showFileBrowser by remember { mutableStateOf(false) }
-    var showFileBrowserGL by remember { mutableStateOf(false) }
     var selectedInitialDirectory by remember { mutableStateOf<File?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
-    val customGlDriverPath by getCustomGLDriverPath(context).collectAsState(initial = "None")
     val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
 
     Column {
@@ -382,99 +380,7 @@ fun DevInsert() {
             Text("Open File Browser", color = Color.White)
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)
-        // Custom GL Driver Selection
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (customGlDriverPath != null) {
-                        val displayPath = if (customGlDriverPath!!.length > 30) {
-                            customGlDriverPath!!.take(10) + "..." + customGlDriverPath!!.takeLast(10)
-                        } else {
-                            customGlDriverPath!!
-                        }
-                        displayPath
-                    } else {
-                        "Select Custom GL Driver"
-                    },
-                    color = Color.White,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-
-            Button(onClick = {
-                Toast.makeText(context, "This may be broken, Clear driver to make work again", Toast.LENGTH_SHORT).show()
-                if (customGlDriverPath != null) {
-                    // Clear the custom GL driver
-                    scope.launch {
-                        clearCustomGLDriverPath(context)
-                    }
-                } else {
-                    // Show the file browser popup
-                    showFileBrowserGL = true
-                }
-            }) {
-                Text(if (customGlDriverPath != null) "Clear Driver" else "Select Driver")
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = "Test Virtual Left Joystick",
-                    color = Color.White
-                )
-                Text(
-                    text = "Test Virtual Left Joystick.",
-                    color = Color.White,
-                    style = TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
-                    )
-                )
-            }
-
-            Switch(
-                checked = UIStateManager.LeftJoy,
-                onCheckedChange = { checked ->
-                    UIStateManager.LeftJoy = checked
-                }
-            )
-        }
     }
-    // File Browser Popup
-    if (showFileBrowserGL) {
-        FileBrowserPopup(
-            initialDirectory = File(Environment.getExternalStorageDirectory().toString()),
-            onDismiss = { showFileBrowserGL = false },
-            onFileSelected = { file ->
-                showFileBrowserGL = false
-                scope.launch {
-                    setCustomGLDriverPath(context, customGlDriverPath!!)
-                }
-            },
-            mode = FileBrowserMode.FILE
-        )
-    }
-
 
     if (showPopup) {
         DataStoreContentPopup(

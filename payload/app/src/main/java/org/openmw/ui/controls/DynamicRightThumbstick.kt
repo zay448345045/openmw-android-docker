@@ -107,6 +107,7 @@ import org.openmw.utils.GameFilesPreferences.getSensitivityRT
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
 import org.openmw.utils.GameFilesPreferences.setSensitivityRT
+import org.openmw.utils.GameFilesPreferences.writeVirtualRightThumbstick
 import org.openmw.utils.currentDeviceRealSize
 import org.openmw.utils.fromHex
 import kotlin.math.roundToInt
@@ -146,6 +147,7 @@ fun ResizableDraggableRightThumbstick(
         val stateSB = rememberScrollAreaState(scrollState)
         val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
+        val isVirtualRight by GameFilesPreferences.getVirtualRightThumbstick(context).collectAsState(initial = false)
         val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 5000f)
         var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 5000f) }
         val sensitivityRTFlow = getSensitivityRT(context).collectAsState(initial = 2500f)
@@ -318,17 +320,30 @@ fun ResizableDraggableRightThumbstick(
 
                                                             touchOffset = Offset(newX, newY)
 
-                                                            // Call the native function with updated coordinates
-                                                            SDLActivity.sendRelativeMouseMotion(
-                                                                movementX.roundToInt().toInt(),
-                                                                movementY.roundToInt()
-                                                                    .toInt()
-                                                            )
+                                                            if (isVirtualRight) {
+                                                                val movementX = (newX - curX) * sensitivityRT / screenWidth
+                                                                val movementY = (newY - curY) * sensitivityRT / screenHeight
+
+                                                                val clampedX = movementX.coerceIn(-1f, 1f)
+                                                                val clampedY = movementY.coerceIn(-1f, 1f)
+
+                                                                updateStickTest(1, clampedX, clampedY)
+                                                            } else {
+                                                                SDLActivity.sendRelativeMouseMotion(
+                                                                    movementX.roundToInt(),
+                                                                    movementY.roundToInt()
+                                                                )
+                                                            }
+
+
                                                             // Update current positions
                                                             curX = newX
                                                             curY = newY
                                                             //Log.d("DragMovement", "movementX: $movementX, movementY: $movementY")
                                                         } else {
+                                                            if (isVirtualRight) {
+                                                                updateStickTest(1, 0f, 0f)
+                                                            }
                                                             draggingStarted = false
                                                             touchOffset = Offset(
                                                                 buttonSize.toPx() / 2,
@@ -518,6 +533,37 @@ fun ResizableDraggableRightThumbstick(
 
                                                                     // Save the updated button states to the file
                                                                     UIStateManager.saveButtonState(containerWidth, containerHeight)
+                                                                },
+                                                                colors = SwitchDefaults.colors(
+                                                                    checkedThumbColor = Color(202, 165, 96),
+                                                                    uncheckedThumbColor = Color.Red,
+                                                                    checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                                                    uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                                                    checkedBorderColor = White,
+                                                                    uncheckedBorderColor = White
+                                                                )
+                                                            )
+                                                        }
+                                                        HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                            modifier = Modifier
+                                                                .height(40.dp)
+                                                                .fillMaxWidth()
+                                                        ) {
+                                                            Text(
+                                                                text = "Virtual Right Thumbstick:\n ${if (isVirtualRight) "use Mouse Look instead?" else "use Virtual Joystick instead?"}",
+                                                                color = White,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                            Spacer(modifier = Modifier.weight(1f))
+                                                            Switch(
+                                                                checked = isVirtualRight,
+                                                                onCheckedChange = { isChecked ->
+                                                                    CoroutineScope(Dispatchers.IO).launch {
+                                                                        writeVirtualRightThumbstick(context, isChecked)
+                                                                    }
                                                                 },
                                                                 colors = SwitchDefaults.colors(
                                                                     checkedThumbColor = Color(202, 165, 96),

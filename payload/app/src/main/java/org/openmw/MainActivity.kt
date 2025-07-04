@@ -50,6 +50,7 @@ import org.openmw.utils.CaptureCrash
 import org.openmw.utils.CircularBackground
 import org.openmw.utils.ConfigFileObserver
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.LogRepository
 import org.openmw.utils.LogsBox
@@ -62,7 +63,6 @@ import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
 import org.openmw.utils.RotatingImageBackground
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.currentDeviceRealSize
-import org.openmw.utils.initializePreferences
 import org.openmw.utils.readModValues
 import org.openmw.utils.updateResolutionInConfig
 
@@ -106,7 +106,6 @@ class MainActivity : ComponentActivity() {
     @OptIn(DelicateCoroutinesApi::class, ExperimentalFoundationApi::class)
     private fun proceedWithNextSteps() {
         lifecycleScope.launch {
-            initializePreferences(this@MainActivity)
             GameFilesPreferences.initialize(this@MainActivity)
 
             firstLaunch = true
@@ -191,22 +190,9 @@ fun startObservingCodeGroup(context: Context, scope: CoroutineScope) {
 
 @Composable
 fun BackgroundAnimation() {
-    var selectedBackgroundAnimation by remember { mutableStateOf("BouncingBackground") }
-    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        coroutineScope.launch {
-            try {
-                GameFilesPreferences.getBackgroundAnimation(context)?.let { option ->
-                    selectedBackgroundAnimation = option
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    when (selectedBackgroundAnimation) {
+    val backgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
+    when (backgroundAnimation) {
         "BouncingBackground" -> BouncingBackground()
         "RotatingImageBackground" -> RotatingImageBackground()
         "CircularBackground" -> CircularBackground()

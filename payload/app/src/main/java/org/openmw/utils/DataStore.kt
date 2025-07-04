@@ -79,6 +79,36 @@ object GameFilesPreferences {
     val BUTTON_SHAPE = stringPreferencesKey("button_shape")
     val BUTTON_TINT = booleanPreferencesKey("button_tint")
 
+    // Enable Virtual Left Thumbstick
+    val VIRTUAL_LEFT_THUMBSTICK = booleanPreferencesKey("enable_virtual_left_thumbstick")
+    val VIRTUAL_RIGHT_THUMBSTICK = booleanPreferencesKey("enable_virtual_right_thumbstick")
+
+    fun getVirtualRightThumbstick(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[VIRTUAL_RIGHT_THUMBSTICK] ?: false
+            }
+    }
+
+    suspend fun writeVirtualRightThumbstick(context: Context, enableVirtualRight: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[VIRTUAL_RIGHT_THUMBSTICK] = enableVirtualRight
+        }
+    }
+
+    fun getVirtualLeftThumbstick(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[VIRTUAL_LEFT_THUMBSTICK] ?: true
+            }
+    }
+
+    suspend fun writeVirtualLeftThumbstick(context: Context, enableVirtualLeft: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[VIRTUAL_LEFT_THUMBSTICK] = enableVirtualLeft
+        }
+    }
+
     fun initialize(context: Context) {
         // Collect DataStore changes to update UIStateManager.languageSet
         CoroutineScope(Dispatchers.Main).launch {
@@ -201,7 +231,7 @@ object GameFilesPreferences {
     fun getSupportedLanguagesFlow(context: Context): Flow<List<String>> {
         return context.dataStore.data.map { preferences ->
             preferences[SUPPORTED_LANGUAGES]?.split(",")?.map { it.trim() } ?: run {
-                val defaultLanguages = "en,ru,hr,fr"
+                val defaultLanguages = "en,ru,hr,fr,es,de,it,pt,ja,zh,ar,hi,pl,uk,vi,ko,th,bn,ta,ur,cs"
                 context.dataStore.edit { prefs ->
                     prefs[SUPPORTED_LANGUAGES] = defaultLanguages
                     println("Initialized supported languages: $defaultLanguages")
@@ -527,13 +557,6 @@ object GameFilesPreferences {
         }
     }
 
-    fun getBackgroundAnimation(context: Context): String? {
-        val dataStore = context.dataStore
-        return runBlocking {
-            val preferences = dataStore.data.first()
-            preferences[BACKGROUND_ANIMATION_KEY]
-        }
-    }
     fun getBackgroundAnimationFlow(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
             preferences[BACKGROUND_ANIMATION_KEY] ?: "None"
@@ -579,98 +602,6 @@ object GameFilesPreferences {
     fun getTutorial(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[TUTORIAL_KEY] != false
-        }
-    }
-}
-
-suspend fun initializePreferences(context: Context) {
-    context.dataStore.edit { preferences ->
-        if (!preferences.contains(GameFilesPreferences.UI_HIDDEN_STATE_KEY)) {
-            preferences[GameFilesPreferences.UI_HIDDEN_STATE_KEY] = "false"
-        }
-        if (!preferences.contains(GameFilesPreferences.VIBRATION_STATE_KEY)) {
-            preferences[GameFilesPreferences.VIBRATION_STATE_KEY] = "true"
-        }
-        if (!preferences.contains(GameFilesPreferences.MATCH_ICON_COLOR_KEY)) {
-            preferences[GameFilesPreferences.MATCH_ICON_COLOR_KEY] = "false"
-        }
-        if (!preferences.contains(GameFilesPreferences.ICON_GLOW_KEY)) {
-            preferences[GameFilesPreferences.ICON_GLOW_KEY] = true
-        }
-        if (!preferences.contains(GameFilesPreferences.BYPASS_GAME_FILES_KEY)) {
-            preferences[GameFilesPreferences.BYPASS_GAME_FILES_KEY] = false
-        }
-        if (!preferences.contains(GameFilesPreferences.AUTO_MOUSE_MODE_KEY)) {
-            preferences[GameFilesPreferences.AUTO_MOUSE_MODE_KEY] = "Hybrid"
-        }
-        if (!preferences.contains(GameFilesPreferences.AVOID_16_BITS_KEY)) {
-            preferences[GameFilesPreferences.AVOID_16_BITS_KEY] = false
-        }
-        if (!preferences.contains(GameFilesPreferences.AVOID_RESOLUTION_INSERTION)) {
-            preferences[GameFilesPreferences.AVOID_RESOLUTION_INSERTION] = false
-        }
-        if (!preferences.contains(GameFilesPreferences.TEXTURE_SHRINKING_KEY)) {
-            preferences[GameFilesPreferences.TEXTURE_SHRINKING_KEY] = "None"
-        }
-        if (!preferences.contains(GameFilesPreferences.CODE_GROUP_KEY)) {
-            preferences[GameFilesPreferences.CODE_GROUP_KEY] = "OpenMW"
-        }
-        if (!preferences.contains(GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY)) {
-            preferences[GameFilesPreferences.BUTTON_GROUP_SWITCH_KEY] = true
-        }
-        if (!preferences.contains(GameFilesPreferences.SELECTED_MOUSE_KEYS)) {
-            preferences[GameFilesPreferences.SELECTED_MOUSE_KEYS] = "54,111"
-        }
-        if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
-            preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"
-        }
-        if (!preferences.contains(GameFilesPreferences.OFFSET_X_MOUSE)) {
-            preferences[GameFilesPreferences.OFFSET_X_MOUSE] = 0f
-        }
-        if (!preferences.contains(GameFilesPreferences.OFFSET_Y_SCROLL)) {
-            preferences[GameFilesPreferences.OFFSET_Y_SCROLL] = 100f
-        }
-        if (!preferences.contains(GameFilesPreferences.OFFSET_X_SCROLL)) {
-            preferences[GameFilesPreferences.OFFSET_X_SCROLL] = 100f
-        }
-        if (!preferences.contains(GameFilesPreferences.OFFSET_Y_MOUSE)) {
-            preferences[GameFilesPreferences.OFFSET_Y_MOUSE] = 0f
-        }
-        if (!preferences.contains(GameFilesPreferences.SENSITIVITY_MOUSE)) {
-            preferences[GameFilesPreferences.SENSITIVITY_MOUSE] = 5000f
-        }
-        if (!preferences.contains(GameFilesPreferences.SENSITIVITY_RT)) {
-            preferences[GameFilesPreferences.SENSITIVITY_RT] = 2500f
-        }
-        if (!preferences.contains(GameFilesPreferences.SELECTED_ANIMATION_KEY)) {
-            preferences[GameFilesPreferences.SELECTED_ANIMATION_KEY] = "None"
-        }
-        if (!preferences.contains(GameFilesPreferences.NEW_FEATURE_ENABLED_KEY)) {
-            preferences[GameFilesPreferences.NEW_FEATURE_ENABLED_KEY] = false
-        }
-        if (!preferences.contains(GameFilesPreferences.TRANSLATION_ENABLED_KEY)) {
-            preferences[GameFilesPreferences.TRANSLATION_ENABLED_KEY] = false
-        }
-        if (!preferences.contains(GameFilesPreferences.WHATS_NEW_KEY)) {
-            preferences[GameFilesPreferences.WHATS_NEW_KEY] = true
-        }
-        if (!preferences.contains(GameFilesPreferences.AUTO_RUN)) {
-            preferences[GameFilesPreferences.AUTO_RUN] = true
-        }
-        if (!preferences.contains(GameFilesPreferences.TUTORIAL_KEY)) {
-            preferences[GameFilesPreferences.TUTORIAL_KEY] = true
-        }
-        if (!preferences.contains(GameFilesPreferences.BACKGROUND_ANIMATION_KEY)) {
-            preferences[GameFilesPreferences.BACKGROUND_ANIMATION_KEY] = "BouncingBackground"
-        }
-        if (!preferences.contains(GameFilesPreferences.LANGUAGE_KEY)) {
-            preferences[GameFilesPreferences.LANGUAGE_KEY] = "en"
-        }
-        if (!preferences.contains(GameFilesPreferences.SUPPORTED_LANGUAGES)) {
-            preferences[GameFilesPreferences.SUPPORTED_LANGUAGES] = "en,ru,hr,fr,es,de,it,pt,ja,zh,ar,hi,pl,uk,vi,ko,th,bn,ta,ur,cs"
-        }
-        if (!preferences.contains(GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR)) {
-            preferences[GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR] = "sh,txt,db,xml,cfg,json,py,yaml,lua,omwscripts,log,frag,vert,layout,glsl,omwfx"
         }
     }
 }
