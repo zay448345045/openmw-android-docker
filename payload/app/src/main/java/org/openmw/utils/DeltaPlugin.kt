@@ -176,7 +176,7 @@ fun delta(context: Context, commandInput: String, onOutputUpdate: suspend (Annot
     }
     configFile.writeText(lines.joinToString("\n"))
 
-    val command = "./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg merge --skip-cells $commandInput ${Constants.USER_DELTA}/delta-merged.omwaddon"
+    val command = "./libdelta_plugin.so -v --verbose -c ${Constants.USER_CONFIG}/openmw.cfg merge --skip Cell $commandInput ${Constants.USER_DELTA}/delta-merged.omwaddon"
 
     CoroutineScope(Dispatchers.IO).launch {
         // Execute the command with real-time updates

@@ -340,7 +340,7 @@ fun ResizableDraggableButton(
             isCursorVisible == 0 && autoMouseMode != "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden
             else -> false
         }
-        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB || showWebView) {
+        val visibilityFinal = if (controllerConnected) {
             isUIHidden
         } else {
             isVisible

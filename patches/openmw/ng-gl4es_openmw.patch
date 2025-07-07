@@ -1018,6 +1018,41 @@ index b56afe285b7..e13261dfb04 100644
      // Fade illumination between the radius and the radius doubled to diminish pop-in
      illumination *= 1.0 - quickstep((dist / lcalcRadius(lightIndex)) - 1.0);
  #endif
+diff --git a/components/fx/technique.cpp b/components/fx/technique.cpp
+index aaaf56e18ac..34ef58b7156 100644
+--- a/components/fx/technique.cpp
++++ b/components/fx/technique.cpp
+@@ -85,7 +85,7 @@ namespace fx
+         mDescription = {};
+         mVersion = {};
+         mGLSLExtensions.clear();
+-        mGLSLVersion = (mUBO || Stereo::getMultiview()) ? 330 : 120;
++        mGLSLVersion = 120;//(mUBO || Stereo::getMultiview()) ? 330 : 120;
+         mGLSLProfile.clear();
+         mDynamic = false;
+     }
+@@ -245,7 +245,7 @@ namespace fx
+             else if (key == "author")
+                 mAuthor = parseString();
+             else if (key == "glsl_version")
+-                mGLSLVersion = std::max(mGLSLVersion, parseInteger());
++                mGLSLVersion = 120;//std::max(mGLSLVersion, parseInteger());
+             else if (key == "flags")
+                 mFlags = parseFlags();
+             else if (key == "hdr")
+diff --git a/components/fx/technique.cpp b/components/fx/technique.cpp
+index 34ef58b7156..d1696c5f323 100644
+--- a/components/fx/technique.cpp
++++ b/components/fx/technique.cpp
+@@ -245,7 +245,7 @@ namespace fx
+             else if (key == "author")
+                 mAuthor = parseString();
+             else if (key == "glsl_version")
+-                mGLSLVersion = 120;//std::max(mGLSLVersion, parseInteger());
++                mGLSLVersion = std::min(mGLSLVersion, parseInteger());
+             else if (key == "flags")
+                 mFlags = parseFlags();
+             else if (key == "hdr")
 diff --git a/files/shaders/lib/material/alpha.glsl b/files/shaders/lib/material/alpha.glsl
 index 62722e52a18..d9d83ff37b6 100644
 --- a/files/shaders/lib/material/alpha.glsl

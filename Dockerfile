@@ -18,12 +18,12 @@ ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.14.3
 ARG MYGUI_VERSION=3.4.3
-ARG GL4ES_VERSION=320b5b832342f18b92bab6722eec5dc887a37677
+ARG GL4ES_VERSION=2d7949c0ad55e850f9aa9ed28f5e6ff6490984ee
 ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=fe047d98b144ade8b301543f3f199403fc26b232
+ARG OPENMW_VERSION=b29850f4c6f5b32824e27a656eb117f8787aeb94
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
@@ -34,7 +34,6 @@ ARG APP_VERSION=Alpha
 RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
 RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
     && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch
-
 
 RUN mkdir -p ${HOME}/prefix
 RUN mkdir -p ${HOME}/src
@@ -453,34 +452,29 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 #RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
 
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
-#ARG OPENMW_VERSION=3e804042c42312a5463e259c68f62e658424bc8a
-
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
 #COPY --chmod=0755 openmw /root/src/openmw
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
-RUN cd /root/src && git clone https://github.com/OpenMW/openmw
+RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4367.diff
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/androidPath.patch
-#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/shaders.patch
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/context_fix.patch
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/navmesh.patch
-RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4307.diff
-#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/4335.diff
-#RUN patch -d ${HOME}/src/openmw -p1 -t -N < /root/patches/openmw/fix_shadows.patch
-RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw/apps/openmw/android_main.cpp
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
+RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
 # change post processing window size for android
-RUN sed -i 's/600 600/600 400/g' ${HOME}/src/openmw/files/data/mygui/openmw_postprocessor_hud.layout
+RUN sed -i 's/600 600/600 400/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/data/mygui/openmw_postprocessor_hud.layout
 
 # Snells Window
-RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior = 1.333;/g' ${HOME}/src/openmw/files/shaders/compatibility/water.frag
+RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior = 1.333;/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/shaders/compatibility/water.frag
 
-RUN mkdir -p ${HOME}/src/openmw/build && cd $_ && \
+RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DBUILD_BSATOOL=0 \
@@ -513,7 +507,7 @@ COPY --chmod=0755 mods /root/mods
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libopenmw.so is a special cases
-RUN cp /root/src/openmw/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libuqm.so is a special cases
 RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
@@ -524,7 +518,7 @@ RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
 ENV DST=/root/payload/app/src/main/assets/libopenmw/
-ENV SRC=/root/src/openmw/build/
+ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
 RUN mkdir -p ${DST}/{openmw,resources,ui}
 
 # Copy over Resources
@@ -542,11 +536,7 @@ RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
-RUN cp "${HOME}/payload/app/openmw.fallback.cfg" "${DST}/openmw/"
-RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
-RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
 RUN echo "${APP_VERSION}-$RANDOM" >> ${DST}/resources/version
-#RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}-${OPENMW_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
 RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
@@ -556,7 +546,7 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r New_Launcher.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
 RUN cd /root/payload/ && ./gradlew assembleDebug

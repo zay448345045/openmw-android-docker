@@ -240,7 +240,7 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        HiddenMenu()
+                        //HiddenMenu()
 
                         if (isCursorVisible == 1) {
                             Box(modifier = Modifier.wrapContentSize()) {

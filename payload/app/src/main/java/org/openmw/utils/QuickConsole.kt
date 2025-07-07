@@ -68,10 +68,7 @@ fun TravelMenuPopup(
     val context = LocalContext.current
     var selectedText by remember { mutableStateOf("Travel to destination ") }
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
-    val iconGlow by produceState(initialValue = false) {
-        val preferences = context.dataStore.data.first()
-        value = preferences[ICON_GLOW_KEY] ?: false
-    }
+    val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val options = listOf(
         "Balmora", "Suran", "Vivec", "Ald'ruhn", "Caldera", "Ebonheart", "Ghostgate", "Gnisis",
         "Maar Gan", "Molag Mar", "Pelagiad", "Tel Aruhn", "Tel Branora", "Tel Mora",
@@ -81,7 +78,7 @@ fun TravelMenuPopup(
 
     Column(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
         IconButton(onClick = { popupVisible = true }) {
-            if (iconGlow) {
+            if (iconGlowChecked) {
                 Icon(
                     imageVector = Icons.Filled.Menu,
                     contentDescription = "Open Travel Menu",

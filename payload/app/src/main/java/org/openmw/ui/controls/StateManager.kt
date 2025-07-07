@@ -612,6 +612,7 @@ fun DynamicButtonManager(
     val buttonStates by UIStateManager.buttonStates.collectAsState()
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val tutorial by GameFilesPreferences.getTutorial(context).collectAsState(initial = false)
+    val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     val offsetX by animateDpAsState(
         targetValue = if (UIStateManager.editMode) 2.dp else 0.dp,
         animationSpec = infiniteRepeatable(
@@ -643,17 +644,14 @@ fun DynamicButtonManager(
         Color.Black
     }
 
-    val iconGlow by produceState(initialValue = false) {
-        val preferences = context.dataStore.data.first()
-        value = preferences[ICON_GLOW_KEY] ?: false
-    }
+
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 UIStateManager.editMode = !UIStateManager.editMode
                 highlightStep++
             }) {
-                if (iconGlow) {
+                if (iconGlowChecked) {
                     Icon(
                         imageVector = Icons.Default.Build,
                         contentDescription = "Button Menu",

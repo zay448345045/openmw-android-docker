@@ -217,7 +217,7 @@ object GameFilesPreferences {
 
     fun loadButtonShape(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[BUTTON_SHAPE] ?: "RectangleShape"
+            preferences[BUTTON_SHAPE] ?: "CircleShape"
         }
     }
 

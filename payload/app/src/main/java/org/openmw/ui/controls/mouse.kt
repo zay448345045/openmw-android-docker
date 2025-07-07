@@ -49,10 +49,12 @@ import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLActivity.onNativeMouse
 import org.openmw.Constants
 import org.openmw.EngineActivity
+import org.openmw.isControllerConnected
 import org.openmw.ui.controls.Mouse.scrollAlpha
 import org.openmw.ui.controls.Mouse.scrollColor
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
@@ -117,6 +119,7 @@ fun ScrollWheelIndicator(
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val offsetXScroll by getOffsetXScroll(context).collectAsState(initial = 0f)
     val offsetYScroll by getOffsetYScroll(context).collectAsState(initial = 0f)
+    val controllerConnected = isControllerConnected(context)
 
     // Use mutableStateOf for reactive updates
     val relativeOffsetX = remember { mutableStateOf(offsetXScroll!! / containerWidth) }
@@ -124,8 +127,8 @@ fun ScrollWheelIndicator(
 
     // Update relative offsets when scroll offsets change
     LaunchedEffect(offsetXScroll, offsetYScroll) {
-        relativeOffsetX.value = offsetXScroll!! / containerWidth
-        relativeOffsetY.value = offsetYScroll!! / containerHeight
+        relativeOffsetX.value = (offsetXScroll ?: 0f) / containerWidth
+        relativeOffsetY.value = (offsetYScroll ?: 0f) / containerHeight
     }
 
     fun saveOffsets() {
@@ -145,8 +148,14 @@ fun ScrollWheelIndicator(
     val notchHeight = 3.dp
     val notchSpacing = wheelHeight / (notchCount + 1)
 
+    val visibilityFinal = if (controllerConnected) {
+        isUIHidden
+    } else {
+        !isUIHidden
+    }
+
     AnimatedVisibility(
-        visible = !isUIHidden,
+        visible = visibilityFinal,
         enter = currentEnterAnimation,
         exit = currentExitAnimation
     ) {
