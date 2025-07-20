@@ -536,7 +536,9 @@ RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
-RUN echo "${APP_VERSION}-$RANDOM" >> ${DST}/resources/version
+RUN RANDOM_NUM=$RANDOM && \
+    echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
+    sed -i "s/val RANDOM_NUM = ".*"/val RANDOM_NUM = "$APP_VERSION-$RANDOM_NUM"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
 RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
@@ -546,7 +548,7 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
 RUN cd /root/payload/ && ./gradlew assembleDebug

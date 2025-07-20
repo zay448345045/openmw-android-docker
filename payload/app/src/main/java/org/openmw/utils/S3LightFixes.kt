@@ -146,8 +146,6 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
             export OPENMW_OVERRIDE_DIR=$overrideFolder;
             export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
             export OPENMW_CFG=${Constants.OPENMW_CFG};
-            export OPENMW_BASE_CFG=${Constants.OPENMW_BASE_CFG};
-            export OPENMW_FALLBACK_CFG=${Constants.OPENMW_FALLBACK_CFG};
             $cmd
             """.trimIndent())
             redirectErrorStream(true)

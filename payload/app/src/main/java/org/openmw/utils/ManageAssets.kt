@@ -80,6 +80,14 @@ class UserManageAssets(val context: Context) {
     }
 
     fun onFirstLaunch() {
+        val versionFile = File("${Constants.USER_RESOURCES}/version")
+        val versionContent = if (versionFile.exists()) {
+            versionFile.readLines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
+        } else {
+            ""
+        }
+        val RANDOM_NUM = "0"
+
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 
         // Setup storage directories
@@ -91,8 +99,25 @@ class UserManageAssets(val context: Context) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
 
-        assetCopier.copy("libopenmw/resources", Constants.USER_RESOURCES)
+        if (versionContent != RANDOM_NUM) {
+            Log.d("onFirstLaunch", "Version mismatch: versionContent='$versionContent', expected='$RANDOM_NUM'")
+            // Delete the USER_RESOURCES folder if it exists
+            val userResourcesDir = File(Constants.USER_RESOURCES)
+            if (userResourcesDir.exists()) {
+                Log.d("onFirstLaunch", "Deleting USER_RESOURCES folder: ${Constants.USER_RESOURCES}")
+                val deleted = userResourcesDir.deleteRecursively()
+                Log.d("onFirstLaunch", "USER_RESOURCES folder deletion ${if (deleted) "successful" else "failed"}")
+            } else {
+                Log.d("onFirstLaunch", "USER_RESOURCES folder does not exist: ${Constants.USER_RESOURCES}")
+            }
+            // Copy the resources after deletion
+            Log.d("onFirstLaunch", "Copying resources from libopenmw/resources to ${Constants.USER_RESOURCES}")
+            assetCopier.copy("libopenmw/resources", Constants.USER_RESOURCES)
+        } else {
+            Log.d("onFirstLaunch", "Version match: versionContent='$versionContent', no action needed")
+        }
         assetCopier.copy("libopenmw/ui", Constants.USER_UI)
+        //assetCopier.copy("libopenmw/libuqm", Constants.USER_RESOURCES + "/libuqm")
         copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
         copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
         copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
