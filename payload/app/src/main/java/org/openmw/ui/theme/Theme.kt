@@ -12,29 +12,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    background = Color.Black,
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80,
+    background = Color(0xFF1E1E1E),
+    primary = Color(0xFF1E1E1E),
+    secondary = Color(202, 165, 96),
+    tertiary = Color(202, 165, 96),
     surface = Color(0xFF1E1E1E), // Example dark surface color
     onPrimary = Color.White,
     onSecondary = Color.White,
     onTertiary = Color.White,
     onBackground = Color.White,
-    onSurface = Color.White
+    onSurface = Color.White,
+    primaryContainer = Color(0xFFCAA560).copy(alpha = 0.8f), // Tonal button color
+    onPrimaryContainer = Color.Black,  // Text on tonal buttons
 )
 
 private val LightColorScheme = lightColorScheme(
-    background = White,
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
+    background = Color(0xFF1E1E1E),
+    primary = Color(202, 165, 96),
+    secondary = Color(202, 165, 96),
+    tertiary = Color(202, 165, 96),
     surface = Color(0xFF1E1E1E), // Example dark surface color
     onPrimary = Color.White,
     onSecondary = Color.White,
     onTertiary = Color.White,
     onBackground = Color.White,
-    onSurface = Color.White
+    onSurface = Color.White,
+    primaryContainer = Color(0xFFCAA560).copy(alpha = 0.8f), // Tonal button color
+    onPrimaryContainer = Color.Black,  // Text on tonal buttons
 )
 
 @Composable

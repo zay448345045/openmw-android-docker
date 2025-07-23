@@ -79,7 +79,6 @@ import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
-import org.openmw.ui.theme.gradientColors
 import org.openmw.utils.BouncingBackground
 import org.openmw.utils.CircularBackground
 import org.openmw.utils.CommandLineInputScreen
@@ -209,7 +208,7 @@ fun DeveloperMenu() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -515,7 +514,7 @@ fun ToggleFeatureSwitch(context: Context) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -1518,7 +1517,7 @@ fun ControlsMenu() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically

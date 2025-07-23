@@ -192,7 +192,7 @@ fun ReadAndDisplayIniValues() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically

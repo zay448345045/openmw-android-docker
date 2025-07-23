@@ -54,7 +54,6 @@ import org.openmw.ui.controls.Mouse.scrollAlpha
 import org.openmw.ui.controls.Mouse.scrollColor
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
-import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse

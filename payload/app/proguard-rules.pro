@@ -58,3 +58,13 @@
 -dontwarn org.conscrypt.Conscrypt$Version
 -dontwarn org.conscrypt.Conscrypt
 -dontwarn org.conscrypt.ConscryptHostnameVerifier
+
+-keep class kotlinx.serialization.** { *; }
+-keepclassmembers class ** {
+    @kotlinx.serialization.Serializable <fields>;
+}
+
+
+
+#-keep class com.chaquo.python.** { *; }
+#-dontwarn com.chaquo.python.**

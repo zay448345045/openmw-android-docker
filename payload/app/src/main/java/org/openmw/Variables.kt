@@ -54,7 +54,7 @@ class MyApp : Application() {
         Constants.DEFAULTS_BIN = File(filesDir, "config/defaults.bin").toString()
         Constants.INTERNAL_CRASH_FILE = File(filesDir, "config/crash.log").absolutePath
         Constants.OPENMW_CFG = File(filesDir, "config/openmw.cfg").absolutePath
-	Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
+	    Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
     }
 

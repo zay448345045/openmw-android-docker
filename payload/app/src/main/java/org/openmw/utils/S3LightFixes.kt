@@ -1,6 +1,8 @@
 package org.openmw.utils
 
 import android.content.Context
+import android.os.Build
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import java.io.File
+import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -63,6 +66,13 @@ fun S3LightFixes() {
                 }
             }) {
                 Text("Run S3LightFixes")
+            }
+            Button(onClick = {
+                CoroutineScope(Dispatchers.IO).launch {
+                    shellExec3(context, "https://www.google.com/")
+                }
+            }) {
+                Text("Run exec")
             }
             if (newFeatureEnabledChecked) {
                 Button(onClick = {
@@ -108,8 +118,9 @@ fun S3LightFixes() {
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
+    val workingDir = context.applicationInfo.nativeLibraryDir
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so -o $overrideFolder"
+        "$workingDir/libxdg-open.so"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
@@ -127,58 +138,129 @@ fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) 
 suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (String) -> Unit): String {
     val output = StringBuilder()
     val workingDir = context.applicationInfo.nativeLibraryDir
-    val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
 
-    // Ensure there's at least one empty line at the bottom of Constants.USER_OPENMW_CFG
-    val userOpenMWCfgFile = File(Constants.USER_OPENMW_CFG)
-    if (userOpenMWCfgFile.exists()) {
-        val content = userOpenMWCfgFile.readText()
-        if (!content.endsWith("\n")) {
-            userOpenMWCfgFile.appendText("\n")
-        }
+    // Debug: Verify binary exists and is executable
+    val binaryFile = File("$workingDir/libxdg-open.so")
+    try {
+        Log.d("XDG_DEBUG", "Binary exists: ${binaryFile.exists()}")
+        Log.d("XDG_DEBUG", "Binary can execute: ${binaryFile.canExecute()}")
+        Log.d("XDG_DEBUG", "Binary path: ${binaryFile.absolutePath}")
+    } catch (e: Exception) {
+        Log.e("XDG_DEBUG", "Binary check failed", e)
     }
+
+    // Run this in your app to check dependencies
+    val checkDeps = arrayOf("sh", "-c", "readelf -d $workingDir/libxdg-open.so | grep NEEDED")
+    val depsProcess = Runtime.getRuntime().exec(checkDeps)
+    Log.d("XDG_DEPS", depsProcess.inputStream.bufferedReader().readText())
 
     try {
         val processBuilder = ProcessBuilder().apply {
             directory(File(workingDir))
-            command("/system/bin/sh", "-c",
-                """
-            export OPENMW_OVERRIDE_DIR=$overrideFolder;
-            export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
-            export OPENMW_CFG=${Constants.OPENMW_CFG};
-            $cmd
-            """.trimIndent())
+
+            // 1. First try direct execution
+            command("/system/bin/sh", "-c", cmd)
+
+            // Debug: Log full environment
+            environment().forEach { (k, v) ->
+                Log.d("XDG_ENV", "$k=$v")
+            }
+
             redirectErrorStream(true)
         }
+
+        Log.d("XDG_DEBUG", "Executing: ${processBuilder.command().joinToString(" ")}")
 
         val process = withContext(Dispatchers.IO) {
             processBuilder.start()
         }
-        val reader = process.inputStream.bufferedReader()
 
+        // Debug: Get process PID
+        Log.d("XDG_DEBUG", "Process started with PID: ${getPid(process)}")
+
+        val reader = process.inputStream.bufferedReader()
         var line: String?
-        while (withContext(Dispatchers.IO) {
-                reader.readLine()
-            }.also { line = it } != null) {
+        while (withContext(Dispatchers.IO) { reader.readLine() }.also { line = it } != null) {
+            Log.d("XDG_OUTPUT", line ?: "")
             withContext(Dispatchers.Main) {
                 onOutputUpdate(line ?: "")
             }
             output.append(line).append("\n")
         }
 
-        withContext(Dispatchers.IO) {
+        val exitCode = withContext(Dispatchers.IO) {
             process.waitFor()
         }
-    } catch (e: Exception) {
-        val sw = StringWriter()
-        val pw = PrintWriter(sw)
-        e.printStackTrace(pw)
-        val errorOutput = "Error executing command: ${e.message}\nStacktrace:\n$sw"
-        withContext(Dispatchers.Main) {
-            onOutputUpdate(errorOutput)
+        Log.d("XDG_DEBUG", "Process exited with code: $exitCode")
+
+        if (exitCode != 0) {
+            throw IOException("Process exited with code $exitCode")
         }
-        output.append(errorOutput)
+    } catch (e: Exception) {
+        Log.e("XDG_ERROR", "Execution failed", e)
+        val errorMsg = "Error: ${e.message}\n${e.stackTraceToString()}"
+        withContext(Dispatchers.Main) {
+            onOutputUpdate(errorMsg)
+        }
+        output.append(errorMsg)
     }
 
     return output.toString()
+}
+
+// Helper to get process PID (requires API 26+)
+private fun getPid(process: Process): Long {
+    return try {
+        // Use reflection to access the 'pid' field for all API levels
+        val field = process.javaClass.getDeclaredField("pid")
+        field.isAccessible = true
+        field.getInt(process).toLong()
+    } catch (e: Exception) {
+        Log.e("XDG_DEBUG", "Failed to get PID", e)
+        -1
+    }
+}
+
+suspend fun shellExec3(context: Context, url: String): Int {
+    val workingDir = context.applicationInfo.nativeLibraryDir
+    val executable = File(workingDir, "libxdg-open.so")
+
+    // Validate the executable
+    Log.d("XDG_DEBUG", "Attempting to execute: ${executable.absolutePath}")
+    if (!executable.exists()) {
+        Log.e("XDG_DEBUG", "Executable does not exist: ${executable.absolutePath}")
+        return -1
+    }
+    if (!executable.canExecute()) {
+        Log.e("XDG_DEBUG", "Executable is not executable: ${executable.absolutePath}")
+        return -1
+    }
+
+    // Log the URL
+    Log.d("XDG_DEBUG", "URL argument: $url")
+    if (url.isEmpty()) {
+        Log.e("XDG_DEBUG", "URL is empty")
+        return -1
+    }
+
+    // Construct the command
+    val cmd = "${executable.absolutePath} \"$url\""
+    Log.d("XDG_DEBUG", "Executing: $cmd")
+
+    return try {
+        val process: Process = withContext<Process>(Dispatchers.IO) {
+            Runtime.getRuntime().exec(cmd)
+        }
+
+        // Capture output
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        Log.d("XDG_DEBUG", "Process output: $output")
+
+        val exitCode = process.waitFor()
+        Log.d("XDG_DEBUG", "Process exited with code: $exitCode")
+        exitCode
+    } catch (e: Exception) {
+        Log.e("XDG_ERROR", "Execution failed: ${e.message}", e)
+        -1
+    }
 }

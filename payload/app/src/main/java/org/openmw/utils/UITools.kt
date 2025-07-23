@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Point
+import android.net.TrafficStats
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -16,6 +17,7 @@ import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
+import android.util.Log
 import android.view.WindowManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -178,7 +180,7 @@ fun startResourceInfoUpdates(context: Context) {
                 Total Device Memory: ${memoryInfo.totalMemory}
                 Available Memory: ${memoryInfo.availableMemory}
                 Total Used Memory: ${memoryInfo.usedMemory}
-                CPU Usage: ${cpuUsage}%                
+                CPU Usage: ${cpuUsageFlow.value}%                
             """.trimIndent()
             cpuUsageFlow.value = cpuUsage
             delay(1000)
@@ -196,6 +198,51 @@ fun vibrate(context: Context) {
             vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
+}
+
+@Composable
+fun NetworkTrafficMonitor() {
+    var upload by remember { mutableStateOf(0L) }
+    var download by remember { mutableStateOf(0L) }
+    var uploadSpeed by remember { mutableStateOf(0L) } // bytes per second
+    var downloadSpeed by remember { mutableStateOf(0L) } // bytes per second
+
+    // Track previous values for speed calculation
+    var prevUpload by remember { mutableStateOf(0L) }
+    var prevDownload by remember { mutableStateOf(0L) }
+    var lastUpdateTime by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    // Update every second
+    LaunchedEffect(Unit) {
+        while (true) {
+            val currentTime = System.currentTimeMillis()
+            val timeDelta = (currentTime - lastUpdateTime).coerceAtLeast(1) // ms
+            val uid = Process.myUid()
+
+            // Get current stats
+            val currentRx = TrafficStats.getUidRxBytes(uid)
+            val currentTx = TrafficStats.getUidTxBytes(uid)
+
+            // Calculate speeds (bytes per second)
+            downloadSpeed = ((currentRx - prevDownload) * 1000) / timeDelta
+            uploadSpeed = ((currentTx - prevUpload) * 1000) / timeDelta
+
+            // Update values
+            download = currentRx
+            upload = currentTx
+            prevDownload = currentRx
+            prevUpload = currentTx
+            lastUpdateTime = currentTime
+
+            delay(1000) // Update every second
+        }
+    }
+
+    Text(
+        text = "${humanReadableByteCountBin(downloadSpeed)}/s ↓ • Total: ${humanReadableByteCountBin(download)}\n${humanReadableByteCountBin(uploadSpeed)}/s ↑ • Total: ${humanReadableByteCountBin(upload)}",
+        color = Color.White,
+        fontSize = 12.sp
+    )
 }
 
 fun getDirectorySize(directory: File): Long {
@@ -217,23 +264,54 @@ fun getDirectorySize(directory: File): Long {
 }
 
 fun getCpuProcessUsage(): Int {
+    val TAG = "CpuProcessUsage"
+    Log.d(TAG, "Starting getCpuProcessUsage")
     try {
-        val pid = Process.myPid().toString()
+        val pid = Process.myPid()
+        Log.d(TAG, "Current process PID: $pid")
         val cores = Runtime.getRuntime().availableProcessors()
-        val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
+        Log.d(TAG, "Number of CPU cores: $cores")
+
+        // Using ps command which is more reliable on Android
+        val command = arrayOf("ps", "-p", pid.toString(), "-o", "%CPU")
+        Log.d(TAG, "Executing command: ${command.joinToString(" ")}")
+
+        val process = Runtime.getRuntime().exec(command)
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-        var line = bufferedReader.readLine()
-        while (line != null) {
-            if (line.contains(pid)) {
-                val rawCpu = line.split(" ").last().toInt()
-                return rawCpu / cores
+
+        var line: String?
+        var lineCount = 0
+        var cpuUsage = 0
+
+        while (bufferedReader.readLine().also { line = it } != null) {
+            lineCount++
+            Log.v(TAG, "Line $lineCount: $line")
+
+            // Skip header line
+            if (lineCount == 1) continue
+
+            line?.trim()?.let { trimmedLine ->
+                if (trimmedLine.isNotEmpty()) {
+                    try {
+                        val cpuPercent = trimmedLine.toFloat()
+                        Log.d(TAG, "Raw CPU percentage: $cpuPercent")
+                        // Calculate per-core usage (ps shows total percentage)
+                        cpuUsage = (cpuPercent / cores).toInt()
+                        Log.d(TAG, "Calculated CPU usage: $cpuUsage")
+                        return cpuUsage
+                    } catch (e: NumberFormatException) {
+                        Log.e(TAG, "Failed to parse CPU value '$trimmedLine': ${e.message}", e)
+                    }
+                }
             }
-            line = bufferedReader.readLine()
         }
-    } catch (_: Exception) {
+
+        Log.w(TAG, "No CPU usage data found after $lineCount lines")
+        return 0
+    } catch (e: Exception) {
+        Log.e(TAG, "Error getting CPU usage: ${e.message}", e)
         return 0
     }
-    return 0
 }
 
 fun getAvailableStorageSpace(): String {
@@ -382,7 +460,6 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val memoryInfo by memoryInfoFlow.collectAsState()
     val logLines by logLinesFlow.collectAsState()
     var detailedLogs by remember { mutableStateOf(false) }
-    var cpuUsage by remember { mutableIntStateOf(0) }
 
     Row(
         modifier = Modifier
@@ -404,7 +481,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
             ) {
 
                 if (progress < 1f) {
-                    Text("CPU Usage: $cpuUsage%", color = Color.White)
+                    Text("CPU Usage: ${cpuUsageFlow.value}%", color = Color.White)
                     CustomProgressIndicator(progress = progress)
                     Spacer(modifier = Modifier.height(32.dp))
                     Text(
@@ -484,7 +561,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 // Update CPU usage
                 val usage = getCpuProcessUsage()
                 withContext(Dispatchers.Main) {
-                    cpuUsage = usage
+                    cpuUsageFlow.value = usage
                 }
 
                 delay(50)

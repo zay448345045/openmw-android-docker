@@ -4,7 +4,6 @@ package org.openmw
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -64,7 +63,6 @@ import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.GridOverlay
-import org.openmw.ui.overlay.HiddenMenu
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
@@ -144,7 +142,7 @@ class EngineActivity : SDLActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchedActivity = true
-        val controllerConnected = isControllerConnected(this)
+        //val controllerConnected = isControllerConnected(this)
 
         setContentView(R.layout.engine_activity)
 
@@ -214,10 +212,8 @@ class EngineActivity : SDLActivity() {
                             )
                         }
 
-                        if (isCursorVisible == 1) {
-                            if (autoMouseMode != "None" || controllerConnected) {
-                                MouseIcon()
-                            }
+                        if (isCursorVisible == 1 && autoMouseMode != "None") {
+                            MouseIcon()
                         }
 
                         OverlayUI(
@@ -288,7 +284,9 @@ class EngineActivity : SDLActivity() {
     }
 
     private fun navigateToLauncher() {
-        val intent = Intent(this, LauncherActivity::class.java)
+        val intent = Intent(Intent.ACTION_MAIN)
+        intent.addCategory(Intent.CATEGORY_HOME)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         startActivity(intent)
         finish()
     }
@@ -415,14 +413,14 @@ class EngineActivity : SDLActivity() {
         }
 
         // Check if command-line arguments are valid
-        if (commandLineArgs.isNullOrEmpty() || !commandLineArgs.contains("-")) {
+        if (!(commandLineArgs.isNotEmpty() && commandLineArgs.contains("-"))) {
             return super.getArguments()
         }
 
         return try {
             // Construct resource path
             val resourcesPath = "--resources " + Constants.USER_FILE_STORAGE + "/resources"
-            val resourcesPathUQM = "-contentDir= " + Constants.USER_RESOURCES + "/libuqm"
+            val resourcesPathUQM = "--contentDir= " + Constants.USER_RESOURCES + "/libuqm"
 
             val combinedArgs = if (UIStateManager.tempCodeGroup == "OpenMW") {
                 "$resourcesPath $commandLineArgs"
@@ -438,7 +436,7 @@ class EngineActivity : SDLActivity() {
                 }
             }
             args.toTypedArray()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             super.getArguments()
         }
     }
