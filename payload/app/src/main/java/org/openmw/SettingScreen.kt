@@ -99,7 +99,6 @@ import java.io.File
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
     val selectedBackgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
@@ -111,7 +110,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
         topBar = {
             MyTopBar(context)
         },
-        content = @Composable {
+        content = { innerPadding ->
             when (selectedBackgroundAnimation) {
                 "BouncingBackground" -> BouncingBackground()
                 "RotatingImageBackground" -> RotatingImageBackground()
@@ -122,12 +121,11 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                 modifier = Modifier
                     .background(customColor)
                     .fillMaxSize()
-                    .padding(top = 65.dp, bottom = 45.dp),
+                    .padding(innerPadding),
             ) {
                 Column(
                     modifier = Modifier
                         .background(customColor)
-                        .padding(bottom = 45.dp),
                 ) {
                     if (codeGroupOption == "OpenMW" && orientation != Configuration.ORIENTATION_LANDSCAPE) {
                         ToggleFeatureSwitch(context)

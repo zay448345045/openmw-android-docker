@@ -8,11 +8,12 @@ plugins {
 android {
     namespace = "org.openmw"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.alpha3.launcher"
         minSdk = 24
-
         targetSdk = 35
         versionCode = 2
         versionName = "2.7"
@@ -79,8 +80,6 @@ android {
         includeInApk = true
         includeInBundle = true
     }
-    ndkVersion = "27.2.12479018"
-    buildToolsVersion = "35.0.0"
 }
 
 dependencies {

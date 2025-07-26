@@ -64,6 +64,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -668,7 +669,12 @@ fun ModValuesList(modValues: List<ModValue>) {
     )
 
     Column {
-        ScrollableTabRow(selectedTabIndex = selectedTabIndex) { // , edgePadding = 1.dp,
+        PrimaryScrollableTabRow (
+            selectedTabIndex = selectedTabIndex,
+            edgePadding = 0.dp,
+            containerColor = transparentBlack,
+            divider = {}
+        ) {
             if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
                 Tab(
                     selected = false,

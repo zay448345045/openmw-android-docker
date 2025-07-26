@@ -1,4 +1,6 @@
 package org.openmw.ui.theme
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -8,8 +10,11 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowInsetsControllerCompat
 
 // old material 2 theme
 private val DarkColorScheme = darkColorScheme(
@@ -280,6 +285,7 @@ val unspecified_scheme = ColorFamily(
 
 private val openmwSpacing = Spacing()
 
+@SuppressLint("ContextCastToActivity")
 @Composable
 fun OpenMWTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -296,6 +302,16 @@ fun OpenMWTheme(
       darkTheme -> darkScheme
       else -> lightScheme
   }
+    val activity = LocalContext.current as Activity
+
+    LaunchedEffect(Unit) {
+        activity.window.navigationBarColor = Color.Transparent.toArgb()
+        activity.window.statusBarColor = Color.Transparent.toArgb()
+        WindowInsetsControllerCompat(activity.window, activity.window.decorView).let { controller ->
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars  = !darkTheme
+        }
+    }
 
   MaterialTheme(
     colorScheme = colorScheme,

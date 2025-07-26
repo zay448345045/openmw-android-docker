@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -61,6 +62,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.UserManageAssets
+import org.openmw.utils.stringRes
 import java.io.File
 
 @InternalCoroutinesApi
@@ -75,7 +77,7 @@ fun MyTopBar(context: Context) {
         ),
         title = {
             Text(
-                "Alpha-3 Launcher",
+                stringRes(R.string.launcher_topbar_title),
                 maxLines = 1,
                 color = Color.White,
                 overflow = TextOverflow.Ellipsis
@@ -92,7 +94,7 @@ fun MyTopBar(context: Context) {
             }
             BarOptions(context)
         },
-        modifier = Modifier.height(60.dp)
+        modifier = Modifier
     )
 }
 
@@ -183,9 +185,9 @@ fun BarOptions (context: Context) {
         Icon(
             imageVector = Icons.Filled.Menu,
             modifier = Modifier
-                .border(
+                /*.border(
                     BorderStroke(width = 1.dp, color = Color.Black)
-                ),
+                )*/,
             contentDescription = "Localized description"
         )
     }
