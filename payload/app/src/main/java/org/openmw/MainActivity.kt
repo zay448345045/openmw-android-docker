@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
             val (width, height) = windowManager.currentDeviceRealSize()
 
-            hideSystemBars(this@MainActivity)
+            // hideSystemBars(this@MainActivity)
 
             setContent {
                 startObservingCodeGroup(this@MainActivity, uiScope)
@@ -144,7 +144,9 @@ class MainActivity : ComponentActivity() {
                 if (!avoidInsertion) {
                     updateResolutionInConfig(width, height)
                 }
-                OpenMWTheme {
+                OpenMWTheme(
+                    darkTheme = true // have to force it bcs hardcode color is used
+                ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         if (whatsNew) {
                             MyAlertDialog(showDialog = showDialog)

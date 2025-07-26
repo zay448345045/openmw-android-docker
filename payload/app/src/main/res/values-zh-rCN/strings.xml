@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="searching_for_morrowind_esm">Searching for Morrowind.esm...</string>
+    <string name="config_file_missing">Config File Missing</string>
+    <string name="openmw_config_file_not_found_msg">OpenMW config file not found.\nPlease select your game files manually.</string>
+    <string name="ok">OK</string>
+    <string name="yes">Yes</string>
+    <string name="morrowind_esm_not_in_cfg_msg">The config file doesn\'t list Morrowind.esm.\nWould you like to select the folder manually?</string>
+    <string name="morrowind_esm_not_found">Morrowind.esm Not Found</string>
+    <string name="cancel">Cancel</string>
+    <string name="checking_data_paths">Checking data paths...</string>
+    <string name="game_files_found">Game Files Found</string>
+    <string name="found_morrowind_esm_msg">Found Morrowind.esm at:\n\n%s\n\nUse this location?</string>
+    <string name="no">No</string>
+    <string name="game_files_location_set">Game files location set</string>
+    <string name="not_found">Not Found</string>
+    <string name="morrowind_esm_not_found_msg">Morrowind.esm not found in any data paths.\nPlease select manually.</string>
+    <string name="error">Error</string>
+    <string name="failed_to_process_config_file">"Failed to process config file: "</string>
+    <string name="select_games_files">Select Games Files</string>
+    <string name="game_files">"Game Files: "</string>
+    <string name="please_select_a_folder_with_morrowind_ini_and_data_files">Please select a folder with Morrowind.ini and Data Files.</string>
+    <string name="selected_folder">"Selected Folder: "</string>
+</resources>

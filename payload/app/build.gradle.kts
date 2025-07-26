@@ -39,14 +39,14 @@ android {
             )
         }
         debug {
-            isDebuggable = false
+            /*isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
-            isJniDebuggable = false
+            isJniDebuggable = false*/
         }
     }
     compileOptions {
@@ -56,9 +56,10 @@ android {
     buildFeatures {
         compose = true
         viewBinding = true
+        buildConfig = true
     }
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.1"
+        kotlinCompilerExtensionVersion = "2.2.0"
     }
     packaging {
         resources {
