@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
@@ -41,8 +45,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,6 +85,8 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.controls.stringToShape
+import org.openmw.ui.navigation.LocalRootNav
+import org.openmw.ui.navigation.MainPageDestination
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
 import org.openmw.ui.view.BouncingBackground
@@ -97,7 +107,10 @@ import org.openmw.utils.InitialDirectorySelection
 import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.ui.view.RotatingImageBackground
+import org.openmw.utils.LandscapeSettings
 import org.openmw.utils.UserManageAssets
+import org.openmw.utils.getLayoutType
+import org.openmw.utils.navigateSingleTopTo
 import java.io.File
 
 @InternalCoroutinesApi
@@ -109,11 +122,14 @@ fun SettingPage(navigateToHome: () -> Unit) {
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     val orientation = LocalConfiguration.current.orientation
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val layoutType = getLayoutType()
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            MyTopBar(context)
+            if (layoutType == NavigationSuiteType.NavigationBar) {
+                MyTopBar(context)
+            }
         },
         content = { innerPadding ->
             when (selectedBackgroundAnimation) {
@@ -130,7 +146,7 @@ fun SettingPage(navigateToHome: () -> Unit) {
                 Column(
                     modifier = Modifier
                 ) {
-                    if (codeGroupOption == "OpenMW" && orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                    if (codeGroupOption == "OpenMW" && layoutType == NavigationSuiteType.NavigationBar) {
                         ToggleFeatureSwitch(context)
                         ReadAndDisplayIniValues()
                         ControlsMenu()
@@ -139,7 +155,8 @@ fun SettingPage(navigateToHome: () -> Unit) {
                             DeveloperMenu()
                         }
                     } else if (codeGroupOption == "OpenMW") {
-                        navigateToHome()
+                        //navigateToHome()
+                        LandscapeSettings(isNewFeatureEnabledChecked = newFeatureEnabledChecked)
                     }
                     else if (codeGroupOption == "UQM") {
                         UQM()
@@ -152,36 +169,6 @@ fun SettingPage(navigateToHome: () -> Unit) {
                 }
             }
         },
-        /*bottomBar = {
-            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                BottomAppBar(
-                    containerColor = transparentBlack,
-                    actions = {
-                        Button(
-                            onClick = { navigateToHome() },
-                            modifier = Modifier
-                                .size(80.dp)
-                                .background(Color.Transparent),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = "Settings",
-                                modifier = Modifier.size(80.dp),
-                                tint = Color.White
-                            )
-                        }
-                        CommandLineInputScreen(context)
-                    },
-                    floatingActionButton = {
-                        MyFloatingActionButton()
-                    }
-                )
-            }
-        }*/
     )
 }
 
@@ -527,14 +514,15 @@ fun ToggleFeatureSwitch(context: Context) {
         }
         }
         if (isColumnExpanded) {
-            FeaturesSwitches(context)
+            FeaturesSwitches()
         }
     }
 }
 
 @Composable
-fun FeaturesSwitches(context: Context) {
+fun FeaturesSwitches() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val isVibrationOn by GameFilesPreferences.loadVibrationState(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)

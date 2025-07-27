@@ -13,10 +13,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -27,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +69,7 @@ import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.MToast
 import org.openmw.utils.ModValuesList
+import org.openmw.utils.getLayoutType
 import org.openmw.utils.readModValues
 import org.openmw.utils.stringRes
 import java.io.File
@@ -80,42 +86,22 @@ fun MainPage(navigateToSettings: () -> Unit) {
     val orientation = LocalConfiguration.current.orientation
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val layoutType = getLayoutType()
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            MyTopBar(context)
-        },
-        /*bottomBar = {
-            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                BottomAppBar(
-                    containerColor = transparentBlack,
-                    actions = {
-                        Button(
-                            onClick = { navigateToSettings() },
-                            modifier = Modifier
-                                .size(80.dp)
-                                .background(Color.Transparent),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
-                                modifier = Modifier.size(80.dp),
-                                tint = Color.White
-                            )
-                        }
-                        CommandLineInputScreen(context)
-                    },
-                    floatingActionButton = {
-                        MyFloatingActionButton()
-                    }
+            if (layoutType == NavigationSuiteType.NavigationBar) {
+                MyTopBar(context)
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                        .background(transparentBlack)
                 )
             }
-        },*/
+        },
         content = { innerPadding ->
             Column(
                 modifier = Modifier.padding(innerPadding),
@@ -124,7 +110,7 @@ fun MainPage(navigateToSettings: () -> Unit) {
             ) {
                 when (codeGroupOption) {
                     "OpenMW" -> {
-                        if (orientation != Configuration.ORIENTATION_LANDSCAPE && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
+                        if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
                             OpenMW()
                         }
                         ModValuesList(modValues)

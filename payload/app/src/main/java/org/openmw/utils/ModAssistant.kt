@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +71,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +80,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -667,190 +670,83 @@ fun ModValuesList(modValues: List<ModValue>) {
     )
 
     Column {
-        PrimaryScrollableTabRow (
-            selectedTabIndex = selectedTabIndex,
-            edgePadding = 0.dp,
-            containerColor = transparentBlack,
-            divider = {}
+        Row(
+            modifier = Modifier
+                .background(transparentBlack),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        UIStateManager.configureControls = false
-                        val uri = savedPath
-                        if (uri != null) {
-                            val intent = Intent(context, EngineActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            if (codeGroupOption == "OpenMW") {
-                                val morrowindEsm = File(uri, "Morrowind.esm")
-                                val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
-                                if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
-                                    UIStateManager.launchedActivity = true
-                                    context.startActivity(intent)
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        "Morrowind folder not found. Please select game files.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            } else if (codeGroupOption == "UQM") {
-                                // Additional logic for UQM can be added here if needed
-                                UIStateManager.launchedActivity = true
-                                context.startActivity(intent)
-                            }
-                        }
-                    },
-                    icon = {
-                        Image(
-                            painter = image,
-                            contentDescription = "Launch"
-                        )
-                    }
-                )
-            }
-            categories.forEachIndexed { index, category ->
-                Tab(
-                    selected = selectedTabIndex == index,
-                    onClick = {
-                        resetStates()
-                        showMods = true
-                        selectedTabIndex = index
+            PrimaryScrollableTabRow (
+                modifier = Modifier.weight(1f),
+                selectedTabIndex = selectedTabIndex,
+                edgePadding = 0.dp,
+                containerColor = Color.Transparent,
+                divider = {}
+            ) {
+                categories.forEachIndexed { index, category ->
+                    Tab(
+                        selected = selectedTabIndex == index,
+                        onClick = {
+                            resetStates()
+                            showMods = true
+                            selectedTabIndex = index
 
-                    },
-                    text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
-                )
-            }
-            Tab(
-                selected = selectedTabIndex == categories.size,
-                onClick = { showFileBrowser = true },
-                text = { Text("Add Mod") }
-            )
-            if (newFeatureEnabledChecked) {
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        autoMods = true
-                    },
-                    text = { Text("Search / Repair") }
-                )
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        downloader = true
-                    },
-                    text = { Text("Mod Downloader") }
-                )
-            }
-            Tab(
-                selected = false,
-                onClick = {
-                    resetStates()
-                    s3LightsDialog = true
-                },
-                text = { Text("S3LightFixes") }
-            )
-            Tab(
-                selected = false,
-                onClick = {
-                    resetStates()
-                    showDelta = true
-                },
-
-                text = { Text("Delta_Plugin") }
-            )
-            Tab(
-                selected = false,
-                onClick = {
-                    resetStates()
-                    showSearchDialog = true
-                },
-                icon = { Icon(Icons.Default.Search, contentDescription = "Search Mods") }
-            )
-            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        showDialogSettings = true
-                    },
-                    icon = { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
-                )
-                Tab(
-                    selected = false,
-                    onClick = {
-                        expanded = true
-                    },
-                    icon = { Icon(Icons.Filled.Menu, contentDescription = "Top Menu") }
-                )
-                CommandLineInputScreen(context)
-                DropdownMenu(
-                    modifier = Modifier
-                        .background(color = transparentBlack)
-                        .border(BorderStroke(width = 1.dp, color = Color.Black)),
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    if (codeGroupOption == "OpenMW") {
-                        DropdownMenuItem(
-                            text = {
-                                val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
-                                if (navmeshFile.exists()) {
-                                    val fileSize = navmeshFile.length()
-                                    Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
-                                } else {
-                                    Text("Generate Navmesh", color = Color.White)
-                                }
-                            },
-                            onClick = {
-                                // Delete the navmesh file if it exists
-                                val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
-                                if (navmeshFile.exists()) {
-                                    navmeshFile.delete()
-                                }
-
-                                // Set environment variable to start navmesh generation
-                                Os.setenv("OPENMW_GENERATE_NAVMESH_CACHE", "1", true)
-
-                                UIStateManager.useNavmesh = true
-
-                                // Start the navmesh activity
-                                val intent = Intent(context, EngineActivity::class.java).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Reset Settings", color = Color.White) },
-                            onClick = {
-                                showDialogSettings = true
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Enable Logcat", color = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Switch(
-                                    checked = UIStateManager.isLogcatEnabled,
-                                    onCheckedChange = {
-                                        UIStateManager.isLogcatEnabled = it
-                                    }
-                                )
-                            }
                         },
-                        onClick = { /* Handle click if necessary */ }
+                        text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
                     )
                 }
+                Tab(
+                    selected = selectedTabIndex == categories.size,
+                    onClick = { showFileBrowser = true },
+                    text = { Text("Add Mod") }
+                )
+                if (newFeatureEnabledChecked) {
+                    Tab(
+                        selected = false,
+                        onClick = {
+                            resetStates()
+                            autoMods = true
+                        },
+                        text = { Text("Search / Repair") }
+                    )
+                    Tab(
+                        selected = false,
+                        onClick = {
+                            resetStates()
+                            downloader = true
+                        },
+                        text = { Text("Mod Downloader") }
+                    )
+                }
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        s3LightsDialog = true
+                    },
+                    text = { Text("S3LightFixes") }
+                )
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        showDelta = true
+                    },
+
+                    text = { Text("Delta_Plugin") }
+                )
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        showSearchDialog = true
+                    },
+                    icon = { Icon(Icons.Default.Search, contentDescription = "Search Mods") }
+                )
+
             }
+            BarOptions(context)
         }
+
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
@@ -1085,129 +981,9 @@ fun ModValuesList(modValues: List<ModValue>) {
             }
         }
 
-        // Manage whats in the tabs here
-        var switches by remember { mutableStateOf(false) }
-        var iniValues by remember { mutableStateOf(false) }
-        var controls by remember { mutableStateOf(false) }
-        var dev by remember { mutableStateOf(false) }
-
-        fun resetStates() {
-            switches = false
-            iniValues = false
-            controls = false
-            dev = false
-        }
-
         // Show dialog when showDialog is true
         if (showDialogSettings) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .background(color = customColor)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Button(
-                        onClick = {
-                            resetStates()
-                            switches = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Launcher Settings",
-                            color = if (switches) Color.Green else Color.White
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            resetStates()
-                            iniValues = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Settings.cfg",
-                            color = if (iniValues) Color.Green else Color.White
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            resetStates()
-                            controls = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = customColor
-                        )
-                    ) {
-                        Text(
-                            text = "Controls",
-                            color = if (controls) Color.Green else Color.White
-                        )
-                    }
-                    if (newFeatureEnabledChecked) {
-                        Button(
-                            onClick = {
-                                resetStates()
-                                dev = true
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = customColor
-                            )
-                        ) {
-                            Text(
-                                text = "Developer Menu",
-                                color = if (dev) Color.Green else Color.White
-                            )
-                        }
-                    }
-                }
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (switches) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .background(color = customColor),
-                        ) {
-                            item {
-                                FeaturesSwitches(context)
-                            }
-                        }
-                    }
-                    if (iniValues) {
-                        IniSettings()
-                    }
-                    if (controls) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .background(color = customColor),
-                        ) {
-                            item {
-                                ControlsInsert()
-                            }
-                        }
-                    }
-                    if (dev) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .background(color = customColor),
-                        ) {
-                            item {
-                                DevInsert()
-                            }
-                        }
-                    }
-                }
-            }
+            LandscapeSettings(newFeatureEnabledChecked)
         } else {
             // Update UI after dialog closes
             categorizedModValues = ModValue.updateUIFromModValues(categories)
@@ -1789,6 +1565,131 @@ fun ModValuesList(modValues: List<ModValue>) {
                         hideDelay = 0.5.seconds
                     )
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun LandscapeSettings(isNewFeatureEnabledChecked: Boolean) {
+    val newFeatureEnabledChecked by rememberUpdatedState(isNewFeatureEnabledChecked)
+    // Manage whats in the tabs here
+    var switches by remember { mutableStateOf(true) } // selected in default
+    var iniValues by remember { mutableStateOf(false) }
+    var controls by remember { mutableStateOf(false) }
+    var dev by remember { mutableStateOf(false) }
+
+    fun resetStates() {
+        switches = false
+        iniValues = false
+        controls = false
+        dev = false
+    }
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .padding(4.dp)
+                .background(color = customColor)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Button(
+                onClick = {
+                    resetStates()
+                    switches = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor
+                )
+            ) {
+                Text(
+                    text = "Launcher Settings",
+                    color = if (switches) Color.Green else Color.White
+                )
+            }
+            Button(
+                onClick = {
+                    resetStates()
+                    iniValues = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor
+                )
+            ) {
+                Text(
+                    text = "Settings.cfg",
+                    color = if (iniValues) Color.Green else Color.White
+                )
+            }
+            Button(
+                onClick = {
+                    resetStates()
+                    controls = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor
+                )
+            ) {
+                Text(
+                    text = "Controls",
+                    color = if (controls) Color.Green else Color.White
+                )
+            }
+            if (newFeatureEnabledChecked) {
+                Button(
+                    onClick = {
+                        resetStates()
+                        dev = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = customColor
+                    )
+                ) {
+                    Text(
+                        text = "Developer Menu",
+                        color = if (dev) Color.Green else Color.White
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            if (switches) {
+                LazyColumn(
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .background(color = customColor),
+                ) {
+                    item {
+                        FeaturesSwitches()
+                    }
+                }
+            }
+            if (iniValues) {
+                IniSettings()
+            }
+            if (controls) {
+                LazyColumn(
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .background(color = customColor),
+                ) {
+                    item {
+                        ControlsInsert()
+                    }
+                }
+            }
+            if (dev) {
+                LazyColumn(
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .background(color = customColor),
+                ) {
+                    item {
+                        DevInsert()
+                    }
+                }
             }
         }
     }

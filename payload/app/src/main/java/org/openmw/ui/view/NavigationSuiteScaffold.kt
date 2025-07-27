@@ -23,9 +23,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteColors
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collection.MutableVector
 import androidx.compose.runtime.collection.mutableVectorOf
@@ -35,6 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.fastFirst
 import org.openmw.utils.getLayoutType
 
 @Composable
@@ -48,15 +53,22 @@ fun NavigationSuiteScaffold(
     content: @Composable () -> Unit = {},
 ) {
     Surface(modifier = modifier, color = containerColor, contentColor = contentColor) {
-        NavigationSuiteScaffoldLayout(
-            navigationSuite = {
-                NavigationSuite(
+        RtlScaffold(
+            rtlContent = { content ->
+                NavigationSuiteScaffoldLayout(
+                    navigationSuite = {
+                        NavigationSuite(
+                            layoutType = layoutType,
+                            colors = navigationSuiteColors,
+                            content = navigationSuiteItems
+                        )
+                    },
                     layoutType = layoutType,
-                    colors = navigationSuiteColors,
-                    content = navigationSuiteItems
+                    content = {
+                        content()
+                    }
                 )
             },
-            layoutType = layoutType,
             content = {
                 Box(
                     Modifier.consumeWindowInsets(
@@ -78,6 +90,65 @@ fun NavigationSuiteScaffold(
     }
 }
 
+private const val NavigationSuiteLayoutIdTag = "navigationSuite"
+private const val ContentLayoutIdTag = "content"
+
+@Composable
+fun NavigationSuiteScaffoldLayout(
+    navigationSuite: @Composable () -> Unit,
+    layoutType: NavigationSuiteType =
+        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(WindowAdaptiveInfoDefault),
+    content: @Composable () -> Unit = {}
+) {
+    Layout({
+        // Wrap the navigation suite and content composables each in a Box to not propagate the
+        // parent's (Surface) min constraints to its children (see b/312664933).
+        Box(Modifier.layoutId(NavigationSuiteLayoutIdTag)) { navigationSuite() }
+        Box(Modifier.layoutId(ContentLayoutIdTag)) { content() }
+    }) { measurables, constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        // Find the navigation suite composable through it's layoutId tag
+        val navigationPlaceable =
+            measurables
+                .fastFirst { it.layoutId == NavigationSuiteLayoutIdTag }
+                .measure(looseConstraints)
+        val isNavigationBar = layoutType == NavigationSuiteType.NavigationBar
+        val layoutHeight = constraints.maxHeight
+        val layoutWidth = constraints.maxWidth
+        // Find the content composable through it's layoutId tag
+        val contentPlaceable =
+            measurables
+                .fastFirst { it.layoutId == ContentLayoutIdTag }
+                .measure(
+                    if (isNavigationBar) {
+                        constraints.copy(
+                            minHeight = layoutHeight - navigationPlaceable.height,
+                            maxHeight = layoutHeight - navigationPlaceable.height
+                        )
+                    } else {
+                        constraints.copy(
+                            minWidth = layoutWidth - navigationPlaceable.width,
+                            maxWidth = layoutWidth - navigationPlaceable.width
+                        )
+                    }
+                )
+
+        layout(layoutWidth, layoutHeight) {
+            if (isNavigationBar) {
+                // Place content above the navigation component.
+                contentPlaceable.placeRelative(0, 0)
+                // Place the navigation component at the bottom of the screen.
+                navigationPlaceable.placeRelative(0, layoutHeight - (navigationPlaceable.height))
+            } else {
+                // Place the navigation component at the start of the screen.
+                navigationPlaceable.placeRelative(0, 0)
+                // Place content to the side of the navigation component.
+                contentPlaceable.placeRelative(navigationPlaceable.width, 0)
+            }
+        }
+    }
+}
+
 private val NoWindowInsets = WindowInsets(0, 0, 0, 0)
 
 internal val WindowAdaptiveInfoDefault
@@ -96,77 +167,79 @@ fun NavigationSuite(
     // default for the colors param of the NavigationSuiteScope.item non-composable function.
     val defaultItemColors = NavigationSuiteDefaults.itemColors()
 
-    when (layoutType) {
-        NavigationSuiteType.NavigationBar -> {
-            NavigationBar(
-                modifier = modifier,
-                containerColor = colors.navigationBarContainerColor,
-                contentColor = colors.navigationBarContentColor
-            ) {
-                scope.itemList.forEach {
-                    NavigationBarItem(
-                        modifier = it.modifier,
-                        selected = it.selected,
-                        onClick = it.onClick,
-                        icon = { NavigationItemIcon(icon = it.icon, badge = it.badge) },
-                        enabled = it.enabled,
-                        label = it.label,
-                        alwaysShowLabel = it.alwaysShowLabel,
-                        colors =
-                            it.colors?.navigationBarItemColors
-                                ?: defaultItemColors.navigationBarItemColors,
-                        interactionSource = it.interactionSource
-                    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr ) {
+        when (layoutType) {
+            NavigationSuiteType.NavigationBar -> {
+                NavigationBar(
+                    modifier = modifier,
+                    containerColor = colors.navigationBarContainerColor,
+                    contentColor = colors.navigationBarContentColor
+                ) {
+                    scope.itemList.forEach {
+                        NavigationBarItem(
+                            modifier = it.modifier,
+                            selected = it.selected,
+                            onClick = it.onClick,
+                            icon = { NavigationItemIcon(icon = it.icon, badge = it.badge) },
+                            enabled = it.enabled,
+                            label = it.label,
+                            alwaysShowLabel = it.alwaysShowLabel,
+                            colors =
+                                it.colors?.navigationBarItemColors
+                                    ?: defaultItemColors.navigationBarItemColors,
+                            interactionSource = it.interactionSource
+                        )
+                    }
                 }
             }
-        }
-        NavigationSuiteType.NavigationRail -> {
-            NavigationRail(
-                modifier = modifier,
-                containerColor = colors.navigationRailContainerColor,
-                contentColor = colors.navigationRailContentColor
-            ) {
-                scope.itemList.forEach {
-                    NavigationRailItem(
-                        modifier = it.modifier,
-                        selected = it.selected,
-                        onClick = it.onClick,
-                        icon = { NavigationItemIcon(icon = it.icon, badge = it.badge) },
-                        enabled = it.enabled,
-                        label = it.label,
-                        alwaysShowLabel = it.alwaysShowLabel,
-                        colors =
-                            it.colors?.navigationRailItemColors
-                                ?: defaultItemColors.navigationRailItemColors,
-                        interactionSource = it.interactionSource
-                    )
+            NavigationSuiteType.NavigationRail -> {
+                NavigationRail(
+                    modifier = modifier,
+                    containerColor = colors.navigationRailContainerColor,
+                    contentColor = colors.navigationRailContentColor
+                ) {
+                    scope.itemList.forEach {
+                        NavigationRailItem(
+                            modifier = it.modifier.weight(1f),
+                            selected = it.selected,
+                            onClick = it.onClick,
+                            icon = { NavigationItemIcon(icon = it.icon, badge = it.badge) },
+                            enabled = it.enabled,
+                            label = it.label,
+                            alwaysShowLabel = it.alwaysShowLabel,
+                            colors =
+                                it.colors?.navigationRailItemColors
+                                    ?: defaultItemColors.navigationRailItemColors,
+                            interactionSource = it.interactionSource
+                        )
+                    }
                 }
             }
-        }
-        NavigationSuiteType.NavigationDrawer -> {
-            PermanentDrawerSheet(
-                modifier = modifier,
-                drawerContainerColor = colors.navigationDrawerContainerColor,
-                drawerContentColor = colors.navigationDrawerContentColor
-            ) {
-                scope.itemList.forEach {
-                    NavigationDrawerItem(
-                        modifier = it.modifier,
-                        selected = it.selected,
-                        onClick = it.onClick,
-                        icon = it.icon,
-                        badge = it.badge,
-                        label = { it.label?.invoke() ?: Text("") },
-                        colors =
-                            it.colors?.navigationDrawerItemColors
-                                ?: defaultItemColors.navigationDrawerItemColors,
-                        interactionSource = it.interactionSource
-                    )
+            NavigationSuiteType.NavigationDrawer -> {
+                PermanentDrawerSheet(
+                    modifier = modifier,
+                    drawerContainerColor = colors.navigationDrawerContainerColor,
+                    drawerContentColor = colors.navigationDrawerContentColor
+                ) {
+                    scope.itemList.forEach {
+                        NavigationDrawerItem(
+                            modifier = it.modifier,
+                            selected = it.selected,
+                            onClick = it.onClick,
+                            icon = it.icon,
+                            badge = it.badge,
+                            label = { it.label?.invoke() ?: Text("") },
+                            colors =
+                                it.colors?.navigationDrawerItemColors
+                                    ?: defaultItemColors.navigationDrawerItemColors,
+                            interactionSource = it.interactionSource
+                        )
+                    }
                 }
             }
-        }
-        NavigationSuiteType.None -> {
-            /* Do nothing. */
+            NavigationSuiteType.None -> {
+                /* Do nothing. */
+            }
         }
     }
 }
