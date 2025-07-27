@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -59,6 +60,7 @@ import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.MToast
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.stringRes
 import java.io.File
@@ -137,11 +139,7 @@ fun MyFloatingActionButton() {
                             launchedActivity = true
                             context.startActivity(intent)
                         } else {
-                            Toast.makeText(
-                                context,
-                                "Morrowind folder not found. Please select game files.",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                         }
                     } else if (codeGroupOption == "UQM") {
                         // Additional logic for UQM can be added here if needed
@@ -197,7 +195,7 @@ fun BarOptions (context: Context) {
     ) {
         if (codeGroupOption == "OpenMW") {
             DropdownMenuItem(
-                text = { Text("Env & Args", color = Color.White) },
+                text = { Text(stringRes(R.string.env_args), color = Color.White) },
                 onClick = {
                     "".moeDialog(
                         title = stringRes(R.string.env_args),
@@ -214,9 +212,10 @@ fun BarOptions (context: Context) {
                     val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
                     if (navmeshFile.exists()) {
                         val fileSize = navmeshFile.length()
-                        Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
+
+                        Text("${stringResource(R.string.regenerate_navmesh)} \n(${stringRes(R.string.size)}: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
                     } else {
-                        Text("Generate Navmesh", color = Color.White)
+                        Text(stringResource(R.string.generate_navmesh), color = Color.White)
                     }
                 },
                 onClick = {
@@ -239,7 +238,7 @@ fun BarOptions (context: Context) {
                 }
             )
             DropdownMenuItem(
-                text = { Text("Reset Settings", color = Color.White) },
+                text = { Text(stringResource(R.string.reset_settings), color = Color.White) },
                 onClick = {
                     showDialog = true
                 }
@@ -248,7 +247,7 @@ fun BarOptions (context: Context) {
         DropdownMenuItem(
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Enable Logcat", color = Color.White)
+                    Text(stringResource(R.string.enable_logcat), color = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Switch(
                         checked = UIStateManager.isLogcatEnabled,
@@ -263,8 +262,8 @@ fun BarOptions (context: Context) {
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("Confirm Reset") },
-                text = { Text("Are you sure you want to reset the settings?") },
+                title = { Text(stringRes(R.string.confirm_reset)) },
+                text = { Text(stringRes(R.string.reset_the_settings_tip)) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -275,18 +274,18 @@ fun BarOptions (context: Context) {
                                 UserManageAssets(context).resetUserConfig()
                                 expanded = false
                             }
-                            Toast.makeText(context, "Settings file reset", Toast.LENGTH_SHORT).show()
+                            MToast(stringRes(R.string.settings_file_reset))
                             showDialog = false
                         }
                     ) {
-                        Text("Confirm")
+                        Text(stringRes(R.string.btn_confirm))
                     }
                 },
                 dismissButton = {
                     Button(
                         onClick = { showDialog = false }
                     ) {
-                        Text("Cancel")
+                        Text(stringRes(R.string.btn_cancel))
                     }
                 }
             )

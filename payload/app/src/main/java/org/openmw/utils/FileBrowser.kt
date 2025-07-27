@@ -16,6 +16,7 @@ import android.os.FileObserver.MODIFY
 import android.os.storage.StorageManager
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -365,7 +366,9 @@ fun CustomIconPickerButton(
             )
         }
     }
-
+    BackHandler(showFileBrowser) {
+        showFileBrowser = false
+    }
     if (showFileBrowser) {
         FileBrowserPopup(
             onDismiss = { showFileBrowser = false },
@@ -495,10 +498,12 @@ fun FileBrowserPopup(
                                     // Update currentDirectory here
                                     currentDirectory = sdCardDirectory
                                 } else {
-                                    Toast.makeText(context, "SD Card directory not found.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context,
+                                        context.getString(R.string.sd_card_directory_not_found), Toast.LENGTH_SHORT).show()
                                 }
                             } else {
-                                Toast.makeText(context, "SD Card not found.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context,
+                                    context.getString(R.string.sd_card_not_found), Toast.LENGTH_SHORT).show()
                             }
                         }
                     ) {

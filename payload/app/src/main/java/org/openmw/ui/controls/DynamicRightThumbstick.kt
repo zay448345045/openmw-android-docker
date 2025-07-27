@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -85,6 +86,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity
 import org.openmw.EngineActivity
+import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
@@ -272,13 +274,16 @@ fun ResizableDraggableRightThumbstick(
                                 if (!configureControls && !editMode) {
                                     Modifier.pointerInput(Unit) {
                                         awaitPointerEventScope {
-                                            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                                            val windowManager =
+                                                context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                                             val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
                                             val sdlWidth = EngineActivity.resolutionX.toFloat()
                                             val sdlHeight = EngineActivity.resolutionY.toFloat()
 
-                                            val startX = SDLActivity.getMouseX().toFloat() * (screenWidth / sdlWidth)
-                                            val startY = SDLActivity.getMouseY().toFloat() * (screenHeight / sdlHeight)
+                                            val startX = SDLActivity.getMouseX()
+                                                .toFloat() * (screenWidth / sdlWidth)
+                                            val startY = SDLActivity.getMouseY()
+                                                .toFloat() * (screenHeight / sdlHeight)
 
                                             var curX = startX
                                             var curY = startY
@@ -300,27 +305,37 @@ fun ResizableDraggableRightThumbstick(
                                                                 curY = newY
                                                                 draggingStarted = true
                                                             }
-                                                            val movementX = if (isCursorVisible != 0) {
-                                                                (newX - curX) * sensitivityMouse / screenWidth
-                                                            } else {
-                                                                (newX - curX) * sensitivityRT / screenWidth
-                                                            }
-                                                            val movementY = if (isCursorVisible != 0) {
-                                                                (newY - curY) * sensitivityMouse / screenWidth
-                                                            } else {
-                                                                (newY - curY) * sensitivityRT / screenWidth
-                                                            }
+                                                            val movementX =
+                                                                if (isCursorVisible != 0) {
+                                                                    (newX - curX) * sensitivityMouse / screenWidth
+                                                                } else {
+                                                                    (newX - curX) * sensitivityRT / screenWidth
+                                                                }
+                                                            val movementY =
+                                                                if (isCursorVisible != 0) {
+                                                                    (newY - curY) * sensitivityMouse / screenWidth
+                                                                } else {
+                                                                    (newY - curY) * sensitivityRT / screenWidth
+                                                                }
 
                                                             touchOffset = Offset(newX, newY)
 
                                                             if (isVirtualRight) {
-                                                                val movementX = (newX - curX) * sensitivityRT / screenWidth
-                                                                val movementY = (newY - curY) * sensitivityRT / screenHeight
+                                                                val movementX =
+                                                                    (newX - curX) * sensitivityRT / screenWidth
+                                                                val movementY =
+                                                                    (newY - curY) * sensitivityRT / screenHeight
 
-                                                                val clampedX = movementX.coerceIn(-1f, 1f)
-                                                                val clampedY = movementY.coerceIn(-1f, 1f)
+                                                                val clampedX =
+                                                                    movementX.coerceIn(-1f, 1f)
+                                                                val clampedY =
+                                                                    movementY.coerceIn(-1f, 1f)
 
-                                                                updateStickTest(1, clampedX, clampedY)
+                                                                updateStickTest(
+                                                                    1,
+                                                                    clampedX,
+                                                                    clampedY
+                                                                )
                                                             } else {
                                                                 SDLActivity.sendRelativeMouseMotion(
                                                                     movementX.roundToInt(),
@@ -375,7 +390,11 @@ fun ResizableDraggableRightThumbstick(
                                     rightThumbColor,
                                     shape = CircleShape
                                 )
-                                .border(2.dp, if (isDragging.value) Color.Red else rightThumbColor, CircleShape)
+                                .border(
+                                    2.dp,
+                                    if (isDragging.value) Color.Red else rightThumbColor,
+                                    CircleShape
+                                )
                         )
                     }
                     if (editMode) {
@@ -412,7 +431,10 @@ fun ResizableDraggableRightThumbstick(
                                             .width(300.dp)
                                             .offset { offset }
                                             .padding(top = 5.dp)
-                                            .background(Color.Black.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
+                                            .background(
+                                                Color.Black.copy(alpha = 0.8f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
                                             .border(
                                                 2.dp,
                                                 Color(202, 165, 96),
@@ -457,7 +479,7 @@ fun ResizableDraggableRightThumbstick(
                                                             resetStates()
                                                             options = true
                                                         },
-                                                        text = { Text("Options") }
+                                                        text = { Text(stringResource(R.string.options)) }
                                                     )
                                                     Tab(
                                                         selected = colors,
@@ -465,7 +487,7 @@ fun ResizableDraggableRightThumbstick(
                                                             resetStates()
                                                             colors = true
                                                         },
-                                                        text = { Text("Colors") }
+                                                        text = { Text(stringResource(R.string.colors)) }
                                                     )
                                                 }
                                                 IconButton(
@@ -476,7 +498,7 @@ fun ResizableDraggableRightThumbstick(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
-                                                        contentDescription = "Close",
+                                                        contentDescription = stringResource(R.string.close),
                                                         tint = White
                                                     )
                                                 }
@@ -484,7 +506,9 @@ fun ResizableDraggableRightThumbstick(
 
                                             ScrollArea(state = stateSB) {
                                                 Column(
-                                                    modifier = Modifier.padding(16.dp).verticalScroll(scrollState)
+                                                    modifier = Modifier
+                                                        .padding(16.dp)
+                                                        .verticalScroll(scrollState)
                                                 ) {
                                                     if (options) {
                                                         Row(
@@ -492,7 +516,7 @@ fun ResizableDraggableRightThumbstick(
                                                         ) {
                                                             Spacer(modifier = Modifier.width(10.dp))
                                                             Text(
-                                                                text = "Disable Right Thumbstick",
+                                                                text = stringResource(R.string.disable_right_thumbstick),
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -546,7 +570,10 @@ fun ResizableDraggableRightThumbstick(
                                                                 .fillMaxWidth()
                                                         ) {
                                                             Text(
-                                                                text = "Virtual Right Thumbstick:\n ${if (isVirtualRight) "use Mouse Look instead?" else "use Virtual Joystick instead?"}",
+
+                                                                text = "${stringResource(R.string.virtual_right_thumbstick)}:\n ${if (isVirtualRight) stringResource(
+                                                                    R.string.use_mouse_look_instead
+                                                                ) else stringResource(R.string.use_virtual_joystick_instead)}",
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -577,7 +604,7 @@ fun ResizableDraggableRightThumbstick(
                                                         ) {
                                                             // Centered title
                                                             Text(
-                                                                text = "Adjust Sensitivity",
+                                                                text = stringResource(R.string.adjust_sensitivity),
                                                                 color = White,
                                                                 modifier = Modifier
                                                                     .fillMaxWidth()
@@ -633,7 +660,7 @@ fun ResizableDraggableRightThumbstick(
                                                                 .padding(8.dp)
                                                         ) {
                                                             Text(
-                                                                text = "Increase Size / Decrease Size",
+                                                                text = stringResource(R.string.increase_size_decrease_size),
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold,
                                                                 modifier = Modifier.padding(bottom = 8.dp)
@@ -653,8 +680,15 @@ fun ResizableDraggableRightThumbstick(
                                                                     },
                                                                     modifier = Modifier
                                                                         .size(40.dp)
-                                                                        .background(Color.Black, CircleShape)
-                                                                        .border(2.dp, White, CircleShape)
+                                                                        .background(
+                                                                            Color.Black,
+                                                                            CircleShape
+                                                                        )
+                                                                        .border(
+                                                                            2.dp,
+                                                                            White,
+                                                                            CircleShape
+                                                                        )
                                                                 ) {
                                                                     Icon(
                                                                         imageVector = Icons.Default.Add,
@@ -673,8 +707,15 @@ fun ResizableDraggableRightThumbstick(
                                                                     },
                                                                     modifier = Modifier
                                                                         .size(40.dp)
-                                                                        .background(Color.Black, CircleShape)
-                                                                        .border(2.dp, White, CircleShape)
+                                                                        .background(
+                                                                            Color.Black,
+                                                                            CircleShape
+                                                                        )
+                                                                        .border(
+                                                                            2.dp,
+                                                                            White,
+                                                                            CircleShape
+                                                                        )
                                                                 ) {
                                                                     Icon(
                                                                         imageVector = Icons.Default.Remove,
@@ -718,7 +759,7 @@ fun ResizableDraggableRightThumbstick(
                                                                 )
                                                             ) {
                                                                 Text(
-                                                                    text = "Apply Globally",
+                                                                    text = stringResource(R.string.apply_globally),
                                                                     fontSize = 12.sp
                                                                 )
                                                             }
@@ -726,7 +767,10 @@ fun ResizableDraggableRightThumbstick(
                                                     }
                                                 }
                                                 VerticalScrollbar(
-                                                    modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().width(10.dp)
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .fillMaxHeight()
+                                                        .width(10.dp)
                                                 ) {
                                                     Thumb(
                                                         modifier = Modifier.background(

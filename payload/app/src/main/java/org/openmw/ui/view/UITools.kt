@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -91,6 +92,7 @@ import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.stringRes
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -174,12 +176,11 @@ fun startResourceInfoUpdates(context: Context) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage()
-
             memoryInfoFlow.value = """
-                Total Device Memory: ${memoryInfo.totalMemory}
-                Available Memory: ${memoryInfo.availableMemory}
-                Total Used Memory: ${memoryInfo.usedMemory}
-                CPU Usage: ${cpuUsage}%                
+                ${stringRes(R.string.total_device_memory)}: ${memoryInfo.totalMemory}
+                ${stringRes(R.string.available_memory)}: ${memoryInfo.availableMemory}
+                ${stringRes(R.string.total_used_memory)}: ${memoryInfo.usedMemory}
+                ${stringRes(R.string.cpu_usage)}: ${cpuUsage}%                
             """.trimIndent()
             cpuUsageFlow.value = cpuUsage
             delay(1000)
@@ -270,8 +271,7 @@ fun getBatteryStatus(context: Context): String {
     val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val isCharging = batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) != 0
     val batteryPct = (level / scale.toFloat()) * 100
-
-    return "Battery: ${batteryPct.toInt()}%${if (isCharging) " (Charging)" else ""}"
+    return "${stringRes(R.string.battery)}: ${batteryPct.toInt()}%${if (isCharging) " (${stringRes(R.string.charging)})" else ""}"
 }
 
 fun getMessages(): List<String> {
@@ -405,7 +405,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
             ) {
 
                 if (progress < 1f) {
-                    Text("CPU Usage: $cpuUsage%", color = Color.White)
+                    Text("${stringRes(R.string.cpu_usage)}: $cpuUsage%", color = Color.White)
                     CustomProgressIndicator(progress = progress)
                     Spacer(modifier = Modifier.height(32.dp))
                     Text(
@@ -415,7 +415,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
+                        text = "${stringResource(R.string.file_size)}: ${fileSize / 1024} KB \n${stringResource(R.string.free_space)}: $availableSpace bytes \n${stringResource(R.string.memory)}: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -423,7 +423,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "Navmesh Details", color = Color.White)
+                        Text(text = stringResource(R.string.navmesh_details), color = Color.White)
                         Switch(
                             checked = detailedLogs,
                             onCheckedChange = { detailedLogs = it },
@@ -431,7 +431,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                         )
                     }
                 } else {
-                    Text(text = "Navmesh complete!", color = Color.White)
+                    Text(text = stringResource(R.string.navmesh_complete), color = Color.White)
                     onComplete()
                 }
             }

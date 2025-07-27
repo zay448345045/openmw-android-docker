@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -284,7 +285,7 @@ fun ModFilterAndDisplay() {
                     isLoading = false
                 }
             }) {
-                Text("Fetch Lists")
+                Text(stringResource(R.string.fetch_lists))
             }
             if (hasApiKey) {
                 Image(
@@ -306,13 +307,13 @@ fun ModFilterAndDisplay() {
                         }
                     }
                 ) {
-                    Text("Remove API Key")
+                    Text(stringResource(R.string.remove_api_key))
                 }
             } else {
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text("Nexus API Key") },
+                    label = { Text(stringResource(R.string.nexus_api_key)) },
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -327,14 +328,14 @@ fun ModFilterAndDisplay() {
                         }
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.save))
                 }
             }
             if (showWebView) {
                 Button(onClick = {
                     showWebView = false
                 }) {
-                    Text("Close WebView")
+                    Text(stringResource(R.string.close_webview))
                 }
             }
         }
@@ -360,7 +361,7 @@ fun ModFilterAndDisplay() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { expandedList = true }) {
-                        Text(text = selectedList ?: "Select Mod Pack", color = Color.White)
+                        Text(text = selectedList ?: stringResource(R.string.select_mod_pack), color = Color.White)
                     }
                     DropdownMenu(
                         expanded = expandedList,
@@ -415,14 +416,15 @@ fun ModFilterAndDisplay() {
                                         // Display the download status
                                         if (downloadStatus.isNotEmpty()) {
                                             Text(
-                                                text = "Downloading: $downloadStatus",
+
+                                                text = "${stringResource(R.string.downloading)}: $downloadStatus",
                                                 color = Color.Yellow
                                             )
                                         }
                                         // Display the unzip status
                                         if (unzipStatus.isNotEmpty()) {
                                             Text(
-                                                text = "Unzipping: $unzipStatus",
+                                                text = "${stringResource(R.string.unzipping)}: $unzipStatus",
                                                 color = Color.Cyan
                                             )
                                         }
@@ -434,7 +436,7 @@ fun ModFilterAndDisplay() {
                                                 .fillMaxWidth()
                                                 .background(Color.DarkGray)
                                         ) {
-                                            item.category?.let { Text(text = "Category: $it\n") }
+                                            item.category?.let { Text(text = "${stringResource(R.string.category)}: $it\n") }
                                             Text(
                                                 text = item.url,
                                                 modifier = Modifier.clickable {
@@ -445,7 +447,8 @@ fun ModFilterAndDisplay() {
                                                 },
                                                 color = Color.White
                                             )
-                                            item.description?.let { Text(text = "\nDescription:\n $it\n") }
+
+                                            item.description?.let { Text(text = "\n${stringResource(R.string.description)}:\n $it\n") }
                                             Column {
                                                 val fileName = item.url.substringAfterLast("/")
                                                 val outputFile = File(Constants.CACHE_DIR, fileName)
@@ -568,14 +571,14 @@ fun ModFilterAndDisplay() {
                                                                 }
                                                             }
                                                         }) {
-                                                            Text(if (isDownloading.value) "Downloading...${progress.intValue}%" else if (fileExists) "Remove ${item.name}" else "Download ${item.name}")
+                                                            Text(if (isDownloading.value) "${stringResource(R.string.downloading)}...${progress.intValue}%" else if (fileExists) "${stringResource(R.string.remove)} ${item.name}" else "${stringResource(R.string.download)} ${item.name}")
                                                         }
 
                                                         HorizontalDivider(thickness = 1.dp)
 
                                                         downloadResult.value?.let {
                                                             if (it) {
-                                                                Text("Download complete!")
+                                                                Text(stringResource(R.string.download_complete))
                                                                 if (!extractionDir.exists()) {
                                                                     Button(onClick = {
                                                                         CoroutineScope(Dispatchers.IO).launch {
@@ -667,16 +670,19 @@ fun ModFilterAndDisplay() {
                                                                     }) {
                                                                         Text(
                                                                             when {
-                                                                                isExtracting.value -> "Installing...${(uncompressProgress * 100).toInt()}%"
-                                                                                extractionDir.exists() -> "Installed!"
-                                                                                else -> "Install ${item.name}"
+
+                                                                                isExtracting.value -> "${stringResource(R.string.installing)}...${(uncompressProgress * 100).toInt()}%"
+                                                                                extractionDir.exists() -> stringResource(
+                                                                                    R.string.installed
+                                                                                )
+                                                                                else -> "${stringResource(R.string.install)} ${item.name}"
                                                                             }
                                                                         )
                                                                     }
                                                                 }
                                                             }
                                                         }
-                                                        Text("Total storage used by ${item.name}: $readableSizeState")
+                                                        Text(String.format(stringResource(R.string.total_storage_used_by_s_s), item.name, readableSizeState))
                                                     }
 
                                                     item.url.contains("nexus", ignoreCase = true) -> {
@@ -1019,7 +1025,7 @@ fun ModFilterAndDisplay() {
                                                                         }
                                                                     }
                                                                 }) {
-                                                                    Text("Download and Install")
+                                                                    Text(stringResource(R.string.download_and_install))
                                                                 }
                                                                 Button(onClick = {
                                                                     if (fileExists) {
@@ -1061,14 +1067,14 @@ fun ModFilterAndDisplay() {
                                                                         }
                                                                     }
                                                                 }) {
-                                                                    Text("Remove")
+                                                                    Text(stringResource(R.string.remove))
                                                                 }
                                                             }
                                                             HorizontalDivider(thickness = 1.dp)
                                                         }
                                                     }
                                                     else -> {
-                                                        Text("Working on it!")
+                                                        Text(stringResource(R.string.working_on_it))
                                                     }
                                                 }
                                             }
@@ -1081,7 +1087,9 @@ fun ModFilterAndDisplay() {
                                             ) {
                                                 Spacer(modifier = Modifier.weight(1f))
                                                 Text(
-                                                    text = if (expanded2) "Less Info" else "More Info",
+                                                    text = if (expanded2) stringResource(R.string.less_info) else stringResource(
+                                                        R.string.more_info
+                                                    ),
                                                     color = Color.White,
                                                     modifier = Modifier.clickable { expanded2 = !expanded2 }
                                                 )
@@ -1093,12 +1101,12 @@ fun ModFilterAndDisplay() {
                                                         .padding(2.dp)
                                                         .fillMaxWidth()
                                                 ) {
-                                                    item.tags?.let { Text(text = "Tags: ${it.joinToString()}\n") }
-                                                    item.compat?.let { Text(text = "Compatibility: $it") }
-                                                    item.dir?.let { Text(text = "Directory: $it\n") }
-                                                    item.date_added?.let { Text(text = "Date Added: $it") }
-                                                    item.date_updated?.let { Text(text = "Date Updated: $it\n") }
-                                                    item.data_paths?.let { Text(text = "Data Paths: ${it.joinToString()}") }
+                                                    item.tags?.let { Text(text = "${stringResource(R.string.tags)}: ${it.joinToString()}\n") }
+                                                    item.compat?.let { Text(text = "${stringResource(R.string.compatibility)}: $it") }
+                                                    item.dir?.let { Text(text = "${stringResource(R.string.directory)}: $it\n") }
+                                                    item.date_added?.let { Text(text = "${stringResource(R.string.date_added)}: $it") }
+                                                    item.date_updated?.let { Text(text = "${stringResource(R.string.date_updated)}: $it\n") }
+                                                    item.data_paths?.let { Text(text = "${stringResource(R.string.data_paths)}: ${it.joinToString()}") }
                                                 }
                                             }
                                         }

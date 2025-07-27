@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,8 +116,8 @@ fun CommandLineInputScreen(context: Context) {
                 .padding(16.dp)
         ) {
             Text(
-                text = if (isEditingEnv) "Enter Environmental Variables"
-                else if (argLine.isEmpty()) "Enter Command Args"
+                text = if (isEditingEnv) stringResource(R.string.enter_environmental_variables)
+                else if (argLine.isEmpty()) stringResource(R.string.enter_command_args)
                 else argLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (argLine.isEmpty()) Color.Gray else Color.White
@@ -133,7 +134,7 @@ fun CommandLineInputScreen(context: Context) {
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text(text = "Enter Arguments") },
+                title = { Text(text = stringResource(R.string.enter_arguments)) },
                 text = {
                     Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Column {
@@ -145,7 +146,7 @@ fun CommandLineInputScreen(context: Context) {
                                     selectedOptions.clear()
                                     selectedOptions.addAll(parts)
                                 },
-                                label = { Text("Arguments") },
+                                label = { Text(stringResource(R.string.arguments)) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
@@ -216,12 +217,12 @@ fun CommandLineInputScreen(context: Context) {
                             showDialog = false
                         }
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.save))
                     }
                 },
                 dismissButton = {
                     Button(onClick = { showDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             )
@@ -230,7 +231,7 @@ fun CommandLineInputScreen(context: Context) {
         if (showDialogENV) {
             AlertDialog(
                 onDismissRequest = { showDialogENV = false },
-                title = { Text(text = "Environmental Variables") },
+                title = { Text(text = stringResource(R.string.environmental_variables)) },
                 text = {
                     Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Column {
@@ -239,7 +240,7 @@ fun CommandLineInputScreen(context: Context) {
                                 onValueChange = { newValue ->
                                     envLine = newValue // Update state with user input
                                 },
-                                label = { Text("Enter Environmental Variables") },
+                                label = { Text(stringResource(R.string.enter_environmental_variables)) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -254,12 +255,12 @@ fun CommandLineInputScreen(context: Context) {
                             showDialogENV = false
                         }
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.save))
                     }
                 },
                 dismissButton = {
                     Button(onClick = { showDialogENV = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             )

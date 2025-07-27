@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.openmw.Constants
+import org.openmw.R
 import java.io.File
 
 data class DownloadItem(
@@ -176,10 +178,13 @@ fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadI
         fileSize = getFileSize(item.url)
     }
 
-    Row(modifier = Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier
+        .fillMaxSize()
+        .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (isDownloadComplete) {
-            val totalMB = fileSize?.let { it / (1024 * 1024) } ?: "Unknown"
-            Text(text = "File: ${item.fileName}\nSize: ${totalMB} MB", color = Color.Green)
+            val totalMB = fileSize?.let { it / (1024 * 1024) } ?: stringResource(R.string.unknown)
+
+            Text(text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.size)}: ${totalMB} MB", color = Color.Green)
 
             Spacer(modifier = Modifier.weight(1f))  // Pushes button to the right
 
@@ -201,14 +206,17 @@ fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadI
             val totalMB = totalBytes / (1024 * 1024)
             Column(modifier = Modifier.weight(1f)) {
                 Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = "File: ${item.fileName}\nDownloaded: $downloadedMB MB / ${if (totalMB > 0) "$totalMB MB" else fileSize?.let { "${it / (1024 * 1024)} MB" } ?: "Unknown"}")
+
+                    Text(text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.downloaded)}: $downloadedMB MB / ${if (totalMB > 0) "$totalMB MB" else fileSize?.let { "${it / (1024 * 1024)} MB" } ?: stringResource(
+                        R.string.unknown
+                    )}")
                     Spacer(modifier = Modifier.weight(1f))
                     Button(onClick = {
                         downloadManagerHelper.startDownload(item)
                     }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Install")
+                            Text(stringResource(R.string.install))
                         }
                     }
                 }

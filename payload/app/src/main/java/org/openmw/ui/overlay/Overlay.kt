@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -151,6 +152,7 @@ import org.openmw.ui.view.hasInternetPermission
 import org.openmw.utils.sendKeyEvent
 import org.openmw.ui.view.startLoggingUpdates
 import org.openmw.ui.view.startResourceInfoUpdates
+import org.openmw.utils.stringRes
 import org.openmw.utils.updateConsoleOutput
 import kotlin.math.roundToInt
 
@@ -231,7 +233,7 @@ fun OverlayUI(
         }
         launch {
             cpuUsageFlow.collect { cpuUsage ->
-                UIStateManager.cpuUsageText = "CPU Usage: $cpuUsage%"
+                UIStateManager.cpuUsageText = "${stringRes(R.string.cpu_usage)}: $cpuUsage%"
             }
         }
     }
@@ -270,7 +272,7 @@ fun OverlayUI(
             ) {
                 if (highlightStep == 1) {
                     Text(
-                        text = "This tutorial will show you how to add, delete and\nmodify all buttons and thumbsticks.\n\nStart by using the expand arrow.",
+                        text = stringResource(R.string.add_delete_and_modify_all_buttons_tip),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -279,7 +281,7 @@ fun OverlayUI(
                 }
                 if (highlightStep == 2) {
                     Text(
-                        text = "Click this icon to enter and exit editMode.",
+                        text = stringResource(R.string.click_this_icon_to_enter_and_exit_editmode),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -288,7 +290,7 @@ fun OverlayUI(
                 }
                 if (highlightStep == 3) {
                     Text(
-                        text = "This is editMode, Click the RED + to add buttons or\nenable the right thumbstick if it's not already on.",
+                        text = stringResource(R.string.editmode_tip),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -297,7 +299,7 @@ fun OverlayUI(
                 }
                 if (highlightStep == 4) {
                     Text(
-                        text = "Now that a button is added, you can drag it by\nholding down and swiping it.",
+                        text = stringResource(R.string.editmode_tip_drag_tip),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -306,7 +308,7 @@ fun OverlayUI(
                 }
                 if (highlightStep == 5) {
                     Text(
-                        text = "Now you try.",
+                        text = stringResource(R.string.now_you_try),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -315,7 +317,7 @@ fun OverlayUI(
                 }
                 if (highlightStep == 6) {
                     Text(
-                        text = "Perfect!. Now click the spinning Yellow dots\nto edit the button.",
+                        text = stringResource(R.string.click_the_spinning_yellow_dots_tip),
                         style = TextStyle(
                             color = White,
                             fontSize = 20.sp
@@ -341,7 +343,7 @@ fun OverlayUI(
 
                     if (countdown > 0) {
                         Text(
-                            text = "That's it for now, you have the basic UI tutorial finished. Closing in $countdown...",
+                            text = String.format(stringResource(R.string.ui_toturial_finish_tip), countdown),
                             style = TextStyle(
                                 color = Color.White,
                                 fontSize = 20.sp
@@ -376,7 +378,7 @@ fun OverlayUI(
                                 }
                             }
                 },
-                label = "size transform"
+                label = stringResource(R.string.size_transform)
             ) { targetExpanded ->
                 if (targetExpanded) {
                     Column(
@@ -518,7 +520,10 @@ fun OverlayUI(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
                                                 .padding(top = 32.dp)
-                                                .background(color = Color.White, shape = RoundedCornerShape(8.dp))
+                                                .background(
+                                                    color = Color.White,
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(color = customColor)
                                         ) {
@@ -552,7 +557,7 @@ fun OverlayUI(
                                             }
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = "Set Offset X",
+                                                text = stringResource(R.string.set_offset_x),
                                                 fontSize = 24.sp,
                                                 color = Color.White
                                             )
@@ -599,7 +604,7 @@ fun OverlayUI(
 
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = "Set Offset Y",
+                                                text = stringResource(R.string.set_offset_y),
                                                 fontSize = 24.sp,
                                                 color = Color.White
                                             )
@@ -937,11 +942,13 @@ fun DraggableBox(
                     }
                 } else Modifier
             )
-            .border(2.dp, when {
-                editMode -> Color.Gray
-                isDragging || isResizing -> Color.Red
-                else -> Color.Transparent
-            }) // Added condition for editMode being gray
+            .border(
+                2.dp, when {
+                    editMode -> Color.Gray
+                    isDragging || isResizing -> Color.Red
+                    else -> Color.Transparent
+                }
+            ) // Added condition for editMode being gray
             .padding(8.dp)
     ) {
         Column(
@@ -949,7 +956,9 @@ fun DraggableBox(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.weight(1f).verticalScroll(scrollState),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scrollState),
                 contentAlignment = Alignment.Center
             ) {
                 val textColor = if (useBlackText) Color.Black else Color.White
@@ -1034,7 +1043,10 @@ fun PopUpWindow(
    Dialog(onDismissRequest = onClose) {
     Column(
         modifier = Modifier
-            .background(Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f), shape = RoundedCornerShape(8.dp))
+            .background(
+                Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f),
+                shape = RoundedCornerShape(8.dp)
+            )
             .padding(bottom = 32.dp)
     ) {
         ToggleFeatureSwitch(context)
@@ -1158,7 +1170,7 @@ fun WebViewComponent(onClose: () -> Unit) {
                             modifier = Modifier
                                 .weight(2f)
                                 .padding(horizontal = 8.dp),
-                            label = { Text("Enter URL") },
+                            label = { Text(stringResource(R.string.enter_url)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Done

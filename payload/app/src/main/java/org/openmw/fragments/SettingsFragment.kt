@@ -13,9 +13,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.utils.IniConverter
+import org.openmw.utils.MToast
 import org.openmw.utils.dataStore
+import org.openmw.utils.stringRes
 import java.io.File
 
 private val job = Job()
@@ -216,6 +219,6 @@ fun processSelectedFolder(context: Context, folder: File, onUriPersisted: (Strin
     } catch (e: Exception) {
         e.printStackTrace()
         onUriPersisted(null)
-        Toast.makeText(context, "An error occurred while selecting the folder.", Toast.LENGTH_SHORT).show()
+        MToast(stringRes(R.string.an_error_occurred_while_selecting_the_folder))
     }
 }

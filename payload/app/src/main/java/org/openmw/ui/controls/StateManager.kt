@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.buttonsGroup
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.containerGlobalHeight
@@ -72,6 +74,7 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.ui.view.addCustomLog
+import org.openmw.utils.stringRes
 import java.io.File
 
 data class ButtonState(
@@ -112,7 +115,7 @@ object UIStateManager {
 
     val memoryInfoFlow = MutableStateFlow("")
     val cpuUsageFlow = MutableStateFlow(0)
-    var cpuUsageText by mutableStateOf("CPU Usage: 0%")
+    var cpuUsageText by mutableStateOf("${stringRes(R.string.cpu_usage)}: 0%")
     var languageSet by mutableStateOf("en")
     val logMessagesFlow = MutableStateFlow("")
     var logMessagesText by mutableStateOf("")
@@ -389,7 +392,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = "Select a Numeric Key",
+                        text = stringResource(R.string.select_a_numeric_key),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp, top = 16.dp)
@@ -424,7 +427,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
-                        text = "Select a Key",
+                        text = stringResource(R.string.select_a_key),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
@@ -432,7 +435,9 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
 
                     letterKeys.chunked(5).forEach { rowKeys ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowKeys.forEach { key ->
@@ -458,14 +463,16 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
-                        text = "Select a Function Key",
+                        text = stringResource(R.string.select_a_function_key),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     fKeys.chunked(5).forEach { rowKeys ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowKeys.forEach { keyCode ->
@@ -477,8 +484,15 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                         .size(48.dp)
                                         .background(Color.LightGray, shape = CircleShape)
                                         .clickable {
-                                            Log.d("FKeyClick", "Clicked on key: $key with keyCode: $keyCode")
-                                            addCustomLog("FKeyClick\", \"Clicked on key: $key with keyCode: $keyCode", textSize = 10, textColor = Color.Green)
+                                            Log.d(
+                                                "FKeyClick",
+                                                "Clicked on key: $key with keyCode: $keyCode"
+                                            )
+                                            addCustomLog(
+                                                "FKeyClick\", \"Clicked on key: $key with keyCode: $keyCode",
+                                                textSize = 10,
+                                                textColor = Color.Green
+                                            )
                                             onKeySelected(keyCode)
                                             showDialog = false
                                         },
@@ -495,14 +509,16 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
-                        text = "Select a Unique Key, The shift and alt keys toggle.",
+                        text = stringResource(R.string.select_a_unique_key_the_shift_and_alt_keys_toggle),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     additionalKeys.chunked(5).forEach { rowKeys ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowKeys.forEach { keyCode ->
@@ -541,7 +557,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
                     Text(
-                        text = "Enable Right Thumbstick.",
+                        text = stringResource(R.string.enable_right_thumbstick),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier.padding(bottom = 16.dp)
@@ -589,7 +605,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                         },
                         modifier = Modifier.align(Alignment.End)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             }

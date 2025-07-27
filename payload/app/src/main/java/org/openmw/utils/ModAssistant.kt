@@ -70,8 +70,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,6 +92,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,6 +127,7 @@ import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.view.CommandLineInputScreen
+import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.hasInternetPermission
 import org.openmw.ui.view.vibrate
@@ -167,13 +171,13 @@ fun PathCorrectorDialog(
         onDismissRequest = onDismiss,
         title = {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(text = "Confirm Changes")
+                Text(text = stringResource(R.string.confirm_changes))
             }
         },
         text = {
             if (changes.isNotEmpty()) {
                 Column {
-                    Text(text = "The following changes will be made:")
+                    Text(text = stringResource(R.string.the_following_changes_will_be_made))
                     Spacer(modifier = Modifier.height(8.dp))
                     LazyColumn {
                         items(changes.entries.toList()) { (oldLine, newLine) ->
@@ -185,22 +189,24 @@ fun PathCorrectorDialog(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
                 ) {
-                    Text(text = "No changes required", color = Color.Green, fontSize = 20.sp)
+                    Text(text = stringResource(R.string.no_changes_required), color = Color.Green, fontSize = 20.sp)
                     Spacer(modifier = Modifier.height(16.dp))
                     Icon(Icons.Default.CheckCircle, contentDescription = "Checkmark", tint = Color.Green, modifier = Modifier.size(48.dp))
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = changes.isNotEmpty()) {
-                Text("Confirm")
+            TextButton(onClick = onConfirm, enabled = changes.isNotEmpty()) {
+                Text(stringRes(R.string.btn_confirm))
             }
         },
         dismissButton = {
-            Button(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(onClick = onDismiss) {
+                Text(stringRes(R.string.btn_cancel))
             }
         }
     )
@@ -668,6 +674,7 @@ fun ModValuesList(modValues: List<ModValue>) {
             repeatMode = RepeatMode.Reverse
         ), label = ""
     )
+    val layoutType = getLayoutType()
 
     Column {
         Row(
@@ -697,7 +704,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                 Tab(
                     selected = selectedTabIndex == categories.size,
                     onClick = { showFileBrowser = true },
-                    text = { Text("Add Mod") }
+                    text = { Text(stringResource(R.string.add_mod)) }
                 )
                 if (newFeatureEnabledChecked) {
                     Tab(
@@ -706,7 +713,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                             resetStates()
                             autoMods = true
                         },
-                        text = { Text("Search / Repair") }
+                        text = { Text(stringResource(R.string.search_repair)) }
                     )
                     Tab(
                         selected = false,
@@ -714,7 +721,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                             resetStates()
                             downloader = true
                         },
-                        text = { Text("Mod Downloader") }
+                        text = { Text(stringResource(R.string.mod_downloader)) }
                     )
                 }
                 Tab(
@@ -723,7 +730,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         resetStates()
                         s3LightsDialog = true
                     },
-                    text = { Text("S3LightFixes") }
+                    text = { Text(stringResource(R.string.s3lightfixes)) }
                 )
                 Tab(
                     selected = false,
@@ -732,7 +739,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         showDelta = true
                     },
 
-                    text = { Text("Delta_Plugin") }
+                    text = { Text(stringResource(R.string.delta_plugin)) }
                 )
                 Tab(
                     selected = false,
@@ -740,20 +747,22 @@ fun ModValuesList(modValues: List<ModValue>) {
                         resetStates()
                         showSearchDialog = true
                     },
-                    icon = { Icon(Icons.Default.Search, contentDescription = "Search Mods") }
+                    icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
                 )
 
             }
-            BarOptions(context)
+            if (layoutType != NavigationSuiteType.NavigationBar) {
+                BarOptions(context)
+            }
         }
 
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("Confirm Reset") },
-                text = { Text("Are you sure you want to reset the settings?") },
+                title = { Text(stringResource(R.string.confirm_reset)) },
+                text = { Text(stringResource(R.string.reset_the_settings_tip)) },
                 confirmButton = {
-                    Button(
+                    TextButton(
                         onClick = {
                             if (settingsFile.exists()) {
                                 settingsFile.delete()
@@ -762,18 +771,18 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 UserManageAssets(context).resetUserConfig()
                                 expanded = false
                             }
-                            Toast.makeText(context, "Settings file reset", Toast.LENGTH_SHORT).show()
+                            MToast(stringRes(R.string.settings_file_reset))
                             showDialog = false
                         }
                     ) {
-                        Text("Confirm")
+                        Text(stringRes(R.string.btn_confirm))
                     }
                 },
                 dismissButton = {
-                    Button(
+                    TextButton(
                         onClick = { showDialog = false }
                     ) {
-                        Text("Cancel")
+                        Text(stringRes(R.string.btn_cancel))
                     }
                 }
             )
@@ -814,7 +823,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                     .fillMaxSize(),  // Increased height for filter options
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Search Mods", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringRes(R.string.search_mods), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
@@ -847,7 +856,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         // Always include selectedCategory in the search
                         searchResults = searchMods(it, modValues, selectedCategory)
                     },
-                    label = { Text("Search") },
+                    label = { Text(stringResource(R.string.search)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -884,7 +893,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                 ModFilterAndDisplay()
             } else {
-                Text("Enable internet for the options here.", color = Color.White)
+                Text(stringResource(R.string.enable_internet_for_the_options_here), color = Color.White)
             }
         }
         if (showDelta) {
@@ -892,7 +901,7 @@ fun ModValuesList(modValues: List<ModValue>) {
         }
         if (autoMods) {
             Text(
-                text = "This is extremely experimental!!",
+                text = stringResource(R.string.this_is_extremely_experimental),
                 fontWeight = FontWeight.Bold
             )
             Row(
@@ -916,30 +925,30 @@ fun ModValuesList(modValues: List<ModValue>) {
                     enabled = !pathCorrectorInProgress
                 ) {
                     Text(
-                        text = "Path Corrector",
+                        text = stringResource(R.string.path_corrector),
                         style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
                     )
                 }
                 Button(
                     onClick = {
                         searchInProgress = true
-                        statusMessage = "Searching..."
+                        statusMessage = stringRes(R.string.searching)
                         foundFiles.clear() // Clear the list
                         coroutineScope.launch {
                             val searchResult = startSearch { path ->
-                                statusMessage = "Found: $path"
+                                statusMessage = "${stringRes(R.string.found_)}$path"
                                 foundFiles.add(path)
                             }
                             updateConfigFile(searchResult)
                             searchInProgress = false
                             statusMessage =
-                                "Search completed. Found ${searchResult.size} files."
+                                String.format(stringRes(R.string.search_completed_found_s_files), searchResult.size)
                         }
                     },
                     enabled = !searchInProgress
                 ) {
                     Text(
-                        text = "Search",
+                        text = stringRes(R.string.search),
                         style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
                     )
                 }
@@ -961,7 +970,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                         coroutineScope.launch {
                             applyChanges(changes)
                             showDialogPC = false
-                            statusMessage = "Paths corrected and updated."
+                            statusMessage = stringRes(R.string.paths_corrected_and_updated)
                         }
                     },
                     onDismiss = { showDialogPC = false }
@@ -1070,7 +1079,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             }
                                         }
                                     )
-                                    Column(modifier = Modifier.padding(4.dp).weight(1f)) {
+                                    Column(modifier = Modifier
+                                        .padding(4.dp)
+                                        .weight(1f)) {
                                         var translatedText by remember { mutableStateOf("") }
                                         if (translationChecked) {
                                             TranslateText(
@@ -1087,7 +1098,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                         )
                                         Text(
-                                            text = "Load Order: ${modValue.id}",
+                                            text = String.format(stringResource(R.string.load_order_s), modValue.id.toString()),
                                             style = MaterialTheme.typography.bodySmall.copy(color = Color.White)
                                         )
                                     }
@@ -1159,16 +1170,18 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
                                                 Text(
-                                                    text = "Choose an action for the selected mod.",
+                                                    text = stringResource(R.string.choose_an_action_for_the_selected_mod),
                                                     style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                 )
                                                 Spacer(modifier = Modifier.height(8.dp))
                                                 Text(
-                                                    text = "Name: ${modValue.value}",
+
+                                                    text = "${stringResource(R.string.name)}: ${modValue.value}",
                                                     style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                 )
                                                 Text(
-                                                    text = "Category: ${modValue.category}",
+
+                                                    text = "${stringResource(R.string.category)}: ${modValue.category}",
                                                     style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                 )
                                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1221,7 +1234,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     }
                                                 ) {
                                                     Text(
-                                                        text = "Switch to ${if (modValue.category == "content") "groundcover" else "content"}",
+
+                                                        text = "${stringResource(R.string.switch_to)} ${if (modValue.category == "content") 
+                                                            stringResource(R.string.groundcover) 
+                                                        else 
+                                                            stringResource(R.string.content)
+                                                        }",
                                                         style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                     )
                                                 }
@@ -1234,7 +1252,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     }
                                                 ) {
                                                     Text(
-                                                        text = "Delete",
+                                                        text = stringResource(R.string.delete),
                                                         style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                     )
                                                 }
@@ -1248,7 +1266,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     }
                                                 ) {
                                                     Text(
-                                                        text = "Move",
+                                                        text = stringResource(R.string.move),
                                                         style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                     )
                                                 }
@@ -1257,7 +1275,7 @@ fun ModValuesList(modValues: List<ModValue>) {
 
                                                 Button(onClick = { showPopup = false }) {
                                                     Text(
-                                                        text = "Cancel",
+                                                        text = stringRes(R.string.btn_cancel),
                                                         style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                     )
                                                 }
@@ -1269,10 +1287,10 @@ fun ModValuesList(modValues: List<ModValue>) {
                                 if (showDeleteConfirmation) {
                                     AlertDialog(
                                         onDismissRequest = { showDeleteConfirmation = false },
-                                        title = { Text("Confirm Deletion") },
-                                        text = { Text("Are you sure you want to delete this mod?") },
+                                        title = { Text(stringResource(R.string.confirm_deletion)) },
+                                        text = { Text(stringResource(R.string.are_you_sure_you_want_to_delete_this_mod)) },
                                         confirmButton = {
-                                            Button(
+                                            TextButton(
                                                 onClick = {
                                                     // Handle the delete action
                                                     val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
@@ -1305,12 +1323,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     showPopup = false
                                                 }
                                             ) {
-                                                Text("Yes")
+                                                Text(stringRes(R.string.btn_confirm))
                                             }
                                         },
                                         dismissButton = {
-                                            Button(onClick = { showDeleteConfirmation = false }) {
-                                                Text("No")
+                                            TextButton(onClick = { showDeleteConfirmation = false }) {
+                                                Text(stringRes(R.string.btn_cancel))
                                             }
                                         }
                                     )
@@ -1329,7 +1347,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = "Mod Mover",
+                                                    text = stringResource(R.string.mod_mover),
                                                     color = Color.Green,
                                                     textAlign = TextAlign.Center
                                                 )
@@ -1337,7 +1355,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         },
                                         text = {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text("Select the new position for the mod:")
+                                                Text(stringResource(R.string.select_the_new_position_for_the_mod))
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -1391,10 +1409,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         selectedIndex - 1
                                                     )?.value
                                                 if (aboveModValue != null) {
-                                                    Text("Above Mod: $aboveModValue")
+
+                                                    Text("${stringResource(R.string.above_mod)}: $aboveModValue")
                                                 }
                                                 Text(
-                                                    text = "Selected Mod: $currentModValue",
+
+                                                    text = "${stringResource(R.string.selected_mod)}: $currentModValue",
                                                     color = Color.Green,
                                                     textDecoration = TextDecoration.Underline,
                                                     fontWeight = FontWeight.Bold
@@ -1403,7 +1423,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         },
                                         confirmButton = {
                                             val isSamePosition = selectedIndex == initialIndex
-                                            Button(
+                                            TextButton(
                                                 onClick = {
                                                     // Handle the move action if the positions are different
                                                     if (!isSamePosition) {
@@ -1472,12 +1492,12 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                 },
                                                 enabled = !isSamePosition
                                             ) {
-                                                Text("Move")
+                                                Text(stringRes(R.string.move))
                                             }
                                         },
                                         dismissButton = {
-                                            Button(onClick = { showMoveDialog = false }) {
-                                                Text("Cancel")
+                                            TextButton(onClick = { showMoveDialog = false }) {
+                                                Text(stringRes(R.string.btn_cancel))
                                             }
                                         }
                                     )
@@ -1487,7 +1507,7 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     AlertDialog(
                                         onDismissRequest = { showDialog2 = false },
                                         confirmButton = {
-                                            Button(
+                                            TextButton(
                                                 onClick = {
                                                     // Handle the switch category action
                                                     val updatedList = categorizedModValues[selectedTabIndex].toMutableList()
@@ -1534,16 +1554,16 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                     showDialog2 = false
                                                 }
                                             ) {
-                                                Text("Yes")
+                                                Text(stringRes(R.string.btn_confirm))
                                             }
                                         },
                                         dismissButton = {
-                                            Button(onClick = { showDialog2 = false }) {
-                                                Text("No")
+                                            TextButton(onClick = { showDialog2 = false }) {
+                                                Text(stringRes(R.string.btn_cancel))
                                             }
                                         },
-                                        title = { Text("Confirm Action") },
-                                        text = { Text("Are you sure you want to switch the category to ${if (modValue.category == "content") "groundcover" else "content"}?") }
+                                        title = { Text(stringResource(R.string.confirm_action)) },
+                                        text = { Text(String.format(stringResource(R.string.switch_the_category_to_tip), if (modValue.category == "content") stringRes(R.string.groundcover) else stringRes(R.string.content))) }
                                     )
                                 }
                             }
@@ -1603,7 +1623,7 @@ fun LandscapeSettings(isNewFeatureEnabledChecked: Boolean) {
                 )
             ) {
                 Text(
-                    text = "Launcher Settings",
+                    text = stringResource(R.string.launcher_settings),
                     color = if (switches) Color.Green else Color.White
                 )
             }
@@ -1617,7 +1637,7 @@ fun LandscapeSettings(isNewFeatureEnabledChecked: Boolean) {
                 )
             ) {
                 Text(
-                    text = "Settings.cfg",
+                    text = stringResource(R.string.settings_cfg),
                     color = if (iniValues) Color.Green else Color.White
                 )
             }
@@ -1631,7 +1651,7 @@ fun LandscapeSettings(isNewFeatureEnabledChecked: Boolean) {
                 )
             ) {
                 Text(
-                    text = "Controls",
+                    text = stringResource(R.string.controls),
                     color = if (controls) Color.Green else Color.White
                 )
             }
@@ -1646,7 +1666,7 @@ fun LandscapeSettings(isNewFeatureEnabledChecked: Boolean) {
                     )
                 ) {
                     Text(
-                        text = "Developer Menu",
+                        text = stringResource(R.string.developer_menu),
                         color = if (dev) Color.Green else Color.White
                     )
                 }
