@@ -1,6 +1,6 @@
 @file:OptIn(InternalCoroutinesApi::class)
 
-package org.openmw
+package org.openmw.ui.page
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -65,8 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
-import org.openmw.navigation.MyFloatingActionButton
-import org.openmw.navigation.MyTopBar
+import org.openmw.Constants
+import org.openmw.EngineActivity
+import org.openmw.isControllerConnected
+import org.openmw.ui.view.MyFloatingActionButton
+import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
@@ -76,9 +79,9 @@ import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.theme.gradientColors
-import org.openmw.utils.BouncingBackground
-import org.openmw.utils.CircularBackground
-import org.openmw.utils.CommandLineInputScreen
+import org.openmw.ui.view.BouncingBackground
+import org.openmw.ui.view.CircularBackground
+import org.openmw.ui.view.CommandLineInputScreen
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
@@ -91,22 +94,24 @@ import org.openmw.utils.GameFilesPreferences.saveAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.saveIconGlow
 import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.InitialDirectorySelection
-import org.openmw.utils.NoneBackground
+import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
-import org.openmw.utils.RotatingImageBackground
+import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.utils.UserManageAssets
 import java.io.File
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
 @Composable
-fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
+fun SettingPage(navigateToHome: () -> Unit) {
+    val context = LocalContext.current
     val selectedBackgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     val orientation = LocalConfiguration.current.orientation
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             MyTopBar(context)
         },
@@ -119,13 +124,11 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
             }
             Box(
                 modifier = Modifier
-                    .background(customColor)
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
                 Column(
                     modifier = Modifier
-                        .background(customColor)
                 ) {
                     if (codeGroupOption == "OpenMW" && orientation != Configuration.ORIENTATION_LANDSCAPE) {
                         ToggleFeatureSwitch(context)
@@ -149,7 +152,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                 }
             }
         },
-        bottomBar = {
+        /*bottomBar = {
             if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
                 BottomAppBar(
                     containerColor = transparentBlack,
@@ -178,7 +181,7 @@ fun SettingScreen(context: Context, navigateToHome: () -> Unit) {
                     }
                 )
             }
-        }
+        }*/
     )
 }
 

@@ -1,12 +1,9 @@
-package org.openmw
+package org.openmw.ui.page
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.content.Context
 import android.content.res.Configuration
-import android.util.Log
 import android.widget.ProgressBar
-import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,7 +13,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,7 +41,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.CoroutineScope
@@ -54,22 +49,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openmw.Constants
+import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
-import org.openmw.navigation.MyFloatingActionButton
-import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.transparentBlack
-import org.openmw.utils.CommandLineInputScreen
+import org.openmw.ui.view.MyFloatingActionButton
+import org.openmw.ui.view.MyTopBar
+import org.openmw.ui.view.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
 import org.openmw.utils.MToast
-import org.openmw.utils.ModValue
 import org.openmw.utils.ModValuesList
-import org.openmw.utils.UqmDownloads
-import org.openmw.utils.UserManageAssets
+import org.openmw.utils.readModValues
 import org.openmw.utils.stringRes
 import java.io.File
 
@@ -79,24 +74,19 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class) // MyFloatingActionButton && MyTopBar
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: () -> Unit) {
+fun MainPage(navigateToSettings: () -> Unit) {
+    val modValues by lazy { readModValues() }
+    val context = LocalContext.current
     val orientation = LocalConfiguration.current.orientation
-    /*val paddingModifier = if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-        Modifier
-            .padding(top = 65.dp, bottom = 45.dp)
-            .fillMaxSize()
-    } else {
-        Modifier.fillMaxSize()
-    }*/
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                MyTopBar(context)
-            }
-        }, bottomBar = {
+            MyTopBar(context)
+        },
+        /*bottomBar = {
             if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
                 BottomAppBar(
                     containerColor = transparentBlack,
@@ -125,9 +115,8 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
                     }
                 )
             }
-        },
+        },*/
         content = { innerPadding ->
-            BackgroundAnimation()
             Column(
                 modifier = Modifier.padding(innerPadding),
                 verticalArrangement = Arrangement.Center,
@@ -147,7 +136,7 @@ fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: 
             }
 
         }
-        )
+    )
 }
 
 @Composable
@@ -209,7 +198,7 @@ fun OpenMW() {
                         val dataPaths = mutableListOf<String>()
                         var containsMorrowindEsm = false
 
-                        // Parse config file (TODO: may not a good way)
+                        // Parse config file (TODO: what if we put this data= in other place?)
                         lines.forEach { line ->
                             when {
                                 line.trim().startsWith("content=Morrowind.esm") -> containsMorrowindEsm = true

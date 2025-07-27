@@ -71,15 +71,14 @@ import org.apache.commons.compress.archivers.ArchiveStreamFactory
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.compressors.CompressorStreamFactory
-import org.apache.commons.compress.archivers.ArchiveInputStream
-import org.apache.commons.compress.utils.IOUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.openmw.Constants
 import org.openmw.R
+import org.openmw.ui.view.getDirectorySize
+import org.openmw.ui.view.humanReadableByteCountBin
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
-import java.io.*
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -457,8 +456,10 @@ fun ModFilterAndDisplay() {
                                                 val uncompressProgress by extractionProgress.collectAsState()
                                                 val initialDirectory = getInitialDirectory(dataPath)
                                                 val extractionDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/$initialDirectory/")
-                                                var totalStorageUsed = getDirectorySize(extractionDir)
-                                                var updatedReadableSize = humanReadableByteCountBin(totalStorageUsed)
+                                                var totalStorageUsed =
+                                                    getDirectorySize(extractionDir)
+                                                var updatedReadableSize =
+                                                    humanReadableByteCountBin(totalStorageUsed)
                                                 val addModDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenMW/Mods/")
                                                 val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
                                                 val scrollState = rememberScrollState()

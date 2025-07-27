@@ -1,4 +1,4 @@
-package org.openmw.navigation
+package org.openmw.ui.view
 
 import android.content.Context
 import android.content.Intent
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -31,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -60,7 +59,6 @@ import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.ProgressWithNavmesh
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.stringRes
 import java.io.File
@@ -70,7 +68,7 @@ import java.io.File
 @Composable
 fun MyTopBar(context: Context) {
     val controllerConnected = isControllerConnected(context)
-    CenterAlignedTopAppBar(
+    TopAppBar(
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = transparentBlack,
             titleContentColor = MaterialTheme.colorScheme.primary,
@@ -184,10 +182,7 @@ fun BarOptions (context: Context) {
     IconButton(onClick = { expanded = true }) {
         Icon(
             imageVector = Icons.Filled.Menu,
-            modifier = Modifier
-                /*.border(
-                    BorderStroke(width = 1.dp, color = Color.Black)
-                )*/,
+            modifier = Modifier,
             contentDescription = "Localized description"
         )
     }
@@ -201,6 +196,19 @@ fun BarOptions (context: Context) {
         onDismissRequest = { expanded = false },
     ) {
         if (codeGroupOption == "OpenMW") {
+            DropdownMenuItem(
+                text = { Text("Env & Args", color = Color.White) },
+                onClick = {
+                    "".moeDialog(
+                        title = stringRes(R.string.env_args),
+                        content = {
+                            CommandLineInputScreen(context)
+                        },
+                        confirmLabel = stringRes(R.string.close),
+                        onConfirm = {}
+                    )
+                }
+            )
             DropdownMenuItem(
                 text = {
                     val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")

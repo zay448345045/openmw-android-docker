@@ -1,4 +1,4 @@
-package org.openmw.utils
+package org.openmw.ui.view
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -89,6 +89,7 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import java.io.BufferedReader
 import java.io.File
@@ -494,6 +495,18 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
         }
     }
     LaunchedEffect(logLines.size) { scrollState.animateScrollTo(scrollState.maxValue) }
+}
+
+@Composable
+fun BackgroundAnimation() {
+    val context = LocalContext.current
+    val backgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
+    when (backgroundAnimation) {
+        "BouncingBackground" -> BouncingBackground()
+        "RotatingImageBackground" -> RotatingImageBackground()
+        "CircularBackground" -> CircularBackground()
+        else -> NoneBackground()
+    }
 }
 
 @Suppress("DEPRECATION")

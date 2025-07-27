@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
-import org.openmw.navigation.NavmeshScreen
+import org.openmw.ui.view.NavmeshScreen
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -64,13 +64,13 @@ import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.GridOverlay
-import org.openmw.ui.overlay.HiddenMenu
 import org.openmw.ui.overlay.OverlayUI
+import org.openmw.ui.view.BackgroundAnimation
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.utils.enableLogcat
+import org.openmw.ui.view.enableLogcat
 import java.io.File
 import kotlin.math.roundToInt
 

@@ -37,10 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -55,7 +53,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,13 +87,10 @@ import org.libsdl.app.SDLActivity
 import org.openmw.EngineActivity
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
-import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.globalColorChange
-import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
-import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -105,10 +99,9 @@ import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.getSensitivityMouse
 import org.openmw.utils.GameFilesPreferences.getSensitivityRT
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.utils.GameFilesPreferences.setSensitivityMouse
 import org.openmw.utils.GameFilesPreferences.setSensitivityRT
 import org.openmw.utils.GameFilesPreferences.writeVirtualRightThumbstick
-import org.openmw.utils.currentDeviceRealSize
+import org.openmw.ui.view.currentDeviceRealSize
 import org.openmw.utils.fromHex
 import kotlin.math.roundToInt
 

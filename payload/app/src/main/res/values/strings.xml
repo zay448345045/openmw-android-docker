@@ -22,4 +22,14 @@
     <string name="please_select_a_folder_with_morrowind_ini_and_data_files">Please select a folder with Morrowind.ini and Data Files.</string>
     <string name="selected_folder">"Selected Folder: "</string>
     <string name="launcher_topbar_title">Alpha-3 Launcher</string>
+    <string name="home">Home</string>
+    <string name="setting">Settings</string>
+    <string name="start_game">Start Game</string>
+    <string name="file_browser">File Browser</string>
+    <string name="back">Back</string>
+    <string name="use_this_folder">Use this Folder</string>
+    <string name="btn_confirm">Confirm</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="env_args"><![CDATA[Env & Args]]></string>
 </resources>

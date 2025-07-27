@@ -65,16 +65,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -105,38 +102,35 @@ import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.ControlsInsert
-import org.openmw.DevInsert
+import org.openmw.ui.page.ControlsInsert
+import org.openmw.ui.page.DevInsert
 import org.openmw.EngineActivity
-import org.openmw.FeaturesSwitches
+import org.openmw.ui.page.FeaturesSwitches
 import org.openmw.R
-import org.openmw.navigation.BarOptions
+import org.openmw.ui.view.BarOptions
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.view.CommandLineInputScreen
+import org.openmw.ui.view.addCustomLog
+import org.openmw.ui.view.hasInternetPermission
+import org.openmw.ui.view.vibrate
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import java.util.Locale
 import java.util.regex.Pattern
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 data class ModValue(
     val id: Int,
@@ -562,7 +556,11 @@ fun navigateToMod(
                 try {
                     lazyListState.scrollToItem(itemIndex)
                 } catch (e: Exception) {
-                    addCustomLog("Error scrolling: ${e.message}", textSize = 14, textColor = Color.Red)
+                    addCustomLog(
+                        "Error scrolling: ${e.message}",
+                        textSize = 14,
+                        textColor = Color.Red
+                    )
                 }
             }
         }

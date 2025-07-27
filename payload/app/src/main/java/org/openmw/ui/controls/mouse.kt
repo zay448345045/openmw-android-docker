@@ -54,7 +54,6 @@ import org.openmw.ui.controls.Mouse.scrollAlpha
 import org.openmw.ui.controls.Mouse.scrollColor
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
-import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
@@ -63,7 +62,7 @@ import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYScroll
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.saveScrollOffsets
-import org.openmw.utils.currentDeviceRealSize
+import org.openmw.ui.view.currentDeviceRealSize
 import kotlin.math.roundToInt
 
 object Mouse {
