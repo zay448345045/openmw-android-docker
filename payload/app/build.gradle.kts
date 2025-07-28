@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
     kotlin("plugin.serialization") version "2.2.0"
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
 }
 
 android {
@@ -116,10 +118,20 @@ dependencies {
     implementation("androidx.compose.material3.adaptive:adaptive-layout:1.1.0")
     implementation("androidx.compose.material3.adaptive:adaptive-navigation:1.1.0")
 
+    // Hilt injector
+    implementation("com.google.dagger:hilt-android:2.56.2")
+    ksp("com.google.dagger:hilt-android-compiler:2.56.2")
+    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+
     // data store
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore)
+    val okkvVersion = "1.3.5" // key-value storage framework (can use sharedprefs, mmkv or datastore)
+    implementation("com.github.heyanLE.okkv2:okkv2-core:$okkvVersion")
+    implementation("com.github.heyanLE.okkv2:okkv2-mmkv:$okkvVersion")
+    implementation("com.github.heyanLE.okkv2:okkv2-compose:$okkvVersion")
+    implementation("com.github.heyanLE.okkv2:okkv2-serialization:$okkvVersion")
 
     // web/parse
     implementation(libs.androidx.webkit)

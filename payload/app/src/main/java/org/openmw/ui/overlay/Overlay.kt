@@ -114,7 +114,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.openmw.R
-import org.openmw.ui.page.ToggleFeatureSwitch
+import org.openmw.ui.page.setting.ToggleFeatureSwitch
 import org.openmw.ui.controls.DynamicButtonManager
 import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager

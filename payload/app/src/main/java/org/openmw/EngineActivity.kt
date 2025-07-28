@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
@@ -20,6 +21,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
@@ -43,7 +45,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
-import org.openmw.ui.view.NavmeshScreen
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -66,11 +67,12 @@ import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.ui.view.BackgroundAnimation
+import org.openmw.ui.view.NavmeshScreen
+import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.ui.view.enableLogcat
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -138,6 +140,16 @@ class EngineActivity : SDLActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars(this) // fix sometimes systemBars will show again
+    }
+
+    /*override fun onDestroy() {
+        super.onDestroy()
+        Process.killProcess(Process.myPid())
+    }*/
+
     @RequiresApi(Build.VERSION_CODES.O)
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -196,6 +208,11 @@ class EngineActivity : SDLActivity() {
                     // Adds Overlay menu for buttons and edit mode
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
+
+                        BackHandler {
+                            // disable back exit
+                            Log.d(TAG, "onGlobalLayout: Back pressed")
+                        }
 
                         AutoMouseModeComposable()
                         val snapX = remember { mutableStateOf<Float?>(null) }

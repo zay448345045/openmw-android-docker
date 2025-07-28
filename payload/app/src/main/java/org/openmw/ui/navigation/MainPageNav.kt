@@ -21,8 +21,8 @@ import androidx.navigation.compose.composable
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
 import org.openmw.R
-import org.openmw.ui.page.MainPage
-import org.openmw.ui.page.SettingPage
+import org.openmw.ui.page.main.MainPage
+import org.openmw.ui.page.setting.SettingPage
 import org.openmw.utils.navigateSingleTopTo
 
 enum class MainPageDestination(
@@ -75,9 +75,7 @@ fun MainPageNav(
             modifier = modifier
         ) {
             composable(route = MainPageDestination.Home.route) {
-                MainPage(navigateToSettings = {
-                    navController.navigateSingleTopTo(MainPageDestination.Setting.route)
-                })
+                MainPage()
             }
 
             composable(route = MainPageDestination.Setting.route) {
