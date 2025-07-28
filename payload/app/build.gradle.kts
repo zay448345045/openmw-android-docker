@@ -8,11 +8,12 @@ plugins {
 android {
     namespace = "org.openmw"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.alpha3.launcher"
         minSdk = 24
-
         targetSdk = 35
         versionCode = 2
         versionName = "2.7"
@@ -39,14 +40,14 @@ android {
             )
         }
         debug {
-            isDebuggable = false
+            /*isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
-            isJniDebuggable = false
+            isJniDebuggable = false*/
         }
     }
     compileOptions {
@@ -56,9 +57,10 @@ android {
     buildFeatures {
         compose = true
         viewBinding = true
+        buildConfig = true
     }
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.1"
+        kotlinCompilerExtensionVersion = "2.2.0"
     }
     packaging {
         resources {
@@ -78,13 +80,22 @@ android {
         includeInApk = true
         includeInBundle = true
     }
-    ndkVersion = "27.2.12479018"
-    buildToolsVersion = "35.0.0"
 }
 
 dependencies {
+    // androidx/ktx
+    implementation(libs.core.ktx)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.runner)
+    implementation(libs.androidx.espresso.core)
+    implementation(libs.androidx.profileinstaller)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.concurrent.futures)
+
+    // compose
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui.graphics)
@@ -92,39 +103,45 @@ dependencies {
     implementation(libs.androidx.ui.tooling)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.material.icons.extended)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
+    implementation("io.coil-kt:coil-gif:2.6.0")
+    implementation(libs.reorderable)
+    implementation(libs.colorpicker.compose)
+
+    // compose adaptive
+    implementation("androidx.compose.material3.adaptive:adaptive:1.1.0")
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite:1.3.1")
+    implementation("androidx.compose.material3.adaptive:adaptive-layout:1.1.0")
+    implementation("androidx.compose.material3.adaptive:adaptive-navigation:1.1.0")
+
+    // data store
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore)
-    implementation(libs.protobuf.javalite)
-    implementation(libs.androidx.documentfile)
-    implementation(libs.androidx.runner)
-    implementation(libs.androidx.espresso.core)
-    implementation(libs.androidx.profileinstaller)
-    implementation(libs.kotlinx.serialization.json)
-    implementation(libs.androidx.concurrent.futures)
-    implementation(libs.guava)
+
+    // web/parse
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
     implementation(libs.jsoup)
     implementation(libs.gson)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.svg)
-    implementation(libs.core.ktx)
-    implementation(libs.reorderable)
+    implementation(libs.protobuf.javalite)
+    implementation(libs.guava)
+
+    // lazy to organize XD
     implementation(libs.relinker)
     implementation(libs.androidx.window)
-    implementation(libs.colorpicker.compose)
     implementation(libs.apache.commons.compress)
-    implementation(libs.androidx.material.icons.extended)
     implementation("com.nomanr:animate-compose:0.0.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
-    implementation("io.coil-kt:coil-gif:2.6.0")
     //implementation(libs.mosaic.runtime)
     implementation(libs.core)
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)
     implementation("com.google.mlkit:translate:17.0.3")
+
+    // test
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -132,4 +149,6 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+
 }

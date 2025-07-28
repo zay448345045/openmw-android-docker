@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -105,7 +106,7 @@ fun DraggableBox(
         content()
         Image(
             painter = painterResource(id = R.drawable.aspect_ratio_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-            contentDescription = "Resize handle",
+            contentDescription = stringResource(R.string.resize_handle),
             colorFilter = ColorFilter.tint(Color.Red),
             modifier = Modifier
                 .size(32.dp)
@@ -140,7 +141,7 @@ fun LayoutFileDropdown(
 
     Box {
         Button(onClick = { expanded = true }) {
-            Text(text = selectedFile?.name ?: "Select Layout File")
+            Text(text = selectedFile?.name ?: stringResource(R.string.select_layout_file))
         }
         DropdownMenu(
             expanded = expanded,
@@ -254,11 +255,12 @@ fun DisplayWidgetsFromLayout(widgets: List<Widget>, viewModel: WidgetViewModel =
                 .align(Alignment.TopStart) // Display information at the top left
         ) {
             Column {
-                Text(text = "Widget Info:", color = Color.White)
-                Text(text = "Padding Right: ${widgetInfo.paddingRight}", color = Color.White)
-                Text(text = "Padding Bottom: ${widgetInfo.paddingBottom}", color = Color.White)
-                Text(text = "Width: ${widgetInfo.width}", color = Color.White)
-                Text(text = "Height: ${widgetInfo.height}", color = Color.White)
+
+                Text(text = "${stringResource(R.string.widget_info)}:", color = Color.White)
+                Text(text = "${stringResource(R.string.padding_right)}: ${widgetInfo.paddingRight}", color = Color.White)
+                Text(text = "${stringResource(R.string.padding_bottom)}: ${widgetInfo.paddingBottom}", color = Color.White)
+                Text(text = "${stringResource(R.string.width)}: ${widgetInfo.width}", color = Color.White)
+                Text(text = "${stringResource(R.string.height)}: ${widgetInfo.height}", color = Color.White)
             }
         }
     }

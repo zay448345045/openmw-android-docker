@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
+import org.openmw.R
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -62,7 +64,7 @@ fun S3LightFixes() {
                     }
                 }
             }) {
-                Text("Run S3LightFixes")
+                Text(stringResource(R.string.run_s3lightfixes))
             }
             if (newFeatureEnabledChecked) {
                 Button(onClick = {
@@ -83,7 +85,7 @@ fun S3LightFixes() {
             TextField(
                 value = inputCommand,
                 onValueChange = { inputCommand = it },
-                label = { Text("Enter command") },
+                label = { Text(stringResource(R.string.enter_command)) },
                 modifier = Modifier.fillMaxWidth()
             )
         }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
+import org.openmw.R
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import java.io.File
 import java.io.PrintWriter
@@ -71,7 +73,7 @@ fun DeltaScreen() {
         TextField(
             value = commandInput,
             onValueChange = { commandInput = it },
-            label = { Text("Command Input") },
+            label = { Text(stringResource(R.string.command_input)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -86,7 +88,7 @@ fun DeltaScreen() {
                     }
                 }
             }) {
-                Text("Query")
+                Text(stringResource(R.string.query))
             }
 
             Button(onClick = {
@@ -98,7 +100,7 @@ fun DeltaScreen() {
                     }
                 }
             }) {
-                Text("Delta")
+                Text(stringResource(R.string.delta))
             }
 
 
@@ -112,7 +114,7 @@ fun DeltaScreen() {
                     })
                 }
             }) {
-                Text("Groundcoverify")
+                Text(stringResource(R.string.groundcoverify))
             }
 
 
@@ -127,7 +129,7 @@ fun DeltaScreen() {
                 }
             }
         }) {
-            Text("Reset All")
+            Text(stringResource(R.string.reset_all))
         }
 
         Spacer(modifier = Modifier.height(16.dp))

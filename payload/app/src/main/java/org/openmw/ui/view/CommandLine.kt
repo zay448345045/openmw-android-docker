@@ -1,8 +1,9 @@
-package org.openmw.utils
+package org.openmw.ui.view
 
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,13 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -27,7 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,13 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.openmw.Constants
+import org.openmw.R
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.saveARGLine
 import org.openmw.utils.GameFilesPreferences.saveENVLine
 import java.io.File
@@ -65,21 +75,33 @@ fun CommandLineInputScreen(context: Context) {
     val saveGameOptions by remember { mutableStateOf(emptyList<String>()) }
     val allOptionsCombined = allOptions + saveGameOptions
 
-    Row(modifier = Modifier) {
+    Row(modifier = Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Button styled as text field
         // Toggle button
-        Button(
-            onClick = { isEditingEnv = !isEditingEnv },
-            modifier = Modifier
-                .size(48.dp)
-                .align(Alignment.CenterVertically),
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Text(
-                text = if (isEditingEnv) "ENV" else "ARG",
-                style = MaterialTheme.typography.labelSmall
+        Box(Modifier.align(Alignment.CenterVertically)) {
+            Button(
+                onClick = { isEditingEnv = !isEditingEnv },
+                modifier = Modifier
+                    .size(48.dp),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(
+                    text = if (isEditingEnv) "ENV" else "ARG",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.Autorenew,
+                contentDescription = "Change between Env and Args",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                tint = MaterialTheme.colorScheme.onPrimary
             )
         }
+
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -94,8 +116,8 @@ fun CommandLineInputScreen(context: Context) {
                 .padding(16.dp)
         ) {
             Text(
-                text = if (isEditingEnv) "Enter Environmental Variables"
-                else if (argLine.isEmpty()) "Enter Command Args"
+                text = if (isEditingEnv) stringResource(R.string.enter_environmental_variables)
+                else if (argLine.isEmpty()) stringResource(R.string.enter_command_args)
                 else argLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (argLine.isEmpty()) Color.Gray else Color.White
@@ -112,7 +134,7 @@ fun CommandLineInputScreen(context: Context) {
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text(text = "Enter Arguments") },
+                title = { Text(text = stringResource(R.string.enter_arguments)) },
                 text = {
                     Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Column {
@@ -124,7 +146,7 @@ fun CommandLineInputScreen(context: Context) {
                                     selectedOptions.clear()
                                     selectedOptions.addAll(parts)
                                 },
-                                label = { Text("Arguments") },
+                                label = { Text(stringResource(R.string.arguments)) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
@@ -195,12 +217,12 @@ fun CommandLineInputScreen(context: Context) {
                             showDialog = false
                         }
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.save))
                     }
                 },
                 dismissButton = {
                     Button(onClick = { showDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             )
@@ -209,7 +231,7 @@ fun CommandLineInputScreen(context: Context) {
         if (showDialogENV) {
             AlertDialog(
                 onDismissRequest = { showDialogENV = false },
-                title = { Text(text = "Environmental Variables") },
+                title = { Text(text = stringResource(R.string.environmental_variables)) },
                 text = {
                     Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Column {
@@ -218,7 +240,7 @@ fun CommandLineInputScreen(context: Context) {
                                 onValueChange = { newValue ->
                                     envLine = newValue // Update state with user input
                                 },
-                                label = { Text("Enter Environmental Variables") },
+                                label = { Text(stringResource(R.string.enter_environmental_variables)) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -233,12 +255,12 @@ fun CommandLineInputScreen(context: Context) {
                             showDialogENV = false
                         }
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.save))
                     }
                 },
                 dismissButton = {
                     Button(onClick = { showDialogENV = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             )

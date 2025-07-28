@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import kotlinx.coroutines.delay
 import org.libsdl.app.SDLActivity.nativeCommitText
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.openmw.R
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.TranslateText
 import org.openmw.utils.sendKeyEvent
@@ -176,7 +178,12 @@ fun VirtualKeyboard() {
                                         "darkMode" -> Color.Black.copy(alpha = UIKeyboard.backLight)
                                         "lightMode" -> Color.White.copy(alpha = UIKeyboard.backLight)
                                         "RGB" -> animatedColor.copy(alpha = UIKeyboard.backLight)
-                                        "gold" -> Color(202, 165, 96).copy(alpha = UIKeyboard.backLight)
+                                        "gold" -> Color(
+                                            202,
+                                            165,
+                                            96
+                                        ).copy(alpha = UIKeyboard.backLight)
+
                                         else -> Color.LightGray.copy(alpha = UIKeyboard.backLight)
                                     }
                                 )
@@ -196,13 +203,14 @@ fun VirtualKeyboard() {
                                                         sendKeyEvent(KeyEvent.KEYCODE_TAB)
                                                         onNativeKeyDown(KeyEvent.KEYCODE_TAB)
                                                     }
+
                                                     "⌫" -> sendKeyEvent(KeyEvent.KEYCODE_DEL)
                                                     "⏎" -> sendKeyEvent(KeyEvent.KEYCODE_ENTER)
                                                     "↑" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_UP)
                                                     "↓" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_DOWN)
                                                     "→" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT)
                                                     "←" -> sendKeyEvent(KeyEvent.KEYCODE_DPAD_LEFT)
-                                                    "ESC" ->  sendKeyEvent(KeyEvent.KEYCODE_ESCAPE)
+                                                    "ESC" -> sendKeyEvent(KeyEvent.KEYCODE_ESCAPE)
                                                     "F1" -> sendKeyEvent(KeyEvent.KEYCODE_F1)
                                                     "F2" -> sendKeyEvent(KeyEvent.KEYCODE_F2)
                                                     "F3" -> sendKeyEvent(KeyEvent.KEYCODE_F3)
@@ -216,9 +224,12 @@ fun VirtualKeyboard() {
                                                     "F11" -> sendKeyEvent(KeyEvent.KEYCODE_F11)
                                                     "F12" -> sendKeyEvent(KeyEvent.KEYCODE_F12)
                                                     "CAPS" -> {
-                                                        UIKeyboard.isCapsLock = !UIKeyboard.isCapsLock
-                                                        UIKeyboard.isShiftPressed = UIKeyboard.isCapsLock
+                                                        UIKeyboard.isCapsLock =
+                                                            !UIKeyboard.isCapsLock
+                                                        UIKeyboard.isShiftPressed =
+                                                            UIKeyboard.isCapsLock
                                                     }
+
                                                     "Fn" -> functionKEYS = !functionKEYS
                                                     "⚙" -> cycleColorTheme() //showSettingsDialog = true
 
@@ -485,7 +496,8 @@ fun VirtualKeyboard() {
                         modifier = Modifier.padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Keyboard Settings",
+                        Text(
+                            stringResource(R.string.keyboard_settings),
                             style = MaterialTheme.typography.headlineSmall,
                             color = Color.White)
 
@@ -497,7 +509,7 @@ fun VirtualKeyboard() {
                                 contentColor = Color.White
                             )
                         ) {
-                            Text("Select Theme")
+                            Text(stringResource(R.string.select_theme))
                         }
                         Spacer(Modifier.weight(1f))
 
@@ -514,13 +526,13 @@ fun VirtualKeyboard() {
                                     .background(Color.Black)
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("LightMode", color = Color.White) },
+                                    text = { Text(stringResource(R.string.lightmode), color = Color.White) },
                                     onClick = {
                                         UIKeyboard.themeMode = "lightMode"
                                         expanded = false
                                     })
                                 DropdownMenuItem(
-                                    text = { Text("DarkMode", color = Color.White) },
+                                    text = { Text(stringResource(R.string.darkmode), color = Color.White) },
                                     onClick = {
                                         UIKeyboard.themeMode = "darkMode"
                                         expanded = false
@@ -532,7 +544,7 @@ fun VirtualKeyboard() {
                                         expanded = false
                                     })
                                 DropdownMenuItem(
-                                    text = { Text("Gold", color = Color.White) },
+                                    text = { Text(stringResource(R.string.gold), color = Color.White) },
                                     onClick = {
                                         UIKeyboard.themeMode = "gold"
                                         expanded = false
@@ -549,7 +561,7 @@ fun VirtualKeyboard() {
                                 contentColor = Color.White
                             )
                         ) {
-                            Text("Close")
+                            Text(stringResource(R.string.close))
                         }
                     }
                 }

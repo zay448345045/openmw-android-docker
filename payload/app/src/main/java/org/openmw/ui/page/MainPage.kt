@@ -1,12 +1,9 @@
-package org.openmw
+package org.openmw.ui.page
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.content.Context
 import android.content.res.Configuration
-import android.util.Log
 import android.widget.ProgressBar
-import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,11 +13,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -31,11 +31,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,21 +54,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openmw.Constants
+import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
-import org.openmw.navigation.MyFloatingActionButton
-import org.openmw.navigation.MyTopBar
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.transparentBlack
-import org.openmw.utils.CommandLineInputScreen
+import org.openmw.ui.view.MyFloatingActionButton
+import org.openmw.ui.view.MyTopBar
+import org.openmw.ui.view.CommandLineInputScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
-import org.openmw.utils.ModValue
+import org.openmw.utils.MToast
 import org.openmw.utils.ModValuesList
-import org.openmw.utils.UqmDownloads
-import org.openmw.utils.UserManageAssets
+import org.openmw.utils.getLayoutType
+import org.openmw.utils.readModValues
+import org.openmw.utils.stringRes
 import java.io.File
 
 @InternalCoroutinesApi
@@ -75,70 +80,47 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class) // MyFloatingActionButton && MyTopBar
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-fun HomeScreen(context: Context, modValues: List<ModValue>, navigateToSettings: () -> Unit) {
+fun MainPage(navigateToSettings: () -> Unit) {
+    val modValues by lazy { readModValues() }
+    val context = LocalContext.current
     val orientation = LocalConfiguration.current.orientation
-    val paddingModifier = if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-        Modifier.padding(top = 65.dp, bottom = 45.dp).fillMaxSize()
-    } else {
-        Modifier.fillMaxSize()
-    }
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val layoutType = getLayoutType()
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            if (layoutType == NavigationSuiteType.NavigationBar) {
                 MyTopBar(context)
-            }
-        }, content = @Composable {
-            BackgroundAnimation()
-                Column(
-                    modifier = paddingModifier,
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    when (codeGroupOption) {
-                        "OpenMW" -> {
-                            if (orientation != Configuration.ORIENTATION_LANDSCAPE && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
-                                OpenMW()
-                            }
-                            ModValuesList(modValues)
-                        }
-                        /*
-                        else -> UqmDownloads()
-                         */
-                    }
-                }
-
-        }, bottomBar = {
-            if (orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                BottomAppBar(
-                    containerColor = transparentBlack,
-                    actions = {
-                        Button(
-                            onClick = { navigateToSettings() },
-                            modifier = Modifier
-                                .size(80.dp)
-                                .background(Color.Transparent),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
-                                modifier = Modifier.size(80.dp),
-                                tint = Color.White
-                            )
-                        }
-                        CommandLineInputScreen(context)
-                    },
-                    floatingActionButton = {
-                        MyFloatingActionButton()
-                    }
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                        .background(transparentBlack)
                 )
             }
+        },
+        content = { innerPadding ->
+            Column(
+                modifier = Modifier.padding(innerPadding),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (codeGroupOption) {
+                    "OpenMW" -> {
+                        if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
+                            OpenMW()
+                        }
+                        ModValuesList(modValues)
+                    }
+                    /*
+                    else -> UqmDownloads()
+                     */
+                }
+            }
+
         }
     )
 }
@@ -152,6 +134,7 @@ fun OpenMW() {
     var lastProcessedFolder by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
 
     val pulse by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -173,13 +156,13 @@ fun OpenMW() {
                     .setView(ProgressBar(context).apply {
                         isIndeterminate = true
                     })
-                    .setMessage("Searching for Morrowind.esm...")
+                    .setMessage(stringRes(R.string.searching_for_morrowind_esm))
                     .setCancelable(false)
                     .create()
 
                 progressDialog.show()
 
-                CoroutineScope(Dispatchers.IO).launch {
+                scope.launch(Dispatchers.IO) {
                     try {
                         val configFile = File(Constants.USER_OPENMW_CFG)
 
@@ -187,9 +170,9 @@ fun OpenMW() {
                             withContext(Dispatchers.Main) {
                                 progressDialog.dismiss()
                                 AlertDialog.Builder(context)
-                                    .setTitle("Config File Missing")
-                                    .setMessage("OpenMW config file not found.\nPlease select your game files manually.")
-                                    .setPositiveButton("OK") { _, _ ->
+                                    .setTitle(stringRes(R.string.config_file_missing))
+                                    .setMessage(stringRes(R.string.openmw_config_file_not_found_msg))
+                                    .setPositiveButton(stringRes(R.string.ok)) { _, _ ->
                                         showFileBrowser = true
                                     }
                                     .show()
@@ -201,7 +184,7 @@ fun OpenMW() {
                         val dataPaths = mutableListOf<String>()
                         var containsMorrowindEsm = false
 
-                        // Parse config file
+                        // Parse config file (TODO: what if we put this data= in other place?)
                         lines.forEach { line ->
                             when {
                                 line.trim().startsWith("content=Morrowind.esm") -> containsMorrowindEsm = true
@@ -217,12 +200,12 @@ fun OpenMW() {
 
                             if (!containsMorrowindEsm) {
                                 AlertDialog.Builder(context)
-                                    .setTitle("Morrowind.esm Not Found")
-                                    .setMessage("The config file doesn't list Morrowind.esm.\nWould you like to select the folder manually?")
-                                    .setPositiveButton("Yes") { _, _ ->
+                                    .setTitle(stringRes(R.string.morrowind_esm_not_found))
+                                    .setMessage(stringRes(R.string.morrowind_esm_not_in_cfg_msg))
+                                    .setPositiveButton(stringRes(R.string.yes)) { _, _ ->
                                         showFileBrowser = true
                                     }
-                                    .setNegativeButton("Cancel", null)
+                                    .setNegativeButton(stringRes(R.string.cancel), null)
                                     .show()
                                 return@withContext
                             }
@@ -232,23 +215,23 @@ fun OpenMW() {
                                 .setView(ProgressBar(context).apply {
                                     isIndeterminate = true
                                 })
-                                .setMessage("Checking data paths...")
+                                .setMessage(stringRes(R.string.checking_data_paths))
                                 .setCancelable(false)
                                 .create()
                             searchDialog.show()
 
                             // Search in background thread
-                            CoroutineScope(Dispatchers.IO).launch {
+                            scope.launch(Dispatchers.IO) {
                                 val foundDir = findMorrowindEsm(dataPaths)
 
                                 withContext(Dispatchers.Main) {
                                     searchDialog.dismiss()
                                     foundDir?.let { folder ->
                                         AlertDialog.Builder(context)
-                                            .setTitle("Game Files Found")
-                                            .setMessage("Found Morrowind.esm at:\n\n$folder\n\nUse this location?")
-                                            .setPositiveButton("Yes") { _, _ ->
-                                                CoroutineScope(Dispatchers.IO).launch {
+                                            .setTitle(stringRes(R.string.game_files_found))
+                                            .setMessage(String.format(stringRes(R.string.found_morrowind_esm_msg), folder))
+                                            .setPositiveButton(stringRes(R.string.yes)) { _, _ ->
+                                                scope.launch(Dispatchers.IO) {
                                                     // Attempt to locate Morrowind.ini in the current or parent directory
                                                     val iniFile = listOf(
                                                         File(folder, "Morrowind.ini"),
@@ -267,26 +250,18 @@ fun OpenMW() {
                                                         iniDirectory,
                                                         onUriPersisted = { persistedPath = it }
                                                     )
-
-                                                    CoroutineScope(Dispatchers.Main).launch {
-
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Game files location set",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    }
+                                                    MToast(stringRes(R.string.game_files_location_set))
                                                 }
                                             }
-                                            .setNegativeButton("No") { _, _ ->
+                                            .setNegativeButton(stringRes(R.string.no)) { _, _ ->
                                                 showFileBrowser = true
                                             }
                                             .show()
                                     } ?: run {
                                         AlertDialog.Builder(context)
-                                            .setTitle("Not Found")
-                                            .setMessage("Morrowind.esm not found in any data paths.\nPlease select manually.")
-                                            .setPositiveButton("OK") { _, _ ->
+                                            .setTitle(stringRes(R.string.not_found))
+                                            .setMessage(stringRes(R.string.morrowind_esm_not_found_msg))
+                                            .setPositiveButton(stringRes(R.string.ok)) { _, _ ->
                                                 showFileBrowser = true
                                             }
                                             .show()
@@ -298,9 +273,9 @@ fun OpenMW() {
                         withContext(Dispatchers.Main) {
                             progressDialog.dismiss()
                             AlertDialog.Builder(context)
-                                .setTitle("Error")
-                                .setMessage("Failed to process config file: ${e.localizedMessage}")
-                                .setPositiveButton("OK") { _, _ ->
+                                .setTitle(stringRes(R.string.error))
+                                .setMessage(stringRes(R.string.failed_to_process_config_file) + e.localizedMessage)
+                                .setPositiveButton(stringRes(R.string.ok)) { _, _ ->
                                     showFileBrowser = true
                                 }
                                 .show()
@@ -326,9 +301,9 @@ fun OpenMW() {
         ) {
             Text(
                 text = if (savedPath.isNullOrEmpty() || savedPath == "Game Files:  ") {
-                    "Select Games Files"
+                    stringRes(R.string.select_games_files)
                 } else {
-                    "Game Files: $savedPath"
+                    "${stringRes(R.string.game_files)}$savedPath"
                 },
                 color = Color.White
             )
@@ -355,13 +330,7 @@ fun OpenMW() {
                         CoroutineScope(Dispatchers.IO).launch {
                             storeGameFilesPath(context, folder.absolutePath)
                         }
-
-                        Toast.makeText(
-                            context,
-                            "Selected Folder: ${folder.name}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
+                        MToast("${stringRes(R.string.selected_folder)}${folder.name}")
                         // Re-trigger processing
                         processSelectedFolder(
                             context,
@@ -373,11 +342,7 @@ fun OpenMW() {
                         CoroutineScope(Dispatchers.IO).launch {
                             storeGameFilesPath(context, "")
                         }
-                        Toast.makeText(
-                            context,
-                            "Please select a folder with Morrowind.ini and Data Files.",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        MToast(stringRes(R.string.please_select_a_folder_with_morrowind_ini_and_data_files))
                     }
                 },
                 mode = FileBrowserMode.FOLDER

@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
+import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -241,7 +243,10 @@ fun ResizableDraggableThumbstick(
                                         isThumbDragging = true
                                     },
                                     onDrag = { _, dragAmount ->
-                                        updateOffsets(offsetX + dragAmount.x, offsetY + dragAmount.y)
+                                        updateOffsets(
+                                            offsetX + dragAmount.x,
+                                            offsetY + dragAmount.y
+                                        )
                                     },
                                     onDragEnd = {
                                         isThumbDragging = false
@@ -271,16 +276,26 @@ fun ResizableDraggableThumbstick(
                                         awaitPointerEventScope {
                                             while (true) {
                                                 val event = awaitPointerEvent()
-                                                val location = Offset(event.changes.first().position.x, event.changes.first().position.y)
+                                                val location = Offset(
+                                                    event.changes.first().position.x,
+                                                    event.changes.first().position.y
+                                                )
                                                 when (event.type) {
                                                     PointerEventType.Press, PointerEventType.Move -> {
-                                                        val newX = (location.x - radiusPx).coerceIn(-radiusPx, radiusPx)
-                                                        val newY = (location.y - radiusPx).coerceIn(-radiusPx, radiusPx)
+                                                        val newX = (location.x - radiusPx).coerceIn(
+                                                            -radiusPx,
+                                                            radiusPx
+                                                        )
+                                                        val newY = (location.y - radiusPx).coerceIn(
+                                                            -radiusPx,
+                                                            radiusPx
+                                                        )
                                                         touchState = Offset(newX, newY)
 
                                                         val xRatio = touchState.x / radiusPx
                                                         val yRatio = touchState.y / radiusPx
-                                                        val distanceFromCenter = sqrt(xRatio * xRatio + yRatio * yRatio)
+                                                        val distanceFromCenter =
+                                                            sqrt(xRatio * xRatio + yRatio * yRatio)
 
                                                         if (isVirtualLeft) {
                                                             val clampedX = xRatio.coerceIn(-1f, 1f)
@@ -321,6 +336,7 @@ fun ResizableDraggableThumbstick(
                                                             )
                                                         }
                                                     }
+
                                                     PointerEventType.Release, PointerEventType.Exit -> {
                                                         if (isVirtualLeft) {
                                                             touchState = Offset.Zero
@@ -337,6 +353,7 @@ fun ResizableDraggableThumbstick(
                                                             }
                                                         }
                                                     }
+
                                                     else -> Unit
                                                 }
                                             }
@@ -427,7 +444,10 @@ fun ResizableDraggableThumbstick(
                                             .width(300.dp)
                                             .offset { offset }
                                             .padding(top = 5.dp)
-                                            .background(Color.Black.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
+                                            .background(
+                                                Color.Black.copy(alpha = 0.8f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
                                             .border(
                                                 2.dp,
                                                 Color(202, 165, 96),
@@ -472,7 +492,7 @@ fun ResizableDraggableThumbstick(
                                                             resetStates()
                                                             options = true
                                                         },
-                                                        text = { Text("Options") }
+                                                        text = { Text(stringResource(R.string.options)) }
                                                     )
                                                     Tab(
                                                         selected = colors,
@@ -480,7 +500,7 @@ fun ResizableDraggableThumbstick(
                                                             resetStates()
                                                             colors = true
                                                         },
-                                                        text = { Text("Colors") }
+                                                        text = { Text(stringResource(R.string.colors)) }
                                                     )
                                                 }
                                                 IconButton(
@@ -491,7 +511,7 @@ fun ResizableDraggableThumbstick(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
-                                                        contentDescription = "Close",
+                                                        contentDescription = stringResource(R.string.close),
                                                         tint = White
                                                     )
                                                 }
@@ -499,7 +519,9 @@ fun ResizableDraggableThumbstick(
 
                                             ScrollArea(state = stateSB) {
                                                 Column(
-                                                    modifier = Modifier.padding(16.dp).verticalScroll(scrollState)
+                                                    modifier = Modifier
+                                                        .padding(16.dp)
+                                                        .verticalScroll(scrollState)
                                                 ) {
                                                     if (options) {
                                                         Spacer(modifier = Modifier.height(2.dp))
@@ -511,7 +533,7 @@ fun ResizableDraggableThumbstick(
                                                                 .fillMaxWidth()
                                                         ) {
                                                             Text(
-                                                                text = "show in mouse UI?",
+                                                                text = stringResource(R.string.show_in_mouse_ui),
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -547,7 +569,7 @@ fun ResizableDraggableThumbstick(
                                                                 .fillMaxWidth()
                                                         ) {
                                                             Text(
-                                                                text = "Auto Run",
+                                                                text = stringResource(R.string.auto_run),
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -578,7 +600,11 @@ fun ResizableDraggableThumbstick(
                                                                 .fillMaxWidth()
                                                         ) {
                                                             Text(
-                                                                text = "Virtual Left Thumbstick:\n ${if (isVirtualLeft) "use W, A, S, D instead?" else "use Virtual Joystick instead?"}",
+
+                                                                text = "${stringResource(R.string.virtual_left_thumbstick)}:\n ${if (isVirtualLeft) stringResource(
+                                                                    R.string.use_w_a_s_d_instead
+                                                                ) else stringResource(R.string.use_virtual_joystick_instead)
+                                                                }",
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -610,7 +636,7 @@ fun ResizableDraggableThumbstick(
                                                                 .padding(8.dp)
                                                         ) {
                                                             Text(
-                                                                text = "Increase Size / Decrease Size",
+                                                                text = stringResource(R.string.increase_size_decrease_size),
                                                                 color = White,
                                                                 fontWeight = FontWeight.Bold,
                                                                 modifier = Modifier.padding(bottom = 8.dp)
@@ -630,8 +656,15 @@ fun ResizableDraggableThumbstick(
                                                                     },
                                                                     modifier = Modifier
                                                                         .size(40.dp)
-                                                                        .background(Color.Black, CircleShape)
-                                                                        .border(2.dp, White, CircleShape)
+                                                                        .background(
+                                                                            Color.Black,
+                                                                            CircleShape
+                                                                        )
+                                                                        .border(
+                                                                            2.dp,
+                                                                            White,
+                                                                            CircleShape
+                                                                        )
                                                                 ) {
                                                                     Icon(
                                                                         imageVector = Icons.Default.Add,
@@ -650,8 +683,15 @@ fun ResizableDraggableThumbstick(
                                                                     },
                                                                     modifier = Modifier
                                                                         .size(40.dp)
-                                                                        .background(Color.Black, CircleShape)
-                                                                        .border(2.dp, White, CircleShape)
+                                                                        .background(
+                                                                            Color.Black,
+                                                                            CircleShape
+                                                                        )
+                                                                        .border(
+                                                                            2.dp,
+                                                                            White,
+                                                                            CircleShape
+                                                                        )
                                                                 ) {
                                                                     Icon(
                                                                         imageVector = Icons.Default.Remove,
@@ -696,7 +736,7 @@ fun ResizableDraggableThumbstick(
                                                                 )
                                                             ) {
                                                                 Text(
-                                                                    text = "Apply Globally",
+                                                                    text = stringResource(R.string.apply_globally),
                                                                     fontSize = 12.sp
                                                                 )
                                                             }
@@ -704,7 +744,10 @@ fun ResizableDraggableThumbstick(
                                                     }
                                                 }
                                                 VerticalScrollbar(
-                                                    modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().width(10.dp)
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .fillMaxHeight()
+                                                        .width(10.dp)
                                                 ) {
                                                     Thumb(
                                                         modifier = Modifier.background(

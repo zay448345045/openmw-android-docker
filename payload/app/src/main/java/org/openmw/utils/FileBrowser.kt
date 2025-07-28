@@ -16,9 +16,9 @@ import android.os.FileObserver.MODIFY
 import android.os.storage.StorageManager
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,13 +63,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.VisualTransformation
@@ -92,10 +97,10 @@ import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.ui.view.addCustomLog
 import org.openmw.utils.GameFilesPreferences.getExtensionAllowedToEdit
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.util.Base64
 
 enum class FileBrowserMode {
@@ -166,19 +171,21 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         if (file.isDirectory) onNavigate(file) else onFileClick(file)
-                    },
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(file.name, modifier = Modifier.weight(1f), color = Color.White)
                 if (file.isDirectory) {
                     Image(
                         painter = painterResource(id = R.drawable.folder_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                         contentDescription = "Folder",
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .size(24.dp),
                         colorFilter = ColorFilter.tint(Color.White)
                     )
                 } else {
@@ -186,19 +193,30 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                         AsyncImage(
                             model = file,
                             contentDescription = file.name,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
                             //colorFilter = ColorFilter.tint(Color.White)
                         )
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.description_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                             contentDescription = "File",
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .size(24.dp),
                             //colorFilter = ColorFilter.tint(Color.White)
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = formatFileSize(file.length()), color = Color.White)
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(file.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), maxLines = 2)
+                    if (!file.isDirectory) {
+                        Text(text = formatFileSize(file.length()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, modifier = Modifier.alpha(0.8f))
+                    }
                 }
             }
             HorizontalDivider()
@@ -285,7 +303,11 @@ fun CustomIconPickerButton(
                     val file = File(uri.path ?: "")
                     if (file.exists()) {
                         file.delete()
-                        addCustomLog("FileBrowser.kt line 265 = $file.absolutePath", textSize = 10, textColor = Color.Cyan)
+                        addCustomLog(
+                            "FileBrowser.kt line 265 = $file.absolutePath",
+                            textSize = 10,
+                            textColor = Color.Cyan
+                        )
                         Log.d("ImageDelete", "Image deleted from: ${file.absolutePath}")
                     }
                 }
@@ -316,7 +338,11 @@ fun CustomIconPickerButton(
             )
         ) {
             Text(buttonText, color = buttonTextColor)
-            addCustomLog("FileBrowser.kt line 280 = $buttonText", textSize = 10, textColor = Color.Cyan)
+            addCustomLog(
+                "FileBrowser.kt line 280 = $buttonText",
+                textSize = 10,
+                textColor = Color.Cyan
+            )
         }
 
         buttonState?.uri?.let { uri ->
@@ -340,7 +366,9 @@ fun CustomIconPickerButton(
             )
         }
     }
-
+    BackHandler(showFileBrowser) {
+        showFileBrowser = false
+    }
     if (showFileBrowser) {
         FileBrowserPopup(
             onDismiss = { showFileBrowser = false },
@@ -350,16 +378,28 @@ fun CustomIconPickerButton(
                     destinationDir.mkdirs()
                 }
                 val copiedFile = copyAndRenameImage(context, Uri.fromFile(file), destinationDir, buttonId)
-                addCustomLog("FileBrowser.kt line 307 $copiedFile", textSize = 10, textColor = Color.Cyan)
+                addCustomLog(
+                    "FileBrowser.kt line 307 $copiedFile",
+                    textSize = 10,
+                    textColor = Color.Cyan
+                )
                 if (copiedFile != null) {
-                    addCustomLog("FileBrowser.kt line 309 = Image copied to: ${copiedFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
+                    addCustomLog(
+                        "FileBrowser.kt line 309 = Image copied to: ${copiedFile.absolutePath}",
+                        textSize = 10,
+                        textColor = Color.Cyan
+                    )
                     Log.d("ImageCopy", "Image copied to: ${copiedFile.absolutePath}")
                     UIStateManager.saveImageUri(buttonId, Uri.parse(copiedFile.absolutePath))
                     buttonUri.value = Uri.parse(copiedFile.absolutePath)
                     val updatedState = UIStateManager.buttonStates.value[buttonId]?.copy(uri = buttonUri.value)
                     updatedState?.let {
                         updateButtonState(buttonId, it)
-                        addCustomLog("FileBrowser.kt line 316 $updatedState", textSize = 10, textColor = Color.Cyan)
+                        addCustomLog(
+                            "FileBrowser.kt line 316 $updatedState",
+                            textSize = 10,
+                            textColor = Color.Cyan
+                        )
                     }
                 } else {
                     Log.e("ImageCopy", "Failed to copy image")
@@ -406,7 +446,7 @@ fun FileBrowserPopup(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "File Browser", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Text(text = stringRes(R.string.file_browser), style = MaterialTheme.typography.bodySmall, color = Color.White)
                     IconButton(onClick = { onDismiss() }) {
                         Icon(imageVector = Icons.Default.Clear, contentDescription = "Close", tint = Color.White)
                     }
@@ -429,7 +469,7 @@ fun FileBrowserPopup(
                                 currentDirectory = previousDirectory
                             }
                         }) {
-                            Text("Back")
+                            Text(stringResource(R.string.back))
                         }
                     }
 
@@ -442,7 +482,7 @@ fun FileBrowserPopup(
                             },
                             modifier = Modifier.wrapContentWidth()
                         ) {
-                            Text("Use this Folder")
+                            Text(stringResource(R.string.use_this_folder))
                         }
                     }
 
@@ -458,10 +498,12 @@ fun FileBrowserPopup(
                                     // Update currentDirectory here
                                     currentDirectory = sdCardDirectory
                                 } else {
-                                    Toast.makeText(context, "SD Card directory not found.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context,
+                                        context.getString(R.string.sd_card_directory_not_found), Toast.LENGTH_SHORT).show()
                                 }
                             } else {
-                                Toast.makeText(context, "SD Card not found.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context,
+                                    context.getString(R.string.sd_card_not_found), Toast.LENGTH_SHORT).show()
                             }
                         }
                     ) {
@@ -808,7 +850,11 @@ class ConfigFileObserver(
         EngineActivity.resolutionY = height
 
         // Log the initial values
-        addCustomLog("Initial Resolution: Resolution X = $width, Resolution Y = $height", textSize = 16, textColor = Color.Blue)
+        addCustomLog(
+            "Initial Resolution: Resolution X = $width, Resolution Y = $height",
+            textSize = 16,
+            textColor = Color.Blue
+        )
     }
 
     private fun updateResolutionValues() {
@@ -835,6 +881,10 @@ class ConfigFileObserver(
         val currentResolutionX = EngineActivity.resolutionX
         val currentResolutionY = EngineActivity.resolutionY
 
-        addCustomLog("Change detected: Resolution X = $currentResolutionX, Resolution Y = $currentResolutionY", textSize = 16, textColor = Color.Green)
+        addCustomLog(
+            "Change detected: Resolution X = $currentResolutionX, Resolution Y = $currentResolutionY",
+            textSize = 16,
+            textColor = Color.Green
+        )
     }
 }
