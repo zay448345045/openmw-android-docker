@@ -1,12 +1,11 @@
 @file:OptIn(InternalCoroutinesApi::class)
 
-package org.openmw.ui.page
+package org.openmw.ui.page.setting
 
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,27 +14,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -45,12 +36,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,22 +67,18 @@ import org.openmw.Constants
 import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
-import org.openmw.ui.view.MyFloatingActionButton
 import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.launchedActivity
-import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.controls.stringToShape
-import org.openmw.ui.navigation.LocalRootNav
-import org.openmw.ui.navigation.MainPageDestination
 import org.openmw.ui.overlay.AnimationSettings
+import org.openmw.ui.page.main.OpenMW
 import org.openmw.ui.theme.gradientColors
 import org.openmw.ui.view.BouncingBackground
 import org.openmw.ui.view.CircularBackground
-import org.openmw.ui.view.CommandLineInputScreen
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
@@ -113,7 +97,6 @@ import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.utils.LandscapeSettings
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
-import org.openmw.utils.navigateSingleTopTo
 import org.openmw.utils.stringRes
 import java.io.File
 
@@ -1440,7 +1423,7 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Select Charset", modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.select_charset), modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.width(8.dp))
         Button(onClick = { expanded = true }) {
             Text(selectedCharset)
@@ -1458,7 +1441,8 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
                         selectedCharset = charset
                         expanded = false
                         updateCharset(charset)
-                        feedbackMessage = "Charset changed to $charset"
+
+                        feedbackMessage = "${stringRes(R.string.charset_changed_to)} $charset"
                     }
                 )
             }

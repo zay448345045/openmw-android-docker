@@ -1,15 +1,12 @@
 package org.openmw.utils
 
 import android.content.Context
-import android.content.Intent
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Environment
-import android.system.Os
 import android.util.Log
 import android.widget.LinearLayout
 import android.widget.NumberPicker
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,16 +15,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,10 +41,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,20 +50,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -117,17 +104,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.ui.page.ControlsInsert
-import org.openmw.ui.page.DevInsert
-import org.openmw.EngineActivity
-import org.openmw.ui.page.FeaturesSwitches
+import org.openmw.ui.page.setting.ControlsInsert
+import org.openmw.ui.page.setting.DevInsert
+import org.openmw.ui.page.setting.FeaturesSwitches
 import org.openmw.R
 import org.openmw.ui.view.BarOptions
-import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
-import org.openmw.ui.view.CommandLineInputScreen
-import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.hasInternetPermission
 import org.openmw.ui.view.vibrate
@@ -786,6 +769,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                     }
                 }
             )
+        }
+        BackHandler(showFileBrowser) {
+            showFileBrowser = false
         }
         if (showFileBrowser) {
             FileBrowserPopup(

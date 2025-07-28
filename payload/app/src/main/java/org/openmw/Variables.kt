@@ -2,7 +2,7 @@ package org.openmw
 
 import android.app.Application
 import android.os.Environment
-import org.openmw.utils.UserManageAssets
+import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 
 const val OPENMW_MAIN_LIB = "libopenmw.so"
@@ -31,6 +31,7 @@ object Constants {
     val CACHE_DIR = Environment.getExternalStorageDirectory().toString() + "/Alpha3/OpenMW/CACHE"
 }
 
+@HiltAndroidApp
 class MyApp : Application() {
 
     override fun onCreate() {

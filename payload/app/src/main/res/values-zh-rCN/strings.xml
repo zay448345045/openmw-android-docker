@@ -274,6 +274,10 @@
     <string name="download_icon_pack">下载图标包？</string>
     <string name="the_zip_file_size_is_s_do_you_want_to_download_it">ZIP文件大小为%s，是否下载？</string>
     <string name="an_error_occurred_while_selecting_the_folder">选择文件夹时出错</string>
-    <string name="sd_card_not_found">SD Card not found.</string>
-    <string name="sd_card_directory_not_found">SD Card directory not found.</string>
+    <string name="sd_card_not_found">未找到SD卡</string>
+    <string name="sd_card_directory_not_found">未找到SD卡文件夹</string>
+    <string name="select_charset">选择编码</string>
+    <string name="charset_changed_to">编码已修改为</string>
+    <string name="btn_dismiss">Dismiss</string>
+    <string name="loading">Loading</string>
 </resources>
