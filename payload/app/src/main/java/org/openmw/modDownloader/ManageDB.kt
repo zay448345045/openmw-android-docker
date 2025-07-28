@@ -19,12 +19,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -39,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +52,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -97,8 +103,10 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.modList
+import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.ui.controls.UIStateManager.customColor
 import java.io.File
+import java.time.Instant
 
 
 @Dao
@@ -171,6 +179,13 @@ interface ModDao {
 
     @Query("SELECT * FROM mods WHERE on_lists LIKE '%' || :modList || '%' ORDER BY name COLLATE NOCASE ASC")
     fun getModsByModListFlow(modList: String): Flow<List<ModDesc>>
+
+    @Query("SELECT * FROM mods WHERE modId = :modId")
+    suspend fun getModsByModId(modId: String): List<ModDesc>
+
+    @Query("SELECT * FROM mods WHERE modId = :modId")
+    fun getModsByModIdFlow(modId: String): Flow<List<ModDesc>>
+
 }
 
 object DatabaseManager {
@@ -323,34 +338,52 @@ fun ModListScreen() {
     val scope = rememberCoroutineScope()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
 
-    LaunchedEffect(Unit) {
-        val allMods = modDao.getAllMods()
-        val onModList = modDao.getModsByModList("i-heart-vanilla")
-        Log.d("ModDebug", "Mod count: ${allMods.size}")
-        allMods.forEach { mod ->
-            Log.d("ModDebug", "Mod: ${mod.name} by ${mod.author}")
-        }
-    }
+    // Track which mods have been processed to prevent duplicate work
+    val processedMods = remember { mutableStateSetOf<String>() }
 
     // Collect mods as State
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
-    val onModList by modDao.getModsByModListFlow(modList).collectAsState(initial = emptyList())
+
+    // Single refresh on first load
+    LaunchedEffect(Unit) {
+        scope.launch {
+            mods.forEach { mod ->
+                if (!processedMods.contains(mod.slug)) {
+                    val expiresTimestamp = mod.directDownload?.let { extractExpiresValue(it) }
+                    val currentUnixTimestamp = Instant.now().epochSecond
+                    val isExpired = mod.directDownload.isNullOrEmpty() ||
+                            (expiresTimestamp != null && expiresTimestamp < currentUnixTimestamp)
+
+                    if (isExpired && mod.nexusFileId != null) {
+                        try {
+                            launch {
+                                withContext(Dispatchers.IO) {
+                                    getDirectDownload(mod, modDao)
+                                }
+                                processedMods.add(mod.slug)
+                                Log.d("Refresh", "Successfully refreshed ${mod.slug}")
+                            }
+                        } catch (e: Exception) {
+                            Log.e("Refresh", "Failed to refresh ${mod.slug}", e)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Column {
-        // Header
         Text("Cached Mods: ${mods.size}", style = MaterialTheme.typography.bodySmall)
 
-        // List of mods
         LazyColumn {
             items(
-                count = mods.size,  // Explicit count parameter
-                key = { index -> mods[index].slug }  // Unique key for each item
-            ) { index ->
+                count = mods.size,  // Explicit count
+                key = { index -> mods[index].slug }  // Key by index
+            ) { index ->  // Item content
                 ModItem(
                     mod = mods[index],
-                    onDelete = {
-                        scope.launch { modDao.deleteMod(mods[index]) }
-                    }
+                    onDelete = { scope.launch { modDao.deleteMod(mods[index]) } },
+                    modDao = modDao
                 )
             }
         }
@@ -388,9 +421,18 @@ fun CustomPagerIndicator(
 }
 
 @Composable
-fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
+fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var expanded by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { mod.galleryUrls.size })
+    val downloadingMap = remember { mutableStateMapOf<String, Boolean>() }
+    var isDownloading = downloadingMap[mod.slug] ?: false
+    val expiresTimestamp = mod.directDownload?.let { extractExpiresValue(it) }
+    val currentUnixTimestamp = Instant.now().epochSecond
+    var modState by remember { mutableStateOf(mod) }
+    val progressText = downloadProgressMap[mod.slug]
+
+    val isExpired = mod.directDownload.isNullOrEmpty() ||
+            (expiresTimestamp != null && expiresTimestamp < currentUnixTimestamp)
 
     Card(
         modifier = Modifier
@@ -402,6 +444,9 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
             // Basic Info Section (Always visible)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
+                    if (progressText != null) {
+                        Text("Downloading... $progressText")
+                    }
                     Text(
                         text = "Mod Id: ${mod.modId.ifEmpty { "Mod ID Not Found" }}",
                         style = MaterialTheme.typography.titleSmall
@@ -445,7 +490,12 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
                     InfoRow(label = "Last Updated", value = mod.dateUpdated)
                     InfoRow(label = "Filename", value = mod.fileName)
                     InfoRow(label = "Nexus File Id", value = mod.nexusFileId)
-                    InfoRow(label = "Direct Download", value = mod.directDownload, isLink = true, fileName = mod.fileName)
+                    InfoRow(
+                        label = "Direct Download",
+                        value = if (isExpired) "Expired" else modState.directDownload ?: "Unavailable",
+                        isLink = !isExpired && !modState.directDownload.isNullOrEmpty(),
+                        fileName = modState.fileName
+                    )
 
                     if (mod.galleryUrls.isNotEmpty()) {
                         Column {
@@ -455,12 +505,21 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
                                     .fillMaxWidth()
                                     .height(200.dp)
                             ) { page ->
-                                AsyncImage(
-                                    model = mod.galleryUrls[page],
-                                    contentDescription = "Mod Image",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    AsyncImage(
+                                        model = mod.galleryUrls[page],
+                                        contentDescription = "Mod Image",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                    )
+                                    val imageName = mod.galleryUrls[page].substringAfterLast("/")
+                                    InfoRow(label = "Image Name", value = imageName)
+                                }
                             }
                             // Custom Pager Indicator
                             CustomPagerIndicator(
@@ -472,9 +531,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
                             )
                         }
                     }
-
-
-
 
                     // Tags Section
                     if (mod.tags.isNotEmpty()) {
@@ -494,12 +550,87 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit) {
                     // Action Buttons
                     Row(
                         modifier = Modifier.padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                     ) {
+                        if (!mod.directDownload.isNullOrBlank()) {
+                            val context = LocalContext.current
+                            val scope = rememberCoroutineScope()
+
+
+                            if (isDownloading) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Downloading...")
+                                }
+                            } else {
+                                val filePath = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", mod.fileName ?: "${mod.slug}.zip")
+                                val fileExists = filePath.exists()
+
+                                if (fileExists) {
+                                    // Show both "Downloaded" text and Extract button
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Downloaded",
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Button(
+                                            onClick = {
+                                                scope.launch(Dispatchers.IO) {
+                                                    extractMultiple(
+                                                        fileName = mod.fileName ?: "${mod.slug}.zip",
+                                                        updateProgress = { progress, done, message ->
+                                                            // Update UI with progress
+                                                            scope.launch(Dispatchers.Main) {
+                                                                // You might want to show extraction progress
+                                                                if (done) {
+                                                                    // Show completion message
+                                                                }
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.tertiary
+                                            )
+                                        ) {
+                                            Text("Extract")
+                                        }
+                                    }
+                                } else {
+
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    downloadingMap[mod.slug] = true
+                                                    downloadFile(mod, context, modDao)
+                                                    downloadingMap[mod.slug] = false
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary
+                                            )
+                                        ) {
+                                            Text("Download")
+                                        }
+
+                                }
+                            }
+                        }
+
                         Button(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
+                                containerColor = MaterialTheme.colorScheme.outline
                             )
                         ) {
                             Text("Delete Mod")
@@ -618,15 +749,57 @@ fun ModDatabasePopup(
     val coroutineScope = rememberCoroutineScope()
     var mods by remember { mutableStateOf<List<ModDesc>>(emptyList()) }
     var currentIndex by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
 
-    // Load mods from database
     LaunchedEffect(Unit) {
         coroutineScope.launch(Dispatchers.IO) {
-            mods = modDao.getAllMods()
+            val fetchedMods = modDao.getAllMods()
+
+            val enrichedMods = fetchedMods.map { mod ->
+                if (mod.galleryUrls.isEmpty()) {
+                    val enriched = getUpdatedModGallery(mod)
+                    if (enriched != mod) {
+                        modDao.updateMod(enriched)
+                        enriched
+                    } else {
+                        mod
+                    }
+                } else {
+                    mod
+                }
+            }
+
+            mods = enrichedMods
+            loading = false
         }
     }
-
-    if (mods.isEmpty()) {
+    if (loading) {
+        Popup(
+            onDismissRequest = onDismiss,
+            properties = PopupProperties(focusable = true)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.8f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Loading mods...",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+        }
+    } else if (mods.isEmpty()) {
         // Show loading or empty state
         Popup(
             onDismissRequest = onDismiss,
@@ -646,101 +819,102 @@ fun ModDatabasePopup(
             }
         }
         return
-    }
-
-    // Show popup with current mod
-    Popup(
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(customColor.copy(alpha = 0.8f))
-                .padding(16.dp)
+    } else {
+        // Show popup with current mod
+        Popup(
+            onDismissRequest = onDismiss,
+            properties = PopupProperties(focusable = true)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .fillMaxSize()
+                    .background(customColor.copy(alpha = 0.8f))
                     .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Display current mod's fields
-                val mod = mods[currentIndex]
-                InfoRow(label = "Slug", value = mod.slug)
-                InfoRow(label = "Mod ID", value = mod.modId)
-                InfoRow(label = "Name", value = mod.name)
-                InfoRow(label = "Author", value = mod.author)
-                InfoRow(label = "Description", value = mod.description)
-                InfoRow(label = "URL", value = mod.url, isLink = true)
-                InfoRow(label = "Category", value = mod.category)
-                InfoRow(label = "Download URL", value = mod.dlUrl, isLink = true)
-                InfoRow(label = "Usage Notes", value = mod.usageNotes)
-                InfoRow(label = "Compatibility", value = mod.compat.toString())
-                InfoRow(label = "Directory", value = mod.dir)
-                InfoRow(label = "Date Added", value = mod.dateAdded)
-                InfoRow(label = "Date Updated", value = mod.dateUpdated)
-                InfoRow(label = "Direct Download", value = mod.directDownload, isLink = true, fileName = mod.fileName)
-                InfoRow(label = "Filename", value = mod.fileName)
-                InfoRow(label = "Extract To", value = mod.extractTo)
-                InfoRow(label = "Nexus File ID", value = mod.nexusFileId)
-                InfoRow(label = "Tags", value = mod.tags.joinToString(", "))
-                InfoRow(label = "On Lists", value = mod.onLists.joinToString(", "))
-                InfoRow(label = "Data Paths", value = mod.dataPaths.joinToString(", "))
-                // Display galleryUrls as a list
-                Text(
-                    text = "Gallery URLs:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                if (mod.galleryUrls.isNotEmpty()) {
-                    mod.galleryUrls.forEachIndexed { index, url ->
-                        InfoRow(label = "Gallery URL ${index + 1}", value = url, isLink = true)
-                    }
-                } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Display current mod's fields
+                    val mod = mods[currentIndex]
+                    InfoRow(label = "Slug", value = mod.slug)
+                    InfoRow(label = "Mod ID", value = mod.modId)
+                    InfoRow(label = "Name", value = mod.name)
+                    InfoRow(label = "Author", value = mod.author)
+                    InfoRow(label = "Description", value = mod.description)
+                    InfoRow(label = "URL", value = mod.url, isLink = true)
+                    InfoRow(label = "Category", value = mod.category)
+                    InfoRow(label = "Download URL", value = mod.dlUrl, isLink = true)
+                    InfoRow(label = "Usage Notes", value = mod.usageNotes)
+                    InfoRow(label = "Compatibility", value = mod.compat.toString())
+                    InfoRow(label = "Directory", value = mod.dir)
+                    InfoRow(label = "Date Added", value = mod.dateAdded)
+                    InfoRow(label = "Date Updated", value = mod.dateUpdated)
+                    InfoRow(label = "Direct Download", value = mod.directDownload, isLink = true, fileName = mod.fileName)
+                    InfoRow(label = "Filename", value = mod.fileName)
+                    InfoRow(label = "Extract To", value = mod.extractTo)
+                    InfoRow(label = "Nexus File ID", value = mod.nexusFileId)
+                    InfoRow(label = "Tags", value = mod.tags.joinToString(", "))
+                    InfoRow(label = "On Lists", value = mod.onLists.joinToString(", "))
+                    InfoRow(label = "Data Paths", value = mod.dataPaths.joinToString(", "))
+                    // Display galleryUrls as a list
                     Text(
-                        text = "No gallery URLs",
+                        text = "Gallery URLs:",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
-                }
-                InfoRow(label = "Plugins", value = mod.plugins.joinToString(", "))
+                    if (mod.galleryUrls.isNotEmpty()) {
+                        mod.galleryUrls.forEachIndexed { index, url ->
+                            InfoRow(label = "Gallery URL ${index + 1}", value = url, isLink = true)
+                        }
+                    } else {
+                        Text(
+                            text = "No gallery URLs",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
 
-                // Navigation controls
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Button(
-                        onClick = { if (currentIndex > 0) currentIndex-- },
-                        enabled = currentIndex > 0
+                    InfoRow(label = "Plugins", value = mod.plugins.joinToString(", "))
+
+                    // Navigation controls
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Previous")
+                        Button(
+                            onClick = { if (currentIndex > 0) currentIndex-- },
+                            enabled = currentIndex > 0
+                        ) {
+                            Text("Previous")
+                        }
+                        Text(
+                            text = "Mod ${currentIndex + 1} of ${mods.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        Button(
+                            onClick = { if (currentIndex < mods.size - 1) currentIndex++ },
+                            enabled = currentIndex < mods.size - 1
+                        ) {
+                            Text("Next")
+                        }
                     }
-                    Text(
-                        text = "Mod ${currentIndex + 1} of ${mods.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
+                    // Close button
                     Button(
-                        onClick = { if (currentIndex < mods.size - 1) currentIndex++ },
-                        enabled = currentIndex < mods.size - 1
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
                     ) {
-                        Text("Next")
+                        Text("Close")
                     }
-                }
-                // Close button
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                ) {
-                    Text("Close")
                 }
             }
         }

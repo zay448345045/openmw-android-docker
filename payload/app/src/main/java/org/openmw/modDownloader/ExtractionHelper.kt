@@ -1,5 +1,9 @@
 package org.openmw.modDownloader
 
+import com.github.junrar.Archive
+import com.github.junrar.ContentDescription
+import com.github.junrar.Junrar
+import com.github.junrar.rarfile.FileHeader
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
@@ -20,8 +24,9 @@ fun extractMultiple(
     fileName: String,
     updateProgress: (Float, Boolean, String) -> Unit
 ) {
-    val modDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods")
-    val archiveFile = File(modDir, fileName)
+    val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE")
+    val modDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE")
+    val archiveFile = File(cacheDir, fileName)
 
         try {
             val baseName = fileName.removeSuffix(
@@ -29,6 +34,7 @@ fun extractMultiple(
                     fileName.endsWith(".zip") -> ".zip"
                     fileName.endsWith(".7z") -> ".7z"
                     fileName.endsWith(".tar.xz") -> ".tar.xz"
+                    fileName.endsWith(".rar") -> ".rar"
                     else -> ".tar.gz"
                 }
             ).removeSuffix(".tar")
@@ -53,6 +59,11 @@ fun extractMultiple(
                 }
                 fileName.endsWith(".tar.xz") -> {
                     extractTarXz(archiveFile, destinationDir) { processed, total ->
+                        updateProgress(processed.toFloat() / total, false, fileName)
+                    }
+                }
+                fileName.endsWith(".rar") -> {
+                    extractRar(archiveFile, destinationDir) { processed, total ->
                         updateProgress(processed.toFloat() / total, false, fileName)
                     }
                 }
@@ -209,6 +220,52 @@ private fun extract7z(sevenZFile: File, destinationDir: File, updateProgress: (I
             entry = sevenZ.nextEntry
         }
         println("Extracted $entryCount entries")
+    }
+}
+
+private fun extractRar(rarFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
+    try {
+        // First pass to count entries
+        var totalEntries = 0
+        Archive(rarFile.inputStream()).use { archive ->
+            totalEntries = archive.fileHeaders.size
+        }
+
+        if (totalEntries == 0) {
+            println("No entries found in the RAR archive. Possible corruption or empty archive.")
+            return
+        }
+
+        // Second pass to actually extract with progress
+        var entryCount = 0
+        Archive(rarFile.inputStream()).use { archive ->
+            for (fileHeader in archive.fileHeaders) {
+                entryCount++
+                val entryName = fileHeader.fileName
+                val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
+
+                if (strippedName.isNotEmpty()) {
+                    println("Processing entry: ${fileHeader.fileName} -> $strippedName, " +
+                            "isDir: ${fileHeader.isDirectory}, size: ${fileHeader.unpSize}")
+
+                    val outputFile = File(destinationDir, strippedName)
+                    if (fileHeader.isDirectory) {
+                        outputFile.mkdirs()
+                    } else {
+                        outputFile.parentFile?.mkdirs()
+                        FileOutputStream(outputFile).use { outputStream ->
+                            archive.extractFile(fileHeader, outputStream)
+                        }
+                    }
+                }
+
+                updateProgress(entryCount, totalEntries)
+            }
+        }
+        println("Extracted $entryCount entries")
+    } catch (e: Exception) {
+        println("Error extracting RAR file: ${e.message}")
+        throw e
     }
 }
 

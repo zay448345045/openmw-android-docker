@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,15 +87,16 @@ fun SSOHome() {
                         settings = !settings
                     }
             )
-
-
             Column {
-                /*
-                Button(onClick = { showPopup = true }) {
-                    Text("View All Mods")
+                IconButton(onClick = { showPopup = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "View All Mods",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
 
-                 */
                 if (showPopup) {
                     ModDatabasePopup(
                         modDao = modDao,
@@ -101,6 +104,7 @@ fun SSOHome() {
                     )
                 }
             }
+
             Spacer(modifier = Modifier.width(8.dp))
             if (settings) {
                 AlertDialog(
@@ -268,6 +272,11 @@ fun RateLimitDisplay() {
                 limit = NexusInfo.hourlylimit,
                 color = MaterialTheme.colorScheme.primary
             )
+            Text(
+                text = "Resets in: ${NexusInfo.hourlyResetFormatted}",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 4.dp)
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -277,6 +286,11 @@ fun RateLimitDisplay() {
                 remaining = NexusInfo.dailyremaining,
                 limit = NexusInfo.dailylimit,
                 color = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                text = "Resets in: ${NexusInfo.dailyResetFormatted}",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             // Warning message when near limit
