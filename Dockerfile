@@ -1,5 +1,11 @@
 # syntax=docker/dockerfile:labs
-FROM rockylinux:9
+FROM rockylinux:9 AS builder
+
+# proxy settings if you need
+# ENV HTTP_PROXY=http://host.docker.internal:10809
+# ENV HTTPS_PROXY=http://host.docker.internal:10809
+# RUN echo "proxy=http://host.docker.internal:10809" >> /etc/dnf/dnf.conf
+# RUN echo "HTTP_PROXY=$HTTP_PROXY, HTTPS_PROXY=$HTTPS_PROXY" && curl -I https://www.google.com
 
 #Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
@@ -23,7 +29,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=b29850f4c6f5b32824e27a656eb117f8787aeb94
+ARG OPENMW_VERSION=cdd9bd61cdde2aa79df45372fecdfb666e1ccc90
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
@@ -400,7 +406,7 @@ RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delt
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
-RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
+RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && git checkout 585c420369efc54e0fca8ea3c1296865d18439c9 && cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
 
 # Install QT for android
@@ -453,11 +459,11 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
-#COPY --chmod=0755 openmw /root/src/openmw
-#COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
+# COPY --chmod=0755 openmw /root/src/openmw
+# COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
-RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+RUN wget -c https://github.com/jeffcwj/openmw-cn-android/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
@@ -548,10 +554,16 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r New_Launcher.zip /root/payload
+# RUN zip -r New_Launcher.zip /root/payload
+RUN mkdir /out
+RUN zip -r /out/Libs.zip /root/payload 
+# /app/src/main/jniLibs
+
+FROM scratch
+COPY --from=builder /out/Libs.zip /
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+# RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+# RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
