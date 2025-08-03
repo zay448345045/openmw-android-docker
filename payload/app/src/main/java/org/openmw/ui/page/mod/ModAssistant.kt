@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -1026,6 +1028,7 @@ fun ModValuesList(
                             var showDeleteConfirmation by remember { mutableStateOf(false) }
                             var showMoveDialog by remember { mutableStateOf(false) }
                             val isHighlighted = modValue.id == highlightedCardId
+                            val view = LocalView.current
                             val backgroundColor by animateColorAsState(
                                 when {
                                     isHighlighted -> Color(0xFF4CAF50)
@@ -1117,13 +1120,13 @@ fun ModValuesList(
                                         IconButton(
                                             modifier = Modifier.draggableHandle(
                                                 onDragStarted = {
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                        vibrate(context)
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                     }
                                                 },
                                                 onDragStopped = {
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                        vibrate(context)
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                     }
 
                                                     val currentList = categorizedModValues[selectedTabIndex].toMutableList()
