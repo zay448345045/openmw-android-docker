@@ -2,10 +2,10 @@
 FROM rockylinux:9 AS builder
 
 # proxy settings if you need
-# ENV HTTP_PROXY=http://host.docker.internal:10809
-# ENV HTTPS_PROXY=http://host.docker.internal:10809
-# RUN echo "proxy=http://host.docker.internal:10809" >> /etc/dnf/dnf.conf
-# RUN echo "HTTP_PROXY=$HTTP_PROXY, HTTPS_PROXY=$HTTPS_PROXY" && curl -I https://www.google.com
+ENV HTTP_PROXY=http://host.docker.internal:10809
+ENV HTTPS_PROXY=http://host.docker.internal:10809
+RUN echo "proxy=http://host.docker.internal:10809" >> /etc/dnf/dnf.conf
+RUN echo "HTTP_PROXY=$HTTP_PROXY, HTTPS_PROXY=$HTTPS_PROXY" && curl -I https://www.google.com
 
 #Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
@@ -29,7 +29,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=cdd9bd61cdde2aa79df45372fecdfb666e1ccc90
+ARG OPENMW_VERSION=b29850f4c6f5b32824e27a656eb117f8787aeb94
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
@@ -306,8 +306,8 @@ RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
     cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/include/gl4es
 
 # Setup MYGUI
-RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
-    mkdir -p ${HOME}/src/mygui-MyGUI${MYGUI_VERSION}/build && cd $_ && \
+RUN wget -c https://github.com/jeffcwj/mygui_cn/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
+    mkdir -p ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION}/build && cd $_ && \
     cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DMYGUI_RENDERSYSTEM=1 \
@@ -460,10 +460,10 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
 # COPY --chmod=0755 openmw /root/src/openmw
-# COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
+COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
-RUN wget -c https://github.com/jeffcwj/openmw-cn-android/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+# RUN wget -c https://github.com/jeffcwj/openmw-cn-android/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
