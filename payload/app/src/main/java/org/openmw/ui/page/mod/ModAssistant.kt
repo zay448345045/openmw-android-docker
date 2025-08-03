@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -90,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
@@ -134,12 +136,15 @@ import java.io.File
 import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
-data class ModValue(
+data class ModValue @OptIn(ExperimentalUuidApi::class) constructor(
     val id: Int,
     val category: String,
     val value: String,
-    val isChecked: Boolean
+    val isChecked: Boolean,
+    val stableId: String = Uuid.random().toString(),
 ) {
     companion object {
         fun updateUIFromModValues(
@@ -577,7 +582,10 @@ fun navigateToMod(
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @Composable
-fun ModValuesList(modValues: List<ModValue>) {
+fun ModValuesList(
+    modValues: List<ModValue>,
+    viewModel: ModAssistantViewModel = hiltViewModel()
+) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showFileBrowser by remember { mutableStateOf(false) }
 
@@ -1009,9 +1017,9 @@ fun ModValuesList(modValues: List<ModValue>) {
                 if (showMods) {
                     items(
                         categorizedModValues[selectedTabIndex],
-                        key = { it.id }) { modValue ->
-                        ReorderableItem(reorderableLazyListState, key = modValue.id) {
-                            var isDragging by remember { mutableStateOf(false) }
+                        key = { it.stableId }) { modValue ->
+                        ReorderableItem(reorderableLazyListState, key = modValue.stableId) { isDragging ->
+//                            var isDragging by remember { mutableStateOf(false) }
                             var showPopup by remember { mutableStateOf(false) }
                             var showDialog2 by remember { mutableStateOf(false) }
                             val isChecked = modValue.isChecked
@@ -1026,18 +1034,19 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     else -> MaterialTheme.colorScheme.surface
                                 }, label = ""
                             )
+                            val scaling by animateFloatAsState(if (isDragging) 1.05f else 1f)
                             Card(
                                 colors = CardDefaults.cardColors(
                                     containerColor = backgroundColor,
                                 ),
-                                modifier = Modifier.then(
-                                    if (isDragging) Modifier.graphicsLayer(
-                                        scaleX = pulse,
-                                        scaleY = pulse
-                                    ) else Modifier
-                                ),
+
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = scaling
+                                        scaleY = scaling
+                                    },
                                 elevation = CardDefaults.cardElevation(
-                                    if (isHighlighted) 8.dp else 4.dp
+                                    if (isDragging) 8.dp else 4.dp
                                 ),
                                 onClick = { showPopup = true },
                             ) {
@@ -1108,13 +1117,11 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         IconButton(
                                             modifier = Modifier.draggableHandle(
                                                 onDragStarted = {
-                                                    isDragging = true
                                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                                         vibrate(context)
                                                     }
                                                 },
                                                 onDragStopped = {
-                                                    isDragging = false
                                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                                         vibrate(context)
                                                     }
@@ -1140,8 +1147,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         targetCategory = modifiedCategory  // This ensures only that section is updated
                                                     )
 
-                                                    // Reload the UI
-                                                    categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                    // Reload the UI (no need)
+                                                    // categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
 
                                             ),
