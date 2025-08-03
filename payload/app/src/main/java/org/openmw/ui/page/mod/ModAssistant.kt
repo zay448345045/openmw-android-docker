@@ -1,4 +1,4 @@
-package org.openmw.utils
+package org.openmw.ui.page.mod
 
 import android.content.Context
 import android.os.Build
@@ -114,7 +114,20 @@ import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.hasInternetPermission
 import org.openmw.ui.view.vibrate
+import org.openmw.utils.DeltaScreen
+import org.openmw.utils.FileBrowserMode
+import org.openmw.utils.FileBrowserPopup
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.IniSettings
+import org.openmw.utils.MToast
+import org.openmw.utils.ModFilterAndDisplay
+import org.openmw.utils.S3LightFixes
+import org.openmw.utils.TranslateText
+import org.openmw.utils.UserManageAssets
+import org.openmw.utils.findFilesWithExtensions
+import org.openmw.utils.getLayoutType
+import org.openmw.utils.stringRes
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
@@ -589,7 +602,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val foundFiles = remember { mutableStateListOf<String>() }
     val orientation = LocalConfiguration.current.orientation
-    val newModValues = readModValues()
+    val newModValues by lazy { readModValues() }
     val stateSB = rememberScrollAreaState(lazyListState)
     var expanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -1549,7 +1562,10 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             }
                                         },
                                         title = { Text(stringResource(R.string.confirm_action)) },
-                                        text = { Text(String.format(stringResource(R.string.switch_the_category_to_tip), if (modValue.category == "content") stringRes(R.string.groundcover) else stringRes(R.string.content))) }
+                                        text = { Text(String.format(stringResource(R.string.switch_the_category_to_tip), if (modValue.category == "content") stringRes(
+                                            R.string.groundcover
+                                        ) else stringRes(R.string.content)
+                                        )) }
                                     )
                                 }
                             }

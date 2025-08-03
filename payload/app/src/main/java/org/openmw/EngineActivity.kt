@@ -145,10 +145,12 @@ class EngineActivity : SDLActivity() {
         hideSystemBars(this) // fix sometimes systemBars will show again
     }
 
-    /*override fun onDestroy() {
+    override fun onDestroy() {
         super.onDestroy()
+        finishAffinity() // kill all activity
         Process.killProcess(Process.myPid())
-    }*/
+//        exitProcess(0)
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     @SuppressLint("ClickableViewAccessibility")

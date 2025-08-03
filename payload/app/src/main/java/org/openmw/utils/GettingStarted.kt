@@ -94,10 +94,7 @@ fun MyAlertDialog(
                             scope.launch {
                                 setTutorial(context, true)
                             }
-                            val intent = Intent(context, EngineActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
+                            context.startGame()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
