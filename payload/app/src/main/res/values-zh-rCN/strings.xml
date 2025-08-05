@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Alpha-3启动器</string>
     <string name="searching_for_morrowind_esm">正在搜索Morrowind.esm...</string>
     <string name="config_file_missing">配置文件缺失</string>
     <string name="openmw_config_file_not_found_msg">未找到OpenMW配置文件\n请手动选择游戏文件</string>
@@ -278,6 +279,7 @@
     <string name="sd_card_directory_not_found">未找到SD卡文件夹</string>
     <string name="select_charset">选择编码</string>
     <string name="charset_changed_to">编码已修改为</string>
-    <string name="btn_dismiss">Dismiss</string>
-    <string name="loading">Loading</string>
+    <string name="btn_dismiss">取消</string>
+    <string name="loading">加载中</string>
+    <string name="failed_to_save_openmw_config">保存OpenMW配置失败</string>
 </resources>

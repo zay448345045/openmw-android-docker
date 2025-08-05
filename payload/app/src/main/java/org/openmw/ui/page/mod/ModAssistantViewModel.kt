@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.ui.view.addCustomLog
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.OpenMWConfigUtils
 import org.openmw.utils.findFilesWithExtensions
 import java.io.File
 import java.util.regex.Pattern
@@ -303,45 +304,43 @@ class ModAssistantViewModel @Inject constructor(
         return if (start != -1) Pair(start, end) else null
     }
 
-    fun writeModValuesToFile(
+    /**
+     * save list to openmw.cfg
+     */
+    suspend fun writeModValuesToFile(
         modValues: List<ModValue>,
         filePath: String = Constants.USER_OPENMW_CFG,
-        targetCategory: String? = null  // If set, only updates this category's section
+        targetCategory: String? = null,  // If set, only updates this category's section
+        onFinish: (Boolean) -> Unit = {}
     ) {
-        val file = File(filePath)
-        if (!file.exists()) return
+        withContext(Dispatchers.IO) {
+            val file = File(filePath)
+            if (!file.exists()) {
+                onFinish(false)
+                return@withContext
+            }
 
-        val lines = file.readLines().toMutableList()
+            val openMWCfg = OpenMWConfigUtils.getOpenMWConfig().toMutableMap()
 
-        // If a targetCategory is specified, only modify that section
-        if (targetCategory != null) {
-            val (start, end) = findCategoryBounds(file, targetCategory) ?: return
+            if (targetCategory != null && OpenMWConfigUtils.ConfigKeyType.list.contains(targetCategory)) {
+                val newCategoryLines = modValues
+                    .filter { it.category == targetCategory }
+                    .sortedBy { it.id }
+                    .map { modValue ->
+                        if (modValue.isChecked) "${modValue.category}=${modValue.value}"
+                        else ";${modValue.category}=${modValue.value}"
+                    }
 
-            // Filter modValues for the target category
-            val newCategoryLines = modValues
-                .filter { it.category == targetCategory }
-                .sortedBy { it.id }
-                .map { modValue ->
-                    if (modValue.isChecked) "${modValue.category}=${modValue.value}"
-                    else ";${modValue.category}=${modValue.value}"
+                OpenMWConfigUtils.ConfigKeyType.getByKey(targetCategory)?.let {
+                    openMWCfg[it] = newCategoryLines
                 }
-
-            // Replace only the target section
-            lines.subList(start, end + 1).clear()
-            lines.addAll(start, newCategoryLines)
-        } else {
-            // Fallback: Full rewrite (original behavior)
-            val newLines = modValues
-                .sortedBy { it.id }
-                .map { modValue ->
-                    if (modValue.isChecked) "${modValue.category}=${modValue.value}"
-                    else ";${modValue.category}=${modValue.value}"
-                }
-            lines.clear()
-            lines.addAll(newLines)
+                OpenMWConfigUtils.saveOpenMWConfig(openMWCfg)
+                onFinish(true)
+            } else {
+                onFinish(false)
+                return@withContext
+            }
         }
-
-        file.writeText(lines.joinToString("\n"))
     }
 
     fun searchMods(query: String, modValues: List<ModValue>, category: String?): List<ModValue> {
