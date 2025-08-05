@@ -790,11 +790,19 @@ fun ModValuesList(
                                                     val modifiedCategory = categories[selectedTabIndex]
 
                                                     // Write ONLY the modified category's section
-                                                    viewModel.writeModValuesToFile(
-                                                        modValues = categorizedModValues.flatten(),
-                                                        filePath = Constants.USER_OPENMW_CFG,
-                                                        targetCategory = modifiedCategory  // This ensures only that section is updated
-                                                    )
+                                                    coroutineScope.launch {
+                                                        viewModel.writeModValuesToFile(
+                                                            modValues = categorizedModValues.flatten(),
+                                                            filePath = Constants.USER_OPENMW_CFG,
+                                                            targetCategory = modifiedCategory,  // This ensures only that section is updated
+                                                            onFinish = { isSuccess ->
+                                                                if (!isSuccess) {
+                                                                    MToast(stringRes(R.string.failed_to_save_openmw_config))
+                                                                }
+                                                            }
+                                                        )
+                                                    }
+
 
                                                     // Reload the UI (no need)
                                                     // categorizedModValues = ModValue.updateUIFromModValues(categories)
