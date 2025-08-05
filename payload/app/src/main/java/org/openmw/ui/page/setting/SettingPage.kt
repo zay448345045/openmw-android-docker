@@ -65,6 +65,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.EngineActivity
+import org.openmw.MainActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.view.MyTopBar
@@ -94,9 +95,10 @@ import org.openmw.utils.InitialDirectorySelection
 import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.ui.view.RotatingImageBackground
-import org.openmw.utils.LandscapeSettings
+import org.openmw.ui.page.mod.LandscapeSettings
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
+import org.openmw.utils.startGame
 import org.openmw.utils.stringRes
 import java.io.File
 
@@ -508,6 +510,7 @@ fun ToggleFeatureSwitch(context: Context) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeaturesSwitches() {
     val scope = rememberCoroutineScope()
@@ -524,6 +527,24 @@ fun FeaturesSwitches() {
     val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
     Column {
+        // Conditionally display the "Exit to Launcher" button at the bottom center
+        if (configureControls) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(),
+            ) {
+                Button(
+                    onClick = {
+                        launchedActivity = false
+                        configureControls = false
+                        /*(context as? Activity)?.finish()*/
+                        context.startActivity(Intent(context, MainActivity::class.java))
+                    }
+                ) {
+                    Text(stringResource(R.string.return_to_launcher))
+                }
+            }
+        }
         if (!launchedActivity) {
             OpenMW()
         }
@@ -1039,23 +1060,7 @@ fun FeaturesSwitches() {
                 GameFilesPreferences.saveButtonShape(context, selectedShape)
             }
         }
-        // Conditionally display the "Exit to Launcher" button at the bottom center
-        if (configureControls) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(),
-            ) {
-                Button(
-                    onClick = {
-                        launchedActivity = false
-                        configureControls = false
-                        (context as? Activity)?.finish()
-                    }
-                ) {
-                    Text(stringResource(R.string.return_to_launcher))
-                }
-            }
-        }
+
         if (!launchedActivity) {
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             // Add the new feature enabled switch
@@ -1607,10 +1612,7 @@ fun ControlsInsert() {
     Button(
         onClick = {
             configureControls = true
-            val intent = Intent(context, EngineActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
+            context.startGame()
         },
         modifier = Modifier
             .fillMaxWidth()

@@ -95,7 +95,7 @@ class UserManageAssets(val context: Context) {
         } else {
             ""
         }
-        val RANDOM_NUM = "2.6.1"
+        val RANDOM_NUM = "Alpha-22556"
 
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
 

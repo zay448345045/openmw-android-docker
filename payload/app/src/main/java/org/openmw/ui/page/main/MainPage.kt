@@ -1,8 +1,6 @@
 package org.openmw.ui.page.main
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
-import android.widget.ProgressBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -32,25 +30,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.navigation.compose.hiltViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.openmw.Constants
 import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.ui.controls.UIStateManager.customCFG
@@ -60,11 +50,9 @@ import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.GameFilesPreferences.storeGameFilesPath
-import org.openmw.utils.MToast
-import org.openmw.utils.ModValuesList
+import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
-import org.openmw.utils.readModValues
+import org.openmw.ui.page.mod.readModValues
 import org.openmw.utils.stringRes
 import java.io.File
 

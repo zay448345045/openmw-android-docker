@@ -755,6 +755,11 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * Observe all folders in Alpha3, to log the file create/modify/delete
+ * very slow if there are too many mods in Alpha3 folder
+ * some device will crash when there are too much folders
+ */
 class MultiPathFileObserver(
     private val rootPaths: List<String>
 ) {
@@ -775,7 +780,7 @@ class MultiPathFileObserver(
                 }
             }
             observers.add(observer)
-            observer.startWatching()
+            // observer.startWatching()
 
             file.listFiles()?.forEach {
                 addObservers(it)

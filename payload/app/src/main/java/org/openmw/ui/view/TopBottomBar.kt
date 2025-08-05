@@ -62,6 +62,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.MToast
 import org.openmw.utils.UserManageAssets
+import org.openmw.utils.startGame
 import org.openmw.utils.stringRes
 import java.io.File
 
@@ -125,9 +126,6 @@ fun MyFloatingActionButton() {
     FloatingActionButton(
         onClick = {
             UIStateManager.configureControls = false
-            val intent = Intent(context, EngineActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             if (!bypassGameCheck) {
                 val uri = savedPath
                 if (uri != null) {
@@ -137,24 +135,24 @@ fun MyFloatingActionButton() {
                         if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                             editMode = false
                             launchedActivity = true
-                            context.startActivity(intent)
+                            context.startGame()
                         } else {
                             MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                         }
                     } else if (codeGroupOption == "UQM") {
                         // Additional logic for UQM can be added here if needed
                         launchedActivity = true
-                        context.startActivity(intent)
+                        context.startGame()
                     }
                 }
             } else {
                 if (codeGroupOption == "OpenMW") {
                     launchedActivity = true
-                    context.startActivity(intent)
+                    context.startGame()
                 } else if (codeGroupOption == "UQM") {
                     // Additional logic for UQM can be added here if needed
                     launchedActivity = true
-                    context.startActivity(intent)
+                    context.startGame()
                 }
             }
         },
@@ -231,10 +229,7 @@ fun BarOptions (context: Context) {
                     UIStateManager.useNavmesh = true
 
                     // Start the navmesh activity
-                    val intent = Intent(context, EngineActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
+                    context.startGame()
                 }
             )
             DropdownMenuItem(

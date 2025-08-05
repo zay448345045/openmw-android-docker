@@ -1,15 +1,17 @@
-package org.openmw.utils
+package org.openmw.ui.page.mod
 
 import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -78,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -90,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
@@ -114,19 +118,35 @@ import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.hasInternetPermission
 import org.openmw.ui.view.vibrate
+import org.openmw.utils.DeltaScreen
+import org.openmw.utils.FileBrowserMode
+import org.openmw.utils.FileBrowserPopup
+import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.IniSettings
+import org.openmw.utils.MToast
+import org.openmw.utils.ModFilterAndDisplay
+import org.openmw.utils.S3LightFixes
+import org.openmw.utils.TranslateText
+import org.openmw.utils.UserManageAssets
+import org.openmw.utils.findFilesWithExtensions
+import org.openmw.utils.getLayoutType
+import org.openmw.utils.stringRes
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
-data class ModValue(
+data class ModValue @OptIn(ExperimentalUuidApi::class) constructor(
     val id: Int,
     val category: String,
     val value: String,
-    val isChecked: Boolean
+    val isChecked: Boolean,
+    val stableId: String = Uuid.random().toString(),
 ) {
     companion object {
         fun updateUIFromModValues(
@@ -564,7 +584,10 @@ fun navigateToMod(
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
 @Composable
-fun ModValuesList(modValues: List<ModValue>) {
+fun ModValuesList(
+    modValues: List<ModValue>,
+    viewModel: ModAssistantViewModel = hiltViewModel()
+) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var showFileBrowser by remember { mutableStateOf(false) }
 
@@ -589,7 +612,7 @@ fun ModValuesList(modValues: List<ModValue>) {
     var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val foundFiles = remember { mutableStateListOf<String>() }
     val orientation = LocalConfiguration.current.orientation
-    val newModValues = readModValues()
+    val newModValues by lazy { readModValues() }
     val stateSB = rememberScrollAreaState(lazyListState)
     var expanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -996,15 +1019,16 @@ fun ModValuesList(modValues: List<ModValue>) {
                 if (showMods) {
                     items(
                         categorizedModValues[selectedTabIndex],
-                        key = { it.id }) { modValue ->
-                        ReorderableItem(reorderableLazyListState, key = modValue.id) {
-                            var isDragging by remember { mutableStateOf(false) }
+                        key = { it.stableId }) { modValue ->
+                        ReorderableItem(reorderableLazyListState, key = modValue.stableId) { isDragging ->
+//                            var isDragging by remember { mutableStateOf(false) }
                             var showPopup by remember { mutableStateOf(false) }
                             var showDialog2 by remember { mutableStateOf(false) }
                             val isChecked = modValue.isChecked
                             var showDeleteConfirmation by remember { mutableStateOf(false) }
                             var showMoveDialog by remember { mutableStateOf(false) }
                             val isHighlighted = modValue.id == highlightedCardId
+                            val view = LocalView.current
                             val backgroundColor by animateColorAsState(
                                 when {
                                     isHighlighted -> Color(0xFF4CAF50)
@@ -1013,18 +1037,19 @@ fun ModValuesList(modValues: List<ModValue>) {
                                     else -> MaterialTheme.colorScheme.surface
                                 }, label = ""
                             )
+                            val scaling by animateFloatAsState(if (isDragging) 1.05f else 1f)
                             Card(
                                 colors = CardDefaults.cardColors(
                                     containerColor = backgroundColor,
                                 ),
-                                modifier = Modifier.then(
-                                    if (isDragging) Modifier.graphicsLayer(
-                                        scaleX = pulse,
-                                        scaleY = pulse
-                                    ) else Modifier
-                                ),
+
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = scaling
+                                        scaleY = scaling
+                                    },
                                 elevation = CardDefaults.cardElevation(
-                                    if (isHighlighted) 8.dp else 4.dp
+                                    if (isDragging) 8.dp else 4.dp
                                 ),
                                 onClick = { showPopup = true },
                             ) {
@@ -1095,15 +1120,13 @@ fun ModValuesList(modValues: List<ModValue>) {
                                         IconButton(
                                             modifier = Modifier.draggableHandle(
                                                 onDragStarted = {
-                                                    isDragging = true
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                        vibrate(context)
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                     }
                                                 },
                                                 onDragStopped = {
-                                                    isDragging = false
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                        vibrate(context)
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                     }
 
                                                     val currentList = categorizedModValues[selectedTabIndex].toMutableList()
@@ -1127,8 +1150,8 @@ fun ModValuesList(modValues: List<ModValue>) {
                                                         targetCategory = modifiedCategory  // This ensures only that section is updated
                                                     )
 
-                                                    // Reload the UI
-                                                    categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                    // Reload the UI (no need)
+                                                    // categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
 
                                             ),
@@ -1549,7 +1572,10 @@ fun ModValuesList(modValues: List<ModValue>) {
                                             }
                                         },
                                         title = { Text(stringResource(R.string.confirm_action)) },
-                                        text = { Text(String.format(stringResource(R.string.switch_the_category_to_tip), if (modValue.category == "content") stringRes(R.string.groundcover) else stringRes(R.string.content))) }
+                                        text = { Text(String.format(stringResource(R.string.switch_the_category_to_tip), if (modValue.category == "content") stringRes(
+                                            R.string.groundcover
+                                        ) else stringRes(R.string.content)
+                                        )) }
                                     )
                                 }
                             }

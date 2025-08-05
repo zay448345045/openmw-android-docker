@@ -16,10 +16,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -47,8 +51,10 @@ import org.openmw.utils.PermissionHelper
 import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
 import org.openmw.utils.UserManageAssets
 import org.openmw.ui.view.currentDeviceRealSize
-import org.openmw.utils.readModValues
+import org.openmw.ui.page.mod.readModValues
+import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.updateResolutionInConfig
+import org.openmw.utils.stringRes
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
@@ -88,10 +94,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Suppress("RECEIVER_NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
-    @OptIn(DelicateCoroutinesApi::class, ExperimentalFoundationApi::class)
+    @OptIn(ExperimentalFoundationApi::class)
     private fun proceedWithNextSteps() {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.Main) {
             GameFilesPreferences.initialize(this@MainActivity)
 
             firstLaunch = true
@@ -106,33 +111,47 @@ class MainActivity : ComponentActivity() {
             // hideSystemBars(this@MainActivity)
 
             setContent {
-                startObservingCodeGroup(this@MainActivity, uiScope)
-                val configFilePath = Constants.SETTINGS_FILE
-                configFileObserver = ConfigFileObserver(configFilePath)
-                configFileObserver.startWatching()
-
-                val pathsToWatch = listOf(
-                    Constants.USER_FILE_STORAGE,
-                    filesDir.absolutePath,
-                    filesDir.parentFile.absolutePath,
-                    Constants.SECOND_USER_FILE_STORAGE,
-                    applicationInfo.nativeLibraryDir
-                )
-                fileObserver = MultiPathFileObserver(pathsToWatch)
-                fileObserver.startWatching()
-
-                val showDialog = remember { mutableStateOf(true) }
-                val modValues by lazy { readModValues() }
-                val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
-                val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)
-
-                if (!avoidInsertion) {
-                    updateResolutionInConfig(width, height)
-                }
                 OpenMWTheme(
                     darkTheme = true // have to force it bcs hardcode color is used
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
+                        val scope = rememberCoroutineScope()
+                        var showInitingDialog by rememberSaveable { mutableStateOf(false) }
+                        if (showInitingDialog) {
+                            ProgressDialog(
+                                text = stringRes(R.string.loading)
+                            )
+                        }
+                        LaunchedEffect(Unit) {
+                            showInitingDialog = true
+                            scope.launch(Dispatchers.IO) {
+                                startObservingCodeGroup(this@MainActivity, uiScope)
+                                val configFilePath = Constants.SETTINGS_FILE
+                                configFileObserver = ConfigFileObserver(configFilePath)
+                                configFileObserver.startWatching()
+
+                                val pathsToWatch = listOf(
+                                    Constants.USER_FILE_STORAGE,
+                                    filesDir.absolutePath,
+                                    filesDir.parentFile!!.absolutePath,
+                                    Constants.SECOND_USER_FILE_STORAGE,
+                                    applicationInfo.nativeLibraryDir
+                                )
+//                                fileObserver = MultiPathFileObserver(pathsToWatch)
+//                                fileObserver.startWatching()
+                                showInitingDialog = false
+                            }
+                        }
+
+                        val showDialog = remember { mutableStateOf(true) }
+                        val modValues by lazy { readModValues() }
+                        val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
+                        val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)
+
+                        if (!avoidInsertion) {
+                            updateResolutionInConfig(width, height)
+                        }
+
                         if (whatsNew) {
                             MyAlertDialog(showDialog = showDialog)
                         }
@@ -150,10 +169,10 @@ class MainActivity : ComponentActivity() {
     public override fun onDestroy() {
         finish()
         configFileObserver.stopWatching()
-        fileObserver.stopWatching()
+//        fileObserver.stopWatching()
         uiScope.cancel()
         super.onDestroy()
-        Process.killProcess(Process.myPid())
+        // Process.killProcess(Process.myPid())
     }
 }
 
