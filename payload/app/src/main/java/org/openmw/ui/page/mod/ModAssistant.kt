@@ -64,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,29 +142,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-data class ModValue @OptIn(ExperimentalUuidApi::class) constructor(
-    val id: Int,
-    val category: String,
-    val value: String,
-    val isChecked: Boolean,
-    val stableId: String = Uuid.random().toString(),
-) {
-    companion object {
-        fun updateUIFromModValues(
-            categories: List<String>,
-            configPath: String = Constants.USER_OPENMW_CFG
-        ): List<List<ModValue>> {
-            return readModValues(configPath).categorizeModValues(categories)
-        }
-    }
-}
-
-fun List<ModValue>.categorizeModValues(categories: List<String>): List<List<ModValue>> {
-    return categories.map { category ->
-        this.filter { it.category == category }
-    }
-}
-
 @Composable
 fun PathCorrectorDialog(
     changes: Map<String, String>,
@@ -215,429 +193,29 @@ fun PathCorrectorDialog(
     )
 }
 
-suspend fun pathCorrector(): Map<String, String> {
-    val configFilePath = Constants.USER_OPENMW_CFG
-    val configFile = File(configFilePath)
-    val results = mutableMapOf<String, String>()
-
-    withContext(Dispatchers.IO) {
-        configFile.readLines().filter { it.startsWith("data=") }.forEach { line ->
-            val dataPath = line.substringAfter("data=")
-            val dataDirectory = File(dataPath)
-
-            // Check if the path is valid
-            if (!dataDirectory.exists() || !dataDirectory.isDirectory) {
-                val fileName = dataDirectory.name
-                val searchResult = searchFile(Environment.getExternalStorageDirectory(), fileName)
-
-                if (searchResult != null) {
-                    val correctedLine = "data=$searchResult"
-                    results[line] = correctedLine
-                }
-            }
-        }
-    }
-
-    return results
-}
-
-fun applyChanges(changes: Map<String, String>) {
-    val configFilePath = Constants.USER_OPENMW_CFG
-    val configFile = File(configFilePath)
-    val existingLines = configFile.readLines().toMutableList()
-
-    val updatedLines = existingLines.map { line ->
-        changes[line] ?: line
-    }
-
-    configFile.writeText(updatedLines.joinToString("\n"))
-}
-
-fun searchFile(directory: File, fileName: String): String? {
-    directory.listFiles()?.forEach { file ->
-        if (file.isDirectory) {
-            if (file.name.equals(fileName, ignoreCase = true)) {
-                return file.absolutePath
-            } else {
-                val result = searchFile(file, fileName)
-                if (result != null) {
-                    return result
-                }
-            }
-        }
-    }
-    return null
-}
-
-suspend fun startSearch(updateStatus: (String) -> Unit): List<String> {
-    val basePath = Environment.getExternalStorageDirectory().toString()
-    val baseDirectory = File(basePath)
-    val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
-    val filterList = listOf("Morrowind.bsa", "Bloodmoon.bsa", "Tribunal.bsa") // Add your filters here
-    val results = mutableListOf<String>()
-
-    withContext(Dispatchers.IO) {
-        searchFiles(baseDirectory, extensions, results, updateStatus, filterList)
-    }
-    return results
-}
-
-suspend fun searchFiles(directory: File, extensions: Array<String>, results: MutableList<String>, updateStatus: (String) -> Unit, filterList: List<String>) {
-    directory.listFiles()?.forEach { file ->
-        if (file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
-            searchFiles(file, extensions, results, updateStatus, filterList)
-        } else if (!file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
-            val fileName = file.name.lowercase()
-            if (extensions.any { fileName.endsWith(it) }) {
-                results.add(file.absolutePath)
-
-                withContext(Dispatchers.Main) {
-                    updateStatus(file.absolutePath)
-                }
-            }
-        }
-    }
-}
-
-fun updateConfigFile(files: List<String>) {
-    val configFilePath = Constants.USER_OPENMW_CFG
-    val configFile = File(configFilePath)
-    val existingLines = configFile.readLines().toMutableList()
-    val newLines = mutableListOf<String>()
-
-    val dataLines = existingLines.filter { it.startsWith("data=") }.toMutableList()
-    val contentLines = existingLines.filter { it.startsWith("content=") }.toMutableList()
-    val groundcoverLines = existingLines.filter { it.startsWith("groundcover=") }.toMutableList()
-
-    val groundcoverPattern = Pattern.compile("Rem_.*", Pattern.CASE_INSENSITIVE) // Modify this regex to match your pattern
-
-    files.forEach { filePath ->
-        val file = File(filePath)
-        val directoryPath = file.parent
-        val fileName = file.name
-
-        val dataLine = "data=$directoryPath"
-        val categoryLine = if (groundcoverPattern.matcher(fileName).matches()) {
-            "groundcover=$fileName"
-        } else {
-            "content=$fileName"
-        }
-
-        if (!dataLines.contains(dataLine)) {
-            dataLines.add(dataLine)
-        }
-
-        if (categoryLine.startsWith("groundcover=") && !groundcoverLines.contains(categoryLine)) {
-            groundcoverLines.add(categoryLine)
-        } else if (categoryLine.startsWith("content=") && !contentLines.contains(categoryLine)) {
-            contentLines.add(categoryLine)
-        }
-    }
-
-    newLines.addAll(dataLines)
-    newLines.addAll(contentLines)
-    newLines.addAll(groundcoverLines)
-
-    configFile.writeText(newLines.joinToString("\n"))
-}
-
-fun modPathSelection(context: Context, directory: File, onPathPersisted: (String?) -> Unit) {
-    try {
-        CoroutineScope(Dispatchers.IO).launch {
-            val ignoreList = listOf("Morrowind.bsa", "Tribunal.bsa", "Bloodmoon.bsa")
-            val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
-            val selectedDirectory = DocumentFile.fromFile(directory)
-            val files = findFilesWithExtensions(selectedDirectory, extensions)
-            val modPath = directory.absolutePath
-
-            // Read existing content from the file as raw lines
-            val file = File(Constants.USER_OPENMW_CFG)
-            val existingLines = if (file.exists()) {
-                file.readLines().toMutableList()
-            } else {
-                mutableListOf()
-            }
-
-            // Create new mod values
-            val newModValues = files.mapIndexed { index, file ->
-                val fileName = file.name ?: ""
-                val nameWithoutExtension = fileName.substringBeforeLast(".")
-                val extension = fileName.substringAfterLast(".")
-                ModValue(index + 1, "content", "$nameWithoutExtension.$extension", isChecked = true)
-            }.toMutableList().filter { it.value !in ignoreList }.toMutableList()
-
-            newModValues.add(ModValue(newModValues.size + 1, "data", modPath, isChecked = true))
-
-            // Convert new mod values to file lines
-            val newContentLines = newModValues
-                .filter { it.category == "content" }
-                .map { "content=${it.value}" }
-                .toSet()
-
-            val newDataLines = newModValues
-                .filter { it.category == "data" }
-                .map { "data=\"${it.value}\"" }
-                .toSet()
-
-            // Find insertion points for each category
-            val lastContentIndex = existingLines.indexOfLast { it.startsWith("content=") }
-            val lastDataIndex = existingLines.indexOfLast { it.startsWith("data=") }
-
-            // Create a new list with inserted lines
-            val updatedLines = existingLines.toMutableList()
-
-            // Insert new content lines after the last existing content line
-            newContentLines.forEach { line ->
-                if (!existingLines.contains(line)) {
-                    if (lastContentIndex != -1) {
-                        updatedLines.add(lastContentIndex + 1, line)
-                    } else {
-                        // If no existing content lines, find or create the Plugins section
-                        val pluginsSectionIndex = existingLines.indexOfFirst { it.contains("## Plugins") }
-                        if (pluginsSectionIndex != -1) {
-                            // Add after the section header
-                            updatedLines.add(pluginsSectionIndex + 1, line)
-                        } else {
-                            // Add at the end if no section found
-                            updatedLines.add(line)
-                        }
-                    }
-                }
-            }
-
-            // Insert new data lines after the last existing data line
-            newDataLines.forEach { line ->
-                if (!existingLines.contains(line)) {
-                    if (lastDataIndex != -1) {
-                        updatedLines.add(lastDataIndex + 1, line)
-                    } else {
-                        // If no existing data lines, find or create the Data Paths section
-                        val dataSectionIndex = existingLines.indexOfFirst { it.contains("## Data Paths") }
-                        if (dataSectionIndex != -1) {
-                            // Add after the section header
-                            updatedLines.add(dataSectionIndex + 1, line)
-                        } else {
-                            // Add at the end if no section found
-                            updatedLines.add(line)
-                        }
-                    }
-                }
-            }
-
-            // Write the updated lines back to the file
-            file.bufferedWriter().use { writer ->
-                updatedLines.forEach { line ->
-                    writer.write(line)
-                    writer.newLine()
-                }
-            }
-
-            if (files.isNotEmpty()) {
-                onPathPersisted(modPath)
-            } else {
-                onPathPersisted("")
-            }
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        onPathPersisted(null)
-    }
-}
-
-/**
- * Finds the start and end line numbers of a given category in the file.
- * Returns a Pair<Int, Int> (startLine, endLine), or null if not found.
- */
-private fun findCategoryBounds(file: File, category: String): Pair<Int, Int>? {
-    val lines = file.readLines()
-    var start = -1
-    var end = -1
-
-    lines.forEachIndexed { index, line ->
-        val trimmedLine = line.trim()
-        if (trimmedLine.startsWith(category) || trimmedLine.startsWith(";$category")) {
-            if (start == -1) start = index
-            end = index
-        } else if (start != -1 && "=" in trimmedLine && !trimmedLine.startsWith(" ") && !trimmedLine.startsWith("#")) {
-            // Stop if we hit a different category (new unindented key-value line)
-            return@forEachIndexed
-        }
-    }
-
-    return if (start != -1) Pair(start, end) else null
-}
-
-fun readModValues(
-    configPath: String = Constants.USER_OPENMW_CFG,
-    validCategories: Set<String> = setOf("data", "content", "groundcover")
-): List<ModValue> {
-    val values = mutableListOf<ModValue>()
-    val configFile = File(configPath)
-
-    if (!configFile.exists()) return emptyList()
-
-    configFile.forEachLine { line ->
-        val trimmedLine = line.trim()
-        if ("=" in trimmedLine) {
-            try {
-                val isChecked = !trimmedLine.startsWith(";")
-                val (category, value) = trimmedLine.removePrefix(";").split("=", limit = 2).map { it.trim() }
-                if (category in validCategories) {
-                    values.add(ModValue(values.size + 1, category, value, isChecked))
-                }
-            } catch (e: Exception) {
-                // Log or handle malformed lines if needed
-                println("Skipping malformed line: $trimmedLine")
-            }
-        }
-    }
-    return values
-}
-
-fun writeModValuesToFile(
-    modValues: List<ModValue>,
-    filePath: String = Constants.USER_OPENMW_CFG,
-    targetCategory: String? = null  // If set, only updates this category's section
-) {
-    val file = File(filePath)
-    if (!file.exists()) return
-
-    val lines = file.readLines().toMutableList()
-
-    // If a targetCategory is specified, only modify that section
-    if (targetCategory != null) {
-        val (start, end) = findCategoryBounds(file, targetCategory) ?: return
-
-        // Filter modValues for the target category
-        val newCategoryLines = modValues
-            .filter { it.category == targetCategory }
-            .sortedBy { it.id }
-            .map { modValue ->
-                if (modValue.isChecked) "${modValue.category}=${modValue.value}"
-                else ";${modValue.category}=${modValue.value}"
-            }
-
-        // Replace only the target section
-        lines.subList(start, end + 1).clear()
-        lines.addAll(start, newCategoryLines)
-    } else {
-        // Fallback: Full rewrite (original behavior)
-        val newLines = modValues
-            .sortedBy { it.id }
-            .map { modValue ->
-                if (modValue.isChecked) "${modValue.category}=${modValue.value}"
-                else ";${modValue.category}=${modValue.value}"
-            }
-        lines.clear()
-        lines.addAll(newLines)
-    }
-
-    file.writeText(lines.joinToString("\n"))
-}
-
-fun searchMods(query: String, modValues: List<ModValue>, category: String?): List<ModValue> {
-    return modValues.filter {
-        (category == null || it.category == category) && it.value.contains(query, ignoreCase = true)
-    }
-}
-
-fun navigateToMod(
-    modValue: ModValue,
-    categorizedModValues: List<List<ModValue>>,
-    setSelectedTabIndex: (Int) -> Unit,
-    lazyListState: LazyListState,
-    coroutineScope: CoroutineScope,
-    setHighlightedCardId: (Int?) -> Unit  // New parameter
-) {
-    setHighlightedCardId(modValue.id)  // Set the highlighted card
-
-    // Reset after 3 seconds
-    coroutineScope.launch {
-        delay(3000)
-        setHighlightedCardId(null)
-    }
-
-    val tabIndex = categorizedModValues.indexOfFirst { categoryList ->
-        categoryList.any { it.id == modValue.id }
-    }
-    if (tabIndex != -1) {
-        setSelectedTabIndex(tabIndex)
-        val itemIndex = categorizedModValues[tabIndex].indexOfFirst { it.id == modValue.id }
-        if (itemIndex != -1) {
-            coroutineScope.launch {
-                try {
-                    lazyListState.scrollToItem(itemIndex)
-                } catch (e: Exception) {
-                    addCustomLog(
-                        "Error scrolling: ${e.message}",
-                        textSize = 14,
-                        textColor = Color.Red
-                    )
-                }
-            }
-        }
-    }
-}
-
-@InternalCoroutinesApi
-@OptIn(ExperimentalMaterial3Api::class)
-@DelicateCoroutinesApi
-@ExperimentalFoundationApi
+@OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
-fun ModValuesList(
-    modValues: List<ModValue>,
+private fun ModTabRow(
     viewModel: ModAssistantViewModel = hiltViewModel()
 ) {
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
-    var showFileBrowser by remember { mutableStateOf(false) }
-
-    var selectedModPath by remember { mutableStateOf<String?>(null) }
-    val categories = listOf("data", "content", "groundcover")
-    var categorizedModValues by remember {
-        mutableStateOf(categories.map { category ->
-            modValues.filter { it.category == category }
-        })
-    }
-    val lazyListState = rememberLazyListState()
     val context = LocalContext.current
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var showSearchDialog by remember { mutableStateOf(false) }
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }
-    var showDialogPC by remember { mutableStateOf(false) }
-    var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
-    var searchInProgress by remember { mutableStateOf(false) }
-    var pathCorrectorInProgress by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("Status") }
-    var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val foundFiles = remember { mutableStateListOf<String>() }
-    val orientation = LocalConfiguration.current.orientation
-    val newModValues by lazy { readModValues() }
-    val stateSB = rememberScrollAreaState(lazyListState)
-    var expanded by remember { mutableStateOf(false) }
-    var showDialog by remember { mutableStateOf(false) }
-    val settingsFile = File(SETTINGS_FILE)
 
-    // Launch the app
-    var launchFloatingActionButton by remember { mutableStateOf(false) }
+    var selectedTabIndex by viewModel.selectedTabIndex
+    val categories = viewModel.categories
+    var showMods by viewModel.showMods
+    var showNav by viewModel.showNav
+    var showDelta by viewModel.showDelta
+    var autoMods by viewModel.autoMods
+    var downloader by viewModel.downloader
+    var s3LightsDialog by viewModel.s3LightsDialog
+    var showDialogSettings by viewModel.showDialogSettings
+    var showSearchDialog by viewModel.showSearchDialog
+    var launchFloatingActionButton by viewModel.launchFloatingActionButton
+    var showFileBrowser by viewModel.showFileBrowser
 
-    // Manage whats in the tabs here
-    var showMods by remember { mutableStateOf(true) }
-    var showNav by remember { mutableStateOf(false) }
-    var showDelta by remember { mutableStateOf(false) }
-    var autoMods by remember { mutableStateOf(false) }
-    var downloader by remember { mutableStateOf(false) }
-    var s3LightsDialog by remember { mutableStateOf(false) }
-    var showDialogSettings by remember { mutableStateOf(false) }
+    val newFeatureEnabledChecked by viewModel.newFeatureEnabledChecked.collectAsState(initial = false)
 
-    val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
-
-    val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
-    val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
-        "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
-        else -> painterResource(id = R.drawable.ic_launcher_foreground)
-    }
+    val layoutType = getLayoutType()
 
     fun resetStates() {
         autoMods = false
@@ -651,11 +229,151 @@ fun ModValuesList(
         launchFloatingActionButton = false
     }
 
+    Row(
+        modifier = Modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PrimaryScrollableTabRow (
+            modifier = Modifier.weight(1f),
+            selectedTabIndex = selectedTabIndex,
+            edgePadding = 0.dp,
+            containerColor = Color.Transparent,
+            divider = {}
+        ) {
+            categories.forEachIndexed { index, category ->
+                Tab(
+                    selected = selectedTabIndex == index,
+                    onClick = {
+                        resetStates()
+                        showMods = true
+                        selectedTabIndex = index
+
+                    },
+                    text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
+                )
+            }
+            Tab(
+                selected = selectedTabIndex == categories.size,
+                onClick = { showFileBrowser = true },
+                text = { Text(stringResource(R.string.add_mod)) }
+            )
+            if (newFeatureEnabledChecked) {
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        autoMods = true
+                    },
+                    text = { Text(stringResource(R.string.search_repair)) }
+                )
+                Tab(
+                    selected = false,
+                    onClick = {
+                        resetStates()
+                        downloader = true
+                    },
+                    text = { Text(stringResource(R.string.mod_downloader)) }
+                )
+            }
+            Tab(
+                selected = false,
+                onClick = {
+                    resetStates()
+                    s3LightsDialog = true
+                },
+                text = { Text(stringResource(R.string.s3lightfixes)) }
+            )
+            Tab(
+                selected = false,
+                onClick = {
+                    resetStates()
+                    showDelta = true
+                },
+
+                text = { Text(stringResource(R.string.delta_plugin)) }
+            )
+            Tab(
+                selected = false,
+                onClick = {
+                    resetStates()
+                    showSearchDialog = true
+                },
+                icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
+            )
+
+        }
+        if (layoutType != NavigationSuiteType.NavigationBar) {
+            BarOptions(context)
+        }
+    }
+}
+
+@InternalCoroutinesApi
+@OptIn(ExperimentalMaterial3Api::class)
+@DelicateCoroutinesApi
+@ExperimentalFoundationApi
+@Composable
+fun ModValuesList(
+    modValues: List<ModValue>,
+    viewModel: ModAssistantViewModel = hiltViewModel()
+) {
+    var selectedTabIndex by viewModel.selectedTabIndex
+    var showFileBrowser by viewModel.showFileBrowser
+
+    var selectedModPath by remember { mutableStateOf<String?>(null) }
+    val categories = viewModel.categories
+    var categorizedModValues by remember {
+        mutableStateOf(categories.map { category ->
+            modValues.filter { it.category == category }
+        })
+    }
+    val lazyListState = rememberLazyListState()
+    val context = LocalContext.current
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var showDialogPC by remember { mutableStateOf(false) }
+    var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
+    var searchInProgress by remember { mutableStateOf(false) }
+    var pathCorrectorInProgress by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("Status") }
+    var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val foundFiles = remember { mutableStateListOf<String>() }
+    /*val orientation = LocalConfiguration.current.orientation
+    val newModValues by lazy { readModValues() }*/
+    val stateSB = rememberScrollAreaState(lazyListState)
+    var expanded by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
+    val settingsFile = File(SETTINGS_FILE)
+
+    // Manage whats in the tabs here
+    var showMods by viewModel.showMods
+    var showNav by viewModel.showNav
+    var showDelta by viewModel.showDelta
+    var autoMods by viewModel.autoMods
+    var downloader by viewModel.downloader
+    var s3LightsDialog by viewModel.s3LightsDialog
+    var showDialogSettings by viewModel.showDialogSettings
+
+    var showSearchDialog by viewModel.showSearchDialog
+
+    // Launch the app
+    // var launchFloatingActionButton by viewModel.launchFloatingActionButton
+
+    // val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
+
+    /*val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
+        "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
+        "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
+        else -> painterResource(id = R.drawable.ic_launcher_foreground)
+    }*/
+
     val coroutineScope = rememberCoroutineScope()
     var highlightedCardId by remember { mutableStateOf<Int?>(null) }
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
-    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context)
-        .collectAsState(initial = false)
+    val newFeatureEnabledChecked by viewModel.newFeatureEnabledChecked.collectAsState(initial = false)
+
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         val currentList = categorizedModValues[selectedTabIndex].toMutableList()
         val movedItem = currentList.removeAt(from.index)
@@ -670,7 +388,7 @@ fun ModValuesList(
     categorizedModValues = ModValue.updateUIFromModValues(categories)
 
     val infiniteTransition = rememberInfiniteTransition(label = "")
-    val pulse by infiniteTransition.animateFloat(
+    /*val pulse by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.01f,
         animationSpec = infiniteRepeatable(
@@ -679,8 +397,7 @@ fun ModValuesList(
             ),
             repeatMode = RepeatMode.Reverse
         ), label = ""
-    )
-    val layoutType = getLayoutType()
+    )*/
 
     Column {
         Row(
@@ -688,78 +405,7 @@ fun ModValuesList(
                 .background(transparentBlack),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PrimaryScrollableTabRow (
-                modifier = Modifier.weight(1f),
-                selectedTabIndex = selectedTabIndex,
-                edgePadding = 0.dp,
-                containerColor = Color.Transparent,
-                divider = {}
-            ) {
-                categories.forEachIndexed { index, category ->
-                    Tab(
-                        selected = selectedTabIndex == index,
-                        onClick = {
-                            resetStates()
-                            showMods = true
-                            selectedTabIndex = index
-
-                        },
-                        text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
-                    )
-                }
-                Tab(
-                    selected = selectedTabIndex == categories.size,
-                    onClick = { showFileBrowser = true },
-                    text = { Text(stringResource(R.string.add_mod)) }
-                )
-                if (newFeatureEnabledChecked) {
-                    Tab(
-                        selected = false,
-                        onClick = {
-                            resetStates()
-                            autoMods = true
-                        },
-                        text = { Text(stringResource(R.string.search_repair)) }
-                    )
-                    Tab(
-                        selected = false,
-                        onClick = {
-                            resetStates()
-                            downloader = true
-                        },
-                        text = { Text(stringResource(R.string.mod_downloader)) }
-                    )
-                }
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        s3LightsDialog = true
-                    },
-                    text = { Text(stringResource(R.string.s3lightfixes)) }
-                )
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        showDelta = true
-                    },
-
-                    text = { Text(stringResource(R.string.delta_plugin)) }
-                )
-                Tab(
-                    selected = false,
-                    onClick = {
-                        resetStates()
-                        showSearchDialog = true
-                    },
-                    icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
-                )
-
-            }
-            if (layoutType != NavigationSuiteType.NavigationBar) {
-                BarOptions(context)
-            }
+            ModTabRow()
         }
 
         if (showDialog) {
@@ -800,7 +446,7 @@ fun ModValuesList(
             FileBrowserPopup(
                 onDismiss = { showFileBrowser = false },
                 onFolderSelected = { folder ->
-                    modPathSelection(context, folder) { modPath ->
+                    viewModel.modPathSelection(context, folder) { modPath ->
                         selectedModPath = modPath
 
                         // Reload the mod values
@@ -814,7 +460,7 @@ fun ModValuesList(
             )
         }
         fun handleSearchResult(modValue: ModValue) {
-            navigateToMod(
+            viewModel.navigateToMod(
                 modValue = modValue,
                 categorizedModValues = categorizedModValues,
                 setSelectedTabIndex = { selectedTabIndex = it },
@@ -848,7 +494,7 @@ fun ModValuesList(
                                 selectedCategory = if (checked) category else null
                                 // Trigger search update when category changes
                                 searchResults = if (checked) {
-                                    searchMods(searchQuery, modValues, category)  // Show only selected category
+                                    viewModel.searchMods(searchQuery, modValues, category)  // Show only selected category
                                 } else {
                                     emptyList()  // Or use searchMods(searchQuery, modValues, null) to show all
                                 }
@@ -863,7 +509,7 @@ fun ModValuesList(
                     onValueChange = {
                         searchQuery = it
                         // Always include selectedCategory in the search
-                        searchResults = searchMods(it, modValues, selectedCategory)
+                        searchResults = viewModel.searchMods(it, modValues, selectedCategory)
                     },
                     label = { Text(stringResource(R.string.search)) },
                     modifier = Modifier.fillMaxWidth()
@@ -925,7 +571,7 @@ fun ModValuesList(
                         pathCorrectorInProgress = true
                         foundFiles.clear() // Clear the list
                         coroutineScope.launch {
-                            val newChanges = pathCorrector()
+                            val newChanges = viewModel.pathCorrector()
                             changes = newChanges
                             showDialogPC = true
                             pathCorrectorInProgress = false
@@ -944,11 +590,11 @@ fun ModValuesList(
                         statusMessage = stringRes(R.string.searching)
                         foundFiles.clear() // Clear the list
                         coroutineScope.launch {
-                            val searchResult = startSearch { path ->
+                            val searchResult = viewModel.startSearch { path ->
                                 statusMessage = "${stringRes(R.string.found_)}$path"
                                 foundFiles.add(path)
                             }
-                            updateConfigFile(searchResult)
+                            viewModel.updateConfigFile(searchResult)
                             searchInProgress = false
                             statusMessage =
                                 String.format(stringRes(R.string.search_completed_found_s_files), searchResult.size)
@@ -977,7 +623,7 @@ fun ModValuesList(
                     changes = changes,
                     onConfirm = {
                         coroutineScope.launch {
-                            applyChanges(changes)
+                            viewModel.applyChanges(changes)
                             showDialogPC = false
                             statusMessage = stringRes(R.string.paths_corrected_and_updated)
                         }
@@ -1144,7 +790,7 @@ fun ModValuesList(
                                                     val modifiedCategory = categories[selectedTabIndex]
 
                                                     // Write ONLY the modified category's section
-                                                    writeModValuesToFile(
+                                                    viewModel.writeModValuesToFile(
                                                         modValues = categorizedModValues.flatten(),
                                                         filePath = Constants.USER_OPENMW_CFG,
                                                         targetCategory = modifiedCategory  // This ensures only that section is updated
