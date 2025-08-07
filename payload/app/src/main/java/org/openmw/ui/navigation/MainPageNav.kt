@@ -15,6 +15,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,6 +25,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
 import org.openmw.R
 import org.openmw.ui.page.main.MainPage
+import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.page.setting.SettingPage
 import org.openmw.utils.navigateSingleTopTo
 
@@ -58,6 +62,10 @@ val LocalMainPageNav = staticCompositionLocalOf<NavHostController> {
     error("LocalMainPageNav Not Provide")
 }
 
+val LocalModAssistantViewModel = staticCompositionLocalOf<ModAssistantViewModel> {
+    error("LocalModAssistantViewModel Not Provide")
+}
+
 @OptIn(ExperimentalFoundationApi::class, InternalCoroutinesApi::class, DelicateCoroutinesApi::class,
     ExperimentalMaterial3Api::class
 )
@@ -66,8 +74,12 @@ fun MainPageNav(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
+    val modAssistantViewModel = hiltViewModel<ModAssistantViewModel>(
+        viewModelStoreOwner = LocalViewModelStoreOwner.current!!
+    )
     CompositionLocalProvider(
-        LocalMainPageNav provides navController
+        LocalMainPageNav provides navController,
+        LocalModAssistantViewModel provides modAssistantViewModel
     ) {
         NavHost(
             navController = navController,

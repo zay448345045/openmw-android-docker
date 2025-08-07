@@ -2,11 +2,16 @@ package org.openmw.ui.page.main
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +23,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -35,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -45,6 +59,8 @@ import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.navigation.LocalModAssistantViewModel
+import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.view.MyTopBar
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
@@ -53,6 +69,7 @@ import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
 import org.openmw.ui.page.mod.readModValues
+import org.openmw.utils.MToast
 import org.openmw.utils.stringRes
 import java.io.File
 
@@ -70,10 +87,38 @@ fun MainPage(
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val layoutType = getLayoutType()
+    val modAssistantViewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 
     Scaffold(
         modifier = modifier,
         containerColor = Color.Transparent,
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = modAssistantViewModel.selectedTabIndex.intValue == 0,
+                enter = scaleIn(
+                    initialScale = 0.0f,
+                    animationSpec = tween(durationMillis = 300),
+                    transformOrigin = TransformOrigin.Center
+                ) + fadeIn(animationSpec = tween(300)),
+                exit = scaleOut(
+                    targetScale = 0.0f,
+                    animationSpec = tween(durationMillis = 300),
+                    transformOrigin = TransformOrigin.Center
+                ) + fadeOut(animationSpec = tween(300))
+            ) {
+                // show add Mods folder button
+                FloatingActionButton(
+                    onClick = {
+                        modAssistantViewModel.showFileBrowser.value = true
+                        MToast(stringRes(R.string.add_mod))
+                    },
+                    containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = 0.7f)
+                ) {
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Add Mods folder")
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
         topBar = {
             if (layoutType == NavigationSuiteType.NavigationBar) {
                 MyTopBar(context)

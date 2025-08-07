@@ -116,6 +116,7 @@ import org.openmw.R
 import org.openmw.ui.view.BarOptions
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.navigation.LocalModAssistantViewModel
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.hasInternetPermission
 import org.openmw.ui.view.vibrate
@@ -196,7 +197,7 @@ fun PathCorrectorDialog(
 @OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
 private fun ModTabRow(
-    viewModel: ModAssistantViewModel = hiltViewModel()
+    viewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 ) {
     val context = LocalContext.current
 
@@ -249,54 +250,59 @@ private fun ModTabRow(
                         selectedTabIndex = index
 
                     },
-                    text = { Text(category.replaceFirstChar { it.titlecase(Locale.getDefault()) }) }
+                    text = { Text(category.tag) }
                 )
             }
-            Tab(
+            /*Tab(
                 selected = selectedTabIndex == categories.size,
                 onClick = { showFileBrowser = true },
                 text = { Text(stringResource(R.string.add_mod)) }
-            )
+            )*/
             if (newFeatureEnabledChecked) {
                 Tab(
-                    selected = false,
+                    selected = selectedTabIndex == 3,
                     onClick = {
                         resetStates()
                         autoMods = true
+                        selectedTabIndex = 3
                     },
                     text = { Text(stringResource(R.string.search_repair)) }
                 )
                 Tab(
-                    selected = false,
+                    selected = selectedTabIndex == 4,
                     onClick = {
                         resetStates()
                         downloader = true
+                        selectedTabIndex = 4
                     },
                     text = { Text(stringResource(R.string.mod_downloader)) }
                 )
             }
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 5 else selectedTabIndex == 3,
                 onClick = {
                     resetStates()
                     s3LightsDialog = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 5 else selectedTabIndex = 3
                 },
                 text = { Text(stringResource(R.string.s3lightfixes)) }
             )
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 6 else selectedTabIndex == 4,
                 onClick = {
                     resetStates()
                     showDelta = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 6 else selectedTabIndex = 4
                 },
 
                 text = { Text(stringResource(R.string.delta_plugin)) }
             )
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 7 else selectedTabIndex == 5,
                 onClick = {
                     resetStates()
                     showSearchDialog = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 7 else selectedTabIndex = 5
                 },
                 icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
             )
@@ -315,7 +321,7 @@ private fun ModTabRow(
 @Composable
 fun ModValuesList(
     modValues: List<ModValue>,
-    viewModel: ModAssistantViewModel = hiltViewModel()
+    viewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 ) {
     var selectedTabIndex by viewModel.selectedTabIndex
     var showFileBrowser by viewModel.showFileBrowser
@@ -324,7 +330,7 @@ fun ModValuesList(
     val categories = viewModel.categories
     var categorizedModValues by remember {
         mutableStateOf(categories.map { category ->
-            modValues.filter { it.category == category }
+            modValues.filter { it.category == category.key }
         })
     }
     val lazyListState = rememberLazyListState()
@@ -385,7 +391,7 @@ fun ModValuesList(
     }
 
     // Reload the mod values and update the UI
-    categorizedModValues = ModValue.updateUIFromModValues(categories)
+    categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
 
     val infiniteTransition = rememberInfiniteTransition(label = "")
     /*val pulse by infiniteTransition.animateFloat(
@@ -451,7 +457,7 @@ fun ModValuesList(
 
                         // Reload the mod values
                         categorizedModValues = categories.map { category ->
-                            readModValues().filter { it.category == category }
+                            readModValues().filter { it.category == category.key }
                         }
                     }
                     showFileBrowser = false
@@ -487,20 +493,20 @@ fun ModValuesList(
                 ) {
                     // Category Filter Checkboxes
                     categories.forEach { category ->
-                        val isChecked = selectedCategory == category
+                        val isChecked = selectedCategory == category.key
                         Checkbox(
                             checked = isChecked,
                             onCheckedChange = { checked ->
-                                selectedCategory = if (checked) category else null
+                                selectedCategory = if (checked) category.key else null
                                 // Trigger search update when category changes
                                 searchResults = if (checked) {
-                                    viewModel.searchMods(searchQuery, modValues, category)  // Show only selected category
+                                    viewModel.searchMods(searchQuery, modValues, category.key)  // Show only selected category
                                 } else {
                                     emptyList()  // Or use searchMods(searchQuery, modValues, null) to show all
                                 }
                             }
                         )
-                        Text(category)
+                        Text(category.tag)
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -650,7 +656,7 @@ fun ModValuesList(
             LandscapeSettings(newFeatureEnabledChecked)
         } else {
             // Update UI after dialog closes
-            categorizedModValues = ModValue.updateUIFromModValues(categories)
+            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
 
         }
 
@@ -794,7 +800,7 @@ fun ModValuesList(
                                                         viewModel.writeModValuesToFile(
                                                             modValues = categorizedModValues.flatten(),
                                                             filePath = Constants.USER_OPENMW_CFG,
-                                                            targetCategory = modifiedCategory,  // This ensures only that section is updated
+                                                            targetCategory = modifiedCategory.key,  // This ensures only that section is updated
                                                             onFinish = { isSuccess ->
                                                                 if (!isSuccess) {
                                                                     MToast(stringRes(R.string.failed_to_save_openmw_config))
@@ -891,7 +897,7 @@ fun ModValuesList(
                                                             file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
-                                                            categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                         }
                                                         showPopup = false
                                                     }
@@ -980,7 +986,7 @@ fun ModValuesList(
                                                         file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                     }
                                                     showDeleteConfirmation = false
                                                     showPopup = false
@@ -1142,7 +1148,7 @@ fun ModValuesList(
                                                             file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
-                                                            categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                             Log.d("MoveDialog", "Mod values reloaded")
                                                         } else {
                                                             Log.d("MoveDialog", "Mod with value not found.")
@@ -1212,7 +1218,7 @@ fun ModValuesList(
                                                         file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                     }
                                                     showDialog2 = false
                                                 }

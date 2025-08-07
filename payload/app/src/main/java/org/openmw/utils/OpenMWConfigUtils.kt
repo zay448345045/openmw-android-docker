@@ -1,6 +1,7 @@
 package org.openmw.utils
 
 import org.openmw.Constants
+import org.openmw.R
 import java.io.File
 
 /**
@@ -24,15 +25,17 @@ object OpenMWConfigUtils {
 
 
     enum class ConfigKeyType(
-        val key: String
+        val key: String,
+        val tag: String
     ) { // we do it in order for convenient
-        Others(""),
-        Data("data"),
-        Content("content"),
-        GroundCover("groundcover");
+        Others("", ""),
+        Data("data", stringRes(R.string.cfg_key_data)),
+        Content("content", stringRes(R.string.content)),
+        GroundCover("groundcover", stringRes(R.string.groundcover));
 
         companion object {
             val list get() = entries.filter { it != Others }.map { it.key }.toList()
+            val entryList get() = entries.filter { it != Others }.toList()
             fun getByKey(key: String): ConfigKeyType? = entries.firstOrNull { it.key == key }
         }
     }

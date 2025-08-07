@@ -81,7 +81,10 @@ import kotlin.math.roundToInt
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
 
+    external fun initAlpha3()
+
     init {
+        System.loadLibrary("Alpha3")
         setEnvironmentVariables(this@EngineActivity)
     }
 
@@ -156,7 +159,13 @@ class EngineActivity : SDLActivity() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        runCatching {
+            initAlpha3()
+        }.onFailure {
+            Log.e(TAG, "initAlpha3: ", it)
+        }
         super.onCreate(savedInstanceState)
+
         launchedActivity = true
         val controllerConnected = isControllerConnected(this)
 
