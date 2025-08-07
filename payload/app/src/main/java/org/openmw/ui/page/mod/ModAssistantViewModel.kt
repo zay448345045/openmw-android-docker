@@ -35,7 +35,7 @@ class ModAssistantViewModel @Inject constructor(
 ) : ViewModel() {
 
     val selectedTabIndex = mutableIntStateOf(0)
-    val categories = listOf("data", "content", "groundcover")
+    val categories = OpenMWConfigUtils.ConfigKeyType.entryList
 
     var showFileBrowser = mutableStateOf(false)
 
