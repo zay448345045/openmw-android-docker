@@ -2,7 +2,7 @@ package org.openmw
 
 import android.app.Application
 import android.os.Environment
-import org.openmw.utils.UserManageAssets
+import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 
 const val OPENMW_MAIN_LIB = "libopenmw.so"
@@ -31,6 +31,7 @@ object Constants {
     val CACHE_DIR = Environment.getExternalStorageDirectory().toString() + "/Alpha3/OpenMW/CACHE"
 }
 
+@HiltAndroidApp
 class MyApp : Application() {
 
     override fun onCreate() {
@@ -54,7 +55,7 @@ class MyApp : Application() {
         Constants.DEFAULTS_BIN = File(filesDir, "config/defaults.bin").toString()
         Constants.INTERNAL_CRASH_FILE = File(filesDir, "config/crash.log").absolutePath
         Constants.OPENMW_CFG = File(filesDir, "config/openmw.cfg").absolutePath
-	    Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
+	Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
     }
 

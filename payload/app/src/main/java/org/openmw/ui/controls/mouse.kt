@@ -62,7 +62,7 @@ import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYScroll
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.saveScrollOffsets
-import org.openmw.utils.currentDeviceRealSize
+import org.openmw.ui.view.currentDeviceRealSize
 import kotlin.math.roundToInt
 
 object Mouse {

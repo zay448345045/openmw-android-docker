@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
@@ -25,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.EngineActivity
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.utils.GameFilesPreferences.setTutorial
@@ -50,11 +53,11 @@ fun MyAlertDialog(
                 //showDialog.value = false
             },
             title = {
-                Text(text = "Welcome to Alpha-3 Launcher!")
+                Text(text = stringResource(R.string.welcome_to_alpha_3_launcher))
             },
             text = {
                 Column {
-                    Text("Getting Started.")
+                    Text(stringResource(R.string.getting_started))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -68,7 +71,7 @@ fun MyAlertDialog(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = "Close and don't show again",
+                                text = stringResource(R.string.close_and_don_t_show_again),
                                 color = Color.White
                             )
                         }
@@ -91,10 +94,7 @@ fun MyAlertDialog(
                             scope.launch {
                                 setTutorial(context, true)
                             }
-                            val intent = Intent(context, EngineActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
+                            context.startGame()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -104,19 +104,19 @@ fun MyAlertDialog(
                             containerColor = Color.Black
                         )
                     ) {
-                        Text("Configure Controls Tutorial", color = Color.White)
+                        Text(stringResource(R.string.configure_controls_tutorial), color = Color.White)
                     }
                 }
             },
             confirmButton = {
             },
             dismissButton = {
-                Button(
+                TextButton (
                     onClick = {
                         showDialog.value = false
                     }
                 ) {
-                    Text("close.")
+                    Text(stringRes(R.string.cancel))
                 }
             }
         )

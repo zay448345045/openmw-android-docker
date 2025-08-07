@@ -41,20 +41,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -62,7 +57,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,15 +78,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import coil.compose.AsyncImagePainter
-import coil.compose.LocalImageLoader
 import coil.compose.rememberAsyncImagePainter
 import coil.compose.rememberImagePainter
 import coil.decode.GifDecoder
@@ -101,8 +93,6 @@ import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
-import com.nomanr.animate.compose.animated.Animated
-import com.nomanr.animate.compose.presets.fadeinentrances.FadeIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -113,14 +103,13 @@ import org.libsdl.app.SDLActivity.isMouseShown
 import org.libsdl.app.SDLActivity.onNativeKeyDown
 import org.libsdl.app.SDLActivity.onNativeKeyUp
 import org.openmw.EngineActivity
+import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager.configureControls
-import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
-import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
@@ -134,9 +123,9 @@ import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.loadButtonShape
 import org.openmw.utils.GameFilesPreferences.setTutorial
 import org.openmw.utils.GameFilesPreferences.setWhatsNew
-import org.openmw.utils.currentDeviceRealSize
+import org.openmw.ui.view.currentDeviceRealSize
 import org.openmw.utils.fromHex
-import org.openmw.utils.vibrate
+import org.openmw.ui.view.vibrate
 import kotlin.collections.joinToString
 import kotlin.math.roundToInt
 
@@ -391,17 +380,23 @@ fun ResizableDraggableButton(
                                                 offsetY.floatValue += dragAmount.y
 
                                                 // Calculate snap points with current grid size
-                                                val currentGridSize = UIStateManager.gridSize.intValue
-                                                snapX.value = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                snapY.value = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                val currentGridSize =
+                                                    UIStateManager.gridSize.intValue
+                                                snapX.value =
+                                                    ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                snapY.value =
+                                                    ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
 
                                             },
                                             onDragEnd = {
                                                 isDragging.value = false
                                                 // Snap to nearest grid
-                                                val currentGridSize = UIStateManager.gridSize.intValue
-                                                offsetX.floatValue = ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
-                                                offsetY.floatValue = ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                val currentGridSize =
+                                                    UIStateManager.gridSize.intValue
+                                                offsetX.floatValue =
+                                                    ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                                offsetY.floatValue =
+                                                    ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
 
                                                 saveState()
                                                 if (configureControls && tutorial && id == 999 && highlightStep == 5) {
@@ -433,13 +428,16 @@ fun ResizableDraggableButton(
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         if (!configureControls && !isDragging.value) {
-                                            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                                            val windowManager =
+                                                context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                                             val (screenWidth, screenHeight) = windowManager.currentDeviceRealSize()
                                             val sdlWidth = EngineActivity.resolutionX.toFloat()
                                             val sdlHeight = EngineActivity.resolutionY.toFloat()
 
-                                            val startX = SDLActivity.getMouseX().toFloat() * (screenWidth / sdlWidth)
-                                            val startY = SDLActivity.getMouseY().toFloat() * (screenHeight / sdlHeight)
+                                            val startX = SDLActivity.getMouseX()
+                                                .toFloat() * (screenWidth / sdlWidth)
+                                            val startY = SDLActivity.getMouseY()
+                                                .toFloat() * (screenHeight / sdlHeight)
 
                                             var curX = startX
                                             var curY = startY
@@ -448,7 +446,8 @@ fun ResizableDraggableButton(
 
                                             while (true) {
                                                 val event = awaitPointerEvent()
-                                                val down = event.changes.firstOrNull()?.pressed == true
+                                                val down =
+                                                    event.changes.firstOrNull()?.pressed == true
 
                                                 if (down) {
                                                     downFrom = System.currentTimeMillis()
@@ -466,13 +465,17 @@ fun ResizableDraggableButton(
                                                         when (keyCode) {
                                                             KeyEvent.KEYCODE_Z -> {
                                                                 if (isCursorVisible == 1) {
-                                                                    SDLActivity.sendMouseButton(1, 1)
+                                                                    SDLActivity.sendMouseButton(
+                                                                        1,
+                                                                        1
+                                                                    )
                                                                 } else {
                                                                     if (isVibrationOn) {
                                                                         vibrate(context)
                                                                     }
                                                                 }
                                                             }
+
                                                             KeyEvent.KEYCODE_E -> {
                                                                 if (isVibrationOn) {
                                                                     vibrate(context)
@@ -491,7 +494,8 @@ fun ResizableDraggableButton(
                                                     }
                                                     while (true) {
                                                         val dragEvent = awaitPointerEvent()
-                                                        val dragChange = dragEvent.changes.firstOrNull()
+                                                        val dragChange =
+                                                            dragEvent.changes.firstOrNull()
 
                                                         if (dragChange?.pressed == true) {
                                                             val newX = dragChange.position.x
@@ -504,16 +508,18 @@ fun ResizableDraggableButton(
                                                             }
 
                                                             if (System.currentTimeMillis() - downFrom > 100) {
-                                                                val movementX = if (isCursorVisible != 0) {
-                                                                    (newX - curX) * sensitivityMouse / screenWidth
-                                                                } else {
-                                                                    (newX - curX) * sensitivityRT / screenWidth
-                                                                }
-                                                                val movementY = if (isCursorVisible != 0) {
-                                                                    (newY - curY) * sensitivityMouse / screenWidth
-                                                                } else {
-                                                                    (newY - curY) * sensitivityRT / screenWidth
-                                                                }
+                                                                val movementX =
+                                                                    if (isCursorVisible != 0) {
+                                                                        (newX - curX) * sensitivityMouse / screenWidth
+                                                                    } else {
+                                                                        (newX - curX) * sensitivityRT / screenWidth
+                                                                    }
+                                                                val movementY =
+                                                                    if (isCursorVisible != 0) {
+                                                                        (newY - curY) * sensitivityMouse / screenWidth
+                                                                    } else {
+                                                                        (newY - curY) * sensitivityRT / screenWidth
+                                                                    }
 
                                                                 // Call the native function with updated coordinates
                                                                 SDLActivity.sendRelativeMouseMotion(
@@ -594,7 +600,11 @@ fun ResizableDraggableButton(
                                     .size(30.dp)
                                     .background(Color.Black, shape = stringToShape(buttonShape))
                                     .clickable { showControlsPopup = true }
-                                    .border(2.dp, Color.DarkGray, shape = stringToShape(buttonShape)),
+                                    .border(
+                                        2.dp,
+                                        Color.DarkGray,
+                                        shape = stringToShape(buttonShape)
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -621,7 +631,10 @@ fun ResizableDraggableButton(
                                                 .width(300.dp)
                                                 .offset { offset }
                                                 .padding(top = 5.dp)
-                                                .background(Color.Black.copy(alpha = 0.8f), shape = RoundedCornerShape(8.dp))
+                                                .background(
+                                                    Color.Black.copy(alpha = 0.8f),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
                                                 .border(
                                                     2.dp,
                                                     Color(202, 165, 96),
@@ -668,7 +681,7 @@ fun ResizableDraggableButton(
                                                                 resetStates()
                                                                 options = true
                                                             },
-                                                            text = { Text("Options") }
+                                                            text = { Text(stringResource(R.string.options)) }
                                                         )
                                                         Tab(
                                                             selected = colors,
@@ -676,7 +689,7 @@ fun ResizableDraggableButton(
                                                                 resetStates()
                                                                 colors = true
                                                             },
-                                                            text = { Text("Colors") }
+                                                            text = { Text(stringResource(R.string.colors)) }
                                                         )
                                                     }
 
@@ -727,11 +740,13 @@ fun ResizableDraggableButton(
 
                                                 ScrollArea(state = stateSB) {
                                                     Column(
-                                                        modifier = Modifier.padding(8.dp).verticalScroll(scrollState)
+                                                        modifier = Modifier
+                                                            .padding(8.dp)
+                                                            .verticalScroll(scrollState)
                                                     ) {
                                                         if (highlightStep == 6 && id == 999) {
                                                             Text(
-                                                                text = "This is where you can edit each button / thumbstick.\nScroll to the bottom of this box and\npress close to finish the tutorial.",
+                                                                text = stringResource(R.string.edit_each_btn_tip),
                                                                 style = TextStyle(
                                                                     color = White,
                                                                     fontSize = 20.sp
@@ -750,7 +765,7 @@ fun ResizableDraggableButton(
                                                                         .fillMaxWidth()
                                                                 ) {
                                                                     Text(
-                                                                        text = "show in mouse UI?",
+                                                                        text = stringResource(R.string.show_in_mouse_ui),
                                                                         color = White,
                                                                         fontWeight = FontWeight.Bold
                                                                     )
@@ -795,7 +810,7 @@ fun ResizableDraggableButton(
                                                                     .fillMaxWidth()
                                                             ) {
                                                                 Text(
-                                                                    text = "toggleable?",
+                                                                    text = stringResource(R.string.toggleable),
                                                                     color = White,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -836,7 +851,7 @@ fun ResizableDraggableButton(
                                                                     .padding(8.dp)
                                                             ) {
                                                                 Text(
-                                                                    text = "Increase Size / Delete / Decrease Size",
+                                                                    text = stringResource(R.string.increase_size_delete_decrease_size),
                                                                     color = White,
                                                                     fontWeight = FontWeight.Bold,
                                                                     modifier = Modifier.padding(bottom = 8.dp)
@@ -856,8 +871,19 @@ fun ResizableDraggableButton(
                                                                         },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Black, stringToShape(buttonShape))
-                                                                            .border(2.dp, White, stringToShape(buttonShape))
+                                                                            .background(
+                                                                                Color.Black,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
+                                                                            .border(
+                                                                                2.dp,
+                                                                                White,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Add,
@@ -872,8 +898,19 @@ fun ResizableDraggableButton(
                                                                         onClick = { onDelete(id) },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Red, stringToShape(buttonShape))
-                                                                            .border(2.dp, White, stringToShape(buttonShape))
+                                                                            .background(
+                                                                                Color.Red,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
+                                                                            .border(
+                                                                                2.dp,
+                                                                                White,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Delete,
@@ -892,8 +929,19 @@ fun ResizableDraggableButton(
                                                                         },
                                                                         modifier = Modifier
                                                                             .size(40.dp)
-                                                                            .background(Color.Black, stringToShape(buttonShape))
-                                                                            .border(2.dp, White, stringToShape(buttonShape))
+                                                                            .background(
+                                                                                Color.Black,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
+                                                                            .border(
+                                                                                2.dp,
+                                                                                White,
+                                                                                stringToShape(
+                                                                                    buttonShape
+                                                                                )
+                                                                            )
                                                                     ) {
                                                                         Icon(
                                                                             imageVector = Icons.Default.Remove,
@@ -937,7 +985,7 @@ fun ResizableDraggableButton(
                                                                     )
                                                                 ) {
                                                                     Text(
-                                                                        text = "Apply Globally",
+                                                                        text = stringResource(R.string.apply_globally),
                                                                         fontSize = 12.sp
                                                                     )
                                                                 }
@@ -945,7 +993,10 @@ fun ResizableDraggableButton(
                                                         }
                                                     }
                                                     VerticalScrollbar(
-                                                        modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().width(10.dp)
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .fillMaxHeight()
+                                                            .width(10.dp)
                                                     ) {
                                                         Thumb(
                                                             modifier = Modifier.background(

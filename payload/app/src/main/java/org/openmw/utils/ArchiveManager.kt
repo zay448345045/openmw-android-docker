@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openmw.R
 import java.io.File
 import java.io.FileInputStream
 import java.util.zip.ZipEntry
@@ -52,7 +54,9 @@ fun UnzipWithProgress(onComplete: () -> Unit) {
     val destDirectory = LocalContext.current.getExternalFilesDir(null)?.absolutePath ?: ""
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -66,9 +70,10 @@ fun UnzipWithProgress(onComplete: () -> Unit) {
                 trackColor = ProgressIndicatorDefaults.circularIndeterminateTrackColor,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "Unzipping... ${(progress * 100).toInt()}%")
+
+            Text(text = "${stringResource(R.string.unzipping)}... ${(progress * 100).toInt()}%")
         } else {
-            Text(text = "Unzipping complete!")
+            Text(text = stringResource(R.string.unzipping_complete))
             onComplete()
         }
     }

@@ -24,11 +24,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
+import org.openmw.R
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -154,7 +156,7 @@ fun DownloadButton() {
                 showDialog = true
             }
         }) {
-            Text(if (fileExists) "Remove Icons" else "Download File")
+            Text(if (fileExists) stringResource(R.string.remove_icons) else stringResource(R.string.download_file))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -162,32 +164,34 @@ fun DownloadButton() {
         if (isDownloading) {
             CircularProgressIndicator(progress = progress / 100f)
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Downloading: $progress%")
+            Text("${stringResource(R.string.downloading)}: $progress%")
         }
 
         if (isDeleting) {
             CircularProgressIndicator(progress = progress / 100f)
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Deleting: $progress%")
+
+            Text("${stringResource(R.string.deleting)}: $progress%")
         }
 
         if (folderSize > 0) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Icon Folder Size: ${formatSize(folderSize)}")
+
+            Text("${stringResource(R.string.icon_folder_size)}: ${formatSize(folderSize)}")
         }
 
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("Download Icon Pack?") },
-                text = { Text("The ZIP file size is ${formatSize(zipFileSize)}. Do you want to download it?") },
+                title = { Text(stringResource(R.string.download_icon_pack)) },
+                text = { Text(String.format(stringResource(R.string.the_zip_file_size_is_s_do_you_want_to_download_it), formatSize(zipFileSize))) },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             showDialog = false
                             coroutineScope.launch(Dispatchers.IO) {
                                 isDownloading = true
-                                downloadFile(context) {
+                                downloadFile {
                                     progress = it
                                     if (it == 100) {
                                         isDownloading = false
@@ -198,12 +202,12 @@ fun DownloadButton() {
                             }
                         }
                     ) {
-                        Text("Download")
+                        Text(stringResource(R.string.download))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.btn_cancel))
                     }
                 }
             )
@@ -211,7 +215,7 @@ fun DownloadButton() {
     }
 }
 
-fun downloadFile(context: Context, progressCallback: (Int) -> Unit) {
+fun downloadFile(progressCallback: (Int) -> Unit) {
     val url = URL("https://game-icons.net/archives/png/zip/ffffff/000000/game-icons.net.png.zip")
     val connection = url.openConnection() as HttpURLConnection
     connection.requestMethod = "GET"

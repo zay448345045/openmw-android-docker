@@ -559,7 +559,7 @@ object GameFilesPreferences {
 
     fun getBackgroundAnimationFlow(context: Context): Flow<String> {
         return context.dataStore.data.map { preferences ->
-            preferences[BACKGROUND_ANIMATION_KEY] ?: "None"
+            preferences[BACKGROUND_ANIMATION_KEY] ?: "BouncingBackground"
         }
     }
 

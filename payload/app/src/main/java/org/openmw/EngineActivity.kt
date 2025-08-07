@@ -4,10 +4,12 @@ package org.openmw
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.LauncherActivity
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
@@ -19,6 +21,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
@@ -42,7 +45,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
-import org.openmw.navigation.NavmeshScreen
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -64,11 +66,13 @@ import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.GridOverlay
 import org.openmw.ui.overlay.OverlayUI
+import org.openmw.ui.view.BackgroundAnimation
+import org.openmw.ui.view.NavmeshScreen
+import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import org.openmw.utils.enableLogcat
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -136,13 +140,25 @@ class EngineActivity : SDLActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars(this) // fix sometimes systemBars will show again
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        finishAffinity() // kill all activity
+        Process.killProcess(Process.myPid())
+//        exitProcess(0)
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         launchedActivity = true
-        //val controllerConnected = isControllerConnected(this)
+        val controllerConnected = isControllerConnected(this)
 
         setContentView(R.layout.engine_activity)
 
@@ -195,6 +211,11 @@ class EngineActivity : SDLActivity() {
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
 
+                        BackHandler {
+                            // disable back exit
+                            Log.d(TAG, "onGlobalLayout: Back pressed")
+                        }
+
                         AutoMouseModeComposable()
                         val snapX = remember { mutableStateOf<Float?>(null) }
                         val snapY = remember { mutableStateOf<Float?>(null) }
@@ -212,8 +233,10 @@ class EngineActivity : SDLActivity() {
                             )
                         }
 
-                        if (isCursorVisible == 1 && autoMouseMode != "None") {
-                            MouseIcon()
+                        if (isCursorVisible == 1) {
+                            if (autoMouseMode != "None" || controllerConnected) {
+                                MouseIcon()
+                            }
                         }
 
                         OverlayUI(
@@ -284,9 +307,7 @@ class EngineActivity : SDLActivity() {
     }
 
     private fun navigateToLauncher() {
-        val intent = Intent(Intent.ACTION_MAIN)
-        intent.addCategory(Intent.CATEGORY_HOME)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        val intent = Intent(this, LauncherActivity::class.java)
         startActivity(intent)
         finish()
     }
@@ -413,14 +434,14 @@ class EngineActivity : SDLActivity() {
         }
 
         // Check if command-line arguments are valid
-        if (!(commandLineArgs.isNotEmpty() && commandLineArgs.contains("-"))) {
+        if (commandLineArgs.isNullOrEmpty() || !commandLineArgs.contains("-")) {
             return super.getArguments()
         }
 
         return try {
             // Construct resource path
             val resourcesPath = "--resources " + Constants.USER_FILE_STORAGE + "/resources"
-            val resourcesPathUQM = "--contentDir= " + Constants.USER_RESOURCES + "/libuqm"
+            val resourcesPathUQM = "-contentDir= " + Constants.USER_RESOURCES + "/libuqm"
 
             val combinedArgs = if (UIStateManager.tempCodeGroup == "OpenMW") {
                 "$resourcesPath $commandLineArgs"
@@ -436,7 +457,7 @@ class EngineActivity : SDLActivity() {
                 }
             }
             args.toTypedArray()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             super.getArguments()
         }
     }

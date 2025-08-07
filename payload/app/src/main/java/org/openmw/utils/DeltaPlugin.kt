@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,6 +40,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
+import org.openmw.R
+import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import java.io.File
 import java.io.PrintWriter
@@ -71,63 +75,87 @@ fun DeltaScreen() {
         TextField(
             value = commandInput,
             onValueChange = { commandInput = it },
-            label = { Text("Command Input") },
+            label = { Text(stringResource(R.string.command_input)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    executeQueryCommand(context, commandInput) { commandOutput ->
-                        withContext(Dispatchers.Main) {
-                            output += commandOutput
-                            output = output.plus(commandOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        executeQueryCommand(context, commandInput) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output += commandOutput
+                                output = output.plus(commandOutput).plus("\n")
+                            }
                         }
                     }
-                }
-            }) {
-                Text("Query")
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
+                Text(stringResource(R.string.query))
             }
 
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    delta(context, commandInput) { commandOutput ->
-                        withContext(Dispatchers.Main) {
-                            output = output.plus(commandOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        delta(context, commandInput) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(commandOutput).plus("\n")
+                            }
                         }
                     }
-                }
-            }) {
-                Text("Delta")
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
+                Text(stringResource(R.string.delta))
             }
 
 
-            Button(onClick = { 
-                CoroutineScope(Dispatchers.IO).launch {
-                    groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
-                        withContext(Dispatchers.Main) {
-                            output = output.plus(newOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(newOutput).plus("\n")
 
-                        }
-                    })
-                }
-            }) {
-                Text("Groundcoverify")
+                            }
+                        })
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
+                Text(stringResource(R.string.groundcoverify))
             }
 
 
         }
 
-        Button(onClick = {
-            CoroutineScope(Dispatchers.IO).launch {
-                revertChanges(context) { newOutput ->
-                    withContext(Dispatchers.Main) {
-                        output += newOutput + "\n"
+        Button(
+            onClick = {
+                CoroutineScope(Dispatchers.IO).launch {
+                    revertChanges(context) { newOutput ->
+                        withContext(Dispatchers.Main) {
+                            output += newOutput + "\n"
+                        }
                     }
                 }
-            }
-        }) {
-            Text("Reset All")
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = customColor, // Background color
+                contentColor = Color.White   // Text color
+            )
+        ) {
+            Text(stringResource(R.string.reset_all))
         }
 
         Spacer(modifier = Modifier.height(16.dp))

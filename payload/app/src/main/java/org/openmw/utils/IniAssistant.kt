@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import org.openmw.Constants
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.darkGray
 import org.openmw.ui.controls.UIStateManager.lightGray
@@ -198,7 +200,7 @@ fun ReadAndDisplayIniValues() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "OpenMW Settings",
+                text = stringResource(R.string.openmw_settings),
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
                 color = Color.White
@@ -380,7 +382,7 @@ fun IniSettings() {
                                             settings.value = readIniValues() // Reload settings
 
                                         },
-                                        label = { Text("Enter value") },
+                                        label = { Text(stringResource(R.string.enter_value)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(
@@ -438,7 +440,7 @@ fun IniSettings() {
                                             }
                                             settings.value = readIniValues() // Reload settings
                                         },
-                                        label = { Text("Enter value") },
+                                        label = { Text(stringResource(R.string.enter_value)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(

@@ -19,8 +19,6 @@ dependencyResolutionManagement {
         mavenCentral()
         maven {
             setUrl("https://jitpack.io")
-            setUrl("https://chaquo.com/maven")
-            url = uri("https://jitpack.io")
         }
     }
 }

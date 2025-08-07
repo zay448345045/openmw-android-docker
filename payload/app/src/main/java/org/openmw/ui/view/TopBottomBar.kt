@@ -1,4 +1,4 @@
-package org.openmw.navigation
+package org.openmw.ui.view
 
 import android.content.Context
 import android.content.Intent
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -31,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
@@ -59,8 +60,10 @@ import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.ProgressWithNavmesh
+import org.openmw.utils.MToast
 import org.openmw.utils.UserManageAssets
+import org.openmw.utils.startGame
+import org.openmw.utils.stringRes
 import java.io.File
 
 @InternalCoroutinesApi
@@ -68,14 +71,14 @@ import java.io.File
 @Composable
 fun MyTopBar(context: Context) {
     val controllerConnected = isControllerConnected(context)
-    CenterAlignedTopAppBar(
+    TopAppBar(
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = transparentBlack,
             titleContentColor = MaterialTheme.colorScheme.primary,
         ),
         title = {
             Text(
-                "Alpha-3 Launcher",
+                stringRes(R.string.launcher_topbar_title),
                 maxLines = 1,
                 color = Color.White,
                 overflow = TextOverflow.Ellipsis
@@ -92,7 +95,7 @@ fun MyTopBar(context: Context) {
             }
             BarOptions(context)
         },
-        modifier = Modifier.height(60.dp)
+        modifier = Modifier
     )
 }
 
@@ -123,9 +126,6 @@ fun MyFloatingActionButton() {
     FloatingActionButton(
         onClick = {
             UIStateManager.configureControls = false
-            val intent = Intent(context, EngineActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             if (!bypassGameCheck) {
                 val uri = savedPath
                 if (uri != null) {
@@ -135,28 +135,24 @@ fun MyFloatingActionButton() {
                         if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                             editMode = false
                             launchedActivity = true
-                            context.startActivity(intent)
+                            context.startGame()
                         } else {
-                            Toast.makeText(
-                                context,
-                                "Morrowind folder not found. Please select game files.",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                         }
                     } else if (codeGroupOption == "UQM") {
                         // Additional logic for UQM can be added here if needed
                         launchedActivity = true
-                        context.startActivity(intent)
+                        context.startGame()
                     }
                 }
             } else {
                 if (codeGroupOption == "OpenMW") {
                     launchedActivity = true
-                    context.startActivity(intent)
+                    context.startGame()
                 } else if (codeGroupOption == "UQM") {
                     // Additional logic for UQM can be added here if needed
                     launchedActivity = true
-                    context.startActivity(intent)
+                    context.startGame()
                 }
             }
         },
@@ -182,10 +178,7 @@ fun BarOptions (context: Context) {
     IconButton(onClick = { expanded = true }) {
         Icon(
             imageVector = Icons.Filled.Menu,
-            modifier = Modifier
-                .border(
-                    BorderStroke(width = 1.dp, color = Color.Black)
-                ),
+            modifier = Modifier,
             contentDescription = "Localized description"
         )
     }
@@ -200,13 +193,27 @@ fun BarOptions (context: Context) {
     ) {
         if (codeGroupOption == "OpenMW") {
             DropdownMenuItem(
+                text = { Text(stringRes(R.string.env_args), color = Color.White) },
+                onClick = {
+                    "".moeDialog(
+                        title = stringRes(R.string.env_args),
+                        content = {
+                            CommandLineInputScreen(context)
+                        },
+                        confirmLabel = stringRes(R.string.close),
+                        onConfirm = {}
+                    )
+                }
+            )
+            DropdownMenuItem(
                 text = {
                     val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")
                     if (navmeshFile.exists()) {
                         val fileSize = navmeshFile.length()
-                        Text("Regenerate Navmesh \n(Size: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
+
+                        Text("${stringResource(R.string.regenerate_navmesh)} \n(${stringRes(R.string.size)}: ${fileSize / 1024} KB)", color = Color.White) // Display size in KB
                     } else {
-                        Text("Generate Navmesh", color = Color.White)
+                        Text(stringResource(R.string.generate_navmesh), color = Color.White)
                     }
                 },
                 onClick = {
@@ -222,14 +229,11 @@ fun BarOptions (context: Context) {
                     UIStateManager.useNavmesh = true
 
                     // Start the navmesh activity
-                    val intent = Intent(context, EngineActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
+                    context.startGame()
                 }
             )
             DropdownMenuItem(
-                text = { Text("Reset Settings", color = Color.White) },
+                text = { Text(stringResource(R.string.reset_settings), color = Color.White) },
                 onClick = {
                     showDialog = true
                 }
@@ -238,7 +242,7 @@ fun BarOptions (context: Context) {
         DropdownMenuItem(
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Enable Logcat", color = Color.White)
+                    Text(stringResource(R.string.enable_logcat), color = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Switch(
                         checked = UIStateManager.isLogcatEnabled,
@@ -253,8 +257,8 @@ fun BarOptions (context: Context) {
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
-                title = { Text("Confirm Reset") },
-                text = { Text("Are you sure you want to reset the settings?") },
+                title = { Text(stringRes(R.string.confirm_reset)) },
+                text = { Text(stringRes(R.string.reset_the_settings_tip)) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -265,18 +269,18 @@ fun BarOptions (context: Context) {
                                 UserManageAssets(context).resetUserConfig()
                                 expanded = false
                             }
-                            Toast.makeText(context, "Settings file reset", Toast.LENGTH_SHORT).show()
+                            MToast(stringRes(R.string.settings_file_reset))
                             showDialog = false
                         }
                     ) {
-                        Text("Confirm")
+                        Text(stringRes(R.string.btn_confirm))
                     }
                 },
                 dismissButton = {
                     Button(
                         onClick = { showDialog = false }
                     ) {
-                        Text("Cancel")
+                        Text(stringRes(R.string.btn_cancel))
                     }
                 }
             )

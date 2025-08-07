@@ -1,4 +1,4 @@
-package org.openmw.utils
+package org.openmw.ui.view
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Point
-import android.net.TrafficStats
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -17,7 +16,6 @@ import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
-import android.util.Log
 import android.view.WindowManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -68,6 +66,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -91,7 +90,9 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
 import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.stringRes
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -175,12 +176,11 @@ fun startResourceInfoUpdates(context: Context) {
         while (UIStateManager.isMemoryInfoEnabled) {
             val memoryInfo = getMemoryInfo(context)
             val cpuUsage = getCpuProcessUsage()
-
             memoryInfoFlow.value = """
-                Total Device Memory: ${memoryInfo.totalMemory}
-                Available Memory: ${memoryInfo.availableMemory}
-                Total Used Memory: ${memoryInfo.usedMemory}
-                CPU Usage: ${cpuUsageFlow.value}%                
+                ${stringRes(R.string.total_device_memory)}: ${memoryInfo.totalMemory}
+                ${stringRes(R.string.available_memory)}: ${memoryInfo.availableMemory}
+                ${stringRes(R.string.total_used_memory)}: ${memoryInfo.usedMemory}
+                ${stringRes(R.string.cpu_usage)}: ${cpuUsage}%                
             """.trimIndent()
             cpuUsageFlow.value = cpuUsage
             delay(1000)
@@ -198,51 +198,6 @@ fun vibrate(context: Context) {
             vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
-}
-
-@Composable
-fun NetworkTrafficMonitor() {
-    var upload by remember { mutableStateOf(0L) }
-    var download by remember { mutableStateOf(0L) }
-    var uploadSpeed by remember { mutableStateOf(0L) } // bytes per second
-    var downloadSpeed by remember { mutableStateOf(0L) } // bytes per second
-
-    // Track previous values for speed calculation
-    var prevUpload by remember { mutableStateOf(0L) }
-    var prevDownload by remember { mutableStateOf(0L) }
-    var lastUpdateTime by remember { mutableStateOf(System.currentTimeMillis()) }
-
-    // Update every second
-    LaunchedEffect(Unit) {
-        while (true) {
-            val currentTime = System.currentTimeMillis()
-            val timeDelta = (currentTime - lastUpdateTime).coerceAtLeast(1) // ms
-            val uid = Process.myUid()
-
-            // Get current stats
-            val currentRx = TrafficStats.getUidRxBytes(uid)
-            val currentTx = TrafficStats.getUidTxBytes(uid)
-
-            // Calculate speeds (bytes per second)
-            downloadSpeed = ((currentRx - prevDownload) * 1000) / timeDelta
-            uploadSpeed = ((currentTx - prevUpload) * 1000) / timeDelta
-
-            // Update values
-            download = currentRx
-            upload = currentTx
-            prevDownload = currentRx
-            prevUpload = currentTx
-            lastUpdateTime = currentTime
-
-            delay(1000) // Update every second
-        }
-    }
-
-    Text(
-        text = "${humanReadableByteCountBin(downloadSpeed)}/s ↓ • Total: ${humanReadableByteCountBin(download)}\n${humanReadableByteCountBin(uploadSpeed)}/s ↑ • Total: ${humanReadableByteCountBin(upload)}",
-        color = Color.White,
-        fontSize = 12.sp
-    )
 }
 
 fun getDirectorySize(directory: File): Long {
@@ -264,54 +219,23 @@ fun getDirectorySize(directory: File): Long {
 }
 
 fun getCpuProcessUsage(): Int {
-    val TAG = "CpuProcessUsage"
-    Log.d(TAG, "Starting getCpuProcessUsage")
     try {
-        val pid = Process.myPid()
-        Log.d(TAG, "Current process PID: $pid")
+        val pid = Process.myPid().toString()
         val cores = Runtime.getRuntime().availableProcessors()
-        Log.d(TAG, "Number of CPU cores: $cores")
-
-        // Using ps command which is more reliable on Android
-        val command = arrayOf("ps", "-p", pid.toString(), "-o", "%CPU")
-        Log.d(TAG, "Executing command: ${command.joinToString(" ")}")
-
-        val process = Runtime.getRuntime().exec(command)
+        val process = Runtime.getRuntime().exec("top -n 1 -o PID,%CPU")
         val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
-
-        var line: String?
-        var lineCount = 0
-        var cpuUsage = 0
-
-        while (bufferedReader.readLine().also { line = it } != null) {
-            lineCount++
-            Log.v(TAG, "Line $lineCount: $line")
-
-            // Skip header line
-            if (lineCount == 1) continue
-
-            line?.trim()?.let { trimmedLine ->
-                if (trimmedLine.isNotEmpty()) {
-                    try {
-                        val cpuPercent = trimmedLine.toFloat()
-                        Log.d(TAG, "Raw CPU percentage: $cpuPercent")
-                        // Calculate per-core usage (ps shows total percentage)
-                        cpuUsage = (cpuPercent / cores).toInt()
-                        Log.d(TAG, "Calculated CPU usage: $cpuUsage")
-                        return cpuUsage
-                    } catch (e: NumberFormatException) {
-                        Log.e(TAG, "Failed to parse CPU value '$trimmedLine': ${e.message}", e)
-                    }
-                }
+        var line = bufferedReader.readLine()
+        while (line != null) {
+            if (line.contains(pid)) {
+                val rawCpu = line.split(" ").last().toInt()
+                return rawCpu / cores
             }
+            line = bufferedReader.readLine()
         }
-
-        Log.w(TAG, "No CPU usage data found after $lineCount lines")
-        return 0
-    } catch (e: Exception) {
-        Log.e(TAG, "Error getting CPU usage: ${e.message}", e)
+    } catch (_: Exception) {
         return 0
     }
+    return 0
 }
 
 fun getAvailableStorageSpace(): String {
@@ -347,8 +271,7 @@ fun getBatteryStatus(context: Context): String {
     val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val isCharging = batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) != 0
     val batteryPct = (level / scale.toFloat()) * 100
-
-    return "Battery: ${batteryPct.toInt()}%${if (isCharging) " (Charging)" else ""}"
+    return "${stringRes(R.string.battery)}: ${batteryPct.toInt()}%${if (isCharging) " (${stringRes(R.string.charging)})" else ""}"
 }
 
 fun getMessages(): List<String> {
@@ -460,6 +383,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
     val memoryInfo by memoryInfoFlow.collectAsState()
     val logLines by logLinesFlow.collectAsState()
     var detailedLogs by remember { mutableStateOf(false) }
+    var cpuUsage by remember { mutableIntStateOf(0) }
 
     Row(
         modifier = Modifier
@@ -481,7 +405,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
             ) {
 
                 if (progress < 1f) {
-                    Text("CPU Usage: ${cpuUsageFlow.value}%", color = Color.White)
+                    Text("${stringRes(R.string.cpu_usage)}: $cpuUsage%", color = Color.White)
                     CustomProgressIndicator(progress = progress)
                     Spacer(modifier = Modifier.height(32.dp))
                     Text(
@@ -491,7 +415,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "File size: ${fileSize / 1024} KB \nFree Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
+                        text = "${stringResource(R.string.file_size)}: ${fileSize / 1024} KB \n${stringResource(R.string.free_space)}: $availableSpace bytes \n${stringResource(R.string.memory)}: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -499,7 +423,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "Navmesh Details", color = Color.White)
+                        Text(text = stringResource(R.string.navmesh_details), color = Color.White)
                         Switch(
                             checked = detailedLogs,
                             onCheckedChange = { detailedLogs = it },
@@ -507,7 +431,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                         )
                     }
                 } else {
-                    Text(text = "Navmesh complete!", color = Color.White)
+                    Text(text = stringResource(R.string.navmesh_complete), color = Color.White)
                     onComplete()
                 }
             }
@@ -561,7 +485,7 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
                 // Update CPU usage
                 val usage = getCpuProcessUsage()
                 withContext(Dispatchers.Main) {
-                    cpuUsageFlow.value = usage
+                    cpuUsage = usage
                 }
 
                 delay(50)
@@ -571,6 +495,18 @@ fun ProgressWithNavmesh(onComplete: () -> Unit) {
         }
     }
     LaunchedEffect(logLines.size) { scrollState.animateScrollTo(scrollState.maxValue) }
+}
+
+@Composable
+fun BackgroundAnimation() {
+    val context = LocalContext.current
+    val backgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
+    when (backgroundAnimation) {
+        "BouncingBackground" -> BouncingBackground()
+        "RotatingImageBackground" -> RotatingImageBackground()
+        "CircularBackground" -> CircularBackground()
+        else -> NoneBackground()
+    }
 }
 
 @Suppress("DEPRECATION")

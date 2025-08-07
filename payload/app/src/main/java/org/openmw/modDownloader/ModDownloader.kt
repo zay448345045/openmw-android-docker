@@ -66,10 +66,9 @@ import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.overlay.MemoryInfo
-import org.openmw.utils.NetworkTrafficMonitor
-import org.openmw.utils.getAvailableStorageSpace
-import org.openmw.utils.getCpuProcessUsage
-import org.openmw.utils.getMemoryInfo
+import org.openmw.ui.view.getAvailableStorageSpace
+import org.openmw.ui.view.getCpuProcessUsage
+import org.openmw.ui.view.getMemoryInfo
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -90,11 +89,12 @@ fun extractExpiresValue(url: String): Long? {
 suspend fun processModList(context: Context): List<ModDesc> = supervisorScope {
     val modDao = ModDatabase.getDatabase(context).modDao()
     val mods = modDao.getAllMods()
+    Log.d("ModProcessing", "Total mods retrieved: ${mods.size}, Mods: ${mods.map { it.slug }}")
 
     val existingModIds = mods.map { it.modId }.toSet()
     val updatedMods = mutableListOf<ModDesc>()
 
-    // 🧩 Ensure modId is assigned before processing begins
+    // Patch modIds
     mods.forEach { mod ->
         val currentModId = mod.modId.trim()
         val updatedModId = when {
@@ -117,108 +117,129 @@ suspend fun processModList(context: Context): List<ModDesc> = supervisorScope {
                 modDao.updateMod(updatedMod)
                 Log.d("ModIdPatcher", "Patched modId for ${mod.slug} to $updatedModId")
             } catch (e: Exception) {
-                Log.e("ModIdPatcher", "Failed to patch modId for ${mod.slug}", e)
+                Log.e("ModIdPatcher", "Failed to patch modId for ${mod.slug}: ${e.message}", e)
             }
         }
     }
 
-    // 🔄 Refresh mods from DB after modId patching
+    // Refresh mods from DB
     val patchedMods = modDao.getAllMods()
+    Log.d("ModProcessing", "Total patched mods: ${patchedMods.size}")
     val currentUnixTimestamp = Instant.now().epochSecond
 
-    // Optimization: Pre-fetch all mod groups by modId
+    // Pre-fetch mod groups
     val allModIds = patchedMods.map { it.modId }.toSet()
     val modGroups = allModIds.associateWith { modId ->
         modDao.getModsByModId(modId)
     }
+    Log.d("ModProcessing", "Mod groups: ${modGroups.keys}")
 
-    // Process all mods with progress tracking
+    // Process mods
     patchedMods.forEachIndexed { index, mod ->
-        if (index % 10 == 0) {
-            Log.i("ModProcessing", "Processing mod ${index + 1}/${patchedMods.size} (${mod.slug})")
-        }
-
-        // Get related mods from pre-fetched groups instead of querying each time
+        Log.i("ModProcessing", "Processing mod ${index + 1}/${patchedMods.size} (${mod.slug})")
         val relatedMods = modGroups[mod.modId] ?: emptyList()
+        Log.d("ModProcessing", "Related mods for ${mod.slug}: ${relatedMods.map { it.slug }}")
 
         relatedMods.forEachIndexed { innerIndex, related ->
-            Log.d("ModProcessing", "Processing mod ${related.slug} (group $index.$innerIndex)")
+            Log.d("ModProcessing", "Processing mod ${related.slug} (group $index.$innerIndex, nexusFileId=${related.nexusFileId})")
 
             var updatedMod = related
             var updated = false
 
-            // Rest of your processing logic remains the same...
+            // Fetch nexusFileId if missing
             if (related.nexusFileId == null) {
-                val enriched = getFileId(related)
-                if (enriched != related) {
-                    updatedMod = enriched
-                    updated = true
+                try {
+                    val enriched = getFileId(related)
+                    if (enriched != related) {
+                        updatedMod = enriched
+                        updated = true
+                        Log.d("ModProcessing", "Fetched nexusFileId for ${related.slug}: ${enriched.nexusFileId}")
+                    }
+                } catch (e: Exception) {
+                    Log.e("ModProcessing", "Failed to fetch nexusFileId for ${related.slug}: ${e.message}", e)
                 }
             }
 
+            // Check if link refresh is needed
             val expiresTimestamp = try {
-                updatedMod.directDownload?.let { extractExpiresValue(it) }
+                updatedMod.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
             } catch (e: Exception) {
-                Log.e("ModProcessing", "Failed to parse expiresTimestamp for ${updatedMod.slug}", e)
-                null
+                Log.e("ModProcessing", "Failed to parse expiresTimestamp for ${updatedMod.slug}: ${e.message}", e)
+                Long.MAX_VALUE
             }
 
-            // Check if we need to refresh the download link
             val shouldRefreshLink = when {
-                // Case 1: No download link exists
                 updatedMod.directDownload.isNullOrEmpty() -> true
-
-                // Case 2: Link exists but is expired
-                (expiresTimestamp != null && expiresTimestamp < currentUnixTimestamp) -> true
-
-                // Case 3: Link exists but we should verify it's still valid
-                else -> {
-                    // Optional: Add additional validation here if needed
-                    // For example, you could make a HEAD request to check if the link is still valid
-                    false
-                }
+                expiresTimestamp < currentUnixTimestamp -> true
+                else -> false
             }
+            Log.d("ModProcessing", "Mod ${related.slug}: directDownload=${updatedMod.directDownload}, expiresTimestamp=$expiresTimestamp, shouldRefreshLink=$shouldRefreshLink")
 
-            if (shouldRefreshLink && mod.nexusFileId != null) {
+            // Refresh download link if needed
+            if (shouldRefreshLink && updatedMod.nexusFileId != null) {
                 try {
                     val refreshed = getDirectDownload(updatedMod, modDao)
                     if (refreshed.directDownload != null) {
                         updatedMod = refreshed
                         updated = true
-                        Log.i("LinkRefresh", "Successfully refreshed download link for ${updatedMod.slug}")
+                        Log.i("LinkRefresh", "Successfully refreshed download link for ${updatedMod.slug}: ${refreshed.directDownload}")
                     } else {
                         Log.w("LinkRefresh", "Failed to get new download link for ${updatedMod.slug}")
                     }
                 } catch (e: Exception) {
-                    Log.e("LinkRefresh", "Error refreshing download link for ${updatedMod.slug}", e)
+                    Log.e("LinkRefresh", "Error refreshing download link for ${updatedMod.slug}: ${e.message}", e)
                 }
             }
 
-            // Only attempt download if we have a valid, non-expired link
+            // Attempt download if link is valid
             if (!updatedMod.directDownload.isNullOrEmpty()) {
                 val expiresCheck = try {
                     updatedMod.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
                 } catch (e: Exception) {
-                    Log.e("ModProcessing", "Failed to parse expiresTimestamp post-refresh", e)
+                    Log.e("ModProcessing", "Failed to parse expiresTimestamp post-refresh for ${updatedMod.slug}: ${e.message}", e)
                     Long.MAX_VALUE
                 }
 
                 if (expiresCheck > currentUnixTimestamp) {
-                    updatedMod = downloadFile(updatedMod, context, modDao)
-                    if (updatedMod != mod) {
-                        updated = true
+                    // Check if file already exists
+                    val fileName = updatedMod.fileName ?: "${updatedMod.slug}.zip"
+                    val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
+
+                    if (destination.exists()) {
+                        Log.d("DownloadSkip", "File already exists for ${updatedMod.slug}, skipping download")
+                        updatedMod = updatedMod.copy(dir = destination.absolutePath)
+                        if (updatedMod != related) {
+                            updated = true
+                        }
+                    } else {
+                        try {
+                            updatedMod = downloadFile(updatedMod, context, modDao)
+                            if (updatedMod != related) {
+                                updated = true
+                                Log.d("ModProcessing", "Downloaded file for ${updatedMod.slug}")
+                            }
+                        } catch (e: Exception) {
+                            Log.e("ModProcessing", "Failed to download file for ${updatedMod.slug}: ${e.message}", e)
+                        }
                     }
                 } else {
                     Log.w("DownloadSkip", "Skipping download for ${updatedMod.slug} - link expired")
                 }
             }
 
+            // Update database if modified
             if (updated) {
-                modDao.updateMod(updatedMod)
-                updatedMods.add(updatedMod)
+                try {
+                    modDao.updateMod(updatedMod)
+                    updatedMods.add(updatedMod)
+                    Log.d("ModProcessing", "Updated mod ${updatedMod.slug} in database")
+                } catch (e: Exception) {
+                    Log.e("ModProcessing", "Failed to update mod ${updatedMod.slug} in database: ${e.message}", e)
+                }
             }
         }
     }
+    Log.d("ModProcessing", "Total updated mods: ${updatedMods.size}")
     updatedMods
 }
 
@@ -285,85 +306,64 @@ suspend fun downloadFile(mod: ModDesc, context: Context, modDao: ModDao): ModDes
         return@withContext mod
     }
 
-    var currentMod = mod
-    var currentDirectDownload = mod.directDownload
-
-    repeat(3) { attempt ->
-        try {
-            val freeSpace = context.filesDir.freeSpace
-            if (freeSpace < 100 * 1024 * 1024) {
-                Log.w("ModProcessing", "Insufficient storage for mod ${currentMod.slug}")
-                return@withContext currentMod
-            }
-
-            val request = Request.Builder()
-                .url(currentDirectDownload!!)
-                .build()
-
-            Log.d("ModProcessing", "Starting download for mod ${currentMod.slug}: ${currentDirectDownload}, attempt ${attempt + 1} on ${Thread.currentThread().name}")
-            val response = ModListManager.client.newCall(request).executeAsync()
-
-            // Check if response body contains "Link Expired"
-            if (response.isSuccessful) {
-                val responseBodyString = response.peekBody(Long.MAX_VALUE).string()
-                if (responseBodyString.contains("Link Expired", ignoreCase = true)) {
-                    Log.w("ModProcessing", "Download link expired for mod ${currentMod.slug}, fetching new one")
-                    currentMod = getDirectDownload(currentMod, modDao)
-                    currentDirectDownload = currentMod.directDownload
-
-                    if (currentDirectDownload.isNullOrEmpty()) {
-                        Log.e("ModProcessing", "Failed to get new download link for mod ${currentMod.slug}")
-                        return@withContext currentMod
-                    }
-
-                    // Retry with new link
-                    if (attempt < 2) delay((1 shl attempt) * 1000L)
-                    return@repeat
-                }
-
-                // If we get here, the response is good and doesn't contain "Link Expired"
-                val fileName = currentMod.fileName ?: "${currentMod.slug}.zip"
-                val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
-                destination.parentFile?.mkdirs()
-
-                response.body?.use { body ->
-                    val total = body.contentLength()
-                    var downloaded = 0L
-                    body.byteStream().use { input ->
-                        destination.outputStream().use { output ->
-                            val buffer = ByteArray(65536)
-                            var bytesRead: Int
-                            while (input.read(buffer).also { bytesRead = it } != -1) {
-                                output.write(buffer, 0, bytesRead)
-                                downloaded += bytesRead
-
-                                val percent = (downloaded * 100 / total).coerceIn(0, 100)
-                                NexusInfo.downloadProgressMap[currentMod.slug] = "$percent%"
-                                Log.d("ModProcessing", "Downloaded $downloaded/$total bytes for ${currentMod.slug}")
-                            }
-                        }
-                    }
-                }
-
-                Log.d("ModProcessing", "Downloaded file for mod ${currentMod.slug} to ${destination.absolutePath}")
-                NexusInfo.downloadProgressMap.remove(currentMod.slug)
-                return@withContext currentMod.copy(dir = destination.absolutePath)
-            } else {
-                Log.e("ModProcessing", "Download failed for mod ${currentMod.slug}: HTTP ${response.code}")
-                if (attempt < 2) delay((1 shl attempt) * 1000L)
-                return@repeat
-            }
-        } catch (e: Exception) {
-            Log.e("ModProcessing", "Failed to download file for mod ${currentMod.slug}, attempt ${attempt + 1}", e)
-            if (attempt < 2) delay((1 shl attempt) * 1000L)
-        }
+    val freeSpace = context.filesDir.freeSpace
+    if (freeSpace < 100 * 1024 * 1024) {
+        Log.w("ModProcessing", "Insufficient storage for mod ${mod.slug}")
+        return@withContext mod
     }
-    currentMod
+
+    val request = Request.Builder()
+        .url(mod.directDownload!!)
+        .build()
+
+    Log.d("ModProcessing", "Starting download for mod ${mod.slug}: ${mod.directDownload} on ${Thread.currentThread().name}")
+    val response = ModListManager.client.newCall(request).executeAsync()
+
+    // Check if response body contains "Link Expired"
+    if (response.isSuccessful) {
+        val responseBodyString = response.peekBody(Long.MAX_VALUE).string()
+        if (responseBodyString.contains("Link Expired", ignoreCase = true)) {
+            Log.w("ModProcessing", "Download link expired for mod ${mod.slug}")
+            return@withContext getDirectDownload(mod, modDao)
+        }
+
+        // If we get here, the response is good and doesn't contain "Link Expired"
+        val fileName = mod.fileName ?: "${mod.slug}.zip"
+        val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
+        destination.parentFile?.mkdirs()
+
+        response.body?.use { body ->
+            val total = body.contentLength()
+            var downloaded = 0L
+            body.byteStream().use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(65536)
+                    var bytesRead: Int
+                    while (input.read(buffer).also { bytesRead = it } != -1) {
+                        output.write(buffer, 0, bytesRead)
+                        downloaded += bytesRead
+
+                        val percent = (downloaded * 100 / total).coerceIn(0, 100)
+                        NexusInfo.downloadProgressMap[mod.slug] = "$percent%"
+                        Log.d("ModProcessing", "Downloaded $downloaded/$total bytes for ${mod.slug}")
+                    }
+                }
+            }
+        }
+
+        Log.d("ModProcessing", "Downloaded file for mod ${mod.slug} to ${destination.absolutePath}")
+        NexusInfo.downloadProgressMap.remove(mod.slug)
+        return@withContext mod.copy(dir = destination.absolutePath)
+    } else {
+        Log.e("ModProcessing", "Download failed for mod ${mod.slug}: HTTP ${response.code}")
+        return@withContext mod
+    }
 }
 
 object ModListManager {
     // Mod Manager
     var modList by mutableStateOf("i-heart-vanilla")
+    var apiKeyNow by mutableStateOf("")
     var allowExtract by mutableStateOf(true)
     private lateinit var applicationContext: Context
 
@@ -495,7 +495,7 @@ object ModListManager {
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
-                .header("apikey", "")
+                .header("apikey", apiKeyNow)
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
                 .build()
 
@@ -650,7 +650,7 @@ fun ModFilterAndDisplay() {
                     color = Color.White,
                     fontSize = 12.sp
                 )
-                NetworkTrafficMonitor()
+                //NetworkTrafficMonitor()
             }
         }
     }

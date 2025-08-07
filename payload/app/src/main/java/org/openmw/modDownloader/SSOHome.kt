@@ -1,6 +1,7 @@
 package org.openmw.modDownloader
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,14 +47,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
+import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.validate
+import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
+import org.openmw.utils.dataStore
 
 @Composable
 fun SSOHome() {
@@ -62,10 +73,19 @@ fun SSOHome() {
     var run by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var showPopup by remember { mutableStateOf(false) }
+    var apiKey by remember { mutableStateOf("") }
+    var hasApiKey by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         launch(Dispatchers.IO) {
             validate()
+        }
+        context.dataStore.data.map { preferences ->
+            preferences[NEXUS_API_KEY] ?: ""
+        }.collect { storedApiKey ->
+            apiKey = storedApiKey
+            apiKeyNow = storedApiKey
+            hasApiKey = storedApiKey.isNotEmpty()
         }
     }
 
@@ -146,6 +166,51 @@ fun SSOHome() {
                                     Text("Wipe Cache")
                                 }
                             }
+                            if (hasApiKey) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                                    contentDescription = "Checkmark",
+                                    colorFilter = ColorFilter.tint(Color.Green),
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                )
+                                Button(
+                                    onClick = {
+                                        // Remove the API key and set it to an empty string
+                                        scope.launch {
+                                            context.dataStore.edit { preferences ->
+                                                preferences[NEXUS_API_KEY] = ""
+                                            }
+                                            hasApiKey = false
+                                            apiKey = ""
+                                        }
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.remove_api_key))
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = apiKey,
+                                    onValueChange = { apiKey = it },
+                                    label = { Text(stringResource(R.string.nexus_api_key)) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = {
+                                        // Save the value to DataStore
+                                        scope.launch {
+                                            context.dataStore.edit { preferences ->
+                                                preferences[NEXUS_API_KEY] = apiKey
+                                            }
+                                            hasApiKey = apiKey.isNotEmpty()
+                                            apiKeyNow = apiKey
+                                        }
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.save))
+                                }
+                            }
                         }
                     }
                 )
@@ -200,12 +265,11 @@ fun availableModLists() {
         "starwind-modded"
     )
     var expanded by remember { mutableStateOf(false) }
-    val selectedOption by remember { derivedStateOf { modList } }
 
     Box(modifier = Modifier.wrapContentSize()) {
         // Button to open the menu
         Button(onClick = { expanded = true }) {
-            Text("Modlist: $selectedOption")
+            Text("Modlist: $modList")
         }
 
         // Dropdown menu

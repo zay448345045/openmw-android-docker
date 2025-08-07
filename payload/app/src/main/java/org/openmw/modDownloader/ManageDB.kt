@@ -431,8 +431,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var modState by remember { mutableStateOf(mod) }
     val progressText = downloadProgressMap[mod.slug]
 
-    val isExpired = mod.directDownload.isNullOrEmpty() ||
-            (expiresTimestamp != null && expiresTimestamp < currentUnixTimestamp)
+    val isExpired = modState.directDownload.isNullOrEmpty() ||
+            ((modState.directDownload?.let { extractExpiresValue(it) } ?: 0) < currentUnixTimestamp)
 
     Card(
         modifier = Modifier
@@ -496,6 +496,56 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         isLink = !isExpired && !modState.directDownload.isNullOrEmpty(),
                         fileName = modState.fileName
                     )
+                    if (isExpired) {
+                        val coroutineScope = rememberCoroutineScope()
+                        var isLoading by remember { mutableStateOf(false) }
+                        var errorMessage by remember { mutableStateOf<String?>(null) }
+
+                        Column {
+                            Button(
+                                onClick = {
+                                    isLoading = true
+                                    errorMessage = null
+                                    coroutineScope.launch {
+                                        try {
+                                            // Update modState with the new version
+                                            modState = getDirectDownload(modState, modDao)
+                                            Log.d("Refresh", "New direct download: ${modState.directDownload}")
+                                        } catch (e: Exception) {
+                                            errorMessage = "Failed to refresh: ${e.message}"
+                                            Log.e("Refresh", "Error refreshing link", e)
+                                        } finally {
+                                            isLoading = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = customColor, // Background color
+                                    contentColor = Color.White   // Text color
+                                ),
+                                enabled = !isLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text("Refresh Download Link")
+                                }
+                            }
+
+                            errorMessage?.let { message ->
+                                Text(
+                                    text = message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                    }
 
                     if (mod.galleryUrls.isNotEmpty()) {
                         Column {

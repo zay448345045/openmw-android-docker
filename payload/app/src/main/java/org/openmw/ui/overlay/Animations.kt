@@ -37,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences
 
@@ -201,7 +203,7 @@ fun AnimationSettings(context: Context, scope: CoroutineScope) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = "Animation for Controls", color = Color.White)
+            Text(text = stringResource(R.string.animation_for_controls), color = Color.White)
             Box(
                 modifier = Modifier
                     .clickable { expanded = true }
