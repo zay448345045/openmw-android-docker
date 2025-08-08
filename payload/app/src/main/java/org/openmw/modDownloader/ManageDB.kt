@@ -371,10 +371,7 @@ fun ModListScreen() {
             }
         }
     }
-
     Column {
-        Text("Cached Mods: ${mods.size}", style = MaterialTheme.typography.bodySmall)
-
         LazyColumn {
             items(
                 count = mods.size,  // Explicit count
@@ -444,9 +441,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
             // Basic Info Section (Always visible)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    if (progressText != null) {
-                        Text("Downloading... $progressText")
-                    }
+
                     Text(
                         text = "Mod Id: ${mod.modId.ifEmpty { "Mod ID Not Found" }}",
                         style = MaterialTheme.typography.titleSmall
@@ -490,6 +485,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     InfoRow(label = "Last Updated", value = mod.dateUpdated)
                     InfoRow(label = "Filename", value = mod.fileName)
                     InfoRow(label = "Nexus File Id", value = mod.nexusFileId)
+                    InfoRow(label = "On Lists", value = mod.onLists.toString())
                     InfoRow(
                         label = "Direct Download",
                         value = if (isExpired) "Expired" else modState.directDownload ?: "Unavailable",
@@ -615,7 +611,9 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Downloading...")
+                                    if (progressText != null) {
+                                        Text("Downloading... $progressText")
+                                    }
                                 }
                             } else {
                                 val filePath = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", mod.fileName ?: "${mod.slug}.zip")
@@ -636,6 +634,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             onClick = {
                                                 scope.launch(Dispatchers.IO) {
                                                     extractMultiple(
+                                                        mod = mod,
                                                         fileName = mod.fileName ?: "${mod.slug}.zip",
                                                         updateProgress = { progress, done, message ->
                                                             // Update UI with progress
@@ -650,7 +649,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.tertiary
+                                                containerColor = customColor, // Background color
+                                                contentColor = Color.White   // Text color
                                             )
                                         ) {
                                             Text("Extract")
@@ -667,7 +667,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary
+                                                containerColor = customColor, // Background color
+                                                contentColor = Color.White   // Text color
                                             )
                                         ) {
                                             Text("Download")
@@ -680,7 +681,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         Button(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.outline
+                                containerColor = customColor, // Background color
+                                contentColor = Color.White   // Text color
                             )
                         ) {
                             Text("Delete Mod")
@@ -940,7 +942,11 @@ fun ModDatabasePopup(
                     ) {
                         Button(
                             onClick = { if (currentIndex > 0) currentIndex-- },
-                            enabled = currentIndex > 0
+                            enabled = currentIndex > 0,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = customColor, // Background color
+                                contentColor = Color.White   // Text color
+                            )
                         ) {
                             Text("Previous")
                         }
@@ -951,7 +957,11 @@ fun ModDatabasePopup(
                         )
                         Button(
                             onClick = { if (currentIndex < mods.size - 1) currentIndex++ },
-                            enabled = currentIndex < mods.size - 1
+                            enabled = currentIndex < mods.size - 1,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = customColor, // Background color
+                                contentColor = Color.White   // Text color
+                            )
                         ) {
                             Text("Next")
                         }
@@ -961,7 +971,11 @@ fun ModDatabasePopup(
                         onClick = onDismiss,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = customColor, // Background color
+                            contentColor = Color.White   // Text color
+                        )
                     ) {
                         Text("Close")
                     }

@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +24,7 @@ import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
 
 object NexusInfo {
+    var isNexusExpanded by mutableStateOf(false)
     val hourlylimit by mutableStateOf(500)
     var hourlyremaining by mutableStateOf(0)
     val dailylimit by mutableStateOf(20000)
@@ -35,6 +37,10 @@ object NexusInfo {
 
     val downloadProgressMap = mutableStateMapOf<String, String>()
     val downloadProgressPercentMap = mutableStateMapOf<String, Float>()
+    val downloadSpeedMap = mutableStateMapOf<String, Float>()
+    val extractionProgressMap = mutableStateMapOf<String, String>()
+    val extractionProgressPercentMap = mutableStateMapOf<String, Float>()
+    val extractionSpeedMap = mutableStateMapOf<String, Float>()
 
     // Helper properties
     val hourlyPercentage: Float

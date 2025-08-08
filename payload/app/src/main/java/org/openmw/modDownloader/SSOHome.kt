@@ -1,5 +1,6 @@
 package org.openmw.modDownloader
 
+import android.util.Log
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,16 +17,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -53,8 +61,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.openmw.R
@@ -62,22 +73,34 @@ import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.validate
+import org.openmw.modDownloader.NexusInfo.extractionProgressMap
+import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.NexusInfo.isNexusExpanded
+import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
+import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.ui.view.getAvailableStorageSpace
+import org.openmw.ui.view.getCpuProcessUsage
+import org.openmw.ui.view.getMemoryInfo
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
 import org.openmw.utils.dataStore
+
+object StatusInfo {
+    var processing by mutableStateOf(false)
+}
 
 @Composable
 fun SSOHome() {
     val context = LocalContext.current
     val modDao = ModDatabase.getDatabase(context).modDao()
     var settings by remember { mutableStateOf(false) }
-    var run by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var showPopup by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf("") }
     var hasApiKey by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        launch(Dispatchers.IO) {
+        launch(Dispatchers.Default) {
             validate()
         }
         context.dataStore.data.map { preferences ->
@@ -103,7 +126,6 @@ fun SSOHome() {
                 modifier = Modifier
                     .size(48.dp)
                     .clickable {
-                        run = false
                         settings = !settings
                     }
             )
@@ -112,7 +134,7 @@ fun SSOHome() {
                     Icon(
                         imageVector = Icons.Outlined.Info,
                         contentDescription = "View All Mods",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = Color.White,
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -153,7 +175,7 @@ fun SSOHome() {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (allowExtract) "Allow Archive Extraction?" else "Download Only"
+                                    text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +206,11 @@ fun SSOHome() {
                                             hasApiKey = false
                                             apiKey = ""
                                         }
-                                    }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = customColor, // Background color
+                                        contentColor = Color.White   // Text color
+                                    )
                                 ) {
                                     Text(stringResource(R.string.remove_api_key))
                                 }
@@ -206,7 +232,11 @@ fun SSOHome() {
                                             hasApiKey = apiKey.isNotEmpty()
                                             apiKeyNow = apiKey
                                         }
-                                    }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = customColor, // Background color
+                                        contentColor = Color.White   // Text color
+                                    )
                                 ) {
                                     Text(stringResource(R.string.save))
                                 }
@@ -223,10 +253,21 @@ fun SSOHome() {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(64.dp)
             ) {
+                if (!StatusInfo.processing) {
                     IconButton(
                         onClick = {
                             settings = false
-                            run = true
+                            isNexusExpanded = true
+                            StatusInfo.processing = true
+                            scope.launch(Dispatchers.Default) {
+                                processModList(context).collect { processedMods ->
+                                    // Optional: Log or handle processed mods
+                                    Log.d(
+                                        "RateLimitDisplay",
+                                        "Processed ${processedMods.size} mods"
+                                    )
+                                }
+                            }
                         },
                         modifier = Modifier
                             .size(100.dp)
@@ -240,14 +281,17 @@ fun SSOHome() {
                             modifier = Modifier.size(24.dp)
                         )
                     }
+                } else {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(100.dp)
+                    )
+                }
             }
         }
         RateLimitDisplay()
         ModListScreen()
-
-        if (run) {
-            ModFilterAndDisplay()
-        }
+        ModFilterAndDisplay()
     }
 }
 
@@ -275,7 +319,8 @@ fun availableModLists() {
         // Dropdown menu
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(customColor)
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -292,7 +337,23 @@ fun availableModLists() {
 
 @Composable
 fun RateLimitDisplay() {
-    var isExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val memoryInfoFlow = remember { MutableStateFlow(MemoryInfo("", "", "")) }
+    val availableSpace = getAvailableStorageSpace()
+    val memoryInfo by memoryInfoFlow.collectAsState()
+    val modDao = remember { ModDatabase.getDatabase(context).modDao() }
+    val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
+
+    LaunchedEffect(Unit) {
+        // Update memory and CPU info every second
+        launch(Dispatchers.Default) {
+            while (true) {
+                memoryInfoFlow.value = getMemoryInfo(context)
+                cpuUsageFlow.value = getCpuProcessUsage()
+                delay(1000) // Update every 1 second
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -305,10 +366,11 @@ fun RateLimitDisplay() {
                 shape = MaterialTheme.shapes.small
             )
             .animateContentSize()
-            .clickable { isExpanded = !isExpanded } // Toggle on click
+            .clickable { isNexusExpanded = !isNexusExpanded } // Toggle on click
             .padding(8.dp)
+            .verticalScroll(rememberScrollState())
     ) {
-        if (isExpanded) {
+        if (isNexusExpanded) {
             // Expanded state: Show full content
             // Title with premium badge
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -356,6 +418,69 @@ fun RateLimitDisplay() {
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("CPU Usage: ${cpuUsageFlow.value}%", color = Color.White, fontSize = 12.sp)
+                    Text(
+                        text = "Free Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                    Text("Cached Mods: ${mods.size}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            NexusInfo.downloadProgressMap.forEach { (modId, progress) ->
+                Row(
+                    modifier = Modifier.padding(vertical = 4.dp)
+                ) {
+                    Text(
+                        text = progress,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (progress.contains("Downloaded")) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Download Complete",
+                            tint = Color.Green,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${NexusInfo.downloadProgressPercentMap[modId]?.toInt() ?: 0}% (${NexusInfo.downloadSpeedMap[modId]?.toInt() ?: 0} KB/s)",
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = extractionProgressMap[modId] ?: "Waiting...",
+                        modifier = Modifier.weight(1f)
+                    )
+                    if ((extractionProgressMap[modId] ?: "").contains("Extraction Complete")) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Extraction Complete",
+                            tint = Color.Green,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+                HorizontalDivider(color = Color.White, thickness = 1.dp)
+            }
 
             // Warning message when near limit
             if (NexusInfo.isNearLimit) {

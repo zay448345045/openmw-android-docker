@@ -1,5 +1,6 @@
 package org.openmw.modDownloader
 
+import android.util.Log
 import com.github.junrar.Archive
 import com.github.junrar.ContentDescription
 import com.github.junrar.Junrar
@@ -15,286 +16,132 @@ import java.io.BufferedInputStream
 import java.io.FileOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 fun extractMultiple(
+    mod: ModDesc,
     fileName: String,
     updateProgress: (Float, Boolean, String) -> Unit
 ) {
     val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE")
-    val modDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE")
+    val modDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods")
     val archiveFile = File(cacheDir, fileName)
 
-        try {
-            val baseName = fileName.removeSuffix(
-                when {
-                    fileName.endsWith(".zip") -> ".zip"
-                    fileName.endsWith(".7z") -> ".7z"
-                    fileName.endsWith(".tar.xz") -> ".tar.xz"
-                    fileName.endsWith(".rar") -> ".rar"
-                    else -> ".tar.gz"
-                }
-            ).removeSuffix(".tar")
-            val destinationDir = File(modDir, baseName).apply {
-                if (!exists()) {
-                    mkdirs()
-                    println("Created destination directory: $absolutePath")
-                }
-            }
-
-            // Extract based on file extension
-            when {
-                fileName.endsWith(".zip") -> {
-                    extractZip(archiveFile, destinationDir) { processed, total ->
-                        updateProgress(processed.toFloat() / total, false, fileName)
-                    }
-                }
-                fileName.endsWith(".7z") -> {
-                    extract7z(archiveFile, destinationDir) { processed, total ->
-                        updateProgress(processed.toFloat() / total, false, fileName)
-                    }
-                }
-                fileName.endsWith(".tar.xz") -> {
-                    extractTarXz(archiveFile, destinationDir) { processed, total ->
-                        updateProgress(processed.toFloat() / total, false, fileName)
-                    }
-                }
-                fileName.endsWith(".rar") -> {
-                    extractRar(archiveFile, destinationDir) { processed, total ->
-                        updateProgress(processed.toFloat() / total, false, fileName)
-                    }
-                }
-                else -> {
-                    extractTarGz(archiveFile, destinationDir) { processed, total ->
-                        updateProgress(processed.toFloat() / total, false, fileName)
-                    }
-                }
-            }
-
-            println("Extraction complete for $fileName")
-
-        } catch (e: Exception) {
-            println("Error during download or extraction of $fileName: ${e.message}")
-            e.printStackTrace()
-            throw e // Re-throw to allow caller to handle
-        }
-    }
-
-private fun extractZip(zipFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
-    FileInputStream(zipFile).use { fis ->
-        ZipInputStream(fis).use { zipIn ->
-            var entry: ZipEntry? = zipIn.nextEntry
-            if (entry == null) {
-                println("No entries found in the zip archive. Possible corruption or empty archive.")
-                return
-            }
-            var entryCount = 0
-            val totalEntries = FileInputStream(zipFile).use { fisCount ->
-                ZipInputStream(fisCount).use { zipCount ->
-                    var count = 0
-                    while (zipCount.nextEntry != null) count++
-                    count
-                }
-            }
-            while (entry != null) {
-                entryCount++
-                val entryName = entry.name
-                val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
-                if (strippedName.isNotEmpty()) {
-                    val outputFile = File(destinationDir, strippedName)
-                    println("Processing entry: ${entry.name} -> $strippedName, isDir: ${entry.isDirectory}, size: ${entry.size}")
-                    if (entry.isDirectory) {
-                        outputFile.mkdirs()
-                    } else {
-                        outputFile.parentFile?.mkdirs()
-                        outputFile.outputStream().use { output ->
-                            val buffer = ByteArray(8 * 1024)
-                            var bytesRead: Int
-                            while (zipIn.read(buffer).also { bytesRead = it } != -1) {
-                                output.write(buffer, 0, bytesRead)
-                            }
-                        }
-                    }
-                }
-                updateProgress(entryCount, totalEntries)
-                zipIn.closeEntry()
-                entry = zipIn.nextEntry
-            }
-            println("Extracted $entryCount entries")
-        }
-    }
-}
-
-private fun extractTarGz(tarGzFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
-    GzipCompressorInputStream(BufferedInputStream(FileInputStream(tarGzFile))).use { gzIn ->
-        TarArchiveInputStream(gzIn).use { tarIn ->
-            // Count total entries
-            val totalEntries = FileInputStream(tarGzFile).use { fisCount ->
-                GzipCompressorInputStream(fisCount).use { gzCount ->
-                    TarArchiveInputStream(gzCount).use { tarCount ->
-                        var count = 0
-                        while (tarCount.nextTarEntry != null) count++
-                        count
-                    }
-                }
-            }
-
-            var entryCount = 0
-            var entry: TarArchiveEntry? = tarIn.nextTarEntry
-            while (entry != null) {
-                entryCount++
-                val entryName = entry.name
-                val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
-
-                if (strippedName.isNotEmpty()) {
-                    val outputFile = File(destinationDir, strippedName)
-                    println("Processing entry: ${entry.name} -> $strippedName, isDir: ${entry.isDirectory}, size: ${entry.size}")
-
-                    when {
-                        entry.isSymbolicLink -> {
-                            val linkTarget = entry.linkName
-                            if (!Files.exists(outputFile.toPath())) {
-                                Files.createSymbolicLink(outputFile.toPath(), Paths.get(linkTarget))
-                            } else {
-                                println("Skipping symbolic link creation, file already exists: ${outputFile.path}")
-                            }
-                        }
-                        entry.isFile -> {
-                            outputFile.parentFile?.mkdirs()
-                            outputFile.outputStream().use { outStream ->
-                                tarIn.copyTo(outStream)
-                            }
-                        }
-                    }
-                }
-                updateProgress(entryCount, totalEntries)
-                entry = tarIn.nextTarEntry
-            }
-            println("Extracted $entryCount entries")
-        }
-    }
-}
-
-private fun extract7z(sevenZFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
-    SevenZFile(sevenZFile).use { sevenZ ->
-        var entry: SevenZArchiveEntry? = sevenZ.nextEntry
-        if (entry == null) {
-            println("No entries found in the 7z archive. Possible corruption or empty archive.")
-            return
-        }
-        var entryCount = 0
-        // Count total entries for progress
-        val totalEntries = SevenZFile(sevenZFile).use { szf ->
-            var count = 0
-            while (szf.nextEntry != null) count++
-            count
-        }
-        while (entry != null) {
-            entryCount++
-            val entryName = entry.name
-            val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
-            if (strippedName.isNotEmpty()) {
-                val outputFile = File(destinationDir, strippedName)
-                println("Processing entry: ${entry.name} -> $strippedName, isDir: ${entry.isDirectory}, size: ${entry.size}")
-                if (entry.isDirectory) {
-                    outputFile.mkdirs()
-                } else {
-                    outputFile.parentFile?.mkdirs()
-                    FileOutputStream(outputFile).use { output ->
-                        val buffer = ByteArray(8 * 1024)
-                        var bytesRead: Int
-                        var totalRead = 0L
-                        while (totalRead < entry.size) {
-                            bytesRead = sevenZ.read(buffer).coerceAtMost((entry.size - totalRead).toInt())
-                            if (bytesRead == -1) break
-                            output.write(buffer, 0, bytesRead)
-                            totalRead += bytesRead
-                        }
-                    }
-                }
-            }
-            updateProgress(entryCount, totalEntries)
-            entry = sevenZ.nextEntry
-        }
-        println("Extracted $entryCount entries")
-    }
-}
-
-private fun extractRar(rarFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
     try {
-        // First pass to count entries
-        var totalEntries = 0
-        Archive(rarFile.inputStream()).use { archive ->
-            totalEntries = archive.fileHeaders.size
-        }
-
-        if (totalEntries == 0) {
-            println("No entries found in the RAR archive. Possible corruption or empty archive.")
-            return
-        }
-
-        // Second pass to actually extract with progress
-        var entryCount = 0
-        Archive(rarFile.inputStream()).use { archive ->
-            for (fileHeader in archive.fileHeaders) {
-                entryCount++
-                val entryName = fileHeader.fileName
-                val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
-
-                if (strippedName.isNotEmpty()) {
-                    println("Processing entry: ${fileHeader.fileName} -> $strippedName, " +
-                            "isDir: ${fileHeader.isDirectory}, size: ${fileHeader.unpSize}")
-
-                    val outputFile = File(destinationDir, strippedName)
-                    if (fileHeader.isDirectory) {
-                        outputFile.mkdirs()
-                    } else {
-                        outputFile.parentFile?.mkdirs()
-                        FileOutputStream(outputFile).use { outputStream ->
-                            archive.extractFile(fileHeader, outputStream)
-                        }
-                    }
-                }
-
-                updateProgress(entryCount, totalEntries)
+        val baseName = fileName.removeSuffix(
+            when {
+                fileName.endsWith(".zip") -> ".zip"
+                fileName.endsWith(".7z") -> ".7z"
+                fileName.endsWith(".tar.xz") -> ".tar.xz"
+                fileName.endsWith(".rar") -> ".rar"
+                else -> ".tar.gz"
+            }
+        ).removeSuffix(".tar")
+        val destinationDir = File(modDir, baseName).apply {
+            if (!exists()) {
+                mkdirs()
+                println("Created destination directory: $absolutePath")
             }
         }
-        println("Extracted $entryCount entries")
+
+        // Extract based on file extension
+        when {
+            fileName.endsWith(".zip") -> {
+                extractZip(
+                    zipFile = archiveFile,
+                    destinationDir = destinationDir,
+                    modId = mod.slug, // or mod.id depending on your structure
+                    updateProgress = { progress, done, message ->
+                        updateProgress(progress, done, message)
+                    }
+                )
+            }
+
+            fileName.endsWith(".7z") -> {
+                extract7z(
+                    sevenZFile = archiveFile,
+                    destinationDir = destinationDir,
+                    modId = mod.slug,
+                    updateProgress = { progress, done, message ->
+                        updateProgress(progress, done, message)
+                    }
+                )
+            }
+
+            fileName.endsWith(".tar.xz") -> {
+                extractTarXz(
+                    tarXzFile = archiveFile,
+                    destinationDir = destinationDir,
+                    modId = mod.slug,
+                    updateProgress = { progress, done, message ->
+                        updateProgress(progress, done, message)
+                    }
+                )
+            }
+
+            fileName.endsWith(".rar") -> {
+                extractRar(
+                    rarFile = archiveFile,
+                    destinationDir = destinationDir,
+                    modId = mod.slug,
+                    updateProgress = { progress, done, message ->
+                        updateProgress(progress, done, message)
+                    }
+                )
+            }
+
+            else -> {
+                extractTarGz(
+                    tarGzFile = archiveFile,
+                    destinationDir = destinationDir,
+                    modId = mod.slug,
+                    updateProgress = { progress, done, message ->
+                        updateProgress(progress, done, message)
+                    }
+                )
+            }
+        }
+
+        println("Extraction complete for $fileName")
+
     } catch (e: Exception) {
-        println("Error extracting RAR file: ${e.message}")
-        throw e
+        println("Error during download or extraction of $fileName: ${e.message}")
+        e.printStackTrace()
+        throw e // Re-throw to allow caller to handle
     }
 }
 
-private fun extractTarXz(tarXzFile: File, destinationDir: File, updateProgress: (Int, Int) -> Unit) {
-    FileInputStream(tarXzFile).use { fis ->
-        XZInputStream(fis).use { xzIn ->
-            TarArchiveInputStream(xzIn).use { tarIn ->
-                var entry: TarArchiveEntry? = tarIn.nextTarEntry
+private fun extractZip(
+    zipFile: File,
+    destinationDir: File,
+    modId: String,
+    updateProgress: (Float, Boolean, String) -> Unit
+) {
+    try {
+        val totalBytes = zipFile.length()
+        var bytesProcessed = 0L
+        val startTime = System.nanoTime()
+
+        FileInputStream(zipFile).use { fis ->
+            ZipInputStream(fis).use { zipIn ->
+                var entry: ZipEntry? = zipIn.nextEntry
                 if (entry == null) {
-                    println("No entries found in the tar.xz archive. Possible corruption or empty archive.")
+                    updateProgress(0f, true, "Empty or corrupted archive")
                     return
                 }
-                var entryCount = 0
-                val totalEntries = FileInputStream(tarXzFile).use { fisCount ->
-                    XZInputStream(fisCount).use { xzCount ->
-                        TarArchiveInputStream(xzCount).use { tarCount ->
-                            var count = 0
-                            while (tarCount.nextTarEntry != null) count++
-                            count
-                        }
-                    }
-                }
+
                 while (entry != null) {
-                    entryCount++
                     val entryName = entry.name
-                    val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
+                    val strippedName = if (entryName.contains("/"))
+                        entryName.substringAfter("/") else entryName
+
                     if (strippedName.isNotEmpty()) {
                         val outputFile = File(destinationDir, strippedName)
-                        println("Processing entry: ${entry.name} -> $strippedName, isDir: ${entry.isDirectory}, size: ${entry.size}")
+
                         if (entry.isDirectory) {
                             outputFile.mkdirs()
                         } else {
@@ -302,17 +149,375 @@ private fun extractTarXz(tarXzFile: File, destinationDir: File, updateProgress: 
                             outputFile.outputStream().use { output ->
                                 val buffer = ByteArray(8 * 1024)
                                 var bytesRead: Int
-                                while (tarIn.read(buffer).also { bytesRead = it } != -1) {
+                                while (zipIn.read(buffer).also { bytesRead = it } != -1) {
                                     output.write(buffer, 0, bytesRead)
+                                    bytesProcessed += bytesRead
+
+                                    // Calculate progress
+                                    val currentTime = System.nanoTime()
+                                    val elapsedSeconds = (currentTime - startTime) / 1_000_000_000.0
+                                    val percent = (bytesProcessed.toFloat() / totalBytes * 100).coerceIn(0f, 100f)
+                                    val speedKBs = if (elapsedSeconds > 0)
+                                        (bytesProcessed / (elapsedSeconds * 1024)).toFloat() else 0f
+
+                                    // Update progress
+                                    NexusInfo.extractionProgressMap[modId] = "Extracting archive"
+                                    NexusInfo.extractionProgressPercentMap[modId] = percent
+                                    NexusInfo.extractionSpeedMap[modId] = speedKBs
+
+                                    updateProgress(
+                                        percent / 100f,
+                                        false,
+                                        "Extracting (${"%.1f".format(percent)}%)"
+                                    )
                                 }
                             }
                         }
                     }
-                    updateProgress(entryCount, totalEntries)
-                    entry = tarIn.nextTarEntry
+                    zipIn.closeEntry()
+                    entry = zipIn.nextEntry
                 }
-                println("Extracted $entryCount entries")
+
+                // Final update when complete
+                NexusInfo.extractionProgressMap[modId] = "Extraction complete"
+                NexusInfo.extractionProgressPercentMap[modId] = 100f
+                NexusInfo.extractionSpeedMap[modId] = 0f
+                updateProgress(100f, true, "Extraction complete")
             }
         }
+    } catch (e: Exception) {
+        NexusInfo.extractionProgressMap[modId] = "Extraction failed: ${e.message}"
+        NexusInfo.extractionProgressPercentMap[modId] = 0f
+        updateProgress(0f, true, "Extraction failed: ${e.message}")
+        throw e
+    }
+}
+
+private fun extractTarGz(
+    tarGzFile: File,
+    destinationDir: File,
+    modId: String,
+    updateProgress: (Float, Boolean, String) -> Unit
+) {
+    try {
+        val totalBytes = tarGzFile.length()
+        var bytesProcessed = 0L
+        val startTime = System.nanoTime()
+
+        GzipCompressorInputStream(BufferedInputStream(FileInputStream(tarGzFile))).use { gzIn ->
+            TarArchiveInputStream(gzIn).use { tarIn ->
+                var entry: TarArchiveEntry? = tarIn.nextTarEntry
+
+                while (entry != null) {
+                    val entryName = entry.name
+                    val strippedName = if (entryName.contains("/"))
+                        entryName.substringAfter("/") else entryName
+
+                    if (strippedName.isNotEmpty()) {
+                        val outputFile = File(destinationDir, strippedName)
+
+                        when {
+                            entry.isSymbolicLink -> {
+                                val linkTarget = entry.linkName
+                                if (!Files.exists(outputFile.toPath())) {
+                                    Files.createSymbolicLink(outputFile.toPath(), Paths.get(linkTarget))
+                                }
+                            }
+                            entry.isFile -> {
+                                outputFile.parentFile?.mkdirs()
+                                outputFile.outputStream().use { outStream ->
+                                    val buffer = ByteArray(8 * 1024)
+                                    var bytesRead: Int
+                                    while (true) {
+                                        bytesRead = tarIn.read(buffer)
+                                        if (bytesRead == -1) break
+
+                                        outStream.write(buffer, 0, bytesRead)
+                                        bytesProcessed += bytesRead
+
+                                        // Calculate progress
+                                        val currentTime = System.nanoTime()
+                                        val elapsedSeconds = (currentTime - startTime) / 1_000_000_000.0
+                                        val percent = (bytesProcessed.toFloat() / totalBytes * 100).coerceIn(0f, 100f)
+                                        val speedKBs = if (elapsedSeconds > 0)
+                                            (bytesProcessed / (elapsedSeconds * 1024)).toFloat() else 0f
+
+                                        // Update progress
+                                        NexusInfo.extractionProgressMap[modId] = "Extracting archive"
+                                        NexusInfo.extractionProgressPercentMap[modId] = percent
+                                        NexusInfo.extractionSpeedMap[modId] = speedKBs
+
+                                        updateProgress(
+                                            percent / 100f,
+                                            false,
+                                            "Extracting (${"%.1f".format(percent)}%)"
+                                        )
+                                    }
+                                }
+                            }
+                            entry.isDirectory -> {
+                                outputFile.mkdirs()
+                            }
+                        }
+                    }
+                    entry = tarIn.nextTarEntry
+                }
+
+                // Final update when complete
+                NexusInfo.extractionProgressMap[modId] = "Extraction complete"
+                NexusInfo.extractionProgressPercentMap[modId] = 100f
+                NexusInfo.extractionSpeedMap[modId] = 0f
+                updateProgress(100f, true, "Extraction complete")
+            }
+        }
+    } catch (e: Exception) {
+        NexusInfo.extractionProgressMap[modId] = "Extraction failed: ${e.message}"
+        NexusInfo.extractionProgressPercentMap[modId] = 0f
+        updateProgress(0f, true, "Extraction failed: ${e.message}")
+        throw e
+    }
+}
+
+private fun extract7z(
+    sevenZFile: File,
+    destinationDir: File,
+    modId: String,
+    updateProgress: (Float, Boolean, String) -> Unit
+) {
+    try {
+        val totalBytes = sevenZFile.length()
+        var bytesProcessed = 0L
+        val startTime = System.nanoTime()
+
+        SevenZFile(sevenZFile).use { sevenZ ->
+            var entry: SevenZArchiveEntry? = sevenZ.nextEntry
+            if (entry == null) {
+                updateProgress(0f, true, "Empty or corrupted archive")
+                return
+            }
+
+            while (entry != null) {
+                val entryName = entry.name
+                val strippedName = if (entryName.contains("/"))
+                    entryName.substringAfter("/") else entryName
+
+                if (strippedName.isNotEmpty()) {
+                    val outputFile = File(destinationDir, strippedName)
+
+                    if (entry.isDirectory) {
+                        outputFile.mkdirs()
+                    } else {
+                        outputFile.parentFile?.mkdirs()
+                        FileOutputStream(outputFile).use { output ->
+                            val buffer = ByteArray(8 * 1024)
+                            var bytesRead: Int
+                            var totalRead = 0L
+
+                            while (totalRead < entry.size) {
+                                bytesRead = sevenZ.read(buffer).coerceAtMost((entry.size - totalRead).toInt())
+                                if (bytesRead == -1) break
+
+                                output.write(buffer, 0, bytesRead)
+                                totalRead += bytesRead
+                                bytesProcessed += bytesRead
+
+                                // Calculate progress
+                                val currentTime = System.nanoTime()
+                                val elapsedSeconds = (currentTime - startTime) / 1_000_000_000.0
+                                val percent = (bytesProcessed.toFloat() / totalBytes * 100).coerceIn(0f, 100f)
+                                val speedKBs = if (elapsedSeconds > 0)
+                                    (bytesProcessed / (elapsedSeconds * 1024)).toFloat() else 0f
+
+                                // Update progress
+                                NexusInfo.extractionProgressMap[modId] = "Extracting archive"
+                                NexusInfo.extractionProgressPercentMap[modId] = percent
+                                NexusInfo.extractionSpeedMap[modId] = speedKBs
+
+                                updateProgress(
+                                    percent / 100f,
+                                    false,
+                                    "Extracting (${"%.1f".format(percent)}%)"
+                                )
+                            }
+                        }
+                    }
+                }
+                entry = sevenZ.nextEntry
+            }
+
+            // Final update when complete
+            NexusInfo.extractionProgressMap[modId] = "Extraction complete"
+            NexusInfo.extractionProgressPercentMap[modId] = 100f
+            NexusInfo.extractionSpeedMap[modId] = 0f
+            updateProgress(100f, true, "Extraction complete")
+        }
+    } catch (e: Exception) {
+        NexusInfo.extractionProgressMap[modId] = "Extraction failed: ${e.message}"
+        NexusInfo.extractionProgressPercentMap[modId] = 0f
+        updateProgress(0f, true, "Extraction failed: ${e.message}")
+        throw e
+    }
+}
+
+private fun extractRar(
+    rarFile: File,
+    destinationDir: File,
+    modId: String,
+    updateProgress: (Float, Boolean, String) -> Unit
+) {
+    try {
+        // First pass to get total uncompressed size
+        var totalUncompressedSize = 0L
+        Archive(rarFile.inputStream()).use { archive ->
+            totalUncompressedSize = archive.fileHeaders.sumOf { it.unpSize }
+        }
+
+        if (totalUncompressedSize == 0L) {
+            updateProgress(0f, true, "Empty or corrupted archive")
+            return
+        }
+
+        // Second pass to actually extract with progress
+        var totalBytesProcessed = 0L
+        val startTime = System.nanoTime()
+
+        Archive(rarFile.inputStream()).use { archive ->
+            for (fileHeader in archive.fileHeaders) {
+                val entryName = fileHeader.fileName
+                val strippedName = if (entryName.contains("/")) entryName.substringAfter("/") else entryName
+
+                if (strippedName.isNotEmpty()) {
+                    val outputFile = File(destinationDir, strippedName)
+                    if (fileHeader.isDirectory) {
+                        outputFile.mkdirs()
+                    } else {
+                        outputFile.parentFile?.mkdirs()
+                        FileOutputStream(outputFile).use { outputStream ->
+                            val buffer = ByteArray(8 * 1024)
+                            val inputStream = archive.getInputStream(fileHeader)
+                            var bytesRead: Int
+
+                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                outputStream.write(buffer, 0, bytesRead)
+                                totalBytesProcessed += bytesRead
+
+                                // Calculate progress
+                                val currentTime = System.nanoTime()
+                                val elapsedSeconds = (currentTime - startTime) / 1_000_000_000.0
+                                val percent = (totalBytesProcessed.toFloat() / totalUncompressedSize * 100).coerceIn(0f, 100f)
+                                val speedKBs = if (elapsedSeconds > 0)
+                                    (totalBytesProcessed / (elapsedSeconds * 1024)).toFloat() else 0f
+
+                                // Update progress tracking
+                                NexusInfo.extractionProgressMap[modId] = "Extracting archive"
+                                NexusInfo.extractionProgressPercentMap[modId] = percent
+                                NexusInfo.extractionSpeedMap[modId] = speedKBs
+
+                                updateProgress(
+                                    percent / 100f,
+                                    false,
+                                    "Extracting (${"%.1f".format(percent)}%)"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Final update when complete
+        NexusInfo.extractionProgressMap[modId] = "Extraction complete"
+        NexusInfo.extractionProgressPercentMap[modId] = 100f
+        NexusInfo.extractionSpeedMap[modId] = 0f
+        updateProgress(1f, true, "Extraction complete")
+    } catch (e: Exception) {
+        NexusInfo.extractionProgressMap[modId] = "Extraction failed: ${e.message}"
+        NexusInfo.extractionProgressPercentMap[modId] = 0f
+        updateProgress(0f, true, "Extraction failed: ${e.message}")
+        throw e
+    }
+}
+
+private fun extractTarXz(
+    tarXzFile: File,
+    destinationDir: File,
+    modId: String,
+    updateProgress: (Float, Boolean, String) -> Unit
+) {
+    try {
+        val totalBytes = tarXzFile.length()
+        var bytesProcessed = 0L
+        val startTime = System.nanoTime()
+
+        FileInputStream(tarXzFile).use { fis ->
+            XZInputStream(fis).use { xzIn ->
+                TarArchiveInputStream(xzIn).use { tarIn ->
+                    var entry: TarArchiveEntry? = tarIn.nextTarEntry
+
+                    while (entry != null) {
+                        val entryName = entry.name
+                        val strippedName = if (entryName.contains("/"))
+                            entryName.substringAfter("/") else entryName
+
+                        if (strippedName.isNotEmpty()) {
+                            val outputFile = File(destinationDir, strippedName)
+
+                            when {
+                                entry.isDirectory -> {
+                                    outputFile.mkdirs()
+                                }
+                                entry.isSymbolicLink -> {
+                                    val linkTarget = entry.linkName
+                                    if (!Files.exists(outputFile.toPath())) {
+                                        Files.createSymbolicLink(outputFile.toPath(), Paths.get(linkTarget))
+                                    }
+                                }
+                                else -> {
+                                    outputFile.parentFile?.mkdirs()
+                                    outputFile.outputStream().use { output ->
+                                        val buffer = ByteArray(8 * 1024)
+                                        var bytesRead: Int
+                                        while (tarIn.read(buffer).also { bytesRead = it } != -1) {
+                                            output.write(buffer, 0, bytesRead)
+                                            bytesProcessed += bytesRead
+
+                                            // Calculate progress
+                                            val currentTime = System.nanoTime()
+                                            val elapsedSeconds = (currentTime - startTime) / 1_000_000_000.0
+                                            val percent = (bytesProcessed.toFloat() / totalBytes * 100).coerceIn(0f, 100f)
+                                            val speedKBs = if (elapsedSeconds > 0)
+                                                (bytesProcessed / (elapsedSeconds * 1024)).toFloat() else 0f
+
+                                            // Update progress
+                                            NexusInfo.extractionProgressMap[modId] = "Extracting archive"
+                                            NexusInfo.extractionProgressPercentMap[modId] = percent
+                                            NexusInfo.extractionSpeedMap[modId] = speedKBs
+
+                                            updateProgress(
+                                                percent / 100f,
+                                                false,
+                                                "Extracting (${"%.1f".format(percent)}%)"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        entry = tarIn.nextTarEntry
+                    }
+
+                    // Final update when complete
+                    NexusInfo.extractionProgressMap[modId] = "Extraction complete"
+                    NexusInfo.extractionProgressPercentMap[modId] = 100f
+                    NexusInfo.extractionSpeedMap[modId] = 0f
+                    updateProgress(1f, true, "Extraction complete")
+                }
+            }
+        }
+    } catch (e: Exception) {
+        NexusInfo.extractionProgressMap[modId] = "Extraction failed: ${e.message}"
+        NexusInfo.extractionProgressPercentMap[modId] = 0f
+        updateProgress(0f, true, "Extraction failed: ${e.message}")
+        throw e
     }
 }
