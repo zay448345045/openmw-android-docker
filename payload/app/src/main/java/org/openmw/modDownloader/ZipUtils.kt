@@ -1,0 +1,501 @@
+package org.openmw.modDownloader
+/*
+import android.util.Log
+import com.hzy.lib7z.IExtractCallback
+import com.hzy.lib7z.Z7Extractor
+import com.hzy.libp7zip.P7ZipApi
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
+import net.lingala.zip4j.progress.ProgressMonitor
+import net.sf.sevenzipjbinding.ArchiveFormat
+import net.sf.sevenzipjbinding.ExtractAskMode
+import net.sf.sevenzipjbinding.ExtractOperationResult
+import net.sf.sevenzipjbinding.IArchiveExtractCallback
+import net.sf.sevenzipjbinding.IArchiveOpenCallback
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword
+import net.sf.sevenzipjbinding.IInArchive
+import net.sf.sevenzipjbinding.ISequentialOutStream
+import net.sf.sevenzipjbinding.PropID
+import net.sf.sevenzipjbinding.SevenZip
+import net.sf.sevenzipjbinding.SevenZipException
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
+import okhttp3.internal.closeQuietly
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.nio.charset.StandardCharsets
+
+
+object ZipUtils {
+
+    private const val TAG = "ZipUtils"
+
+
+    interface ProgressListener {
+        fun onProgressUpdate(percent: Int)
+        fun onCompleted()
+        fun onError(error: String)
+    }
+
+    interface NameProgressListener {
+        fun onStart()
+        fun onGetFileNum(num: Int)
+        fun onProgressUpdate(fileName: String, fileSize: Long)
+        fun onCompleted()
+        fun onError(error: String)
+    }
+
+    /**
+     * 解压 Zip
+     */
+    fun unZip(
+        pathFrom: String,
+        pathTo: String,
+        listener: ProgressListener
+    ) {
+        try {
+            val zipFile = ZipFile(pathFrom)
+            zipFile.charset = StandardCharsets.UTF_8
+            zipFile.isRunInThread = true
+            zipFile.extractAll(pathTo)
+
+            val progressMonitor = zipFile.progressMonitor // 解压进度监听
+            while (!progressMonitor.state.equals(ProgressMonitor.State.READY)) {
+                listener.onProgressUpdate(progressMonitor.percentDone) // 更新解压进度
+                Thread.sleep(100)
+            }
+
+            listener.onCompleted() // 完成解压
+        } catch (e: ZipException) {
+            listener.onError("解压失败: ${e.message}")
+        } catch (e: InterruptedException) {
+            listener.onError("解压失败: ${e.message}")
+        } catch (e: Error) {
+            listener.onError("解压失败: ${e.message}")
+        }
+    }
+
+
+    /**
+     * 解压 7Zip Apache Common 库
+     */
+    fun sevenUnZip(
+        pathFrom: String,
+        pathTo: String,
+        listener: ProgressListener
+    ) {
+        val file = File(pathFrom)
+        val sevenZFile = SevenZFile(file)
+        var totalSize: Long = 0
+        var extractedSize: Long = 0
+
+        try {
+            // 计算总大小
+            totalSize =
+                sevenZFile.entries.asSequence().filterNot { it.isDirectory }.sumOf { it.size }
+
+            // 遍历所有条目
+            var entry: SevenZArchiveEntry?
+            while (sevenZFile.nextEntry.also { entry = it } != null) {
+                entry?.let { currentEntry ->
+                    if (currentEntry.isDirectory) return@let
+
+                    // 创建输出文件及父目录
+                    val outputFile = File(pathTo, currentEntry.name)
+                    outputFile.parentFile?.mkdirs()
+
+                    val bufferSize = 1024 * 1024 // 搞大一些，加快解压速度
+                    val buffer = ByteArray(bufferSize)
+                    // 写入文件
+                    FileOutputStream(outputFile).use { fileOutputStream ->
+                        BufferedOutputStream(
+                            fileOutputStream,
+                            bufferSize
+                        ).use { out -> // 套一层BufferedStream加速，但还是挺慢的
+                            var bytesRead: Int
+                            while (sevenZFile.read(buffer).also { bytesRead = it } != -1) {
+                                out.write(buffer, 0, bytesRead)
+                                extractedSize += bytesRead
+
+                                // 更新进度
+                                val progress =
+                                    ((extractedSize.toDouble() / totalSize) * 100).toInt()
+                                listener.onProgressUpdate(progress)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 通知完成
+            listener.onCompleted()
+        } catch (e: Exception) {
+            listener.onError(e.message ?: "解压失败")
+        } finally {
+            sevenZFile.close()
+        }
+    }
+
+    /**
+     * 解压7z 第二版 命令行版本
+     */
+    fun nativeUnZip(
+        pathFrom: String,
+        pathTo: String,
+    ): Int {
+        val result = P7ZipApi.executeCommand("7z x $pathFrom -o$pathTo")
+        return result
+    }
+
+    /**
+     * 解压7z 第三版
+     */
+    fun native7Zip3rd(
+        pathFrom: String,
+        pathTo: String,
+        listener: NameProgressListener
+    ) {
+        Z7Extractor.extractFile(pathFrom, pathTo, object : IExtractCallback {
+                override fun onStart() {
+                    listener.onStart()
+                }
+
+                override fun onGetFileNum(fileNum: Int) {
+                    listener.onGetFileNum(fileNum)
+                }
+
+                override fun onProgress(name: String?, size: Long) {
+                    listener.onProgressUpdate(name.orEmpty(), size)
+                }
+
+                override fun onError(errorCode: Int, message: String?) {
+                    listener.onError(message.orEmpty())
+                }
+
+                override fun onSucceed() {
+                    listener.onCompleted()
+                }
+            })
+    }
+
+    fun native7ZipMT(
+        pathFrom: String,
+        pathTo: String,
+        listener: NameProgressListener
+    ) {
+        nativeExtract(
+            pathFrom = pathFrom,
+            pathTo = pathTo,
+            archiveFormat = ArchiveFormat.SEVEN_ZIP,
+            listener = listener
+        )
+    }
+
+    data class ArchiveFile(
+        val path: String,
+        val name: String,
+        val extension: String,
+        val isFolder: Boolean,
+        val size: Long,
+        val encrypted: Boolean
+    )
+
+    fun nativeGetArchiveFileList(
+        file: File,
+        archiveFormat: ArchiveFormat = ArchiveFormat.SEVEN_ZIP
+    ): List<ArchiveFile> {
+        val fileList = mutableListOf<ArchiveFile>()
+        var inStream: RandomAccessFileInStream? = null
+        var inArchive: IInArchive? = null
+
+        try {
+            val randomAccessFile = RandomAccessFile(file, "r")
+            inStream = RandomAccessFileInStream(randomAccessFile)
+            inArchive = SevenZip.openInArchive(archiveFormat, inStream)
+
+            val format: ArchiveFormat = inArchive.getArchiveFormat()
+            Log.i("ArchiveRead", "Archive format: ${format.methodName}")
+
+            val itemCount = inArchive.numberOfItems
+            Log.i("ArchiveRead", "Items in archive: $itemCount")
+
+            for (i in 0 until itemCount) {
+                val path = inArchive.getStringProperty(i, PropID.PATH) ?: continue
+                val name = inArchive.getStringProperty(i, PropID.NAME) ?: ""
+                val extension = inArchive.getStringProperty(i, PropID.EXTENSION) ?: ""
+                val isFolder = inArchive.getProperty(i, PropID.IS_FOLDER) as? Boolean ?: false
+                val size = (inArchive.getProperty(i, PropID.SIZE) as? Long) ?: 0L
+                val encrypted = inArchive.getProperty(i, PropID.ENCRYPTED) as? Boolean ?: false
+
+                fileList.add(
+                    ArchiveFile(
+                        path = path,
+                        name = name,
+                        extension = extension,
+                        isFolder = isFolder,
+                        size = size,
+                        encrypted = encrypted
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("ArchiveRead", "Error reading archive: ${e.message}")
+            e.printStackTrace()
+        } finally {
+            try {
+                inArchive?.close()
+            } catch (e: Exception) {
+                Log.e("ArchiveRead", "Failed to close archive: ${e.message}")
+            }
+            try {
+                inStream?.close()
+            } catch (e: Exception) {
+                Log.e("ArchiveRead", "Failed to close stream: ${e.message}")
+            }
+        }
+
+        return fileList
+    }
+
+
+    fun nativeExtract(
+        pathFrom: String,
+        pathTo: String,
+        archiveFormat: ArchiveFormat = ArchiveFormat.SEVEN_ZIP,
+        listener: NameProgressListener
+    ) {
+        val fileFrom = File(pathFrom)
+        val outputDir = File(pathTo)
+        Log.i(TAG, "Starting extraction: $pathFrom -> $pathTo")
+        listener.onStart()
+        try {
+            val inStream = RandomAccessFileInStream(RandomAccessFile(fileFrom, "r"))
+            val callback = object : IArchiveOpenCallback {
+                override fun setTotal(files: Long, bytes: Long) {
+                    Log.i(TAG, "Archive contains: $files files, total size: $bytes bytes")
+                }
+
+                override fun setCompleted(files: Long, bytes: Long) {
+                    Log.i(TAG, "Archive reading completed: $files files, $bytes bytes")
+                }
+            }
+
+            val inArchive = SevenZip.openInArchive(archiveFormat, inStream/*, callback*/)
+            listener.onGetFileNum(inArchive.numberOfItems)
+
+            val extractCallback = object : IArchiveExtractCallback {
+                private var currentFile: File? = null
+                private var fileOutputStream: OutputStream? = null
+
+                val outputCallback = ISequentialOutStream { data ->
+                    // Log.i(TAG, "write size ${data.size} to ${currentFile}")
+                    fileOutputStream?.write(data)
+                    return@ISequentialOutStream data.size
+                }
+
+                override fun getStream(
+                    index: Int,
+                    extractAskMode: ExtractAskMode
+                ): ISequentialOutStream? {
+                    val item = inArchive.getProperty(index, PropID.PATH) as String
+                    val fileSize = inArchive.getProperty(index, PropID.SIZE) as Long
+                    val isDirectory = inArchive.getProperty(index, PropID.IS_FOLDER) as Boolean
+                    val outputFile = File(outputDir, item)
+                    if (isDirectory) {
+                        return null
+                    }
+                    listener.onProgressUpdate(item, fileSize)
+                    outputFile.parentFile?.mkdirs()
+                    currentFile = outputFile
+                    fileOutputStream = outputFile.outputStream().buffered()
+                    return outputCallback
+                }
+
+                override fun prepareOperation(extractAskMode: ExtractAskMode) {
+                    Log.i(TAG, "Preparing extraction: $extractAskMode")
+                }
+
+                override fun setOperationResult(extractOperationResult: ExtractOperationResult) {
+                    Log.i(
+                        TAG,
+                        "Extraction result: $extractOperationResult for ${currentFile?.absolutePath}"
+                    )
+                    fileOutputStream?.closeQuietly()
+                    if (extractOperationResult != ExtractOperationResult.OK) {
+                        listener.onError("Extraction failed: $extractOperationResult")
+                    }
+                }
+
+                override fun setTotal(total: Long) {
+                    Log.i(TAG, "Total extraction size: $total bytes")
+                }
+
+                override fun setCompleted(complete: Long) {
+                    // Log.i(TAG, "Completed extraction: $complete bytes")
+                }
+            }
+
+            inArchive.extract(null, false, extractCallback)
+
+            inArchive.close()
+            inStream.close()
+
+            listener.onCompleted()
+
+            Log.i(TAG, "Extraction finished successfully.")
+        } catch (e: FileNotFoundException) {
+            listener.onError(e.message ?: "Unknown error")
+            Log.e(TAG, "File not found: ${e.message}")
+            e.printStackTrace()
+        } catch (e: SevenZipException) {
+            listener.onError(e.message ?: "Unknown error")
+            Log.e(TAG, "7-Zip error: ${e.message}")
+            e.printStackTrace()
+        } catch (e: IOException) {
+            listener.onError(e.message ?: "Unknown error")
+            Log.e(TAG, "IO error: ${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * ✅ 解压行为说明
+     * validRootPath	解压行为
+     * ""	                    ✅ 创建新文件夹（使用压缩包文件名），将压缩包全部内容解压进去
+     * "aaa"	                ✅ 不创建文件夹，将压缩包全部内容直接解压到目标路径（即原始 extractAll 逻辑）
+     * "aaa/bbb/ccc"	        ✅ 解压 bbb/ 文件夹下的所有内容（不含 bbb 本身）到目标
+     * "aaa/bbb/ccc/ddd"	    ✅ 解压 ccc/ 文件夹下的所有内容（不含 ccc 本身）到目标
+     * "aaa/bbb/ccc/ddd/eee"	✅ 解压 ddd/ 文件夹下的所有内容（不含 ddd 本身）到目标
+     *
+     */
+    fun nativeExtractSelective(
+        pathFrom: String,
+        pathTo: String,
+        validRootPath: String, // "", "aaa", "aaa/bbb", ...
+        archiveFormat: ArchiveFormat = ArchiveFormat.SEVEN_ZIP,
+        listener: NameProgressListener,
+        password: String? = null
+    ) {
+        val archiveFile = File(pathFrom)
+        val baseOutputDir = File(pathTo)
+        val pathSegments = validRootPath.split('/').filter { it.isNotBlank() }
+
+        val isRoot = pathSegments.isEmpty()
+        val isFlat = pathSegments.size == 1
+
+        // 是否需要包一层压缩包名文件夹
+        val outputDir = if (isRoot) {
+            File(baseOutputDir, archiveFile.nameWithoutExtension).apply { mkdirs() }
+        } else {
+            baseOutputDir
+        }
+
+        // 当为多级路径时，stripPrefix 代表要被剥离掉的上层路径（保留的那一层以下的内容）
+        val stripPrefix = when {
+            isRoot -> emptyList()
+            isFlat -> null
+            else -> pathSegments.dropLast(1)
+        }
+
+        listener.onStart()
+        try {
+            val inStream = RandomAccessFileInStream(RandomAccessFile(archiveFile, "r"))
+            val inArchive = SevenZip.openInArchive(archiveFormat, inStream, password)
+
+            listener.onGetFileNum(inArchive.numberOfItems)
+
+            val extractCallback = object : IArchiveExtractCallback, ICryptoGetTextPassword {
+                private var currentFile: File? = null
+                private var fileOutputStream: OutputStream? = null
+
+                val outputCallback = ISequentialOutStream { data ->
+                    fileOutputStream?.write(data)
+                    data.size
+                }
+
+                override fun getStream(index: Int, mode: ExtractAskMode): ISequentialOutStream? {
+                    val fullPath = inArchive.getProperty(index, PropID.PATH) as? String ?: return null
+                    val isDirectory = inArchive.getProperty(index, PropID.IS_FOLDER) as? Boolean ?: false
+                    val fileSize = inArchive.getProperty(index, PropID.SIZE) as? Long ?: 0L
+
+                    Log.d(TAG, "getStream: fullPath:$fullPath isDirectory:$isDirectory")
+
+                    val normalized = fullPath.replace('\\', '/').trimStart('/')
+                    val parts = normalized.split('/')
+
+                    val relativePath = when {
+                        isRoot || isFlat -> {
+                            // 全量解压
+                            normalized
+                        }
+                        parts.size <= stripPrefix!!.size -> {
+                            // 不满足要求，跳过
+                            return null
+                        }
+                        parts.subList(0, stripPrefix.size) == stripPrefix -> {
+                            // 剥离指定前缀
+                            parts.drop(stripPrefix.size).joinToString("/")
+                        }
+                        else -> return null
+                    }
+
+                    if (relativePath.isBlank() || isDirectory) return null
+
+                    listener.onProgressUpdate(fullPath, fileSize)
+
+                    val outputFile = File(outputDir, relativePath)
+                    if (isDirectory) {
+                        Log.d(TAG, "getStream: 创建空文件夹")
+                        outputFile.mkdirs() // ✅ 空文件夹也创建
+                        return null
+                    }
+
+                    outputFile.parentFile?.mkdirs()
+                    currentFile = outputFile
+                    fileOutputStream = outputFile.outputStream().buffered()
+                    return outputCallback
+                }
+
+                override fun prepareOperation(mode: ExtractAskMode) {}
+                override fun setOperationResult(result: ExtractOperationResult) {
+                    fileOutputStream?.closeQuietly()
+                    if (result != ExtractOperationResult.OK) {
+                        listener.onError("Extract failed: $result")
+                    }
+                }
+
+                override fun setTotal(total: Long) {}
+                override fun setCompleted(complete: Long) {}
+                override fun cryptoGetTextPassword(): String {
+                    return password.orEmpty()
+                }
+            }
+
+            inArchive.extract(null, false, extractCallback)
+            inArchive.close()
+            inStream.close()
+
+            listener.onCompleted()
+        } catch (e: Exception) {
+            listener.onError(e.message ?: "Unknown error")
+            Log.e("Extract", "Exception during selective extract", e)
+        }
+    }
+
+    fun native7Zip(
+        pathFrom: String,
+        pathTo: String,
+        listener: NameProgressListener
+    ) {
+        // native7Zip3rd(pathFrom, pathTo, listener)
+        native7ZipMT(pathFrom, pathTo, listener)
+    }
+}
+
+ */

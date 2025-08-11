@@ -5,30 +5,9 @@ package org.openmw.modDownloader
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -63,7 +41,6 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import java.io.File
 import java.io.IOException
 import java.time.Instant
-import java.util.Calendar
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -86,59 +63,25 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     // Clear previous progress data
     //NexusInfo.downloadProgressMap.clear()
     //NexusInfo.downloadProgressPercentMap.clear()
+    val updatedMods = mutableListOf<ModDesc>()
 
-    modDao.getAllModsFlow().collect { mods ->
-        Log.d("ModProcessing", "Total mods retrieved: ${mods.size}, Mods: ${mods.map { it.slug }}")
 
-        val existingModIds = mods.map { it.modId }.toSet()
-        val updatedMods = mutableListOf<ModDesc>()
-
-        // Patch modIds
-        mods.forEach { mod ->
-            val currentModId = mod.modId.trim()
-            val updatedModId = when {
-                mod.url.contains("nexusmods.com/morrowind/mods/") -> {
-                    mod.url.substringAfter("mods/").substringBefore("?").trim()
-                }
-
-                currentModId.isBlank() -> {
-                    var newId: String
-                    do {
-                        newId = (100000..999999).random().toString()
-                    } while (newId in existingModIds)
-                    newId
-                }
-
-                else -> currentModId
-            }
-
-            if (currentModId != updatedModId) {
-                val updatedMod = mod.copy(modId = updatedModId)
-                try {
-                    modDao.updateMod(updatedMod)
-                    Log.d("ModIdPatcher", "Patched modId for ${mod.slug} to $updatedModId")
-                } catch (e: Exception) {
-                    Log.e("ModIdPatcher", "Failed to patch modId for ${mod.slug}: ${e.message}", e)
-                }
-            }
+    modDao.getAllModsFlow().collect { allMods ->
+        val mods = allMods.filter { mod ->
+            mod.onLists?.contains(modList) == true
         }
 
-        // Pre-fetch mod groups
-        val allModIds = mods.map { it.modId }.toSet()
-        val modGroups = allModIds.associateWith { modId ->
-            modDao.getModsByModId(modId)
-        }
-        Log.d("ModProcessing", "Mod groups: ${modGroups.keys}")
+        Log.d("ProcessModList", "Processing mods for list '$modList' (${mods.size} mods): ${mods.map { it.slug }}")
+
 
         // Process mods
         mods.forEachIndexed { index, mod ->
-            Log.i("ModProcessing", "Processing mod ${index + 1}/${mods.size} (${mod.slug})")
-            val relatedMods = modGroups[mod.modId] ?: emptyList()
-            Log.d("ModProcessing", "Related mods for ${mod.slug}: ${relatedMods.map { it.slug }}")
+            Log.i("ProcessModList", "Processing mod ${index + 1}/${mods.size} (${mod.slug})")
+            Log.d("ProcessModList", "Related mods for ${mod.slug}: ${mods.map { it.slug }}")
 
-            relatedMods.forEachIndexed { innerIndex, related ->
+            mods.forEachIndexed { innerIndex, related ->
                 Log.d(
-                    "ModProcessing",
+                    "ProcessModList",
                     "Processing mod ${related.slug} (group $index.$innerIndex, nexusFileId=${related.nexusFileId})"
                 )
 
@@ -148,20 +91,20 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                 // Fetch nexusFileId if missing
                 when {
                     mod.url.contains("nexusmods.com") -> {
-                        if (related.nexusFileId == null) {
+                        if (related.nexusFileId.isNullOrEmpty()) {
                             try {
                                 val enriched = getFileId(related)
                                 if (enriched != related) {
                                     updatedMod = enriched
                                     updated = true
                                     Log.d(
-                                        "ModProcessing",
+                                        "ProcessModList",
                                         "Fetched nexusFileId for ${related.slug}: ${enriched.nexusFileId}"
                                     )
                                 }
                             } catch (e: Exception) {
                                 Log.e(
-                                    "ModProcessing",
+                                    "ProcessModList",
                                     "Failed to fetch nexusFileId for ${related.slug}: ${e.message}",
                                     e
                                 )
@@ -173,7 +116,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             updatedMod.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
                         } catch (e: Exception) {
                             Log.e(
-                                "ModProcessing",
+                                "ProcessModList",
                                 "Failed to parse expiresTimestamp for ${updatedMod.slug}: ${e.message}",
                                 e
                             )
@@ -186,14 +129,14 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             else -> false
                         }
                         Log.d(
-                            "ModProcessing",
+                            "ProcessModList",
                             "Mod ${related.slug}: directDownload=${updatedMod.directDownload}, expiresTimestamp=$expiresTimestamp, shouldRefreshLink=$shouldRefreshLink"
                         )
 
                         // Refresh download link if needed
                         if (shouldRefreshLink) {
                             try {
-                                val refreshed = getDirectDownload(updatedMod, modDao)
+                                val refreshed = getDirectDownload(updatedMod)
                                 if (refreshed.directDownload != null) {
                                     updatedMod = refreshed
                                     updated = true
@@ -219,10 +162,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                         // Attempt download if link is valid
                         if (!updatedMod.directDownload.isNullOrEmpty()) {
                             val expiresCheck = try {
-                                updatedMod.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
+                                extractExpiresValue(updatedMod.directDownload) ?: Long.MAX_VALUE
                             } catch (e: Exception) {
                                 Log.e(
-                                    "ModProcessing",
+                                    "ProcessModList",
                                     "Failed to parse expiresTimestamp post-refresh for ${updatedMod.slug}: ${e.message}",
                                     e
                                 )
@@ -264,7 +207,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         updatedMod = downloadFile(updatedMod, context, modDao)
                                         if (updatedMod != related) {
                                             updated = true
-                                            Log.d("ModProcessing", "Downloaded file for ${updatedMod.slug}")
+                                            Log.d("ProcessModList", "Downloaded file for ${updatedMod.slug}")
                                         }
                                         if (ModListManager.allowExtract) {
                                             CoroutineScope(Dispatchers.IO).launch {
@@ -280,7 +223,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         }
                                     } catch (e: Exception) {
                                         Log.e(
-                                            "ModProcessing",
+                                            "ProcessModList",
                                             "Failed to download file for ${updatedMod.slug}: ${e.message}",
                                             e
                                         )
@@ -292,14 +235,14 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                     "DownloadSkip",
                                     "Skipping download for ${updatedMod.slug} - link expired, Trying to update"
                                 )
-                                getDirectDownload(updatedMod, modDao)
+                                getDirectDownload(updatedMod)
                                 downloadFile(updatedMod, context, modDao)
                                 StatusInfo.processing = false
                             }
                         }
                     }
                     mod.url.startsWith("/") -> {
-                        Log.d("ModProcessing", "Processing local file for ${related.slug}: ${mod.url}")
+                        Log.d("ProcessModList", "Processing local file for ${related.slug}: ${mod.url}")
 
                         try {
                             // Create direct download URL
@@ -373,11 +316,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                 if (updated) {
                     try {
                         modDao.updateMod(updatedMod)
-                        updatedMods.add(updatedMod)
-                        Log.d("ModProcessing", "Updated mod ${updatedMod.slug} in database")
+                        Log.d("ProcessModList", "Updated mod ${updatedMod.slug} in database")
                     } catch (e: Exception) {
                         Log.e(
-                            "ModProcessing",
+                            "ProcessModList",
                             "Failed to update mod ${updatedMod.slug} in database: ${e.message}",
                             e
                         )
@@ -385,15 +327,15 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                 }
             }
         }
-        Log.d("ModProcessing", "Total updated mods: ${updatedMods.size}")
+        Log.d("ProcessModList", "Total updated mods: ${mods.size}")
         updatedMods
     }
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-suspend fun getDirectDownload(mod: ModDesc, modDao: ModDao): ModDesc = withContext(Dispatchers.IO) {
+suspend fun getDirectDownload(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     var directDownload: String? = null
-    if (mod.nexusFileId != null) {
+    if (!mod.nexusFileId.isNullOrEmpty()) {
         try {
             val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${mod.nexusFileId}/download_link.json")
             val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
@@ -426,7 +368,7 @@ suspend fun getDirectDownload(mod: ModDesc, modDao: ModDao): ModDesc = withConte
         directDownload = directDownload
     )
 
-    modDao.updateMod(updatedMod)
+
 
     return@withContext updatedMod
 }
@@ -449,29 +391,29 @@ suspend fun Call.executeAsync(): Response = withContext(Dispatchers.IO) {
 @OptIn(DelicateCoroutinesApi::class)
 suspend fun downloadFile(mod: ModDesc, context: Context, modDao: ModDao): ModDesc = withContext(downloadDispatcher) {
     if (mod.directDownload.isNullOrEmpty()) {
-        Log.w("ModProcessing", "No directDownload URL for mod ${mod.slug}")
+        Log.w("DownloadFile", "No directDownload URL for mod ${mod.slug}")
         return@withContext mod
     }
 
     val freeSpace = context.filesDir.freeSpace
     if (freeSpace < 100 * 1024 * 1024) {
-        Log.w("ModProcessing", "Insufficient storage for mod ${mod.slug}")
+        Log.w("DownloadFile", "Insufficient storage for mod ${mod.slug}")
         return@withContext mod
     }
 
     val request = Request.Builder()
-        .url(mod.directDownload!!)
+        .url(mod.directDownload)
         .build()
 
-    Log.d("ModProcessing", "Starting download for mod ${mod.slug}: ${mod.directDownload} on ${Thread.currentThread().name}")
+    Log.d("DownloadFile", "Starting download for mod ${mod.slug}: ${mod.directDownload} on ${Thread.currentThread().name}")
     val response = ModListManager.client.newCall(request).executeAsync()
 
     // Check if response body contains "Link Expired"
     if (response.isSuccessful) {
         val responseBodyString = response.peekBody(Long.MAX_VALUE).string()
         if (responseBodyString.contains("Link Expired", ignoreCase = true)) {
-            Log.w("ModProcessing", "Download link expired for mod ${mod.slug}")
-            return@withContext getDirectDownload(mod, modDao)
+            Log.w("DownloadFile", "Download link expired for mod ${mod.slug}")
+            return@withContext getDirectDownload(mod)
         }
 
         // If we get here, the response is good and doesn't contain "Link Expired"
@@ -511,25 +453,40 @@ suspend fun downloadFile(mod: ModDesc, context: Context, modDao: ModDao): ModDes
         }
 
 
-        Log.d("ModProcessing", "Downloaded file for mod ${mod.slug} to ${destination.absolutePath}")
+        Log.d("DownloadFile", "Downloaded file for mod ${mod.slug} to ${destination.absolutePath}")
         //NexusInfo.downloadProgressMap.remove(mod.slug)
         return@withContext mod.copy(dir = destination.absolutePath)
     } else {
-        Log.e("ModProcessing", "Download failed for mod ${mod.slug}: HTTP ${response.code}")
+        Log.e("DownloadFile", "Download failed for mod ${mod.slug}: HTTP ${response.code}")
         return@withContext mod
     }
 }
 
 object ModListManager {
     // Mod Manager
-    var modList by mutableStateOf("i-heart-vanilla")
+    var modList by mutableStateOf("total-overhaul")
     var apiKeyNow by mutableStateOf("")
     var allowExtract by mutableStateOf(true)
-    private lateinit var applicationContext: Context
+    private var _applicationContext: Context? = null
+    val applicationContext: Context
+        get() = _applicationContext ?: throw IllegalStateException("ApplicationContext not initialized")
 
-    fun initialize(context: Context) {
-        applicationContext = context.applicationContext
+    // Initialize the context when your app starts
+    fun init(context: Context) {
+        _applicationContext = context.applicationContext
     }
+
+    val availableLists = listOf(
+        "i-heart-vanilla",
+        "i-heart-vanilla-directors-cut",
+        "just-good-morrowind",
+        "one-day-morrowind-modernization",
+        "graphics-overhaul",
+        "expanded-vanilla",
+        "total-overhaul",
+        "just-beautiful-morrowind",
+        "starwind-modded"
+    )
 
     val json = Json {
         prettyPrint = true
@@ -600,7 +557,6 @@ object ModListManager {
     }
 
     suspend fun downloadAndParseModList(): List<ModDesc> = withContext(Dispatchers.IO) {
-        check(::applicationContext.isInitialized) { "ModListManager not initialized with context" }
         try {
             val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE").apply { mkdirs() }
             val cacheFile = File(cacheDir, "$modList.json")
@@ -628,14 +584,30 @@ object ModListManager {
             )
 
             // Filter out blocked mod names
-            val filteredModList = modList.filter { modDesc ->
-                modDesc.name !in blockedModNames
-            }
+            val filteredModList = modList
+                .filter { modDesc -> modDesc.name !in blockedModNames }
+                .map { modDesc ->
+                    val finalModId =
+                        when {
+                            modDesc.url.contains("nexusmods.com/morrowind/mods/") -> {
+                                modDesc.url
+                                    .substringAfter("mods/")
+                                    .substringBefore("?")
+                                    .trim()
+                                    .toIntOrNull()
+                            }
+                        //modDesc.modId != null -> modDesc.modId // Keep existing if valid
+                        else -> (100000..999999).random() // Generate new random
+                    }
+                    modDesc.copy(modId = finalModId.toString())
+                }
 
             try {
                 val modDao = ModDatabase.getDatabase(applicationContext).modDao()
                 // modDao.clearAllMods() // Uncomment if needed
+                //Log.i("Filtered_Mods", "$filteredModList")
                 modDao.insertOnlyNewMods(filteredModList)
+
                 // processModList is collected elsewhere (e.g., RateLimitDisplay)
                 filteredModList // Return the filtered list
             } catch (e: Exception) {
@@ -752,38 +724,7 @@ object ModListManager {
     }
 }
 
-@OptIn(DelicateCoroutinesApi::class)
-@Composable
-fun ModFilterAndDisplay() {
-    val context = LocalContext.current
-    val _mods = remember { MutableStateFlow<List<ModDesc>>(emptyList()) }
-
-    LaunchedEffect(Unit) {
-        launch(Dispatchers.Default) {
-            _mods.value = ModListManager.downloadAndParseModList()
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .padding(50.dp)
-            //.verticalScroll(rememberScrollState())
-    ) {
-        Row {
-            Text(
-                text = "Installing $modList",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                fontSize = 24.sp,
-                color = Color.White
-            )
-            HorizontalDivider(color = Color.Transparent, thickness = 10.dp)
-        }
-    }
-}
-
+/*
 @Composable
 fun getProgressColor(progress: Float): Color {
     return when {
@@ -808,3 +749,5 @@ fun WebView(url: String) {
             .height(400.dp)
     )
 }
+
+ */

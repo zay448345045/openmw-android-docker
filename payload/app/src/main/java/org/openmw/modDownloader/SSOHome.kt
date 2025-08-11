@@ -71,11 +71,13 @@ import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKeyNow
+import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
+import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.overlay.MemoryInfo
@@ -87,6 +89,7 @@ import org.openmw.utils.dataStore
 
 object StatusInfo {
     var processing by mutableStateOf(false)
+    var activeMods by mutableStateOf(0)
 }
 
 @Composable
@@ -95,13 +98,14 @@ fun SSOHome() {
     val modDao = ModDatabase.getDatabase(context).modDao()
     var settings by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var showPopup by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf("") }
     var hasApiKey by remember { mutableStateOf(false) }
+    val _mods = remember { MutableStateFlow<List<ModDesc>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
             validate()
+            _mods.value = ModListManager.downloadAndParseModList()
         }
         context.dataStore.data.map { preferences ->
             preferences[NEXUS_API_KEY] ?: ""
@@ -129,23 +133,6 @@ fun SSOHome() {
                         settings = !settings
                     }
             )
-            Column {
-                IconButton(onClick = { showPopup = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "View All Mods",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-
-                if (showPopup) {
-                    ModDatabasePopup(
-                        modDao = modDao,
-                        onDismiss = { showPopup = false }
-                    )
-                }
-            }
 
             Spacer(modifier = Modifier.width(8.dp))
             if (settings) {
@@ -291,29 +278,17 @@ fun SSOHome() {
         }
         RateLimitDisplay()
         ModListScreen()
-        ModFilterAndDisplay()
     }
 }
 
 @Composable
 fun availableModLists() {
-    val options = listOf(
-        "i-heart-vanilla",
-        "i-heart-vanilla-directors-cut",
-        "just-good-morrowind",
-        "one-day-morrowind-modernization",
-        "graphics-overhaul",
-        "expanded-vanilla",
-        "total-overhaul",
-        "just-beautiful-morrowind",
-        "starwind-modded"
-    )
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.wrapContentSize()) {
         // Button to open the menu
         Button(onClick = { expanded = true }) {
-            Text("Modlist: $modList")
+            Text("Modlist: $modList / $activeMods")
         }
 
         // Dropdown menu
@@ -322,7 +297,7 @@ fun availableModLists() {
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(customColor)
         ) {
-            options.forEach { option ->
+            availableLists.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option) },
                     onClick = {
@@ -343,6 +318,12 @@ fun RateLimitDisplay() {
     val memoryInfo by memoryInfoFlow.collectAsState()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
+
+    val filteredMods = remember(mods, modList) {
+        mods.filter { mod ->
+            mod.onLists?.contains(modList) == true
+        }
+    }
 
     LaunchedEffect(Unit) {
         // Update memory and CPU info every second
@@ -432,7 +413,7 @@ fun RateLimitDisplay() {
                         color = Color.White,
                         fontSize = 12.sp
                     )
-                    Text("Cached Mods: ${mods.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("Cached Mods: ${filteredMods.size}", style = MaterialTheme.typography.bodySmall)
                 }
             }
             HorizontalDivider(color = Color.White, thickness = 1.dp)

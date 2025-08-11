@@ -131,29 +131,30 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     if (!mod.url.contains("nexusmods.com/morrowind/mods/")) return@withContext mod
 
     val modId = mod.url.substringAfter("mods/").substringBefore("?")
+    Log.i("GetFileID", "Started for ${mod.modId}")
     val jsonResponse = try {
-        fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/$modId/files.json")
+        fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files.json")
     } catch (e: IOException) {
-        Log.e("ModProcessing", "Failed to fetch JSON for mod $modId", e)
+        Log.e("GetFileID", "Failed to fetch JSON for mod $modId", e)
         return@withContext mod
     }
 
     if (jsonResponse.isEmpty()) {
-        Log.w("ModProcessing", "Empty or null JSON response for mod $modId")
+        Log.w("GetFileID", "Empty or null JSON response for mod $modId")
         return@withContext mod
     }
 
     val jsonElement = try {
         json.parseToJsonElement(jsonResponse)
     } catch (e: IllegalArgumentException) {
-        Log.e("ModProcessing", "Failed to parse JSON for mod $modId", e)
+        Log.e("GetFileID", "Failed to parse JSON for mod $modId", e)
         return@withContext mod
     }
 
     val filesArray = jsonElement.jsonObject["files"]?.jsonArray
         ?: jsonElement.jsonArray.takeIf { it.isNotEmpty() }
         ?: run {
-            Log.w("ModProcessing", "No files array in JSON for mod $modId")
+            Log.w("GetFileID", "No files array in JSON for mod $modId")
             return@withContext mod
         }
 
@@ -167,9 +168,21 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
         val size = fileObject["size_in_bytes"]?.jsonPrimitive?.longOrNull
             ?: fileObject["size"]?.jsonPrimitive?.longOrNull
+        val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
+        val version = fileObject["version"]?.jsonPrimitive?.contentOrNull ?: "N/A"
+
+        // Log all file info
+        Log.d("GetFileID", """
+        File Info for mod $modId:
+        - Name: $fileName
+        - ID: $fileId
+        - Size: $size bytes
+        - Category: $category
+        - Version: $version
+    """.trimIndent())
 
         if (fileName == null || fileId == null || size == null) {
-            Log.w("ModProcessing", "Skipping invalid file entry for mod $modId")
+            Log.w("GetFileID", "Skipping invalid file entry for mod $modId")
             return@forEach
         }
 
@@ -180,18 +193,29 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
         }
     }
 
+    // Log which file was selected as largest
+    Log.d("GetFileID", """
+    Selected largest file for mod $modId:
+    - Name: $largestFileName
+    - ID: $largestFileId
+    - Size: $largestSize bytes
+""".trimIndent())
+
     val finalFileId = largestFileId ?: try {
         getArchivedNexusFileIds(modId)?.firstOrNull()
     } catch (e: Exception) {
-        Log.e("ModProcessing", "Failed to fetch archived file IDs for mod $modId", e)
+        Log.e("GetFileID", "Failed to fetch archived file IDs for mod $modId", e)
         null
     }
 
-    mod.copy(
-        modId = if (mod.modId.isBlank()) modId else mod.modId,
-        fileName = largestFileName ?: mod.fileName,
-        nexusFileId = finalFileId ?: mod.nexusFileId
+    val updatedMod = mod.copy(
+        modId = mod.modId.ifBlank { modId },
+        fileName = largestFileName,
+        nexusFileId = largestFileId
     )
+
+    Log.d("GetFileID", "Updating mod ${mod.modId}: ${mod.nexusFileId} -> $largestFileId")
+    updatedMod
 }
 
 // Function to get archived Nexus file IDs
