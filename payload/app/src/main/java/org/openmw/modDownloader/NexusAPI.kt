@@ -36,8 +36,8 @@ object NexusInfo {
     var dailyResetInMinutes by mutableStateOf(0L)
 
     val downloadProgressMap = mutableStateMapOf<String, String>()
-    val downloadProgressPercentMap = mutableStateMapOf<String, Float>()
-    val downloadSpeedMap = mutableStateMapOf<String, Float>()
+    val downloadProgressPercentMap = mutableStateMapOf<String, Int>()
+    val downloadSpeedMap = mutableStateMapOf<String, Int>()
     val extractionProgressMap = mutableStateMapOf<String, String>()
     val extractionProgressPercentMap = mutableStateMapOf<String, Float>()
     val extractionSpeedMap = mutableStateMapOf<String, Float>()

@@ -737,7 +737,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             onClick = {
                                                 scope.launch {
                                                     downloadingMap[mod.slug] = true
-                                                    downloadFile(mod, context, modDao)
+                                                    //downloadFile(mod, context, modDao)
                                                     downloadingMap[mod.slug] = false
                                                 }
                                             },

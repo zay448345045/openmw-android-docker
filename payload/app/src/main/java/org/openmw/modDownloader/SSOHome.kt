@@ -77,6 +77,7 @@ import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
+import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -165,6 +166,7 @@ fun SSOHome() {
                                     text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
                                 )
                             }
+                            ThreadCountSelector()
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
                                     scope.launch(Dispatchers.IO) {
@@ -233,51 +235,55 @@ fun SSOHome() {
                 )
 
             }
-            availableModLists()
-            Spacer(modifier = Modifier.weight(1f))
+            if (isPremium) {
+                availableModLists()
+                Spacer(modifier = Modifier.weight(1f))
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(64.dp)
-            ) {
-                if (!StatusInfo.processing) {
-                    IconButton(
-                        onClick = {
-                            settings = false
-                            isNexusExpanded = true
-                            StatusInfo.processing = true
-                            scope.launch(Dispatchers.Default) {
-                                processModList(context).collect { processedMods ->
-                                    // Optional: Log or handle processed mods
-                                    Log.d(
-                                        "RateLimitDisplay",
-                                        "Processed ${processedMods.size} mods"
-                                    )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    if (!StatusInfo.processing) {
+                        IconButton(
+                            onClick = {
+                                settings = false
+                                isNexusExpanded = true
+                                StatusInfo.processing = true
+                                scope.launch(Dispatchers.Default) {
+                                    processModList(context).collect { processedMods ->
+                                        // Optional: Log or handle processed mods
+                                        Log.d(
+                                            "RateLimitDisplay",
+                                            "Processed ${processedMods.size} mods"
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = "Download",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp)
+                            },
+                            modifier = Modifier
+                                .size(100.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "Download",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    } else {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(100.dp)
                         )
                     }
-                } else {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(100.dp)
-                    )
                 }
             }
         }
         RateLimitDisplay()
-        ModListScreen()
+        if (isPremium) {
+            ModListScreen()
+        }
     }
 }
 
@@ -303,6 +309,37 @@ fun availableModLists() {
                     onClick = {
                         modList = option
                         expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ThreadCountSelector() {
+    var expanded by remember { mutableStateOf(false) }
+    val availableThreadCounts = listOf(2, 4, 6, 8, 10)
+
+    Box(modifier = Modifier.wrapContentSize()) {
+        // Button to open the menu
+        Button(onClick = { expanded = true }) {
+            Text("Threads: ${ModListManager.selectedThreadCount}")
+        }
+
+        // Dropdown menu
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(customColor)
+        ) {
+            availableThreadCounts.forEach { count ->
+                DropdownMenuItem(
+                    text = { Text("$count threads") },
+                    onClick = {
+                        ModListManager.selectedThreadCount = count
+                        expanded = false
+                        // You might want to do something with the selected count here
                     }
                 )
             }
