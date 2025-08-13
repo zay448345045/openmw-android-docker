@@ -37,6 +37,7 @@
 # Keep all native classes
 -keep class org.openmw.* { *; }
 -keep class org.libsdl.app.** { *; }
+-keep class com.hzy.lib7z.** { *; }
 -keepclassmembers class org.libsdl.app.SDLActivity {
     public static <methods>;
 }

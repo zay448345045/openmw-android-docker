@@ -156,8 +156,10 @@ dependencies {
     implementation("androidx.sqlite:sqlite-bundled:2.5.2")
     implementation("com.google.accompanist:accompanist-pager:0.32.0")
     implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
-    implementation("net.sf.sevenzipjbinding:sevenzipjbinding:16.02-2.01")
+    implementation("com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.02")
     implementation("com.github.junrar:junrar:v7.5.5")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("com.github.hzy3774:AndroidP7zip:v1.7.2")
 
     // rooms
     val room_version = "2.7.2"

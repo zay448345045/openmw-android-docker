@@ -34,7 +34,6 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.openmw.modDownloader.DatabaseManager
 import org.openmw.modDownloader.ModDatabase
 import org.openmw.modDownloader.ModListManager
 import org.openmw.ui.controls.UIStateManager
@@ -77,8 +76,7 @@ class MainActivity : ComponentActivity() {
         CaptureCrash.initialize(this)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
 
-        DatabaseManager.initialize(this)
-        ModListManager.initialize(this)
+        ModListManager.init(this)
         ModDatabase.getDatabase(this)
 
         lifecycleScope.launch {

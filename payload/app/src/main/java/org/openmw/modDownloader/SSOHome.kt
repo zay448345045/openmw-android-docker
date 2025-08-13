@@ -235,7 +235,7 @@ fun SSOHome() {
                 )
 
             }
-            if (isPremium) {
+
                 availableModLists()
                 Spacer(modifier = Modifier.weight(1f))
 
@@ -278,12 +278,12 @@ fun SSOHome() {
                         )
                     }
                 }
-            }
+
         }
         RateLimitDisplay()
-        if (isPremium) {
+
             ModListScreen()
-        }
+
     }
 }
 
