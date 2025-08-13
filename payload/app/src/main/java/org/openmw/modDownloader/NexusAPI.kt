@@ -209,7 +209,6 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     }
 
     val updatedMod = mod.copy(
-        modId = mod.modId.ifBlank { modId },
         fileName = largestFileName,
         nexusFileId = largestFileId
     )

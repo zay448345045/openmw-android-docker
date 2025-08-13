@@ -1,8 +1,6 @@
 package org.openmw.modDownloader
-/*
+
 import android.util.Log
-import com.hzy.lib7z.IExtractCallback
-import com.hzy.lib7z.Z7Extractor
 import com.hzy.libp7zip.P7ZipApi
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
@@ -151,37 +149,6 @@ object ZipUtils {
     ): Int {
         val result = P7ZipApi.executeCommand("7z x $pathFrom -o$pathTo")
         return result
-    }
-
-    /**
-     * 解压7z 第三版
-     */
-    fun native7Zip3rd(
-        pathFrom: String,
-        pathTo: String,
-        listener: NameProgressListener
-    ) {
-        Z7Extractor.extractFile(pathFrom, pathTo, object : IExtractCallback {
-                override fun onStart() {
-                    listener.onStart()
-                }
-
-                override fun onGetFileNum(fileNum: Int) {
-                    listener.onGetFileNum(fileNum)
-                }
-
-                override fun onProgress(name: String?, size: Long) {
-                    listener.onProgressUpdate(name.orEmpty(), size)
-                }
-
-                override fun onError(errorCode: Int, message: String?) {
-                    listener.onError(message.orEmpty())
-                }
-
-                override fun onSucceed() {
-                    listener.onCompleted()
-                }
-            })
     }
 
     fun native7ZipMT(
@@ -497,5 +464,3 @@ object ZipUtils {
         native7ZipMT(pathFrom, pathTo, listener)
     }
 }
-
- */

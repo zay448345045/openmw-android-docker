@@ -93,6 +93,7 @@ import androidx.room.TypeConverters
 import androidx.room.Update
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -172,6 +173,9 @@ interface ModDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun _insertAll(mods: List<ModDesc>): List<Long>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdateMod(mod: ModDesc)
+
     data class InsertResult(val insertedCount: Int, val duplicateCount: Int)
 
     @Query("SELECT * FROM mods WHERE tags LIKE '%' || :tag || '%' ORDER BY name COLLATE NOCASE ASC")
@@ -188,6 +192,9 @@ interface ModDao {
 
     @Query("SELECT * FROM mods WHERE modId = :modId")
     suspend fun getModsByModId(modId: String): List<ModDesc>
+
+    @Query("SELECT * FROM mods WHERE modId = :modId")
+    suspend fun getModById(modId: String): ModDesc?
 
     @Query("SELECT * FROM mods WHERE modId = :modId")
     fun getModsByModIdFlow(modId: String): Flow<List<ModDesc>>
@@ -228,8 +235,8 @@ class Converters {
 @TypeConverters(Converters::class)
 @Serializable
 data class ModDesc(
-    @PrimaryKey val slug: String = "",
     val modId: String = "",
+    @PrimaryKey val slug: String = "",
     val name: String = "",
     val author: String = "",
     val description: String = "",
@@ -285,10 +292,24 @@ object ActionSerializer : JsonContentPolymorphicSerializer<Action>(Action::class
         }
     }
 }
+// Function to update specific fields for a mod by modId
+suspend fun updateModById(context: Context, modId: String, updateBlock: (ModDesc) -> ModDesc) {
+    withContext(Dispatchers.IO) {
+        val modDao = ModDatabase.getDatabase(context).modDao()
+        val mod = modDao.getModById(modId)
+        if (mod != null) {
+            val updatedMod = updateBlock(mod)
+            modDao.updateMod(updatedMod)
+        } else {
+            Log.w("ModListManager", "Mod with modId $modId not found")
+        }
+    }
+}
+
 
 @Database(
     entities = [ModDesc::class],
-    version = 10,
+    version = 12,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -351,7 +372,7 @@ fun ModListScreen() {
                         try {
                             launch {
                                 withContext(Dispatchers.IO) {
-                                    getDirectDownload(mod)
+                                    getDirectDownload(context, mod)
                                 }
                                 processedMods.add(mod.slug)
                                 Log.d("Refresh", "Successfully refreshed ${mod.slug}")
@@ -412,6 +433,7 @@ fun CustomPagerIndicator(
 
 @Composable
 fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
+    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { mod.galleryUrls.size })
     val downloadingMap = remember { mutableStateMapOf<String, Boolean>() }
@@ -423,6 +445,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     val coroutineScope = rememberCoroutineScope()
     var isLoadingGallery by remember { mutableStateOf(false) }
     var galleryError by remember { mutableStateOf<String?>(null) }
+    var idError by remember { mutableStateOf<String?>(null) }
     var selectedImageUrl by remember { mutableStateOf<String?>(null) }
 
     val isExpired = modState.directDownload.isNullOrEmpty() ||
@@ -430,6 +453,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
 
     // Fetch gallery images when expanded and galleryUrls is empty
     LaunchedEffect(expanded) {
+
         if (expanded && modState.galleryUrls.isEmpty()) {
             isLoadingGallery = true
             try {
@@ -534,12 +558,13 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     coroutineScope.launch {
                                         try {
                                             if (mod.nexusFileId.isNullOrEmpty()) {
-                                                val updatedMod = getFileId(mod)
-                                                modDao.updateMod(updatedMod)
+                                                try {
+                                                    val updatedMod = getFileId(mod)
+                                                    modDao.updateMod(updatedMod)
+                                                } catch (e: Exception) {
+                                                    idError = "Failed to fetch nexusId: ${e.message}"
+                                                }
                                             }
-                                            // Update modState with the new version
-                                            modState = getDirectDownload(modState)
-                                            Log.d("Refresh", "New direct download: ${modState.directDownload}")
                                         } catch (e: Exception) {
                                             errorMessage = "Failed to refresh: ${e.message}"
                                             Log.e("Refresh", "Error refreshing link", e)
