@@ -76,6 +76,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.ViewModel
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -95,6 +96,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
@@ -114,7 +117,10 @@ import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.ui.controls.UIStateManager.customColor
 import java.io.File
 import java.time.Instant
-
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 
 @Dao
 interface ModDao {
@@ -135,6 +141,9 @@ interface ModDao {
 
     @Query("SELECT * FROM mods WHERE slug = :slug")
     fun getModBySlugFlow(slug: String): Flow<ModDesc?>
+
+    @Query("SELECT * FROM mods WHERE slug LIKE :slug")
+    fun getModsBySlugFlowFilter(slug: String): Flow<List<ModDesc>>
 
     @Query("SELECT * FROM mods ORDER BY name COLLATE NOCASE ASC")
     fun getAllModsFlow(): Flow<List<ModDesc>>
@@ -336,6 +345,40 @@ abstract class ModDatabase : RoomDatabase() {
     }
 }
 
+@OptIn(FlowPreview::class)
+class ModViewModel(private val modDao: ModDao) : ViewModel() {
+    // State for the TextField input
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery
+
+    // State for the filtered results
+    private val _filteredMods = MutableStateFlow<List<ModDesc>>(emptyList())
+    val filteredMods: StateFlow<List<ModDesc>> = _filteredMods
+
+    init {
+        // Collect search query changes and fetch results
+        viewModelScope.launch {
+            searchQuery
+                .debounce(300) // Debounce to avoid querying on every keystroke
+                .collectLatest { query ->
+                    if (query.isNotBlank()) {
+                        // Use LIKE for partial matches
+                        modDao.getModsBySlugFlowFilter("%$query%").collect { mods ->
+                            _filteredMods.value = mods
+                        }
+                    } else {
+                        _filteredMods.value = emptyList() // Clear results if query is empty
+                    }
+                }
+        }
+    }
+
+    // Update search query when user types
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+}
+
 @Composable
 fun ModListScreen() {
     val context = LocalContext.current
@@ -344,7 +387,6 @@ fun ModListScreen() {
 
     // Track which mods have been processed to prevent duplicate work
     val processedMods = remember { mutableStateSetOf<String>() }
-
 
     // Collect mods as State
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
@@ -438,7 +480,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     val pagerState = rememberPagerState(pageCount = { mod.galleryUrls.size })
     val downloadingMap = remember { mutableStateMapOf<String, Boolean>() }
     val isDownloading = downloadingMap[mod.slug] ?: false
-    //val expiresTimestamp = mod.directDownload?.let { extractExpiresValue(it) }
     val currentUnixTimestamp = Instant.now().epochSecond
     var modState by remember { mutableStateOf(mod) }
     val progressText = downloadProgressMap[mod.slug]
@@ -447,6 +488,11 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var galleryError by remember { mutableStateOf<String?>(null) }
     var idError by remember { mutableStateOf<String?>(null) }
     var selectedImageUrl by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val expiresTimestamp =
+        mod.directDownload?.let { extractExpiresValue(it) }
+            ?: Long.MAX_VALUE
 
     val isExpired = modState.directDownload.isNullOrEmpty() ||
             ((modState.directDownload?.let { extractExpiresValue(it) } ?: 0) < currentUnixTimestamp)
@@ -461,6 +507,14 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                 if (updatedMod.galleryUrls.isNotEmpty()) {
                     modState = updatedMod
                     modDao.updateMod(updatedMod) // Persist updated gallery URLs
+                }
+                if (mod.nexusFileId.isNullOrEmpty()) {
+                    try {
+                        val updatedMod = getFileId(mod)
+                        modDao.updateMod(updatedMod)
+                    } catch (e: Exception) {
+                        idError = "Failed to fetch nexusId: ${e.message}"
+                    }
                 }
             } catch (e: Exception) {
                 galleryError = "Failed to load gallery: ${e.message}"
@@ -540,16 +594,20 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
                     InfoRow(label = "Data Paths", value = if (mod.dataPaths.isNotEmpty()) mod.dataPaths.joinToString(", ") else "Empty")
                     InfoRow(
+                        label = "Time until expires",
+                        value = modState.directDownload?.let {
+                            val expiresTimestamp = extractExpiresValue(it)
+                            if (expiresTimestamp == null || expiresTimestamp < currentUnixTimestamp) "Expired"
+                            else formatRemainingTime(expiresTimestamp, currentUnixTimestamp)
+                        } ?: "Unavailable",
+                        isLink = false
+                    )
+                    InfoRow(
                         label = "Direct Download",
                         value = if (isExpired) "Expired" else modState.directDownload ?: "Unavailable",
                         isLink = !isExpired && !modState.directDownload.isNullOrEmpty(),
                         fileName = modState.fileName
                     )
-                    if (isExpired) {
-                        val coroutineScope = rememberCoroutineScope()
-                        var isLoading by remember { mutableStateOf(false) }
-                        var errorMessage by remember { mutableStateOf<String?>(null) }
-
                         Column {
                             Button(
                                 onClick = {
@@ -557,12 +615,13 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     errorMessage = null
                                     coroutineScope.launch {
                                         try {
-                                            if (mod.nexusFileId.isNullOrEmpty()) {
+                                            if (mod.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp) {
                                                 try {
-                                                    val updatedMod = getFileId(mod)
+                                                    val updatedMod = getDirectDownload(context, mod)
+                                                    modState = updatedMod
                                                     modDao.updateMod(updatedMod)
                                                 } catch (e: Exception) {
-                                                    idError = "Failed to fetch nexusId: ${e.message}"
+                                                    idError = "Failed to fetch Direct Download Link: ${e.message}"
                                                 }
                                             }
                                         } catch (e: Exception) {
@@ -599,7 +658,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 )
                             }
                         }
-                    }
+
 
                     if (isLoadingGallery) {
                         Box(

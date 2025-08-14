@@ -158,62 +158,65 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
             return@withContext mod
         }
 
-    var largestSize: Long = 0
-    var largestFileId: String? = null
-    var largestFileName: String? = null
+    var selectedFileId: String? = null
+    var selectedFileName: String? = null
+    var selectedTimestamp: Long = 0
 
-    filesArray.forEach { fileElement ->
+    loop@ for (fileElement in filesArray) {
         val fileObject = fileElement.jsonObject
         val fileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
-        val size = fileObject["size_in_bytes"]?.jsonPrimitive?.longOrNull
-            ?: fileObject["size"]?.jsonPrimitive?.longOrNull
         val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
-        val version = fileObject["version"]?.jsonPrimitive?.contentOrNull ?: "N/A"
+        val uploadedTimestamp = fileObject["uploaded_timestamp"]?.jsonPrimitive?.longOrNull ?: 0L
 
-        // Log all file info
         Log.d("GetFileID", """
         File Info for mod $modId:
         - Name: $fileName
         - ID: $fileId
-        - Size: $size bytes
         - Category: $category
-        - Version: $version
+        - Uploaded Timestamp: $uploadedTimestamp
     """.trimIndent())
 
-        if (fileName == null || fileId == null || size == null) {
+        if (fileName == null || fileId == null) {
             Log.w("GetFileID", "Skipping invalid file entry for mod $modId")
-            return@forEach
+            continue
         }
 
-        if (size > largestSize) {
-            largestSize = size
-            largestFileId = fileId
-            largestFileName = fileName
+        // Priority 1: First "main" category file wins
+        if (category.equals("main", ignoreCase = true)) {
+            selectedFileId = fileId
+            selectedFileName = fileName
+            Log.d("GetFileID", "Selected MAIN category file: ID=$fileId, Name=$fileName")
+            break@loop
+        }
+
+        // Priority 2: Newest file by timestamp
+        if (selectedFileId == null || uploadedTimestamp > selectedTimestamp) {
+            selectedFileId = fileId
+            selectedFileName = fileName
+            selectedTimestamp = uploadedTimestamp
+            Log.d("GetFileID", "Selected newest file so far: ID=$fileId, Name=$fileName, Timestamp=$uploadedTimestamp")
         }
     }
 
-    // Log which file was selected as largest
-    Log.d("GetFileID", """
-    Selected largest file for mod $modId:
-    - Name: $largestFileName
-    - ID: $largestFileId
-    - Size: $largestSize bytes
-""".trimIndent())
-
-    val finalFileId = largestFileId ?: try {
-        getArchivedNexusFileIds(modId)?.firstOrNull()
-    } catch (e: Exception) {
-        Log.e("GetFileID", "Failed to fetch archived file IDs for mod $modId", e)
-        null
+    // Log final result
+    if (selectedFileId == null) {
+        Log.w("GetFileID", "No valid files found for mod $modId")
+    } else {
+        Log.d("GetFileID", """
+        Final Selected File for mod $modId:
+        - Name: $selectedFileName
+        - ID: $selectedFileId
+    """.trimIndent())
     }
 
     val updatedMod = mod.copy(
-        fileName = largestFileName,
-        nexusFileId = largestFileId
+        fileName = selectedFileName,
+        nexusFileId = selectedFileId
     )
 
-    Log.d("GetFileID", "Updating mod ${mod.modId}: ${mod.nexusFileId} -> $largestFileId")
+    Log.d("GetFileID", "Updating mod ${mod.modId}: ${mod.nexusFileId} -> $selectedFileId")
+
     updatedMod
 }
 
@@ -234,4 +237,25 @@ suspend fun getArchivedNexusFileIds(modId: String): List<String>? {
         return doc.select("a[href*='file_id']").map { it.attr("href").split("file_id=")[1] }
     }
     return null
+}
+
+fun formatRemainingTime(expiresTimestamp: Long, currentTimestamp: Long): String {
+    val secondsRemaining = expiresTimestamp - currentTimestamp
+    if (secondsRemaining <= 0) return "Expired"
+
+    val days = secondsRemaining / (24 * 60 * 60)
+    val hours = (secondsRemaining % (24 * 60 * 60)) / (60 * 60)
+    val minutes = (secondsRemaining % (60 * 60)) / 60
+
+    return buildString {
+        if (days > 0) append("$days day${if (days > 1) "s" else ""}")
+        if (hours > 0) {
+            if (days > 0) append(", ")
+            append("$hours hour${if (hours > 1) "s" else ""}")
+        }
+        if (minutes > 0 && days == 0L) { // Only show minutes if no days
+            if (hours > 0) append(", ")
+            append("$minutes minute${if (minutes > 1) "s" else ""}")
+        }
+    }.takeIf { it.isNotEmpty() } ?: "Less than a minute"
 }

@@ -104,12 +104,14 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                 }
 
                                 // Refresh download link if needed
-                                if (expiresTimestamp < currentUnixTimestamp) {
-                                    val updatedMod = getDirectDownload(context, mod)
-                                    modDao.updateMod(updatedMod)
-                                    Log.i("ProcessModList", "Download link updated for ${mod.name}")
+                                if (mod.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp) {
+                                    try {
+                                        getDirectDownload(context, mod)
+                                        Log.i("ProcessModList", "Download link updated for ${mod.name}")
+                                    } catch (e: Exception) {
+                                        Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
+                                    }
                                 }
-
 
                                 // Attempt download if link is valid
                                 if (!mod.directDownload.isNullOrEmpty()) {
@@ -342,18 +344,24 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 @OptIn(DelicateCoroutinesApi::class)
 suspend fun getDirectDownload(context: Context, mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     var directDownload: String? = null
+    println("trying to fetched download link for ${mod.name} with ID ${mod.modId}")
     if (!mod.nexusFileId.isNullOrEmpty()) {
         try {
             val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${mod.nexusFileId}/download_link.json")
+            println("downloadJsonResponse: $downloadJsonResponse")
             val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
+            println("jsonElementFile: $jsonElementFile")
             val downloadLinkArray = jsonElementFile.jsonArray
+            println("downloadLinkArray: $downloadLinkArray")
             val uriList = mutableListOf<String>()
+            println("All Download URLs: $uriList")
 
             downloadLinkArray.forEach { linkElement ->
                 val linkObject = linkElement.jsonObject
                 val uri = linkObject["URI"]?.jsonPrimitive?.contentOrNull
                 if (uri != null) {
                     uriList.add(uri)
+                    println("Download URL: $uri")
                 }
             }
 
