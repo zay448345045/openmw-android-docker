@@ -73,7 +73,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     NexusInfo.downloadProgressMap.clear()
     NexusInfo.downloadProgressPercentMap.clear()
 
-
     modDao.getAllModsFlow().collect { allMods ->
 
         // Filter the DB mods by the selected mod list
@@ -91,7 +90,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             "Processing mod ${index + 1}/${mods.size} (${mod.slug})"
                         )
 
-                        // Fetch nexusFileId if missing
                         when {
                             mod.url.contains("nexusmods.com") -> {
                                 val expiresTimestamp =
@@ -112,227 +110,187 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
                                     }
                                 }
+                            }
+                            mod.url.startsWith("/") -> {
+                                Log.d("ProcessModList", "Processing local file for ${mod.slug}: ${mod.url}")
+                                try {
+                                    val directDownloadUrl = "https://modding-openmw.com${mod.url}"
+                                    val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                        ?: "${mod.slug}.zip"
 
-                                // Attempt download if link is valid
-                                if (!mod.directDownload.isNullOrEmpty()) {
-                                    // Check if file already exists
-                                    val fileName = mod.fileName ?: "${mod.slug}.zip"
-                                    val destination =
-                                        File(
+                                    val updatedMod = mod.copy(
+                                        url = directDownloadUrl,
+                                        dlUrl = directDownloadUrl,
+                                        directDownload = directDownloadUrl,
+                                        fileName = fileName
+                                    )
+
+                                    modDao.updateMod(updatedMod)
+                                } catch (e: Exception) {
+                                    Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
+                                }
+                            }
+                            mod.url.startsWith("https://gitlab.com/") -> {
+                                // Nothing yet
+                            }
+                            mod.url.startsWith("https://github.com/") -> {
+                                // Nothing yet
+                            }
+                            mod.url.startsWith("https://baturin.org") -> {
+                                // Nothing yet
+                            }
+                            mod.url.startsWith("https://drive.google") -> {
+                                // Nothing yet
+                            }
+                            mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
+                                // Nothing yet
+                            }
+                        }
+                        // Attempt download if link is valid
+                        if (!mod.directDownload.isNullOrEmpty()) {
+                            // Check if file already exists
+                            val fileName = mod.fileName ?: "${mod.slug}.zip"
+                            val destination =
+                                File(
+                                    "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                    fileName
+                                )
+
+                            if (destination.exists()) {
+                                Log.d(
+                                    "DownloadSkip",
+                                    "File already exists for ${mod.slug}, skipping download"
+                                )
+                                NexusInfo.downloadProgressMap[mod.slug] =
+                                    "${mod.name} Downloaded"
+                                NexusInfo.downloadProgressPercentMap[mod.slug] = 100
+                                NexusInfo.downloadSpeedMap.remove(mod.slug)
+                            } else {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        val outputFile = File(
                                             "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
                                             fileName
                                         )
 
-                                    if (destination.exists()) {
-                                        Log.d(
-                                            "DownloadSkip",
-                                            "File already exists for ${mod.slug}, skipping download"
-                                        )
-                                        NexusInfo.downloadProgressMap[mod.slug] =
-                                            "${mod.name} Downloaded"
-                                        NexusInfo.downloadProgressPercentMap[mod.slug] = 100
-                                        NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                    } else {
-                                        try {
-                                            withContext(Dispatchers.IO) {
-                                                val outputFile = File(
-                                                    "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                    fileName
-                                                )
+                                        val connection =
+                                            URL(mod.directDownload).openConnection() as HttpURLConnection
+                                        connection.connect()
+                                        val fileLength = connection.contentLengthLong
+                                        val inputStream: InputStream =
+                                            connection.inputStream
+                                        val outputStream = FileOutputStream(outputFile)
+                                        var totalBytesRead: Long = 0
+                                        val buffer = ByteArray(65536)
+                                        val startTime = System.currentTimeMillis()
 
-                                                val connection =
-                                                    URL(mod.directDownload).openConnection() as HttpURLConnection
-                                                connection.connect()
-                                                val fileLength = connection.contentLengthLong
-                                                val inputStream: InputStream =
-                                                    connection.inputStream
-                                                val outputStream = FileOutputStream(outputFile)
-                                                var totalBytesRead: Long = 0
-                                                val buffer = ByteArray(65536)
-                                                val startTime = System.currentTimeMillis()
+                                        inputStream.use { input ->
+                                            outputStream.use { output ->
+                                                while (true) {
+                                                    val bytesRead = input.read(buffer)
+                                                    if (bytesRead == -1) break
+                                                    output.write(buffer, 0, bytesRead)
+                                                    totalBytesRead += bytesRead
+                                                    if (fileLength > 0) {
+                                                        val progress =
+                                                            ((totalBytesRead * 100) / fileLength).toInt()
+                                                        val elapsedTime =
+                                                            (System.currentTimeMillis() - startTime) / 1000.0
+                                                        val speedKBs =
+                                                            if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
 
-                                                inputStream.use { input ->
-                                                    outputStream.use { output ->
-                                                        while (true) {
-                                                            val bytesRead = input.read(buffer)
-                                                            if (bytesRead == -1) break
-                                                            output.write(buffer, 0, bytesRead)
-                                                            totalBytesRead += bytesRead
-                                                            if (fileLength > 0) {
-                                                                val progress =
-                                                                    ((totalBytesRead * 100) / fileLength).toInt()
-                                                                val elapsedTime =
-                                                                    (System.currentTimeMillis() - startTime) / 1000.0
-                                                                val speedKBs =
-                                                                    if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
-
-                                                                NexusInfo.downloadProgressMap[mod.slug] =
-                                                                    "Downloading ${mod.name}"
-                                                                NexusInfo.downloadProgressPercentMap[mod.slug] =
-                                                                    progress
-                                                                NexusInfo.downloadSpeedMap[mod.slug] =
-                                                                    speedKBs
-                                                            }
-                                                        }
+                                                        NexusInfo.downloadProgressMap[mod.slug] =
+                                                            "Downloading ${mod.name}"
+                                                        NexusInfo.downloadProgressPercentMap[mod.slug] =
+                                                            progress
+                                                        NexusInfo.downloadSpeedMap[mod.slug] =
+                                                            speedKBs
                                                     }
                                                 }
                                             }
+                                        }
+                                    }
 
-                                        } catch (e: Exception) {
+                                } catch (e: Exception) {
+                                    Log.e(
+                                        "ProcessModList",
+                                        "Failed to download file for ${mod.slug}: ${e.message}",
+                                        e
+                                    )
+                                    processing = false
+                                }
+                            }
+                            if (ModListManager.allowExtract) {
+                                val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods", "${mod.category}/${mod.dir}")
+                                extractTo.mkdirs()
+
+                                val archiveFormat = when {
+                                    fileName.endsWith(".zip") -> ArchiveFormat.ZIP
+                                    fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
+                                    fileName.endsWith(".rar") -> ArchiveFormat.RAR5
+                                    fileName.endsWith(".gz") -> ArchiveFormat.GZIP
+                                    fileName.endsWith(".tar.xz") -> {
+                                        Log.w("ProcessModList", "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP")
+                                        ArchiveFormat.ZIP
+                                    }
+                                    else -> {
+                                        Log.w("ProcessModList", "Unknown archive format for ${mod.slug}, defaulting to ZIP")
+                                        ArchiveFormat.ZIP
+                                    }
+                                }
+                                var totalFiles = 0
+                                var processedFiles = 0
+                                nativeExtract(
+                                    pathFrom = destination.absolutePath,
+                                    pathTo = extractTo.absolutePath,
+                                    archiveFormat = archiveFormat,
+                                    listener = object :
+                                        ZipUtils.NameProgressListener {
+                                        override fun onStart() {
+                                            extractionProgressMap[mod.slug] =
+                                                "Starting extraction for ${mod.name}"
+                                            extractionProgressPercentMap[mod.slug] = 0f
+                                        }
+
+                                        override fun onGetFileNum(num: Int) {
+                                            totalFiles = num
+                                            extractionProgressMap[mod.slug] =
+                                                "Extracting ${mod.name} ($num files)"
+                                        }
+
+                                        override fun onProgressUpdate(
+                                            item: String,
+                                            fileSize: Long
+                                        ) {
+                                            processedFiles++
+                                            val progressPercent =
+                                                if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
+                                            extractionProgressMap[mod.slug] =
+                                                "Extracting ${mod.name}: $item"
+                                            extractionProgressPercentMap[mod.slug] =
+                                                progressPercent
+                                        }
+
+                                        override fun onError(message: String) {
+                                            extractionProgressMap[mod.slug] =
+                                                "Extraction error for ${mod.name}: $message"
+                                            extractionProgressPercentMap[mod.slug] = 0f
                                             Log.e(
                                                 "ProcessModList",
-                                                "Failed to download file for ${mod.slug}: ${e.message}",
-                                                e
+                                                "Extraction error for ${mod.slug}: $message"
                                             )
-                                            processing = false
+                                        }
+
+                                        override fun onCompleted() {
+                                            extractionProgressMap[mod.slug] =
+                                                "${mod.name} Extracted"
+                                            extractionProgressPercentMap[mod.slug] = 100f
                                         }
                                     }
-                                    if (ModListManager.allowExtract) {
-                                        val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods", mod.slug)
-                                        extractTo.mkdirs()
-
-                                        val archiveFormat = when {
-                                            fileName.endsWith(".zip") -> ArchiveFormat.ZIP
-                                            fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                                            fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                                            fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                            fileName.endsWith(".tar.xz") -> {
-                                                Log.w("ProcessModList", "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP")
-                                                ArchiveFormat.ZIP
-                                            }
-                                            else -> {
-                                                Log.w("ProcessModList", "Unknown archive format for ${mod.slug}, defaulting to ZIP")
-                                                ArchiveFormat.ZIP
-                                            }
-                                        }
-                                        var totalFiles = 0
-                                        var processedFiles = 0
-                                        nativeExtract(
-                                            pathFrom = destination.absolutePath,
-                                            pathTo = extractTo.absolutePath,
-                                            archiveFormat = archiveFormat,
-                                            listener = object :
-                                                ZipUtils.NameProgressListener {
-                                                override fun onStart() {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Starting extraction for ${mod.name}"
-                                                    extractionProgressPercentMap[mod.slug] = 0f
-                                                }
-
-                                                override fun onGetFileNum(num: Int) {
-                                                    totalFiles = num
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extracting ${mod.name} ($num files)"
-                                                }
-
-                                                override fun onProgressUpdate(
-                                                    item: String,
-                                                    fileSize: Long
-                                                ) {
-                                                    processedFiles++
-                                                    val progressPercent =
-                                                        if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extracting ${mod.name}: $item"
-                                                    extractionProgressPercentMap[mod.slug] =
-                                                        progressPercent
-                                                }
-
-                                                override fun onError(message: String) {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extraction error for ${mod.name}: $message"
-                                                    extractionProgressPercentMap[mod.slug] = 0f
-                                                    Log.e(
-                                                        "ProcessModList",
-                                                        "Extraction error for ${mod.slug}: $message"
-                                                    )
-                                                }
-
-                                                override fun onCompleted() {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "${mod.name} Extracted"
-                                                    extractionProgressPercentMap[mod.slug] = 100f
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
+                                )
                             }
-                            /*
-                    mod.url.startsWith("/") -> {
-                        Log.d("ProcessModList", "Processing local file for ${mod.slug}: ${mod.url}")
-
-                        try {
-                            // Create direct download URL
-                            val directDownloadUrl = "https://modding-openmw.com${mod.url}"
-                            val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
-                                ?: "${mod.slug}.zip"
-
-                            // Update mod with direct download info
-                            updatedMod = updatedMod.copy(
-                                directDownload = directDownloadUrl,
-                                fileName = fileName
-                            )
-                            updated = true
-
-                            Log.d("LocalFile", "Created direct download link for local file: ${updatedMod.directDownload}")
-
-                            // Attempt download if link is valid
-                            if (!updatedMod.directDownload.isNullOrEmpty()) {
-                                // Check if file already exists
-                                val fileName = updatedMod.fileName ?: "${updatedMod.slug}.zip"
-                                val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
-
-                                if (destination.exists()) {
-                                    Log.d(
-                                        "DownloadSkip",
-                                        "File already exists for ${updatedMod.slug}, skipping download"
-                                    )
-                                    updatedMod = updatedMod.copy(dir = destination.absolutePath)
-                                    if (updatedMod != mod) {
-                                        updated = true
-                                    }
-                                    NexusInfo.downloadProgressMap[mod.slug] =
-                                        "${mod.name} Downloaded"
-                                    NexusInfo.downloadProgressPercentMap[mod.slug] = 100f
-                                    NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                } else {
-                                    downloadFile(updatedMod, context, modDao)
-                                    updatedMod = updatedMod.copy(dir = destination.absolutePath)
-                                    if (updatedMod != mod) {
-                                        updated = true
-                                    }
-                                    NexusInfo.downloadProgressMap[mod.slug] =
-                                        "${mod.name} Downloaded"
-                                    NexusInfo.downloadProgressPercentMap[mod.slug] = 100f
-                                    NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                }
-                                // Extract if enabled
-                                if (ModListManager.allowExtract) {
-                                    CoroutineScope(Dispatchers.IO).launch {
-                                        extractMultiple(
-                                            mod = mod,
-                                            fileName = destination.name,
-                                            updateProgress = { progress, done, message ->
-                                                extractionProgressMap[mod.slug] = message
-                                                extractionProgressPercentMap[mod.slug] =
-                                                    progress
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.e("LocalFile", "Error processing local file ${mod.url}", e)
-                            NexusInfo.downloadProgressMap[mod.slug] = "Error: ${e.message}"
-                            NexusInfo.downloadProgressPercentMap[mod.slug] = 0f
                         }
                     }
-
-                     */
-                        }
-                    }
-
                 }
             }
         }
@@ -489,38 +447,37 @@ object ModListManager {
     }
 
     suspend fun downloadAndParseModList(): List<ModDesc> = withContext(Dispatchers.IO) {
-        try {
-            val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE").apply { mkdirs() }
-            val cacheFile = File(cacheDir, "$modList.json")
+        val allFilteredMods = mutableListOf<ModDesc>()
+        val blockedModNames = listOf(
+            "Buy and Install Morrowind",
+            "Install OpenMW",
+            "Set your Site Settings",
+            "Folder Deploy Script",
+            "How to Install Mods",
+            "S3LightFixes",
+            "MOMW Tools Pack"
+        )
 
-            // Try to download the file
-            if (!cacheFile.exists()) {
-                downloadJsonFile(
-                    "https://modding-openmw.com/lists/$modList/json",
-                    cacheFile
-                )
-            }
+        val modDao = ModDatabase.getDatabase(applicationContext).modDao()
 
-            // Parse the JSON
-            val modList = json.decodeFromString<List<ModDesc>>(cacheFile.readText())
+        for (modList in availableLists) {
+            try {
+                val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE").apply { mkdirs() }
+                val cacheFile = File(cacheDir, "$modList.json")
 
-            // Define the list of mod names to block
-            val blockedModNames = listOf(
-                "Buy and Install Morrowind",
-                "Install OpenMW",
-                "Set your Site Settings",
-                "Folder Deploy Script",
-                "How to Install Mods",
-                "S3LightFixes",
-                "MOMW Tools Pack"
-            )
+                if (!cacheFile.exists()) {
+                    downloadJsonFile(
+                        "https://modding-openmw.com/lists/$modList/json",
+                        cacheFile
+                    )
+                }
 
-            // Filter out blocked mod names
-            val filteredModList = modList
-                .filter { modDesc -> modDesc.name !in blockedModNames }
-                .map { modDesc ->
-                    val finalModId =
-                        when {
+                val modListData = json.decodeFromString<List<ModDesc>>(cacheFile.readText())
+
+                val filteredModList = modListData
+                    .filter { it.name !in blockedModNames }
+                    .map { modDesc ->
+                        val finalModId = when {
                             modDesc.url.contains("nexusmods.com/morrowind/mods/") -> {
                                 modDesc.url
                                     .substringAfter("mods/")
@@ -528,28 +485,24 @@ object ModListManager {
                                     .trim()
                                     .toIntOrNull()
                             }
-                        //modDesc.modId != null -> modDesc.modId // Keep existing if valid
-                        else -> (100000..999999).random() // Generate new random
+                            else -> (100000..999999).random()
+                        }
+                        modDesc.copy(modId = finalModId.toString())
                     }
-                    modDesc.copy(modId = finalModId.toString())
+
+                try {
+                    modDao.insertOnlyNewMods(filteredModList)
+                } catch (e: Exception) {
+                    Log.w("ModListManager", "Partial failure processing Nexus data for $modList: ${e.message}")
                 }
 
-            try {
-                val modDao = ModDatabase.getDatabase(applicationContext).modDao()
-                // modDao.clearAllMods() // Uncomment if needed
-                //Log.i("Filtered_Mods", "$filteredModList")
-                modDao.insertOnlyNewMods(filteredModList)
-
-                // processModList is collected elsewhere (e.g., RateLimitDisplay)
-                filteredModList // Return the filtered list
+                allFilteredMods += filteredModList
             } catch (e: Exception) {
-                Log.w("ModListManager", "Partial failure processing Nexus data: ${e.message}")
-                filteredModList // Return the filtered list if processing fails
+                Log.e("ModListManager", "Critical error loading mod list $modList: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.e("ModListManager", "Critical error loading mod list: ${e.message}")
-            throw e // Re-throw critical errors
         }
+
+        return@withContext allFilteredMods
     }
 
     suspend fun fetchJsonResponse(url: String): String {

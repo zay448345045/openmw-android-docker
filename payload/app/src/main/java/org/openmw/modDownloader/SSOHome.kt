@@ -208,7 +208,8 @@ fun SSOHome() {
                                     value = apiKey,
                                     onValueChange = { apiKey = it },
                                     label = { Text(stringResource(R.string.nexus_api_key)) },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .height(100.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
@@ -233,79 +234,87 @@ fun SSOHome() {
                         }
                     }
                 )
-
             }
 
-                availableModLists()
-                Spacer(modifier = Modifier.weight(1f))
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(64.dp)
-                ) {
-                    if (!StatusInfo.processing) {
-                        IconButton(
-                            onClick = {
-                                settings = false
-                                isNexusExpanded = true
-                                StatusInfo.processing = true
-                                scope.launch(Dispatchers.Default) {
-                                    processModList(context).collect { processedMods ->
-                                        // Optional: Log or handle processed mods
-                                        Log.d(
-                                            "RateLimitDisplay",
-                                            "Processed ${processedMods.size} mods"
-                                        )
-                                    }
+            availableModLists(modDao = modDao)
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(64.dp)
+            ) {
+                if (!StatusInfo.processing) {
+                    IconButton(
+                        onClick = {
+                            settings = false
+                            isNexusExpanded = true
+                            StatusInfo.processing = true
+                            scope.launch(Dispatchers.Default) {
+                                processModList(context).collect { processedMods ->
+                                    // Optional: Log or handle processed mods
+                                    Log.d(
+                                        "RateLimitDisplay",
+                                        "Processed ${processedMods.size} mods"
+                                    )
                                 }
-                            },
-                            modifier = Modifier
-                                .size(100.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = "Download",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    } else {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(100.dp)
+                            }
+                        },
+                        modifier = Modifier
+                            .size(100.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = "Download",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
+                } else {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(100.dp)
+                    )
                 }
-
+            }
         }
         RateLimitDisplay()
-
-            ModListScreen()
-
+        ModListScreen()
     }
 }
 
 @Composable
-fun availableModLists() {
+fun availableModLists(modDao: ModDao) {
     var expanded by remember { mutableStateOf(false) }
 
+    // Collect all mods as state
+    val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
+
+    // Compute counts per list
+    val modCounts = remember(mods) {
+        val counts = mutableMapOf<String, Int>()
+        mods.forEach { mod ->
+            mod.onLists.forEach { listName ->
+                counts[listName] = (counts[listName] ?: 0) + 1
+            }
+        }
+        counts
+    }
+
     Box(modifier = Modifier.wrapContentSize()) {
-        // Button to open the menu
         Button(onClick = { expanded = true }) {
             Text("Modlist: $modList / $activeMods")
         }
 
-        // Dropdown menu
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(customColor)
         ) {
             availableLists.forEach { option ->
+                val count = modCounts[option] ?: 0
                 DropdownMenuItem(
-                    text = { Text(option) },
+                    text = { Text("$option ($count)") },
                     onClick = {
                         modList = option
                         expanded = false
@@ -355,6 +364,7 @@ fun RateLimitDisplay() {
     val memoryInfo by memoryInfoFlow.collectAsState()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
+    var totalMods by remember { mutableStateOf(0) }
 
     val filteredMods = remember(mods, modList) {
         mods.filter { mod ->
@@ -363,6 +373,7 @@ fun RateLimitDisplay() {
     }
 
     LaunchedEffect(Unit) {
+        totalMods = modDao.getModCount()
         // Update memory and CPU info every second
         launch(Dispatchers.Default) {
             while (true) {
@@ -450,7 +461,7 @@ fun RateLimitDisplay() {
                         color = Color.White,
                         fontSize = 12.sp
                     )
-                    Text("Cached Mods: ${filteredMods.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("Cached Mods: $totalMods", style = MaterialTheme.typography.bodySmall)
                 }
             }
             HorizontalDivider(color = Color.White, thickness = 1.dp)

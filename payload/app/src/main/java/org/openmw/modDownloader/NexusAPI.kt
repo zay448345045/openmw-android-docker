@@ -161,11 +161,13 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     var selectedFileId: String? = null
     var selectedFileName: String? = null
     var selectedTimestamp: Long = 0
+    var selectedVersion: Long = 0
 
     loop@ for (fileElement in filesArray) {
         val fileObject = fileElement.jsonObject
         val fileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
+        val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
         val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
         val uploadedTimestamp = fileObject["uploaded_timestamp"]?.jsonPrimitive?.longOrNull ?: 0L
 
@@ -173,6 +175,7 @@ suspend fun getFileId(mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
         File Info for mod $modId:
         - Name: $fileName
         - ID: $fileId
+        - Version: $version
         - Category: $category
         - Uploaded Timestamp: $uploadedTimestamp
     """.trimIndent())

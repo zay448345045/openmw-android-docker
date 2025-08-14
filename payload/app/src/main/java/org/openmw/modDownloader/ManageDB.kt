@@ -121,6 +121,14 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import net.sf.sevenzipjbinding.ArchiveFormat
+import org.openmw.modDownloader.NexusInfo.extractionProgressMap
+import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.ZipUtils.nativeExtract
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Dao
 interface ModDao {
@@ -430,9 +438,9 @@ fun ModListScreen() {
     Column {
         LazyColumn {
             items(
-                count = filteredMods.size,  // Use filteredMods.size instead of mods.size
-                key = { index -> filteredMods[index].slug }  // Key by index
-            ) { index ->  // Item content
+                count = filteredMods.size,
+                key = { index -> filteredMods[index].slug }
+            ) { index ->
                 ModItem(
                     mod = filteredMods[index],
                     onDelete = { scope.launch { modDao.deleteMod(filteredMods[index]) } },
@@ -508,12 +516,14 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     modState = updatedMod
                     modDao.updateMod(updatedMod) // Persist updated gallery URLs
                 }
-                if (mod.nexusFileId.isNullOrEmpty()) {
-                    try {
-                        val updatedMod = getFileId(mod)
-                        modDao.updateMod(updatedMod)
-                    } catch (e: Exception) {
-                        idError = "Failed to fetch nexusId: ${e.message}"
+                if (mod.url.contains("nexusmods.com")) {
+                    if (mod.nexusFileId.isNullOrEmpty()) {
+                        try {
+                            val updatedMod = getFileId(mod)
+                            modDao.updateMod(updatedMod)
+                        } catch (e: Exception) {
+                            idError = "Failed to fetch nexusId: ${e.message}"
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -527,27 +537,19 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .padding(2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (expanded) Color.DarkGray else customColor,
+        )
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(4.dp)) {
             // Basic Info Section (Always visible)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-
-                    Text(
-                        text = "Mod Id: ${mod.modId.ifEmpty { "Mod ID Not Found" }}",
-                        style = MaterialTheme.typography.titleSmall
-                    )
                     Text(
                         text = mod.name.ifEmpty { "Unnamed Mod" },
                         style = MaterialTheme.typography.titleSmall
-                    )
-                    HtmlText(
-                        html = mod.author.ifEmpty { "Unknown author" },
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
                     )
                 }
                 IconButton(
@@ -565,6 +567,16 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
             AnimatedVisibility(visible = expanded) {
                 Column(modifier = Modifier.padding(top = 8.dp)) {
                     Text(
+                        text = "Mod Id: ${mod.modId.ifEmpty { "Mod ID Not Found" }}",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    HtmlText(
+                        html = mod.author.ifEmpty { "Unknown author" },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    )
+                    Text(
                         text = mod.description.ifEmpty { "No description available" },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp)
@@ -578,7 +590,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     InfoRow(label = "Filename", value = mod.fileName)
                     InfoRow(label = "Nexus File Id", value = mod.nexusFileId)
                     InfoRow(label = "Slug", value = mod.slug)
-                    InfoRow(label = "Description", value = mod.description)
                     InfoRow(label = "URL", value = mod.url, isLink = true)
                     InfoRow(label = "Download URL", value = mod.dlUrl, isLink = true)
                     InfoRow(label = "Usage Notes", value = mod.usageNotes)
@@ -604,7 +615,12 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
                     InfoRow(
                         label = "Direct Download",
-                        value = if (isExpired) "Expired" else modState.directDownload ?: "Unavailable",
+                        value = when {
+                            mod.url.contains("nexusmods.com") -> {
+                                if (isExpired) "Expired" else modState.directDownload ?: "Unavailable"
+                            }
+                            else -> modState.directDownload ?: "Unavailable"
+                        },
                         isLink = !isExpired && !modState.directDownload.isNullOrEmpty(),
                         fileName = modState.fileName
                     )
@@ -623,6 +639,21 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 } catch (e: Exception) {
                                                     idError = "Failed to fetch Direct Download Link: ${e.message}"
                                                 }
+                                            }
+                                            if (mod.url.startsWith("/")) {
+                                                val directDownloadUrl = "https://modding-openmw.com${mod.url}"
+                                                val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                                    ?: "${mod.slug}.zip"
+
+                                                val updatedMod = mod.copy(
+                                                    url = directDownloadUrl,
+                                                    dlUrl = directDownloadUrl,
+                                                    directDownload = directDownloadUrl,
+                                                    fileName = fileName
+                                                )
+
+                                                modState = updatedMod
+                                                modDao.updateMod(updatedMod)
                                             }
                                         } catch (e: Exception) {
                                             errorMessage = "Failed to refresh: ${e.message}"
@@ -773,11 +804,78 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         Button(
                                             onClick = {
                                                 scope.launch(Dispatchers.IO) {
-                                                    extractMultiple(
-                                                        mod = mod,
-                                                        fileName = mod.fileName ?: "${mod.slug}.zip",
-                                                        updateProgress = { progress, done, message ->
-                                                            // Update UI with progress
+                                                    val fileName = mod.fileName ?: "${mod.slug}.zip"
+                                                    val destination =
+                                                        File(
+                                                            "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                                            fileName
+                                                        )
+
+                                                    val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods", "${mod.category}/${mod.dir}")
+                                                    extractTo.mkdirs()
+
+                                                    val archiveFormat = when {
+                                                        fileName.endsWith(".zip") -> ArchiveFormat.ZIP
+                                                        fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
+                                                        fileName.endsWith(".rar") -> ArchiveFormat.RAR5
+                                                        fileName.endsWith(".gz") -> ArchiveFormat.GZIP
+                                                        fileName.endsWith(".tar.xz") -> {
+                                                            Log.w("ProcessModList", "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP")
+                                                            ArchiveFormat.ZIP
+                                                        }
+                                                        else -> {
+                                                            Log.w("ProcessModList", "Unknown archive format for ${mod.slug}, defaulting to ZIP")
+                                                            ArchiveFormat.ZIP
+                                                        }
+                                                    }
+                                                    var totalFiles = 0
+                                                    var processedFiles = 0
+                                                    nativeExtract(
+                                                        pathFrom = destination.absolutePath,
+                                                        pathTo = extractTo.absolutePath,
+                                                        archiveFormat = archiveFormat,
+                                                        listener = object :
+                                                            ZipUtils.NameProgressListener {
+                                                            override fun onStart() {
+                                                                extractionProgressMap[mod.slug] =
+                                                                    "Starting extraction for ${mod.name}"
+                                                                extractionProgressPercentMap[mod.slug] = 0f
+                                                            }
+
+                                                            override fun onGetFileNum(num: Int) {
+                                                                totalFiles = num
+                                                                extractionProgressMap[mod.slug] =
+                                                                    "Extracting ${mod.name} ($num files)"
+                                                            }
+
+                                                            override fun onProgressUpdate(
+                                                                item: String,
+                                                                fileSize: Long
+                                                            ) {
+                                                                processedFiles++
+                                                                val progressPercent =
+                                                                    if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
+                                                                extractionProgressMap[mod.slug] =
+                                                                    "Extracting ${mod.name}: $item"
+                                                                extractionProgressPercentMap[mod.slug] =
+                                                                    progressPercent
+                                                            }
+
+                                                            override fun onError(message: String) {
+                                                                extractionProgressMap[mod.slug] =
+                                                                    "Extraction error for ${mod.name}: $message"
+                                                                extractionProgressPercentMap[mod.slug] = 0f
+                                                                Log.e(
+                                                                    "ProcessModList",
+                                                                    "Extraction error for ${mod.slug}: $message"
+                                                                )
+                                                            }
+
+                                                            override fun onCompleted() {
+                                                                extractionProgressMap[mod.slug] =
+                                                                    "${mod.name} Extracted"
+                                                                extractionProgressPercentMap[mod.slug] = 100f
+                                                            }
                                                         }
                                                     )
                                                 }
@@ -791,23 +889,64 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         }
                                     }
                                 } else {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                downloadingMap[mod.slug] = true
+                                                withContext(Dispatchers.IO) {
+                                                    val fileName = mod.fileName ?: "${mod.slug}.zip"
+                                                    val outputFile = File(
+                                                        "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                                        fileName
+                                                    )
 
-                                        Button(
-                                            onClick = {
-                                                scope.launch {
-                                                    downloadingMap[mod.slug] = true
-                                                    //downloadFile(mod, context, modDao)
-                                                    downloadingMap[mod.slug] = false
+                                                    val connection =
+                                                        URL(mod.directDownload).openConnection() as HttpURLConnection
+                                                    connection.connect()
+                                                    val fileLength = connection.contentLengthLong
+                                                    val inputStream: InputStream =
+                                                        connection.inputStream
+                                                    val outputStream = FileOutputStream(outputFile)
+                                                    var totalBytesRead: Long = 0
+                                                    val buffer = ByteArray(65536)
+                                                    val startTime = System.currentTimeMillis()
+
+                                                    inputStream.use { input ->
+                                                        outputStream.use { output ->
+                                                            while (true) {
+                                                                val bytesRead = input.read(buffer)
+                                                                if (bytesRead == -1) break
+                                                                output.write(buffer, 0, bytesRead)
+                                                                totalBytesRead += bytesRead
+                                                                if (fileLength > 0) {
+                                                                    val progress =
+                                                                        ((totalBytesRead * 100) / fileLength).toInt()
+                                                                    val elapsedTime =
+                                                                        (System.currentTimeMillis() - startTime) / 1000.0
+                                                                    val speedKBs =
+                                                                        if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+
+                                                                    NexusInfo.downloadProgressMap[mod.slug] =
+                                                                        "Downloading ${mod.name}"
+                                                                    NexusInfo.downloadProgressPercentMap[mod.slug] =
+                                                                        progress
+                                                                    NexusInfo.downloadSpeedMap[mod.slug] =
+                                                                        speedKBs
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = customColor, // Background color
-                                                contentColor = Color.White   // Text color
-                                            )
-                                        ) {
-                                            Text("Download")
-                                        }
-
+                                                downloadingMap[mod.slug] = false
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = customColor, // Background color
+                                            contentColor = Color.White   // Text color
+                                        )
+                                    ) {
+                                        Text("Download")
+                                    }
                                 }
                             }
                         }
