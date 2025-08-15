@@ -5,12 +5,21 @@ package org.openmw.modDownloader
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +54,7 @@ import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.modDownloader.ZipUtils.nativeExtract
 import java.io.File
@@ -167,50 +177,54 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                 NexusInfo.downloadSpeedMap.remove(mod.slug)
                             } else {
                                 try {
-                                    withContext(Dispatchers.IO) {
-                                        val outputFile = File(
-                                            "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                            fileName
-                                        )
+                                    if (isPremium) {
+                                        withContext(Dispatchers.IO) {
+                                            val outputFile = File(
+                                                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                                fileName
+                                            )
 
-                                        val connection =
-                                            URL(mod.directDownload).openConnection() as HttpURLConnection
-                                        connection.connect()
-                                        val fileLength = connection.contentLengthLong
-                                        val inputStream: InputStream =
-                                            connection.inputStream
-                                        val outputStream = FileOutputStream(outputFile)
-                                        var totalBytesRead: Long = 0
-                                        val buffer = ByteArray(65536)
-                                        val startTime = System.currentTimeMillis()
+                                            val connection =
+                                                URL(mod.directDownload).openConnection() as HttpURLConnection
+                                            connection.connect()
+                                            val fileLength = connection.contentLengthLong
+                                            val inputStream: InputStream =
+                                                connection.inputStream
+                                            val outputStream = FileOutputStream(outputFile)
+                                            var totalBytesRead: Long = 0
+                                            val buffer = ByteArray(65536)
+                                            val startTime = System.currentTimeMillis()
 
-                                        inputStream.use { input ->
-                                            outputStream.use { output ->
-                                                while (true) {
-                                                    val bytesRead = input.read(buffer)
-                                                    if (bytesRead == -1) break
-                                                    output.write(buffer, 0, bytesRead)
-                                                    totalBytesRead += bytesRead
-                                                    if (fileLength > 0) {
-                                                        val progress =
-                                                            ((totalBytesRead * 100) / fileLength).toInt()
-                                                        val elapsedTime =
-                                                            (System.currentTimeMillis() - startTime) / 1000.0
-                                                        val speedKBs =
-                                                            if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+                                            inputStream.use { input ->
+                                                outputStream.use { output ->
+                                                    while (true) {
+                                                        val bytesRead = input.read(buffer)
+                                                        if (bytesRead == -1) break
+                                                        output.write(buffer, 0, bytesRead)
+                                                        totalBytesRead += bytesRead
+                                                        if (fileLength > 0) {
+                                                            val progress =
+                                                                ((totalBytesRead * 100) / fileLength).toInt()
+                                                            val elapsedTime =
+                                                                (System.currentTimeMillis() - startTime) / 1000.0
+                                                            val speedKBs =
+                                                                if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
 
-                                                        NexusInfo.downloadProgressMap[mod.slug] =
-                                                            "Downloading ${mod.name}"
-                                                        NexusInfo.downloadProgressPercentMap[mod.slug] =
-                                                            progress
-                                                        NexusInfo.downloadSpeedMap[mod.slug] =
-                                                            speedKBs
+                                                            NexusInfo.downloadProgressMap[mod.slug] =
+                                                                "Downloading ${mod.name}"
+                                                            NexusInfo.downloadProgressPercentMap[mod.slug] =
+                                                                progress
+                                                            NexusInfo.downloadSpeedMap[mod.slug] =
+                                                                speedKBs
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
+                                    } else {
+                                        // For non-premium users, open WebView, then click slow download.
+                                        val nexusUrl = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${mod.nexusFileId}"
                                     }
-
                                 } catch (e: Exception) {
                                     Log.e(
                                         "ProcessModList",
@@ -222,72 +236,81 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             }
                             if (ModListManager.allowExtract) {
                                 val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods", "${mod.category}/${mod.dir}")
-                                extractTo.mkdirs()
+                                if (!extractTo.exists()) {
+                                    extractTo.mkdirs()
 
-                                val archiveFormat = when {
-                                    fileName.endsWith(".zip") -> ArchiveFormat.ZIP
-                                    fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                                    fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                                    fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                    fileName.endsWith(".tar.xz") -> {
-                                        Log.w("ProcessModList", "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP")
-                                        ArchiveFormat.ZIP
-                                    }
-                                    else -> {
-                                        Log.w("ProcessModList", "Unknown archive format for ${mod.slug}, defaulting to ZIP")
-                                        ArchiveFormat.ZIP
-                                    }
-                                }
-                                var totalFiles = 0
-                                var processedFiles = 0
-                                nativeExtract(
-                                    pathFrom = destination.absolutePath,
-                                    pathTo = extractTo.absolutePath,
-                                    archiveFormat = archiveFormat,
-                                    listener = object :
-                                        ZipUtils.NameProgressListener {
-                                        override fun onStart() {
-                                            extractionProgressMap[mod.slug] =
-                                                "Starting extraction for ${mod.name}"
-                                            extractionProgressPercentMap[mod.slug] = 0f
-                                        }
-
-                                        override fun onGetFileNum(num: Int) {
-                                            totalFiles = num
-                                            extractionProgressMap[mod.slug] =
-                                                "Extracting ${mod.name} ($num files)"
-                                        }
-
-                                        override fun onProgressUpdate(
-                                            item: String,
-                                            fileSize: Long
-                                        ) {
-                                            processedFiles++
-                                            val progressPercent =
-                                                if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
-                                            extractionProgressMap[mod.slug] =
-                                                "Extracting ${mod.name}: $item"
-                                            extractionProgressPercentMap[mod.slug] =
-                                                progressPercent
-                                        }
-
-                                        override fun onError(message: String) {
-                                            extractionProgressMap[mod.slug] =
-                                                "Extraction error for ${mod.name}: $message"
-                                            extractionProgressPercentMap[mod.slug] = 0f
-                                            Log.e(
+                                    val archiveFormat = when {
+                                        fileName.endsWith(".zip") -> ArchiveFormat.ZIP
+                                        fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
+                                        fileName.endsWith(".rar") -> ArchiveFormat.RAR5
+                                        fileName.endsWith(".gz") -> ArchiveFormat.GZIP
+                                        fileName.endsWith(".tar.xz") -> {
+                                            Log.w(
                                                 "ProcessModList",
-                                                "Extraction error for ${mod.slug}: $message"
+                                                "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
                                             )
+                                            ArchiveFormat.ZIP
                                         }
 
-                                        override fun onCompleted() {
-                                            extractionProgressMap[mod.slug] =
-                                                "${mod.name} Extracted"
-                                            extractionProgressPercentMap[mod.slug] = 100f
+                                        else -> {
+                                            Log.w(
+                                                "ProcessModList",
+                                                "Unknown archive format for ${mod.slug}, defaulting to ZIP"
+                                            )
+                                            ArchiveFormat.ZIP
                                         }
                                     }
-                                )
+                                    var totalFiles = 0
+                                    var processedFiles = 0
+                                    nativeExtract(
+                                        pathFrom = destination.absolutePath,
+                                        pathTo = extractTo.absolutePath,
+                                        archiveFormat = archiveFormat,
+                                        listener = object :
+                                            ZipUtils.NameProgressListener {
+                                            override fun onStart() {
+                                                extractionProgressMap[mod.slug] =
+                                                    "Starting extraction for ${mod.name}"
+                                                extractionProgressPercentMap[mod.slug] = 0f
+                                            }
+
+                                            override fun onGetFileNum(num: Int) {
+                                                totalFiles = num
+                                                extractionProgressMap[mod.slug] =
+                                                    "Extracting ${mod.name} ($num files)"
+                                            }
+
+                                            override fun onProgressUpdate(
+                                                item: String,
+                                                fileSize: Long
+                                            ) {
+                                                processedFiles++
+                                                val progressPercent =
+                                                    if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
+                                                extractionProgressMap[mod.slug] =
+                                                    "Extracting ${mod.name}: $item"
+                                                extractionProgressPercentMap[mod.slug] =
+                                                    progressPercent
+                                            }
+
+                                            override fun onError(message: String) {
+                                                extractionProgressMap[mod.slug] =
+                                                    "Extraction error for ${mod.name}: $message"
+                                                extractionProgressPercentMap[mod.slug] = 0f
+                                                Log.e(
+                                                    "ProcessModList",
+                                                    "Extraction error for ${mod.slug}: $message"
+                                                )
+                                            }
+
+                                            override fun onCompleted() {
+                                                extractionProgressMap[mod.slug] =
+                                                    "${mod.name} Extracted"
+                                                extractionProgressPercentMap[mod.slug] = 100f
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -607,4 +630,35 @@ object ModListManager {
             throw IOException("Failed to download file: ${e.message}", e)
         }
     }
+}
+
+@Composable
+fun WebViewDialog(url: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+        text = {
+            AndroidView(
+                factory = { context ->
+                    WebView(context).apply {
+                        settings.javaScriptEnabled = true // Enable JavaScript if needed
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                                view.loadUrl(url) // Load URLs in the WebView
+                                return true
+                            }
+                        }
+                        loadUrl(url) // Load the provided URL
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(400.dp) // Adjust height as needed
+            )
+        }
+    )
 }
