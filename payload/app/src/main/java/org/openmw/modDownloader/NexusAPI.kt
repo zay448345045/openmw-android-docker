@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -40,7 +43,46 @@ object NexusInfo {
     val downloadSpeedMap = mutableStateMapOf<String, Int>()
     val extractionProgressMap = mutableStateMapOf<String, String>()
     val extractionProgressPercentMap = mutableStateMapOf<String, Float>()
-    val extractionSpeedMap = mutableStateMapOf<String, Float>()
+
+    // SharedFlow to emit new URLs for WebView tabs
+    private val _webViewUrlsFlow = MutableSharedFlow<List<String>>(replay = 1, extraBufferCapacity = 1)
+    val webViewUrlsFlow: SharedFlow<List<String>> = _webViewUrlsFlow.asSharedFlow()
+
+    // Initialize with an empty list
+    init {
+        _webViewUrlsFlow.tryEmit(emptyList())
+        Log.d("NexusInfo", "Initialized webViewUrlsFlow with empty list")
+    }
+
+    // Function to add a new URL to open in WebView
+    suspend fun openWebView(url: String) {
+        if (url.isNotBlank()) {
+            val currentUrls = _webViewUrlsFlow.replayCache.firstOrNull() ?: emptyList()
+            if (url !in currentUrls) {
+                val newUrls = currentUrls + url
+                _webViewUrlsFlow.emit(newUrls)
+                Log.d("NexusInfo", "Emitted new URL: $url, Current URLs: $newUrls")
+            } else {
+                Log.d("NexusInfo", "Skipped duplicate URL: $url")
+            }
+        } else {
+            Log.w("NexusInfo", "Attempted to add blank URL")
+        }
+    }
+
+    // Function to remove a URL (e.g., when closing a tab)
+    suspend fun closeWebViewTab(url: String) {
+        val currentUrls = _webViewUrlsFlow.replayCache.firstOrNull() ?: emptyList()
+        val newUrls = currentUrls.filter { it != url }
+        _webViewUrlsFlow.emit(newUrls)
+        Log.d("NexusInfo", "Closed tab for URL: $url, Remaining URLs: $newUrls")
+    }
+
+    // Function to clear all URLs (e.g., on app startup)
+    suspend fun clearWebViewUrls() {
+        _webViewUrlsFlow.emit(emptyList())
+        Log.d("NexusInfo", "Cleared all WebView URLs")
+    }
 
     // Helper properties
     val hourlyPercentage: Float

@@ -2,37 +2,65 @@
 
 package org.openmw.modDownloader
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.async
+import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -42,8 +70,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.sf.sevenzipjbinding.ArchiveFormat
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -57,6 +83,8 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.modDownloader.ZipUtils.nativeExtract
+import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.controls.UIStateManager.gold
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -65,8 +93,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 fun extractExpiresValue(url: String): Long? {
     val uri = Uri.parse(url)
@@ -112,12 +138,36 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                 }
 
                                 // Refresh download link if needed
-                                if (mod.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp) {
-                                    try {
-                                        getDirectDownload(context, mod)
-                                        Log.i("ProcessModList", "Download link updated for ${mod.name}")
-                                    } catch (e: Exception) {
-                                        Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
+                                if (isPremium) {
+                                    if (mod.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp) {
+                                        try {
+                                            getDirectDownload(context, mod)
+                                            Log.i(
+                                                "ProcessModList",
+                                                "Download link updated for ${mod.name}"
+                                            )
+                                        } catch (e: Exception) {
+                                            Log.i(
+                                                "ProcessModList",
+                                                "Failed to fetch a direct download link: ${e.message}"
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    val fileName = mod.fileName ?: "${mod.slug}.zip"
+                                    val destination =
+                                        File(
+                                            "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                            fileName
+                                        )
+                                    if (!destination.exists()) {
+                                        // For non-premium users, open WebView, then click slow download.
+                                        NexusInfo.openWebView("https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${mod.nexusFileId}")
+                                    } else {
+                                        Log.d(
+                                            "DownloadSkip",
+                                            "File already exists for ${mod.slug}, skipping download"
+                                        )
                                     }
                                 }
                             }
@@ -221,9 +271,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                                 }
                                             }
                                         }
-                                    } else {
-                                        // For non-premium users, open WebView, then click slow download.
-                                        val nexusUrl = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${mod.nexusFileId}"
                                     }
                                 } catch (e: Exception) {
                                     Log.e(
@@ -310,6 +357,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             }
                                         }
                                     )
+                                } else {
+                                    extractionProgressMap[mod.slug] =
+                                        "${mod.name} Extracted"
+                                    extractionProgressPercentMap[mod.slug] = 100f
                                 }
                             }
                         }
@@ -633,32 +684,367 @@ object ModListManager {
 }
 
 @Composable
-fun WebViewDialog(url: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
+fun WebViewScreen1(
+    urls: List<String>,
+    currentTabIndex: Int,
+    onTabChange: (Int) -> Unit,
+    onCloseTab: (String) -> Unit
+) {
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    // Remember WebView instances for each tab to maintain state
+    val webViews = remember { mutableMapOf<Int, WebView>() }
+
+    Popup(onDismissRequest = {
+        if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
+            onCloseTab(urls[currentTabIndex])
+        }
+    }) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .fillMaxHeight(0.9f),
+                shape = RoundedCornerShape(4.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row {
+                        IconButton(
+                            onClick = {
+                                if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
+                                    onCloseTab(urls[currentTabIndex])
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Close Tab")
+                        }
+                        // Tab bar
+                        if (urls.size > 1) {
+                            ScrollableTabRow(
+                                selectedTabIndex = currentTabIndex,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.primary),
+                                edgePadding = 0.dp,
+                                divider = {}
+                            ) {
+                                urls.forEachIndexed { index, url ->
+                                    Tab(
+                                        selected = currentTabIndex == index,
+                                        onClick = { onTabChange(index) },
+                                        text = {
+                                            Text(
+                                                text = "Tab ${index + 1}",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .background(
+                                                if (currentTabIndex == index) {
+                                                    MaterialTheme.colorScheme.secondary
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                }
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Error message
+                    errorMessage?.let { message ->
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    // WebView area
+                    Box(modifier = Modifier.fillMaxHeight(0.7f)) {
+                        // Get or create WebView for current tab
+                        val currentWebView = remember(urls, currentTabIndex) {
+                            webViews.getOrPut(currentTabIndex) {
+                                WebView(context).apply {
+                                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.setSupportZoom(true)
+                                    settings.builtInZoomControls = true
+                                    settings.displayZoomControls = false
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
+                                    settings.allowContentAccess = true
+                                    settings.allowFileAccess = true
+
+                                    webViewClient = WebViewClient()
+                                    webChromeClient = WebChromeClient()
+
+                                    // Enable cookies
+                                    val cookieManager = CookieManager.getInstance()
+                                    cookieManager.setAcceptCookie(true)
+                                    cookieManager.setAcceptThirdPartyCookies(this, true)
+                                }
+                            }
+                        }
+
+                        // Load the URL when tab changes
+                        LaunchedEffect(currentTabIndex, urls) {
+                            if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
+                                val url = urls[currentTabIndex]
+                                if (url.isNotBlank() && currentWebView.url != url) {
+                                    isLoading = true
+                                    currentWebView.loadUrl(url)
+                                    Log.d("WebView", "Loading URL: $url")
+                                }
+                            }
+                        }
+
+                        AndroidView(
+                            factory = { currentWebView },
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                    }
+                }
             }
-        },
-        text = {
+        }
+    }
+
+    // Timeout handling
+    LaunchedEffect(currentTabIndex, urls) {
+        if (urls.isNotEmpty() && currentTabIndex in urls.indices && urls[currentTabIndex].isNotBlank()) {
+            isLoading = true
+            delay(30_000) // 30 second timeout
+            if (isLoading) {
+                isLoading = false
+                errorMessage = "Page loading timed out"
+                Log.w("WebView", "Timeout for URL: ${urls[currentTabIndex]}")
+            }
+        }
+    }
+}
+
+@SuppressLint("JavascriptInterface", "SetJavaScriptEnabled")
+@Composable
+fun WebViewScreen(
+    urls: List<String>,
+    currentTabIndex: Int,
+    onTabChange: (Int) -> Unit,
+    onCloseTab: (String) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .wrapContentHeight()
+            .padding(40.dp)
+            .background(customColor)
+    ) {
+        Column {
+            Row {
+                IconButton(
+                    onClick = {
+                        if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
+                            onCloseTab(urls[currentTabIndex])
+                        }
+                    }
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close Tab")
+                }
+                // Tab bar
+                if (urls.size > 1) {
+                    ScrollableTabRow(
+                        selectedTabIndex = currentTabIndex,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(gold),
+                        edgePadding = 0.dp,
+                        divider = {}
+                    ) {
+                        urls.forEachIndexed { index, url ->
+                            Tab(
+                                selected = currentTabIndex == index,
+                                onClick = { onTabChange(index) },
+                                text = {
+                                    Text(
+                                        text = "Tab ${index + 1}",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = Color.White
+                                    )
+                                },
+                                modifier = Modifier
+                                    .background(
+                                        if (currentTabIndex == index) {
+                                            customColor
+                                        } else {
+                                            Color.DarkGray
+                                        }
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
-                        settings.javaScriptEnabled = true // Enable JavaScript if needed
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            setSupportZoom(true)
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            allowContentAccess = true
+                            allowFileAccess = true
+                            allowFileAccessFromFileURLs = true
+                            allowUniversalAccessFromFileURLs = true
+                        }
+
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onShowFileChooser(
+                                webView: WebView?,
+                                filePathCallback: ValueCallback<Array<Uri>>?,
+                                fileChooserParams: FileChooserParams?
+                            ): Boolean {
+                                // Handle file uploads if needed
+                                return super.onShowFileChooser(webView, filePathCallback, fileChooserParams)
+                            }
+                        }
+
                         webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                                view.loadUrl(url) // Load URLs in the WebView
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                view?.loadUrl(request?.url.toString())
                                 return true
                             }
                         }
-                        loadUrl(url) // Load the provided URL
+
+                        // Add download listener
+                        setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                            val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+
+                            // Close the tab or WebView when download starts
+                            if (urls.isNotEmpty()) {
+                                if (urls.size == 1) {
+                                    // If only one tab exists, close the entire WebView
+                                    onCloseTab(urls[0])  // Close the single tab
+                                } else if (currentTabIndex in urls.indices) {
+                                    // If multiple tabs exist, close just the current tab
+                                    onCloseTab(urls[currentTabIndex])
+                                }
+                            }
+
+                            CoroutineScope(Dispatchers.IO).launch {
+                                try {
+                                    val outputFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
+
+                                    val connection = URL(url).openConnection() as HttpURLConnection
+                                    connection.connect()
+                                    val fileLength = connection.contentLengthLong
+                                    val inputStream: InputStream = connection.inputStream
+                                    val outputStream = FileOutputStream(outputFile)
+                                    var totalBytesRead: Long = 0
+                                    val buffer = ByteArray(65536)
+                                    val startTime = System.currentTimeMillis()
+
+                                    inputStream.use { input ->
+                                        outputStream.use { output ->
+                                            while (true) {
+                                                val bytesRead = input.read(buffer)
+                                                if (bytesRead == -1) break
+                                                output.write(buffer, 0, bytesRead)
+                                                totalBytesRead += bytesRead
+                                                if (fileLength > 0) {
+                                                    val progress = ((totalBytesRead * 100) / fileLength).toInt()
+                                                    val elapsedTime = (System.currentTimeMillis() - startTime) / 1000.0
+                                                    val speedKBs = if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+
+                                                    NexusInfo.downloadProgressMap[fileName] = "Downloading $fileName"
+                                                    NexusInfo.downloadProgressPercentMap[fileName] = progress
+                                                    NexusInfo.downloadSpeedMap[fileName] = speedKBs
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Optional: Notify completion
+                                    NexusInfo.downloadProgressMap[fileName] = "$fileName downloaded"
+                                } catch (e: Exception) {
+                                    NexusInfo.downloadProgressMap[fileName] = "Download failed: ${e.message}"
+                                }
+                            }
+
+
+                            /*
+                            // Handle the download using DownloadManager
+                            val request = DownloadManager.Request(Uri.parse(url))
+                                .setMimeType(mimetype)
+                                .addRequestHeader("User-Agent", userAgent)
+                                .setDescription("Downloading file...")
+                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setDestinationInExternalPublicDir(
+                                    Environment.DIRECTORY_DOWNLOADS,
+                                    URLUtil.guessFileName(url, contentDisposition, mimetype)
+                                )
+
+                            val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                            downloadManager.enqueue(request)
+
+                            Toast.makeText(
+                                context,
+                                "Downloading file...",
+                                Toast.LENGTH_LONG
+                            ).show()
+
+                             */
+                        }
+
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+
+                        // Load the URL based on currentTabIndex
+                        /*
+                        val urlToLoad = urls.getOrNull(currentTabIndex)
+                        if (!urlToLoad.isNullOrBlank()) {
+                            loadUrl(urlToLoad)
+                        }
+                         */
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(400.dp) // Adjust height as needed
+                update = { webView ->
+                    val urlToLoad = urls.getOrNull(currentTabIndex)
+                    if (!urlToLoad.isNullOrBlank()) {
+                        webView.loadUrl(urlToLoad)
+                    }
+                }
             )
         }
-    )
+    }
 }
