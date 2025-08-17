@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -44,9 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -257,6 +254,17 @@ fun SSOHome() {
                                     )
                                 }
                             }
+                            scope.launch(Dispatchers.IO) {
+                                try {
+                                    val jsonString = fetchJsonFromUrl("https://modding-openmw.com/api/cfg-generator/$modList")
+                                    val config = parseOpenMWConfig(jsonString)
+                                    val formattedConfig = formatOpenMWConfig(context, config)
+                                    val savedFile = saveConfigToFile(context, "$modList.cfg", formattedConfig)
+                                    Log.d("ConfigSave", "Saved to ${savedFile.absolutePath}")
+                                } catch (e: Exception) {
+                                    Log.e("ConfigFetch", "Error fetching config: ${e.message}")
+                                }
+                            }
                         },
                         modifier = Modifier
                             .size(100.dp)
@@ -408,7 +416,7 @@ fun RateLimitDisplay() {
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f)
                 )
-                if (NexusInfo.isPremium) {
+                if (isPremium) {
                     Badge(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer

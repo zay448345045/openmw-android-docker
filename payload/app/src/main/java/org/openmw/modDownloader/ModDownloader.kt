@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -75,6 +76,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.applicationContext
+import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
@@ -103,6 +106,7 @@ fun extractExpiresValue(url: String): Long? {
 @OptIn(DelicateCoroutinesApi::class)
 fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     val modDao = ModDatabase.getDatabase(context).modDao()
+    val downloadInfoDao = ModDatabase.getDatabase(applicationContext).downloadInfoDao()
     val currentUnixTimestamp = Instant.now().epochSecond
 
     // Clear previous progress data
@@ -132,8 +136,8 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                     mod.directDownload?.let { extractExpiresValue(it) }
                                         ?: Long.MAX_VALUE
                                 if (mod.nexusFileId.isNullOrEmpty()) {
-                                    val updatedMod = getFileId(mod)
-                                    modDao.updateMod(updatedMod)
+                                    val updatedModWithInfo = getFileId(mod, modDao, downloadInfoDao)
+                                    modDao.updateMod(updatedModWithInfo.mod)
                                     Log.i("ProcessModList", "FileId updated for ${mod.name}")
                                 }
 
@@ -174,6 +178,8 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             mod.url.startsWith("/") -> {
                                 Log.d("ProcessModList", "Processing local file for ${mod.slug}: ${mod.url}")
                                 try {
+                                    val projectId = fetchGitLabProjectId(mod, modDao)
+                                    Log.d("ProcessModList", "Fetched GitLab project ID: $projectId")
                                     val directDownloadUrl = "https://modding-openmw.com${mod.url}"
                                     val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
                                         ?: "${mod.slug}.zip"
@@ -190,20 +196,76 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                     Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
                                 }
                             }
-                            mod.url.startsWith("https://gitlab.com/") -> {
-                                // Nothing yet
+                            mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
+                                fetchGitLabProjectId(mod, modDao)
                             }
                             mod.url.startsWith("https://github.com/") -> {
                                 // Nothing yet
+                            }
+                            mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
+                                Log.d("ProcessModList", "Processing Tamriel Rebuilt URL for ${mod.slug}: ${mod.url}")
+                                try {
+                                    // Make HTTP request to get page content
+                                    val response = java.net.URL(mod.url).readText()
+                                    // Find Google Drive URLs using regex
+                                    val pattern = Regex("https://drive.google.com/.*?usp=sharing")
+                                    val matches = pattern.findAll(response).map { it.value }.toList()
+
+                                    // Select index based on URL ending
+                                    val index = if (mod.url.endsWith("resources")) 1 else 0
+
+                                    // Ensure we have a valid match
+                                    if (matches.isNotEmpty() && index < matches.size) {
+                                        val directDownloadUrl = matches[index]
+                                        val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                            ?: "${mod.slug}.zip"
+
+                                        val updatedMod = mod.copy(
+                                            url = directDownloadUrl,
+                                            dlUrl = directDownloadUrl,
+                                            directDownload = directDownloadUrl,
+                                            fileName = fileName
+                                        )
+
+                                        modDao.updateMod(updatedMod)
+                                    } else {
+                                        Log.i("ProcessModList", "No valid Google Drive URL found for ${mod.slug}")
+                                    }
+                                } catch (e: Exception) {
+                                    Log.i("ProcessModList", "Failed to process Tamriel Rebuilt URL: ${e.message}")
+                                }
                             }
                             mod.url.startsWith("https://baturin.org") -> {
                                 // Nothing yet
                             }
                             mod.url.startsWith("https://drive.google") -> {
-                                // Nothing yet
-                            }
-                            mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
-                                // Nothing yet
+                                Log.d("ProcessModList", "Processing Google Drive URL for ${mod.slug}: ${mod.url}")
+                                try {
+                                    // Extract file ID from Google Drive URL
+                                    val pattern = Regex(".*file/d/(.*?)/")
+                                    val match = pattern.find(mod.url)
+
+                                    if (match != null) {
+                                        val fileId = match.groupValues[1]
+                                        val directDownloadUrl = "https://drive.usercontent.google.com/download?id=$fileId&confirm=xxx"
+                                        val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                            ?: "${mod.slug}.zip"
+
+                                        val updatedMod = mod.copy(
+                                            url = directDownloadUrl,
+                                            dlUrl = directDownloadUrl,
+                                            directDownload = directDownloadUrl,
+                                            fileName = fileName
+                                        )
+
+                                        modDao.updateMod(updatedMod)
+                                    } else {
+                                        Log.e("ProcessModList", "Couldn't extract Google Drive file ID for ${mod.slug}")
+                                        Log.e("ProcessModList", "Skipping ${mod.slug}")
+                                    }
+                                } catch (e: Exception) {
+                                    Log.e("ProcessModList", "Failed to process Google Drive URL for ${mod.slug}: ${e.message}")
+                                }
                             }
                         }
                         // Attempt download if link is valid
@@ -291,19 +353,14 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
                                         fileName.endsWith(".rar") -> ArchiveFormat.RAR5
                                         fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                        fileName.endsWith(".tar.xz") -> {
-                                            Log.w(
-                                                "ProcessModList",
-                                                "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
-                                            )
+                                        fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
+                                        fileName.endsWith(".tar") -> ArchiveFormat.TAR
+                                        fileName.endsWith(".xz") -> {
+                                            Log.w("ProcessModList", "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP")
                                             ArchiveFormat.ZIP
                                         }
-
                                         else -> {
-                                            Log.w(
-                                                "ProcessModList",
-                                                "Unknown archive format for ${mod.slug}, defaulting to ZIP"
-                                            )
+                                            Log.w("ProcessModList", "Unknown archive format for ${mod.slug}, defaulting to ZIP")
                                             ArchiveFormat.ZIP
                                         }
                                     }
@@ -376,17 +433,15 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 @OptIn(DelicateCoroutinesApi::class)
 suspend fun getDirectDownload(context: Context, mod: ModDesc): ModDesc = withContext(Dispatchers.IO) {
     var directDownload: String? = null
-    println("trying to fetched download link for ${mod.name} with ID ${mod.modId}")
+    println("trying to fetched download link for ${mod.name} with ID ${mod.modId} - FileID: ${mod.nexusFileId}")
     if (!mod.nexusFileId.isNullOrEmpty()) {
         try {
+            println("trying to fetched download link for https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${mod.nexusFileId}/download_link.json")
             val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${mod.nexusFileId}/download_link.json")
-            println("downloadJsonResponse: $downloadJsonResponse")
+            println("trying to fetched download link for ${mod.name} with ID ${mod.modId} - FileID: ${mod.nexusFileId} Line 450")
             val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
-            println("jsonElementFile: $jsonElementFile")
             val downloadLinkArray = jsonElementFile.jsonArray
-            println("downloadLinkArray: $downloadLinkArray")
             val uriList = mutableListOf<String>()
-            println("All Download URLs: $uriList")
 
             downloadLinkArray.forEach { linkElement ->
                 val linkObject = linkElement.jsonObject
@@ -423,6 +478,58 @@ suspend fun getDirectDownload(context: Context, mod: ModDesc): ModDesc = withCon
     }
 
     return@withContext updatedMod
+}
+
+@OptIn(DelicateCoroutinesApi::class)
+suspend fun getDirectDownloadsForAllFiles(
+    context: Context,
+    mod: ModDesc,
+    downloadInfoDao: DownloadInfoDao
+): List<DownloadInfoEntity> = withContext(Dispatchers.IO) {
+    val existingDownloadInfo = downloadInfoDao.getDownloadInfoForMod(mod.slug)
+
+    // Skip if not a Nexus mod
+    if (!mod.url.contains("nexusmods.com/morrowind/mods/")) {
+        return@withContext existingDownloadInfo
+    }
+
+    // Process each file that needs a download link
+    val updatedInfo = existingDownloadInfo.map { info ->
+        if (info.nexusFileId != null && info.directDownload.isNullOrEmpty()) {
+            try {
+                println("Fetching download link for ${info.fileName} (FileID: ${info.nexusFileId})")
+
+                val downloadJsonResponse = fetchJsonResponse(
+                    "https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${info.nexusFileId}/download_link.json"
+                )
+
+                val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
+                val downloadLinkArray = jsonElementFile.jsonArray
+                val directDownload =
+                    downloadLinkArray.firstNotNullOfOrNull { it.jsonObject["URI"]?.jsonPrimitive?.contentOrNull }
+                        ?.replace(" ", "%20")
+
+                if (directDownload != null) {
+                    println("Found download link for ${info.fileName}: $directDownload")
+                    info.copy(directDownload = directDownload).also { updated ->
+                        // Update individual record in database
+                        downloadInfoDao.insertOrUpdate(updated)
+                    }
+                } else {
+                    println("No valid download links found for ${info.fileName}")
+                    info
+                }
+            } catch (e: Exception) {
+                println("Failed to fetch download link for ${info.fileName}: ${e.message}")
+                info
+            }
+        } else {
+            info
+        }
+    }
+
+    println("Completed updating download links for mod ${mod.name}")
+    return@withContext updatedInfo
 }
 
 object ModListManager {
@@ -533,6 +640,7 @@ object ModListManager {
         )
 
         val modDao = ModDatabase.getDatabase(applicationContext).modDao()
+        val downloadInfoDao = ModDatabase.getDatabase(applicationContext).downloadInfoDao()
 
         for (modList in availableLists) {
             try {
@@ -564,8 +672,21 @@ object ModListManager {
                         modDesc.copy(modId = finalModId.toString())
                     }
 
+                val downloadInfoEntities = filteredModList.flatMap { mod ->
+                    mod.downloadInfo.map { info ->
+                        DownloadInfoEntity(
+                            modSlug = mod.slug,
+                            directDownload = info.directDownload,
+                            fileName = info.fileName,
+                            extractTo = info.extractTo,
+                            nexusFileId = info.nexusFileId
+                        )
+                    }
+                }
+
                 try {
                     modDao.insertOnlyNewMods(filteredModList)
+                    downloadInfoDao.insertAll(downloadInfoEntities)
                 } catch (e: Exception) {
                     Log.w("ModListManager", "Partial failure processing Nexus data for $modList: ${e.message}")
                 }
@@ -577,6 +698,133 @@ object ModListManager {
         }
 
         return@withContext allFilteredMods
+    }
+
+    suspend fun fetchGitLabProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://gitlab.com/api/v4/projects?search=${mod.slug}"
+
+            // Add logging for the URL being requested
+            Log.d("GITLAB_URL", "Fetching URL: $url")
+
+            val jsonString = fetchJsonResponse(url)
+            Log.d("GITLAB_JSON", "Raw JSON response: $jsonString")
+
+            val jsonElement = Json.parseToJsonElement(jsonString)
+            Log.d("GITLAB_JSON", "Parsed JSON: $jsonElement")
+
+            if (jsonElement is JsonArray && jsonElement.isNotEmpty()) {
+                val firstProject = jsonElement[0].jsonObject
+                val projectId = firstProject["id"]?.jsonPrimitive?.content
+                Log.d("GITLAB_JSON", "Found project ID: $projectId")
+
+                // Create a temporary mod with the project ID to fetch the newest package
+                val modWithId = mod.copy(gitlabProjectId = projectId)
+                val newestPackageUrl = fetchNewestGitLabPackage(modWithId)
+                Log.d("GITLAB_PACKAGE", "Newest package URL from project $projectId: $newestPackageUrl")
+                val packageId = newestPackageUrl?.substringAfterLast("/")
+                Log.d("GITLAB_PACKAGE", "PackageId: $packageId")
+
+                if (projectId != null && packageId != null) {
+                    val modWithBothIds = mod.copy(
+                        gitlabProjectId = projectId,
+                        gitlabPackageId = packageId
+                    )
+                    val fileId = fetchNewestGHPackage(modWithBothIds)
+                    Log.d("GITLAB_FILE", "Found file ID: $fileId")
+
+                    val finalUrl = "https://gitlab.com/modding-openmw/${mod.slug}/-/package_files/$fileId/download"
+                    Log.d("GITLAB_JSON", "Latest URL: $finalUrl")
+
+                    val updatedMod = mod.copy(
+                        gitlabProjectId = projectId,
+                        gitlabPackageId = packageId,
+                        directDownload = finalUrl,
+                        dlUrl = finalUrl
+                    )
+                    modDao.insertOrUpdateMod(updatedMod)
+                } else {
+                    Log.d("GITLAB_JSON", "No projects found or empty array")
+                    val fullUrl = "https://gitlab.com/modding-openmw/${mod.slug}/-/archive/master/${mod.slug}-master.zip"
+                    val fileName = fullUrl.substringAfterLast("/")
+                    Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
+                    val updatedMod = mod.copy(
+                        directDownload = fullUrl,
+                        dlUrl = fullUrl,
+                        fileName = fileName
+                    )
+                    modDao.insertOrUpdateMod(updatedMod)
+                }
+
+                projectId
+            } else {
+                Log.d("GITLAB_JSON", "No projects found or empty array")
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("FETCH_ERROR", "Failed to fetch project ID: ${e.message}", e)
+            null
+        }
+    }
+
+    suspend fun fetchNewestGitLabPackage(mod: ModDesc): String? = withContext(Dispatchers.IO) {
+        try {
+            // Check if the mod has a GitLab project ID
+            if (mod.gitlabProjectId.isNullOrEmpty()) {
+                Log.d("GITLAB_PACKAGE", "No GitLab project ID for mod: ${mod.slug}")
+                return@withContext null
+            }
+
+            val url = "https://gitlab.com/api/v4/projects/${mod.gitlabProjectId}/packages"
+            Log.d("GITLAB_URL", "Fetching packages from: $url")
+
+            val jsonString = fetchJsonResponse(url)
+            val jsonElement = Json.parseToJsonElement(jsonString)
+
+            if (jsonElement is JsonArray && jsonElement.isNotEmpty()) {
+                // Find the newest package by created_at date
+                val newestPackage = jsonElement.maxByOrNull {
+                    it.jsonObject["created_at"]?.jsonPrimitive?.content ?: ""
+                }
+
+                newestPackage?.jsonObject?.get("_links")?.jsonObject?.get("web_path")?.jsonPrimitive?.content?.let { webPath ->
+                    val fullUrl = "https://gitlab.com$webPath"
+                    Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
+                    fullUrl
+                }
+            } else {
+                Log.d("GITLAB_PACKAGE", "No packages found for project ${mod.gitlabProjectId}")
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("FETCH_ERROR", "Failed to fetch packages: ${e.message}", e)
+            null
+        }
+    }
+
+    suspend fun fetchNewestGHPackage(mod: ModDesc): String? = withContext(Dispatchers.IO) {
+        try {
+            val projectId = mod.gitlabProjectId ?: return@withContext null
+            val packageId = mod.gitlabPackageId ?: return@withContext null
+
+            val packagesUrl = "https://gitlab.com/api/v4/projects/$projectId/packages/$packageId/package_files?id=${projectId}&order_by=id&package_id=${packageId}&page=1&per_page=20&sort=asc"
+            val packagesJson = fetchJsonResponse(packagesUrl)
+            val packages = Json.parseToJsonElement(packagesJson).jsonArray
+
+            // Find the main archive file (excluding checksum files)
+            packages.firstOrNull { file ->
+                val fileName = file.jsonObject["file_name"]?.jsonPrimitive?.content ?: ""
+                fileName.startsWith(mod.slug) &&
+                        !fileName.contains(".sha") &&
+                        !fileName.contains(".md5") &&
+                        (fileName.endsWith(".zip") || fileName.endsWith(".7z") || fileName.endsWith(".rar"))
+            }?.jsonObject?.get("id")?.jsonPrimitive?.content?.also { fileId ->
+                Log.d("FILE_ID", "Found matching file ID: $fileId")
+            }
+        } catch (e: Exception) {
+            Log.e("FETCH_ERROR", "Failed to get package file ID", e)
+            null
+        }
     }
 
     suspend fun fetchJsonResponse(url: String): String {

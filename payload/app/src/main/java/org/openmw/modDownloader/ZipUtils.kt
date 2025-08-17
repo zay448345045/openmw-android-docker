@@ -273,7 +273,26 @@ object ZipUtils {
                     val item = inArchive.getProperty(index, PropID.PATH) as String
                     val fileSize = inArchive.getProperty(index, PropID.SIZE) as Long
                     val isDirectory = inArchive.getProperty(index, PropID.IS_FOLDER) as Boolean
+                    // Strip top-level folder if pathFrom contains "-master"
+                    val outputPath = if (pathFrom.contains("-master", ignoreCase = true)) {
+                        item.split("/").drop(1).joinToString("/")
+                    } else {
+                        item
+                    }
+
+                    /*
+                    val outputFile = if (strippedPath.isNotEmpty()) {
+                        File(outputDir, strippedPath)
+                    } else {
+                        // Handle root-level files
+                        File(outputDir, item)
+                    }
                     val outputFile = File(outputDir, item)
+                     */
+
+
+
+                    val outputFile = File(outputDir, outputPath)
                     if (isDirectory) {
                         return null
                     }

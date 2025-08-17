@@ -6,6 +6,7 @@ import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.util.Log
 import android.view.InputDevice.SOURCE_GAMEPAD
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -13,12 +14,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.modDownloader.ModDatabase
 import org.openmw.modDownloader.ModListManager
+import org.openmw.modDownloader.NexusInfo
+import org.openmw.modDownloader.WebViewScreen
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.firstLaunch
 import org.openmw.ui.navigation.RootNav
@@ -82,6 +88,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val permissionGranted = getManageExternalStoragePermission(this@MainActivity)
             if (permissionGranted) {
+                //NexusInfo.clearWebViewUrls()
                 proceedWithNextSteps()
             }
         }
@@ -122,11 +129,18 @@ class MainActivity : ComponentActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
                         var showInitingDialog by rememberSaveable { mutableStateOf(false) }
+                        val webViewUrls by NexusInfo.webViewUrlsFlow.collectAsState(initial = emptyList()).also {
+                            Log.d("MainActivityDebug", "Current webViewUrls: $it")
+                        }
+                        var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
+
+                        Log.d("MainActivity", "Current webViewUrls: $webViewUrls, currentTabIndex: $currentTabIndex")
                         if (showInitingDialog) {
                             ProgressDialog(
                                 text = stringRes(R.string.loading)
                             )
                         }
+
                         LaunchedEffect(Unit) {
                             showInitingDialog = true
                             scope.launch(Dispatchers.IO) {
@@ -149,7 +163,6 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val showDialog = remember { mutableStateOf(true) }
-                        val modValues by lazy { readModValues() }
                         val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
                         val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)
 
@@ -164,6 +177,24 @@ class MainActivity : ComponentActivity() {
                         MoeDialog()
                         if (UIStateManager.isAppLoggingEnabled) {
                             LogsBox(logs = LogRepository.logs, fontSize = 10f, boxWidth = 300f, boxHeight = 300f)
+                        }
+
+                        // Show WebView only if there are valid URLs
+                        if (webViewUrls.isNotEmpty() && currentTabIndex in webViewUrls.indices && webViewUrls[currentTabIndex].isNotBlank()) {
+                            Log.d("MainActivity", "Showing WebViewScreen with URL: ${webViewUrls[currentTabIndex]}")
+                            WebViewScreen(
+                                urls = webViewUrls,
+                                currentTabIndex = currentTabIndex,
+                                onTabChange = { index -> currentTabIndex = index },
+                                onCloseTab = { url ->
+                                    scope.launch {
+                                        NexusInfo.closeWebViewTab(url)
+                                        if (currentTabIndex >= webViewUrls.size - 1 && currentTabIndex > 0) {
+                                            currentTabIndex -= 1
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
                 }
