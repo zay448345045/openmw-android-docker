@@ -119,7 +119,6 @@ fun SSOHome() {
             .fillMaxSize()
             .background(Color.Black)
             .padding(10.dp)
-            //.verticalScroll(rememberScrollState())
     ) {
         Row {
             Icon(
@@ -371,14 +370,7 @@ fun RateLimitDisplay() {
     val availableSpace = getAvailableStorageSpace()
     val memoryInfo by memoryInfoFlow.collectAsState()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
-    val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
     var totalMods by remember { mutableStateOf(0) }
-
-    val filteredMods = remember(mods, modList) {
-        mods.filter { mod ->
-            mod.onLists?.contains(modList) == true
-        }
-    }
 
     LaunchedEffect(Unit) {
         totalMods = modDao.getModCount()
@@ -490,7 +482,7 @@ fun RateLimitDisplay() {
                         )
                     } else {
                         Text(
-                            text = "${NexusInfo.downloadProgressPercentMap[modId]?.toInt() ?: 0}% (${NexusInfo.downloadSpeedMap[modId]?.toInt() ?: 0} KB/s)",
+                            text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
                             modifier = Modifier.padding(start = 8.dp)
                         )
                     }
