@@ -55,6 +55,7 @@ object GameFilesPreferences {
     val SUPPORTED_LANGUAGES = stringPreferencesKey("supported_languages")
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
     val AUTO_RUN = booleanPreferencesKey("auto_run")
+    val HIDE_SYSTEM_BARS = booleanPreferencesKey("hide_system_bars")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
     // Android 15 bug where game files not detected when launching
@@ -590,6 +591,18 @@ object GameFilesPreferences {
     fun getAutoRun(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[AUTO_RUN] != false
+        }
+    }
+
+    suspend fun setSystemBars(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDE_SYSTEM_BARS] = isEnabled
+        }
+    }
+
+    fun getSystemBars(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[HIDE_SYSTEM_BARS] != true
         }
     }
 

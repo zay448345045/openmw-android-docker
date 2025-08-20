@@ -36,6 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.Constants
@@ -96,6 +100,7 @@ import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.ui.page.mod.LandscapeSettings
+import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.startGame
@@ -210,6 +215,7 @@ fun DevInsert() {
     val scope = rememberCoroutineScope()
     val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
     val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
+    val hideSystemBars by getSystemBars(context).collectAsState(initial = true)
 
     Column {
         Row(
@@ -244,6 +250,37 @@ fun DevInsert() {
                 onCheckedChange = { checked ->
                     UIStateManager.isAppLoggingEnabled = checked
                 }
+            )
+        }
+        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .height(40.dp)
+                .fillMaxWidth()
+        ) {
+            Text(
+                text = "Show / Hide system bars",
+                color = White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Switch(
+                checked = hideSystemBars,
+                onCheckedChange = { isChecked ->
+                    CoroutineScope(Dispatchers.Main).launch {
+                        GameFilesPreferences.setSystemBars(context, isChecked)
+                    }
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(202, 165, 96),
+                    uncheckedThumbColor = Color.Red,
+                    checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                    uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                    checkedBorderColor = White,
+                    uncheckedBorderColor = White
+                )
             )
         }
         HorizontalDivider(color = Color.White, thickness = 1.dp)

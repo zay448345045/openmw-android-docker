@@ -297,6 +297,13 @@ fun availableModLists(modDao: ModDao) {
     // Collect all mods as state
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
 
+    val totalSizeForModListKb = remember(mods, modList) {
+        mods.filter { it.onLists.contains(modList) }
+            .flatMap { it.downloadInfo }
+            .mapNotNull { it.fileSize?.toLongOrNull() }
+            .sum()
+    }
+
     // Compute counts per list
     val modCounts = remember(mods) {
         val counts = mutableMapOf<String, Int>()
@@ -320,8 +327,21 @@ fun availableModLists(modDao: ModDao) {
         ) {
             availableLists.forEach { option ->
                 val count = modCounts[option] ?: 0
+                val sizeForThisListKb = mods
+                    .filter { it.onLists.contains(option) }
+                    .flatMap { it.downloadInfo }
+                    .mapNotNull { it.fileSize?.toLongOrNull() }
+                    .sum()
                 DropdownMenuItem(
-                    text = { Text("$option ($count)") },
+                    text = {
+                        Column {
+                            Text("$option ($count)")
+                            Text(
+                                "Download Size: ${formatSize(sizeForThisListKb)}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    },
                     onClick = {
                         modList = option
                         expanded = false
@@ -335,7 +355,7 @@ fun availableModLists(modDao: ModDao) {
 @Composable
 fun ThreadCountSelector() {
     var expanded by remember { mutableStateOf(false) }
-    val availableThreadCounts = listOf(2, 4, 6, 8, 10)
+    val availableThreadCounts = listOf(1, 2, 4, 6, 8)
 
     Box(modifier = Modifier.wrapContentSize()) {
         // Button to open the menu
@@ -465,51 +485,68 @@ fun RateLimitDisplay() {
                 }
             }
             HorizontalDivider(color = Color.White, thickness = 1.dp)
-            NexusInfo.downloadProgressMap.forEach { (modId, progress) ->
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
-                    Text(
-                        text = progress,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (progress.contains("Downloaded")) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Download Complete",
-                            tint = Color.Green,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    } else {
-                        Text(
-                            text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = extractionProgressMap[modId] ?: "Waiting...",
-                        modifier = Modifier.weight(1f)
-                    )
-                    if ((extractionProgressMap[modId] ?: "").contains("Extraction Complete")) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Extraction Complete",
-                            tint = Color.Green,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    } else {
-                        Text(
-                            text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                }
-                HorizontalDivider(color = Color.White, thickness = 1.dp)
+            fun isActive(modId: String): Boolean {
+                val progress = NexusInfo.downloadProgressMap[modId] ?: ""
+                val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
+
+                return !progress.contains("Downloaded") ||
+                        (!extractionStatus.contains("Extracted") && !extractionStatus.contains("Waiting"))
             }
+
+            NexusInfo.downloadProgressMap
+                .toList()
+                .sortedBy { (modId, _) -> if (isActive(modId)) 0 else 1 }
+                .forEach { (modId, progress) ->
+                    val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
+                    val showDownloadRow = extractionStatus.contains("Waiting")
+
+                    if (showDownloadRow) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = progress,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (progress.contains("Downloaded")) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Download Complete",
+                                    tint = Color.Green,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = extractionStatus,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (extractionStatus.contains("Extracted")) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Extraction Complete",
+                                tint = Color.Green,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                }
 
             // Warning message when near limit
             if (NexusInfo.isNearLimit) {

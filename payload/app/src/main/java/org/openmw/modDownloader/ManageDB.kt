@@ -266,15 +266,12 @@ class Converters {
         return Json.decodeFromString(value)
     }
 
-    // For DownloadInfo
-    /*
     @TypeConverter
     fun fromActionList(value: List<Action>): String = json.encodeToString(value)
 
     @TypeConverter
     fun toActionList(value: String): List<Action> = json.decodeFromString(value)
 
-     */
 }
 
 @Serializable
@@ -283,7 +280,8 @@ data class DownloadInfo(
     @SerialName("file_name") val fileName: String? = null,
     @SerialName("extract_to") val extractTo: String? = null,
     @SerialName("nexus_file_id") val nexusFileId: String? = null,
-    val actions: List<String> = emptyList()
+    @SerialName("size_kb") val fileSize: String? = null,
+    //val actions: List<String> = emptyList()
 )
 
 @Entity(tableName = "mods")
@@ -514,9 +512,26 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
 
     // Track processing state per file
     val processingStates = remember { mutableStateMapOf<String, Boolean>() }
+    /*
 
+    val totalSizeAllModsKb = remember(mods) {
+        mods.flatMap { it.downloadInfo }
+            .mapNotNull { it.fileSize?.toLongOrNull() }
+            .sum()
+    }
 
+    val totalSizeForModListKb = remember(mods, modList) {
+        mods.filter { it.onLists.contains(modList) }
+            .flatMap { it.downloadInfo }
+            .mapNotNull { it.fileSize?.toLongOrNull() }
+            .sum()
+    }
 
+     */
+
+    val totalSizeForModKb = remember(mod.downloadInfo) {
+        mod.downloadInfo.mapNotNull { it.fileSize?.toLongOrNull() }.sum()
+    }
 
     val plainText = stripHtml(mod.usageNotes ?: "")
     // Fetch gallery images when expanded and galleryUrls is empty
@@ -698,6 +713,13 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 // Optionally display other DownloadInfo fields
+                                info.fileSize?.let {
+                                    Text(
+                                        text = "Filesize: $it kb",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(start = 16.dp)
+                                    )
+                                }
                                 info.directDownload?.let {
                                     Text(
                                         text = "  Download URL: $it",
@@ -729,6 +751,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
                     )
+                    /*
                     if (mod == null || mod.downloadInfo.all { it.actions.isEmpty() }) {
                         Text(
                             text = "None",
@@ -754,6 +777,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                             }
                         }
                     }
+
+                     */
 
                     // Modified to use forEach with downloadInfo for multiple directDownloads
                     if (isPremium && mod.url.contains("nexusmods.com")) {
@@ -1343,4 +1368,12 @@ fun HtmlText(html: String, style: TextStyle) {
             tv.setTextColor(style.color.toArgb())
         }
     )
+}
+
+fun formatSize(kb: Long): String {
+    return when {
+        //kb >= 1024 * 1024 -> "${kb / (1024 * 1024)} GB"
+        kb >= 1024 -> "${kb / 1024} MB"
+        else -> "$kb KB"
+    }
 }

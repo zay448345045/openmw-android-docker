@@ -59,9 +59,9 @@ import org.openmw.utils.PermissionHelper
 import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
 import org.openmw.utils.UserManageAssets
 import org.openmw.ui.view.currentDeviceRealSize
-import org.openmw.ui.page.mod.readModValues
 import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.updateResolutionInConfig
+import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.stringRes
 
 @InternalCoroutinesApi
@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
             val (width, height) = windowManager.currentDeviceRealSize()
 
-            // hideSystemBars(this@MainActivity)
+
 
             setContent {
                 OpenMWTheme(
@@ -129,9 +129,15 @@ class MainActivity : ComponentActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
                         var showInitingDialog by rememberSaveable { mutableStateOf(false) }
+                        val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = true)
                         val webViewUrls by NexusInfo.webViewUrlsFlow.collectAsState(initial = emptyList()).also {
                             Log.d("MainActivityDebug", "Current webViewUrls: $it")
                         }
+
+                        if (hideSystemBars) {
+                            hideSystemBars(this@MainActivity)
+                        }
+
                         var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
 
                         Log.d("MainActivity", "Current webViewUrls: $webViewUrls, currentTabIndex: $currentTabIndex")

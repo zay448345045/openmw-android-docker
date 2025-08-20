@@ -216,7 +216,7 @@ suspend fun getFileIdForAllFiles(mod: ModDesc, modDao: ModDao): ModDesc = withCo
                     fileName = fileName, // Preserve existing fileName
                     extractTo = category?.let { "/mods/$it" } ?: info.extractTo, // Infer extractTo from category if available
                     nexusFileId = fileId,
-                    actions = if (actions.isNotEmpty()) actions else info.actions // Update actions if provided
+                    //actions = if (actions.isNotEmpty()) actions else info.actions // Update actions if provided
                 )
             }
         }
@@ -267,12 +267,14 @@ suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = 
     var selectedFileId: String? = null
     var selectedFileName: String? = null
     var highestVersion: String? = null
+    var selectedSizeInKd: String? = null
 
     loop@ for (fileElement in filesArray) {
         val fileObject = fileElement.jsonObject
         val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: continue
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
         val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
+        val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
         val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
 
         Log.d("GetFileID", """
@@ -280,6 +282,7 @@ suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = 
         - Name: $nexusFileName
         - ID: $fileId
         - Version: $version
+        - Size: $sizeInKb KB
         - Category: $category
     """.trimIndent())
 
@@ -290,12 +293,13 @@ suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = 
                 selectedFileId = fileId
                 selectedFileName = nexusFileName
                 highestVersion = version
+                selectedSizeInKd = sizeInKb
                 Log.d("GetFileID", "New highest version for targetFileName '$targetFileName': $nexusFileName with version $version")
             }
         }
     }
 
-// Log final result
+    // Log final result
     if (selectedFileId == null) {
         Log.w("GetFileID", "No valid files found for mod $modId matching targetFileName '$targetFileName'")
     } else {
@@ -304,12 +308,14 @@ suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = 
         - Name: $selectedFileName
         - ID: $selectedFileId
         - Version: $highestVersion
+        - Size: $selectedSizeInKd KB
     """.trimIndent())
     }
 
     return@withContext downloadInfo.copy(
         nexusFileId = selectedFileId,
-        fileName = selectedFileName
+        fileName = selectedFileName,
+        fileSize = selectedSizeInKd
     )
 }
 

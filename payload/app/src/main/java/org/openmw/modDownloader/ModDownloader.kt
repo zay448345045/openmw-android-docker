@@ -6,7 +6,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.view.View
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -18,44 +17,34 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -75,8 +64,8 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.internal.wait
 import org.openmw.Constants
-import org.openmw.modDownloader.ModListManager.applicationContext
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
@@ -106,13 +95,13 @@ fun extractExpiresValue(url: String): Long? {
 @OptIn(DelicateCoroutinesApi::class)
 fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     val modDao = ModDatabase.getDatabase(context).modDao()
-    val currentUnixTimestamp = Instant.now().epochSecond
 
     // Clear previous progress data
     NexusInfo.downloadProgressMap.clear()
     NexusInfo.downloadProgressPercentMap.clear()
 
-    modDao.getAllModsFlow().collect { allMods ->
+    val allMods = modDao.getAllMods()
+    //modDao.getAllModsFlow().collect { allMods ->
 
         // Filter the DB mods by the selected mod list
         val mods = allMods.filter { mod ->
@@ -140,13 +129,19 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         try {
                                             updatedInfo = getFileId(mod, info)
                                         } catch (e: Exception) {
-                                            Log.i("ProcessModList", "Failed to fetch file ID for ${mod.slug}: ${e.message}")
+                                            Log.i(
+                                                "ProcessModList",
+                                                "Failed to fetch file ID for ${mod.slug}: ${e.message}"
+                                            )
                                         }
                                     }
 
                                     // Step 2: Refresh direct download link if expired
-                                    val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
-                                    val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+                                    val expiresTimestamp =
+                                        updatedInfo.directDownload?.let { extractExpiresValue(it) }
+                                            ?: Long.MAX_VALUE
+                                    val isExpired =
+                                        updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
 
                                     if (isPremium) {
                                         if (isExpired && updatedInfo.nexusFileId != null) {
@@ -184,11 +179,17 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                 val updatedMod = mod.copy(downloadInfo = updatedInfoList)
                                 modDao.updateMod(updatedMod)
                             }
+
                             mod.url.startsWith("/") -> {
-                                Log.d("ProcessModList", "Processing local file for ${mod.slug}: ${mod.url}")
+                                Log.d(
+                                    "ProcessModList",
+                                    "Processing local file for ${mod.slug}: ${mod.url}"
+                                )
                                 try {
                                     val directDownloadUrl = "https://modding-openmw.com${mod.url}"
-                                    val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() } ?: "${mod.slug}.zip"
+                                    val fileName =
+                                        mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                            ?: "${mod.slug}.zip"
 
                                     val updatedDownloadInfo = mod.downloadInfo.map { info ->
                                         info.copy(
@@ -204,23 +205,42 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 
                                     modDao.insertOrUpdateMod(updatedMod)
                                 } catch (e: Exception) {
-                                    Log.i("ProcessModList", "Failed to fetch a direct download link: ${e.message}")
+                                    Log.i(
+                                        "ProcessModList",
+                                        "Failed to fetch a direct download link: ${e.message}"
+                                    )
                                 }
                             }
+
                             mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
-                                fetchGitLabProjectId(mod, modDao)
+                                mod.downloadInfo.forEach { info ->
+                                    if (info.directDownload.isNullOrEmpty()) {
+                                        fetchGitLabProjectId(mod, modDao)
+                                    } else {
+                                        Log.d(
+                                            "fetchGitLabProjectId",
+                                            "Download Link and Filename already exists for ${mod.slug}, skipping"
+                                        )
+                                    }
+                                }
                             }
+
                             mod.url.startsWith("https://github.com/") -> {
                                 // Nothing yet
                             }
+
                             mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
-                                Log.d("ProcessModList", "Processing Tamriel Rebuilt URL for ${mod.slug}: ${mod.url}")
+                                Log.d(
+                                    "ProcessModList",
+                                    "Processing Tamriel Rebuilt URL for ${mod.slug}: ${mod.url}"
+                                )
                                 try {
                                     // Make HTTP request to get page content
                                     val response = java.net.URL(mod.url).readText()
                                     // Find Google Drive URLs using regex
                                     val pattern = Regex("https://drive.google.com/.*?usp=sharing")
-                                    val matches = pattern.findAll(response).map { it.value }.toList()
+                                    val matches =
+                                        pattern.findAll(response).map { it.value }.toList()
 
                                     // Select index based on URL ending
                                     val index = if (mod.url.endsWith("resources")) 1 else 0
@@ -228,7 +248,8 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                     // Ensure we have a valid match
                                     if (matches.isNotEmpty() && index < matches.size) {
                                         val directDownloadUrl = matches[index]
-                                        val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                        val fileName = mod.url.substringAfterLast('/')
+                                            .takeIf { it.isNotBlank() }
                                             ?: "${mod.slug}.zip"
 
                                         val updatedDownloadInfo = mod.downloadInfo.map { info ->
@@ -238,7 +259,8 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             )
                                         }
 
-                                        val updatedModDownload = mod.copy(downloadInfo = updatedDownloadInfo)
+                                        val updatedModDownload =
+                                            mod.copy(downloadInfo = updatedDownloadInfo)
                                         modDao.insertOrUpdateMod(updatedModDownload)
 
                                         val updatedMod = mod.copy(
@@ -247,17 +269,28 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 
                                         modDao.updateMod(updatedMod)
                                     } else {
-                                        Log.i("ProcessModList", "No valid Google Drive URL found for ${mod.slug}")
+                                        Log.i(
+                                            "ProcessModList",
+                                            "No valid Google Drive URL found for ${mod.slug}"
+                                        )
                                     }
                                 } catch (e: Exception) {
-                                    Log.i("ProcessModList", "Failed to process Tamriel Rebuilt URL: ${e.message}")
+                                    Log.i(
+                                        "ProcessModList",
+                                        "Failed to process Tamriel Rebuilt URL: ${e.message}"
+                                    )
                                 }
                             }
+
                             mod.url.startsWith("https://baturin.org") -> {
                                 // Nothing yet
                             }
+
                             mod.url.startsWith("https://drive.google") -> {
-                                Log.d("ProcessModList", "Processing Google Drive URL for ${mod.slug}: ${mod.url}")
+                                Log.d(
+                                    "ProcessModList",
+                                    "Processing Google Drive URL for ${mod.slug}: ${mod.url}"
+                                )
                                 try {
                                     // Extract file ID from Google Drive URL
                                     val pattern = Regex(".*file/d/(.*?)/")
@@ -265,8 +298,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 
                                     if (match != null) {
                                         val fileId = match.groupValues[1]
-                                        val directDownloadUrl = "https://drive.usercontent.google.com/download?id=$fileId&confirm=xxx"
-                                        val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                        val directDownloadUrl =
+                                            "https://drive.usercontent.google.com/download?id=$fileId&confirm=xxx"
+                                        val fileName = mod.url.substringAfterLast('/')
+                                            .takeIf { it.isNotBlank() }
                                             ?: "${mod.slug}.zip"
 
                                         val updatedDownloadInfo = mod.downloadInfo.map { info ->
@@ -276,7 +311,8 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             )
                                         }
 
-                                        val updatedModDownload = mod.copy(downloadInfo = updatedDownloadInfo)
+                                        val updatedModDownload =
+                                            mod.copy(downloadInfo = updatedDownloadInfo)
                                         modDao.insertOrUpdateMod(updatedModDownload)
 
                                         val updatedMod = mod.copy(
@@ -285,11 +321,17 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 
                                         modDao.updateMod(updatedMod)
                                     } else {
-                                        Log.e("ProcessModList", "Couldn't extract Google Drive file ID for ${mod.slug}")
+                                        Log.e(
+                                            "ProcessModList",
+                                            "Couldn't extract Google Drive file ID for ${mod.slug}"
+                                        )
                                         Log.e("ProcessModList", "Skipping ${mod.slug}")
                                     }
                                 } catch (e: Exception) {
-                                    Log.e("ProcessModList", "Failed to process Google Drive URL for ${mod.slug}: ${e.message}")
+                                    Log.e(
+                                        "ProcessModList",
+                                        "Failed to process Google Drive URL for ${mod.slug}: ${e.message}"
+                                    )
                                 }
                             }
                         }
@@ -297,11 +339,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             // Attempt download if link is valid
                             if (!info.directDownload.isNullOrEmpty()) {
                                 // Check if file already exists
-                                val fileName = info.fileName ?: "${mod.slug}.zip"
                                 val destination =
                                     File(
                                         "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                        fileName
+                                        "${info.fileName}"
                                     )
 
                                 if (destination.exists()) {
@@ -319,7 +360,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             withContext(Dispatchers.IO) {
                                                 val outputFile = File(
                                                     "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                    fileName
+                                                    "${info.fileName}"
                                                 )
 
                                                 val connection =
@@ -366,7 +407,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             "Failed to download file for ${mod.slug}: ${e.message}",
                                             e
                                         )
-                                        processing = false
                                     }
                                 }
                                 if (ModListManager.allowExtract) {
@@ -374,17 +414,16 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         "${Constants.USER_FILE_STORAGE}/OpenMW/Mods",
                                         "${mod.category}/${info.extractTo}"
                                     )
-                                    if (!extractTo.exists()) {
-                                        extractTo.mkdirs()
+
 
                                         val archiveFormat = when {
-                                            fileName.endsWith(".zip") -> ArchiveFormat.ZIP
-                                            fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                                            fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                                            fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                            fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
-                                            fileName.endsWith(".tar") -> ArchiveFormat.TAR
-                                            fileName.endsWith(".xz") -> {
+                                            info.fileName!!.endsWith(".zip") -> ArchiveFormat.ZIP
+                                            info.fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
+                                            info.fileName.endsWith(".rar") -> ArchiveFormat.RAR5
+                                            info.fileName.endsWith(".gz") -> ArchiveFormat.GZIP
+                                            info.fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
+                                            info.fileName.endsWith(".tar") -> ArchiveFormat.TAR
+                                            info.fileName.endsWith(".xz") -> {
                                                 Log.w(
                                                     "ProcessModList",
                                                     "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
@@ -450,12 +489,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                                 }
                                             }
                                         )
-                                    } else {
-                                        extractionProgressMap[mod.slug] =
-                                            "${mod.name} Extracted"
-                                        extractionProgressPercentMap[mod.slug] = 100f
                                     }
-                                }
                             }
                         }
                     }
@@ -464,7 +498,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
         }
         Log.d("ProcessModList", "Total updated mods: ${mods.size}")
         processing = false
-    }
 }
 
 @OptIn(DelicateCoroutinesApi::class)
@@ -538,7 +571,6 @@ object ModListManager {
         "i-heart-vanilla",
         "i-heart-vanilla-directors-cut",
         "just-good-morrowind",
-        "one-day-morrowind-modernization",
         "graphics-overhaul",
         "expanded-vanilla",
         "total-overhaul",
@@ -614,7 +646,7 @@ object ModListManager {
         }
     }
 
-    suspend fun downloadAndParseModList(): List<ModDesc> = withContext(Dispatchers.IO) {
+    suspend fun downloadAndParseModList(): List<ModDesc> = withContext(Dispatchers.Default) {
         val allFilteredMods = mutableListOf<ModDesc>()
         val blockedModNames = listOf(
             "Buy and Install Morrowind",
@@ -630,17 +662,8 @@ object ModListManager {
 
         for (modList in availableLists) {
             try {
-                val cacheDir = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE").apply { mkdirs() }
-                val cacheFile = File(cacheDir, "$modList.json")
-
-                if (!cacheFile.exists()) {
-                    downloadJsonFile(
-                        "https://modding-openmw.com/lists/$modList/json",
-                        cacheFile
-                    )
-                }
-
-                val modListData = json.decodeFromString<List<ModDesc>>(cacheFile.readText())
+                val url = URL("https://modding-openmw.com/lists/$modList/json")
+                val modListData = json.decodeFromString<List<ModDesc>>(url.readText())
 
                 val filteredModList = modListData
                     .filter { it.name !in blockedModNames }
@@ -710,9 +733,14 @@ object ModListManager {
                     val finalUrl = "https://gitlab.com/modding-openmw/${mod.slug}/-/package_files/$fileId/download"
                     Log.d("GITLAB_JSON", "Latest URL: $finalUrl")
 
+                    val downloadInfo = getFileInfoWithOkHttp(finalUrl)
+                    Log.d("GITLAB_FILENAME", "Download filename: ${downloadInfo.fileName}, Content-Length: ${downloadInfo.fileSize}")
+
                     val updatedDownloadInfo = mod.downloadInfo.map { info ->
                         info.copy(
-                            directDownload = finalUrl
+                            directDownload = finalUrl,
+                            fileName = downloadInfo.fileName,
+                            fileSize = downloadInfo.fileSize
                         )
                     }
 
@@ -751,6 +779,45 @@ object ModListManager {
         } catch (e: Exception) {
             Log.e("FETCH_ERROR", "Failed to fetch project ID: ${e.message}", e)
             null
+        }
+    }
+
+    private fun getFileInfoWithOkHttp(url: String): DownloadInfo {
+        return try {
+            val client = OkHttpClient()
+            val request = Request.Builder()
+                .url(url)
+                .head()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val contentDisposition = response.header("Content-Disposition")
+                val contentLength = response.header("Content-Length")?.toLongOrNull()
+                val filename = extractFilenameFromContentDisposition(contentDisposition)
+                    ?: url.substringAfterLast("/").substringBefore("?")
+                val sizeKb = contentLength?.let { (it / 1024).toString() }
+                DownloadInfo(
+                    fileName = filename,
+                    fileSize = sizeKb
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("GITLAB_FILENAME", "Error getting file info: ${e.message}")
+            DownloadInfo(directDownload = url)
+        }
+    }
+
+    private fun extractFilenameFromContentDisposition(contentDisposition: String?): String? {
+        if (contentDisposition.isNullOrEmpty()) return null
+
+        // Look for filename in format: filename="example.zip"
+        val filenameRegex = "filename=\"([^\"]+)\"".toRegex()
+        val matchResult = filenameRegex.find(contentDisposition)
+
+        return matchResult?.groupValues?.get(1) ?: run {
+            // Fallback: look for filename=example.zip (without quotes)
+            val fallbackRegex = "filename=([^;]+)".toRegex()
+            fallbackRegex.find(contentDisposition)?.groupValues?.get(1)?.trim()
         }
     }
 
@@ -794,20 +861,27 @@ object ModListManager {
             val projectId = mod.gitlabProjectId ?: return@withContext null
             val packageId = mod.gitlabPackageId ?: return@withContext null
 
-            val packagesUrl = "https://gitlab.com/api/v4/projects/$projectId/packages/$packageId/package_files?id=${projectId}&order_by=id&package_id=${packageId}&page=1&per_page=20&sort=asc"
+            val packagesUrl =
+                "https://gitlab.com/api/v4/projects/$projectId/packages/$packageId/package_files?id=$projectId&order_by=id&package_id=$packageId&page=1&per_page=20&sort=asc"
             val packagesJson = fetchJsonResponse(packagesUrl)
             val packages = Json.parseToJsonElement(packagesJson).jsonArray
 
-            // Find the main archive file (excluding checksum files)
-            packages.firstOrNull { file ->
+            val matchingFile = packages.firstOrNull { file ->
                 val fileName = file.jsonObject["file_name"]?.jsonPrimitive?.content ?: ""
                 fileName.startsWith(mod.slug) &&
                         !fileName.contains(".sha") &&
                         !fileName.contains(".md5") &&
                         (fileName.endsWith(".zip") || fileName.endsWith(".7z") || fileName.endsWith(".rar"))
-            }?.jsonObject?.get("id")?.jsonPrimitive?.content?.also { fileId ->
-                Log.d("FILE_ID", "Found matching file ID: $fileId")
             }
+
+            if (matchingFile != null) {
+                val fileId = matchingFile.jsonObject["id"]?.jsonPrimitive?.content
+                val fileName = matchingFile.jsonObject["file_name"]?.jsonPrimitive?.content
+                Log.d("FILE_ID", "Found matching file ID: $fileId with filename: $fileName")
+                return@withContext fileId
+            }
+
+            null
         } catch (e: Exception) {
             Log.e("FETCH_ERROR", "Failed to get package file ID", e)
             null
@@ -918,169 +992,6 @@ object ModListManager {
     }
 }
 
-@Composable
-fun WebViewScreen1(
-    urls: List<String>,
-    currentTabIndex: Int,
-    onTabChange: (Int) -> Unit,
-    onCloseTab: (String) -> Unit
-) {
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-
-    // Remember WebView instances for each tab to maintain state
-    val webViews = remember { mutableMapOf<Int, WebView>() }
-
-    Popup(onDismissRequest = {
-        if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
-            onCloseTab(urls[currentTabIndex])
-        }
-    }) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(2.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .fillMaxHeight(0.9f),
-                shape = RoundedCornerShape(4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row {
-                        IconButton(
-                            onClick = {
-                                if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
-                                    onCloseTab(urls[currentTabIndex])
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close Tab")
-                        }
-                        // Tab bar
-                        if (urls.size > 1) {
-                            ScrollableTabRow(
-                                selectedTabIndex = currentTabIndex,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.primary),
-                                edgePadding = 0.dp,
-                                divider = {}
-                            ) {
-                                urls.forEachIndexed { index, url ->
-                                    Tab(
-                                        selected = currentTabIndex == index,
-                                        onClick = { onTabChange(index) },
-                                        text = {
-                                            Text(
-                                                text = "Tab ${index + 1}",
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = MaterialTheme.colorScheme.onPrimary
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .background(
-                                                if (currentTabIndex == index) {
-                                                    MaterialTheme.colorScheme.secondary
-                                                } else {
-                                                    MaterialTheme.colorScheme.primary
-                                                }
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Error message
-                    errorMessage?.let { message ->
-                        Text(
-                            text = message,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(8.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    // WebView area
-                    Box(modifier = Modifier.fillMaxHeight(0.7f)) {
-                        // Get or create WebView for current tab
-                        val currentWebView = remember(urls, currentTabIndex) {
-                            webViews.getOrPut(currentTabIndex) {
-                                WebView(context).apply {
-                                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.setSupportZoom(true)
-                                    settings.builtInZoomControls = true
-                                    settings.displayZoomControls = false
-                                    settings.useWideViewPort = true
-                                    settings.loadWithOverviewMode = true
-                                    settings.allowContentAccess = true
-                                    settings.allowFileAccess = true
-
-                                    webViewClient = WebViewClient()
-                                    webChromeClient = WebChromeClient()
-
-                                    // Enable cookies
-                                    val cookieManager = CookieManager.getInstance()
-                                    cookieManager.setAcceptCookie(true)
-                                    cookieManager.setAcceptThirdPartyCookies(this, true)
-                                }
-                            }
-                        }
-
-                        // Load the URL when tab changes
-                        LaunchedEffect(currentTabIndex, urls) {
-                            if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
-                                val url = urls[currentTabIndex]
-                                if (url.isNotBlank() && currentWebView.url != url) {
-                                    isLoading = true
-                                    currentWebView.loadUrl(url)
-                                    Log.d("WebView", "Loading URL: $url")
-                                }
-                            }
-                        }
-
-                        AndroidView(
-                            factory = { currentWebView },
-                            modifier = Modifier.fillMaxSize()
-                        )
-
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Timeout handling
-    LaunchedEffect(currentTabIndex, urls) {
-        if (urls.isNotEmpty() && currentTabIndex in urls.indices && urls[currentTabIndex].isNotBlank()) {
-            isLoading = true
-            delay(30_000) // 30 second timeout
-            if (isLoading) {
-                isLoading = false
-                errorMessage = "Page loading timed out"
-                Log.w("WebView", "Timeout for URL: ${urls[currentTabIndex]}")
-            }
-        }
-    }
-}
-
 @SuppressLint("JavascriptInterface", "SetJavaScriptEnabled")
 @Composable
 fun WebViewScreen(
@@ -1091,8 +1002,7 @@ fun WebViewScreen(
 ) {
     Box(
         modifier = Modifier
-            .wrapContentHeight()
-            .padding(40.dp)
+            .fillMaxSize()
             .background(customColor)
     ) {
         Column {
