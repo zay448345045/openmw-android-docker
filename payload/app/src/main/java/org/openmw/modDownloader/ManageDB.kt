@@ -46,6 +46,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -158,6 +160,8 @@ interface ModDao {
     @Query("SELECT * FROM mods WHERE slug LIKE :slug")
     fun getModsBySlugFlowFilter(slug: String): Flow<List<ModDesc>>
 
+    @Query("SELECT * FROM mods WHERE slug = :slug")
+    fun getModBySlug(slug: String): Flow<ModDesc?>
 
     @Query("SELECT * FROM mods ORDER BY name COLLATE NOCASE ASC")
     fun getAllModsFlow(): Flow<List<ModDesc>>
@@ -237,19 +241,6 @@ class Converters {
         }
     }
 
-    /*
-    @TypeConverter
-    fun fromDownloadInfoList(value: List<DownloadInfoEntity>?): String {
-        return json.encodeToString(value ?: emptyList())
-    }
-
-    @TypeConverter
-    fun toDownloadInfoList(value: String): List<DownloadInfoEntity> {
-        return json.decodeFromString(value)
-    }
-
-     */
-
     @TypeConverter
     fun fromStringList(value: List<String>): String = json.encodeToString(value)
 
@@ -272,6 +263,16 @@ class Converters {
     @TypeConverter
     fun toActionList(value: String): List<Action> = json.decodeFromString(value)
 
+    @TypeConverter
+    fun fromDownloadInfoVersionList(value: List<DownloadInfo.Version>): String {
+        return Json.encodeToString(value)
+    }
+
+    @TypeConverter
+    fun toDownloadInfoVersionList(value: String): List<DownloadInfo.Version> {
+        return Json.decodeFromString(value)
+    }
+
 }
 
 @Serializable
@@ -281,8 +282,18 @@ data class DownloadInfo(
     @SerialName("extract_to") val extractTo: String? = null,
     @SerialName("nexus_file_id") val nexusFileId: String? = null,
     @SerialName("size_kb") val fileSize: String? = null,
+    @SerialName("versions") val versions: List<Version> = emptyList()
     //val actions: List<String> = emptyList()
-)
+){
+    @Serializable
+    data class Version(
+        @SerialName("file_name") val fileName: String,
+        @SerialName("file_id") val fileId: String,
+        @SerialName("version") val version: String?,
+        @SerialName("size_kb") val sizeKb: String?,
+        @SerialName("category_name") val category: String
+    )
+}
 
 @Entity(tableName = "mods")
 @TypeConverters(Converters::class)
@@ -360,7 +371,7 @@ suspend fun updateModById(context: Context, modId: String, updateBlock: (ModDesc
 
 @Database(
     entities = [ModDesc::class],
-    version = 19,
+    version = 20,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -498,7 +509,9 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    val pagerState = rememberPagerState(pageCount = { mod.galleryUrls.size })
+    var detailsExpanded by remember { mutableStateOf(false) }
+    var currentMod by remember { mutableStateOf(mod) }
+    val pagerState = rememberPagerState(pageCount = { currentMod.galleryUrls.size })
     val downloadingMap = remember { mutableStateMapOf<String, Boolean>() }
     val isDownloading = downloadingMap[mod.slug] ?: false
     val currentUnixTimestamp = Instant.now().epochSecond
@@ -509,62 +522,55 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var selectedImageUrl by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    // Track processing state per file
-    val processingStates = remember { mutableStateMapOf<String, Boolean>() }
-    /*
-
-    val totalSizeAllModsKb = remember(mods) {
-        mods.flatMap { it.downloadInfo }
-            .mapNotNull { it.fileSize?.toLongOrNull() }
-            .sum()
-    }
-
-    val totalSizeForModListKb = remember(mods, modList) {
-        mods.filter { it.onLists.contains(modList) }
-            .flatMap { it.downloadInfo }
-            .mapNotNull { it.fileSize?.toLongOrNull() }
-            .sum()
-    }
-
-     */
-
-    val totalSizeForModKb = remember(mod.downloadInfo) {
-        mod.downloadInfo.mapNotNull { it.fileSize?.toLongOrNull() }.sum()
-    }
-
     val plainText = stripHtml(mod.usageNotes ?: "")
-    // Fetch gallery images when expanded and galleryUrls is empty
+
     LaunchedEffect(expanded) {
-        if (expanded && mod.galleryUrls.isEmpty()) {
-            isLoadingGallery = true
+        if (expanded) {
             try {
-                if (mod.url.contains("nexusmods.com")) {
-                    val updatedModGal = getUpdatedModGallery(mod)
-                    if (updatedModGal.galleryUrls.isNotEmpty()) {
-                        modDao.updateMod(updatedModGal)
-                    }
+                if (currentMod.url.contains("nexusmods.com")) {
 
-                    val updatedInfoList = mod.downloadInfo.map { info ->
-                        if (info.nexusFileId.isNullOrEmpty()) {
-                            try {
-                                getFileId(mod, info)
-                            } catch (e: Exception) {
-                                errorMessage = "Failed to fetch nexusId: ${e.message}"
-                                info // fallback to original
-                            }
-                        } else {
-                            info
+
+                        try {
+                            isLoadingGallery = true
+                            val updatedModGal = getUpdatedModGallery(currentMod)
+                            modDao.updateMod(updatedModGal)
+                            currentMod = updatedModGal
+                        } catch (e: Exception) {
+                            galleryError = "Failed to load gallery: ${e.message}"
+                        } finally {
+                            isLoadingGallery = false
                         }
+
+
+                    val allNexusFileIdsPresent = mod.downloadInfo.all { !it.nexusFileId.isNullOrEmpty() }
+
+                    val updatedInfoList = if (!allNexusFileIdsPresent) {
+                        try {
+                            getFileIds(context, mod)
+                        } catch (e: Exception) {
+                            errorMessage = "Failed to fetch nexusId: ${e.message}"
+                            mod.downloadInfo // Fallback to original list
+                        }
+                    } else {
+                        Log.d(
+                            "getFileIds",
+                            "Nexus file IDs already present: \n${
+                                mod.downloadInfo.joinToString(separator = "\n") {
+                                    "fileName=${it.fileName ?: "unknown"}, nexusFileId=${it.nexusFileId}"
+                                }
+                            }"
+                        )
+                        mod.downloadInfo // No need to process, use original list
                     }
 
-                    val updatedMod = mod.copy(downloadInfo = updatedInfoList)
+                    // Combine updates for galleryUrls and downloadInfo
+                    val updatedMod = mod.copy(
+                        downloadInfo = updatedInfoList
+                    )
                     modDao.updateMod(updatedMod)
-
-
                 }
 
-                if (mod.url.startsWith("https://modding-openmw.gitlab.io")) {
+                if (mod.url.contains("gitlab")) {
                     fetchGitLabProjectId(mod, modDao)
                 }
                 if (mod.url.startsWith("/")) {
@@ -588,7 +594,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                 }
 
             } catch (e: Exception) {
-                galleryError = "Failed to load gallery: ${e.message}"
+                "modItem LaunchedEffect Failed: ${e.message}"
             } finally {
                 isLoadingGallery = false
             }
@@ -663,36 +669,19 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     )
+                    InfoRow(label = "URL", value = mod.url, isLink = true)
                     Text(
                         text = mod.description.ifEmpty { "No description available" },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp)
                     )
 
-
-
-                    // Metadata Section
                     InfoRow(label = "Category", value = mod.category)
                     InfoRow(label = "Directory", value = mod.dir)
-                    InfoRow(label = "Compatibility", value = mod.compat.toString())
-                    InfoRow(label = "Date Added", value = mod.dateAdded)
-                    InfoRow(label = "Last Updated", value = mod.dateUpdated)
-                    InfoRow(label = "ProjectId", value = mod.gitlabProjectId)
-                    InfoRow(label = "PackageId", value = mod.gitlabPackageId)
-                    InfoRow(label = "Slug", value = mod.slug)
-                    InfoRow(label = "URL", value = mod.url, isLink = true)
                     InfoRow(label = "Direct URL", value = mod.dlUrl, isLink = true)
                     InfoRow(label = "Usage Notes", value = plainText)
                     InfoRow(label = "Plugins", value = mod.plugins.joinToString(", "))
-                    InfoRow(label = "Tags", value = mod.tags.joinToString(", "))
-                    InfoRow(
-                        label = "On Lists",
-                        value = mod.onLists
-                            .filterNot { it.contains("-wip", ignoreCase = true) }
-                            .joinToString(", ") { it.ifEmpty { "None" } }
-                            .ifEmpty { "None" }
-                    )
-                    InfoRow(label = "Data Paths", value = if (mod.dataPaths.isNotEmpty()) mod.dataPaths.joinToString(", ") else "Empty")
+
                     // Download Info Section
                     Text(
                         text = "Download Info",
@@ -707,6 +696,42 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         )
                     } else {
                         Column {
+                            Row {
+                                Text(
+                                    text = "Show more details",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                IconButton(
+                                    onClick = { detailsExpanded = !detailsExpanded },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        if (detailsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (detailsExpanded) "Collapse" else "Expand"
+                                    )
+                                }
+                            }
+                            if (detailsExpanded) {
+                                InfoRow(label = "Slug", value = mod.slug)
+                                InfoRow(label = "Compatibility", value = mod.compat.toString())
+                                InfoRow(label = "Date Added", value = mod.dateAdded)
+                                InfoRow(label = "Last Updated", value = mod.dateUpdated)
+                                InfoRow(label = "ProjectId", value = mod.gitlabProjectId)
+                                InfoRow(label = "PackageId", value = mod.gitlabPackageId)
+                                InfoRow(
+                                    label = "Data Paths",
+                                    value = if (mod.dataPaths.isNotEmpty()) mod.dataPaths.joinToString(
+                                        ", "
+                                    ) else "Empty"
+                                )
+                                InfoRow(
+                                    label = "On Lists",
+                                    value = mod.onLists
+                                        .filterNot { it.contains("-wip", ignoreCase = true) }
+                                        .joinToString(", ") { it.ifEmpty { "None" } }
+                                        .ifEmpty { "None" }
+                                )
+                            }
                             mod.downloadInfo.forEach { info ->
                                 Text(
                                     text = "• ${info.fileName ?: "Unknown"}",
@@ -740,6 +765,22 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.padding(start = 16.dp)
                                     )
+                                }
+                                if (detailsExpanded) {
+                                    if (info.versions.isNotEmpty()) {
+                                        Text(
+                                            text = "  Versions:",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                                        )
+                                        info.versions.forEach { version ->
+                                            Text(
+                                                text = "    • Version: ${version.version ?: "Unknown"}, \nFile: ${version.fileName}, \nSize: ${version.sizeKb ?: "Unknown"} kb, \nCategory: ${version.category}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(start = 32.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -863,7 +904,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             modDao.insertOrUpdateMod(updatedMod)
                                             Log.d("Refresh", "Saved updated mod ${mod.slug} with refreshed downloadInfo list")
                                         }
-                                        if (mod.url.startsWith("https://modding-openmw.gitlab.io")) {
+                                        if (mod.url.contains("gitlab")) {
                                             fetchGitLabProjectId(mod, modDao)
                                         }
                                         // Direct Handler
@@ -908,7 +949,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 )
                             } else {
                                 Text(
-                                    text = if (isPremium) "Refresh Download Link" else "Download",
+                                    text = if (isPremium) "Refresh Download Links" else "Download",
                                     style = MaterialTheme.typography.titleSmall
                                 )
                             }
@@ -924,7 +965,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         }
                     }
 
-                    if (!mod.url.contains("nexusmods.com")) {
                         if (isLoadingGallery) {
                             Box(
                                 modifier = Modifier
@@ -941,7 +981,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 8.dp)
                             )
-                        } else if (mod.galleryUrls.isNotEmpty()) {
+                        } else if (currentMod.galleryUrls.isNotEmpty()) {
                             Column {
                                 HorizontalPager(
                                     state = pagerState,
@@ -954,24 +994,24 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         AsyncImage(
-                                            model = mod.galleryUrls[page],
+                                            model = currentMod.galleryUrls[page],
                                             contentDescription = "Mod Image",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(180.dp)
                                                 .clickable {
-                                                    selectedImageUrl = mod.galleryUrls[page]
+                                                    selectedImageUrl = currentMod.galleryUrls[page]
                                                 }
                                         )
                                         val imageName =
-                                            mod.galleryUrls[page].substringAfterLast("/")
+                                            currentMod.galleryUrls[page].substringAfterLast("/")
                                         InfoRow(label = "Image Name", value = imageName)
                                     }
                                 }
                                 CustomPagerIndicator(
                                     pagerState = pagerState,
-                                    pageCount = mod.galleryUrls.size,
+                                    pageCount = currentMod.galleryUrls.size,
                                     modifier = Modifier
                                         .align(Alignment.CenterHorizontally)
                                         .padding(16.dp)
@@ -984,7 +1024,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 modifier = Modifier.padding(top = 8.dp)
                             )
                         }
-                    }
+
 
 
                     // Tags Section
@@ -1003,12 +1043,17 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     }
 
                     // Action Buttons
-                    Row(
-                        modifier = Modifier.padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp)
                     ) {
                         mod.downloadInfo.forEach { info ->
                             if (!info.directDownload.isNullOrBlank()) {
+                                HorizontalDivider(color = White, thickness = 1.dp)
+                                Text(
+                                    text = "${info.fileName}",
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                                 if (isDownloading) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         CircularProgressIndicator(
@@ -1141,6 +1186,35 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             ) {
                                                 Text("Extract")
                                             }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Button(
+                                                onClick = {
+                                                    scope.launch(Dispatchers.IO) {
+                                                        val fileName = info.fileName ?: "${mod.slug}.zip"
+                                                        val destination = File(
+                                                            "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                                            fileName
+                                                        )
+
+                                                        if (destination.exists()) {
+                                                            val deleted = destination.delete()
+                                                            if (deleted) {
+                                                                // Update UI state to reflect deletion
+                                                                // You might want to trigger a recomposition or update a state variable
+                                                                Log.i("FileDelete", "Successfully deleted: ${destination.absolutePath}")
+                                                            } else {
+                                                                Log.e("FileDelete", "Failed to delete: ${destination.absolutePath}")
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color.Red, // Red color for delete action
+                                                    contentColor = Color.White
+                                                )
+                                            ) {
+                                                Text("Delete")
+                                            }
                                         }
                                     } else {
                                         Button(
@@ -1213,6 +1287,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 }
                             }
                         }
+                        HorizontalDivider(color = White, thickness = 1.dp)
                         Button(
                             onClick = onDelete,
                             colors = ButtonDefaults.buttonColors(

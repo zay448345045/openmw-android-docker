@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -41,12 +39,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -64,15 +59,16 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.internal.wait
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
+import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isPremium
+import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.modDownloader.ZipUtils.nativeExtract
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -121,62 +117,46 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             mod.url.contains("nexusmods.com") -> {
                                 val currentUnixTimestamp = Instant.now().epochSecond
 
-                                val updatedInfoList = mod.downloadInfo.map { info ->
+                                // Step 1: Get updated DownloadInfo list with nexusFileId values
+                                val updatedInfoList = try {
+                                    getFileIds(context, mod) // Fetch nexusFileId for all DownloadInfo objects
+                                } catch (e: Exception) {
+                                    Log.i("ProcessModList", "Failed to fetch file IDs for ${mod.slug}: ${e.message}")
+                                    mod.downloadInfo // Fallback to original list on error
+                                }
+
+                                // Step 2: Process each DownloadInfo for direct download links or non-premium actions
+                                val finalInfoList = updatedInfoList.map { info ->
                                     var updatedInfo = info
 
-                                    // Step 1: Get Nexus File ID if missing
-                                    if (info.nexusFileId.isNullOrEmpty()) {
-                                        try {
-                                            updatedInfo = getFileId(mod, info)
-                                        } catch (e: Exception) {
-                                            Log.i(
-                                                "ProcessModList",
-                                                "Failed to fetch file ID for ${mod.slug}: ${e.message}"
-                                            )
-                                        }
-                                    }
-
-                                    // Step 2: Refresh direct download link if expired
-                                    val expiresTimestamp =
-                                        updatedInfo.directDownload?.let { extractExpiresValue(it) }
-                                            ?: Long.MAX_VALUE
-                                    val isExpired =
-                                        updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+                                    // Refresh direct download link if expired
+                                    val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
+                                    val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
 
                                     if (isPremium) {
                                         if (isExpired && updatedInfo.nexusFileId != null) {
                                             try {
-                                                updatedInfo =
-                                                    getDirectDownload(context, mod, updatedInfo)
+                                                updatedInfo = getDirectDownload(context, mod, updatedInfo)
                                             } catch (e: Exception) {
-                                                Log.i(
-                                                    "ProcessModList",
-                                                    "Failed to fetch direct download for ${mod.slug}: ${e.message}"
-                                                )
+                                                Log.i("ProcessModList", "Failed to fetch direct download for ${mod.slug}: ${e.message}")
                                             }
                                         }
                                     } else {
                                         val fileName = info.fileName ?: "${mod.slug}.zip"
-                                        val destination =
-                                            File(
-                                                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                fileName
-                                            )
+                                        val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
                                         if (!destination.exists()) {
-                                            // For non-premium users, open WebView, then click slow download.
+                                            // For non-premium users, open WebView for manual download
                                             NexusInfo.openWebView("https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}")
                                         } else {
-                                            Log.d(
-                                                "DownloadSkip",
-                                                "File already exists for ${mod.slug}, skipping download"
-                                            )
+                                            Log.d("DownloadSkip", "File already exists for ${mod.slug}, skipping download")
                                         }
                                     }
 
-                                    updatedInfo
+                                    updatedInfo // Return the updated DownloadInfo for the new list
                                 }
 
-                                val updatedMod = mod.copy(downloadInfo = updatedInfoList)
+                                // Update the mod with the new DownloadInfo list
+                                val updatedMod = mod.copy(downloadInfo = finalInfoList)
                                 modDao.updateMod(updatedMod)
                             }
 
@@ -337,7 +317,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                         }
                         mod.downloadInfo.forEach { info ->
                             // Attempt download if link is valid
-                            if (!info.directDownload.isNullOrEmpty()) {
+                            if (!info.directDownload.isNullOrEmpty() && !onlySync) {
                                 // Check if file already exists
                                 val destination =
                                     File(
@@ -503,42 +483,68 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
 @OptIn(DelicateCoroutinesApi::class)
 suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = withContext(Dispatchers.IO) {
     var directDownload: String? = null
-    println("trying to fetched download link for ${mod.name} with ID ${mod.modId} - FileID: ${downloadInfo.nexusFileId}")
-    if (!downloadInfo.nexusFileId.isNullOrEmpty()) {
-        try {
-            println("trying to fetched download link for https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${downloadInfo.nexusFileId}/download_link.json")
-            val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/${downloadInfo.nexusFileId}/download_link.json")
-            println("trying to fetched download link for ${mod.name} with ID ${mod.modId} - FileID: ${downloadInfo.nexusFileId} Line 450")
-            val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
-            val downloadLinkArray = jsonElementFile.jsonArray
-            val uriList = mutableListOf<String>()
+    var successfulFileId: String? = null
 
-            downloadLinkArray.forEach { linkElement ->
-                val linkObject = linkElement.jsonObject
-                val uri = linkObject["URI"]?.jsonPrimitive?.contentOrNull
+    println("trying to fetch download link for ${mod.name} with ID ${mod.modId} - FileID: ${downloadInfo.nexusFileId}")
+
+    // Prioritize file IDs: MAIN > current file ID > others
+    val prioritizedFileIds = mutableListOf<String>().apply {
+        // First, try MAIN category files
+        downloadInfo.versions
+            .filter { it.category == "MAIN" && !it.fileId.isNullOrEmpty() }
+            .forEach { add(it.fileId) }
+
+        // Then try the current file ID (if not already included)
+        if (!downloadInfo.nexusFileId.isNullOrEmpty() && !contains(downloadInfo.nexusFileId)) {
+            add(downloadInfo.nexusFileId)
+        }
+
+        // Then try all other files
+        downloadInfo.versions
+            .filter { it.category != "MAIN" && !it.fileId.isNullOrEmpty() && !contains(it.fileId) }
+            .forEach { add(it.fileId) }
+    }.distinct().filter { it.isNotEmpty() }
+
+    for (fileId in prioritizedFileIds) {
+        try {
+            println("Trying file ID: $fileId for mod ${mod.modId}")
+            val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/$fileId/download_link.json")
+            println(downloadJsonResponse)
+            // Check for 404 or other errors in the response
+            if (downloadJsonResponse.contains("\"code\":404") ||
+                downloadJsonResponse.contains("No File found") ||
+                downloadJsonResponse.contains("\"error\"")) {
+                println("File ID $fileId returned error, trying next one")
+                continue
+            }
+
+            val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
+            if (jsonElementFile is JsonArray && jsonElementFile.isNotEmpty()) {
+                val uri = jsonElementFile[0].jsonObject["URI"]?.jsonPrimitive?.contentOrNull
                 if (uri != null) {
-                    uriList.add(uri)
-                    println("Download URL: $uri")
+                    directDownload = uri.replace(" ", "%20")
+                    successfulFileId = fileId
+                    println("Successfully fetched download link for file ID $fileId: $directDownload")
+                    break
                 }
             }
 
-            // Try each URI and pick the first valid one
-            for (uri in uriList) {
-                val encodedUri = uri.replace(" ", "%20")
-                // Optionally validate the URI here if needed (e.g., check if it's reachable)
-                directDownload = encodedUri
-                println("Successfully fetched download link for ${mod.name} with ID ${mod.modId}: $encodedUri")
-                break // Use the first valid URI
-            }
         } catch (e: Exception) {
-            // Handle errors (e.g., API failure, invalid response)
-            println("Failed to fetch download link for ${mod.name} with ID ${mod.modId}: ${e.message}")
+            println("Failed to fetch download link for file ID $fileId: ${e.message}")
+            // Continue to next file ID
         }
     }
 
-    val updatedInfo = downloadInfo.copy(directDownload = directDownload)
+    val updatedInfo = if (directDownload != null) {
+        downloadInfo.copy(
+            directDownload = directDownload,
+            nexusFileId = successfulFileId ?: downloadInfo.nexusFileId
+        )
+    } else {
+        downloadInfo.copy(directDownload = null)
+    }
 
-    // Optional: persist only if changed
+    // Persist if changed
     if (directDownload != null && directDownload != downloadInfo.directDownload) {
         val modDao = ModDatabase.getDatabase(context).modDao()
         val updatedDownloadList = mod.downloadInfo.map {
@@ -546,7 +552,7 @@ suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: Down
         }
         val updatedMod = mod.copy(downloadInfo = updatedDownloadList)
         modDao.insertOrUpdateMod(updatedMod)
-        println("Updated mod ${mod.modId} with new download link")
+        println("Updated mod ${mod.modId} with new download link from file ID $successfulFileId")
     }
 
     return@withContext updatedInfo
@@ -557,6 +563,7 @@ object ModListManager {
     var modList by mutableStateOf("i-heart-vanilla")
     var apiKeyNow by mutableStateOf("")
     var allowExtract by mutableStateOf(true)
+    var onlySync by mutableStateOf(false)
     var selectedThreadCount by mutableStateOf(4)  // Default to 4 threads
     private var _applicationContext: Context? = null
     val applicationContext: Context
@@ -631,18 +638,22 @@ object ModListManager {
     }
 
     suspend fun validate() {
-        try {
-            val jsonString = fetchJsonResponse("https://api.nexusmods.com/v1/users/validate.json")
+        if (!isValidated) {
+            try {
+                val jsonString =
+                    fetchJsonResponse("https://api.nexusmods.com/v1/users/validate.json")
 
-            // Parse the JSON and update NexusInfo
-            val json = Json.parseToJsonElement(jsonString).jsonObject
-            NexusInfo.apply {
-                isPremium = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
-                // Update other user info if needed
+                // Parse the JSON and update NexusInfo
+                val json = Json.parseToJsonElement(jsonString).jsonObject
+                NexusInfo.apply {
+                    isPremium = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
+                    // Update other user info if needed
+                }
+                isValidated = true
+            } catch (e: Exception) {
+                Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
+                // Handle error appropriately
             }
-        } catch (e: Exception) {
-            Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
-            // Handle error appropriately
         }
     }
 
@@ -698,7 +709,8 @@ object ModListManager {
 
     suspend fun fetchGitLabProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
         try {
-            val url = "https://gitlab.com/api/v4/projects?search=${mod.slug}"
+            val correctUrl = mod.url.substringAfterLast("/")
+            val url = "https://gitlab.com/api/v4/projects?search=${correctUrl}"
 
             // Add logging for the URL being requested
             Log.d("GITLAB_URL", "Fetching URL: $url")
@@ -941,53 +953,6 @@ object ModListManager {
             throw IOException("Request timed out after 90 seconds", e)
         } catch (e: Exception) {
             throw IOException("Failed to fetch response: ${e.message}", e)
-        }
-    }
-
-    suspend fun downloadJsonFile(url: String, outputFile: File) {
-        try {
-            val request = Request.Builder()
-                .url(url)
-                .header("Accept", "application/json")
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-                .build()
-
-            val response = withTimeout(90_000) { // 90 seconds timeout
-                client.newCall(request).execute().also { response ->
-
-                    // Log all response headers
-                    Log.d("HTTP_HEADERS", "Response headers for $url:")
-                    response.headers.forEach { (name, value) ->
-                        Log.d("HTTP_HEADER", "$name: $value")
-                    }
-
-                    // Log specific important headers
-                    Log.d("HTTP_DEBUG", "Status: ${response.code} ${response.message}")
-                    Log.d("HTTP_DEBUG", "Content-Type: ${response.header("Content-Type")}")
-                    Log.d("HTTP_DEBUG", "Content-Length: ${response.header("Content-Length")}")
-                    Log.d("HTTP_DEBUG", "Cache-Control: ${response.header("Cache-Control")}")
-                }
-            }
-
-            if (!response.isSuccessful) {
-                throw IOException("Failed to download: ${response.code} ${response.message}")
-            }
-
-            response.body?.use { body ->
-                // Also log body size for debugging
-                val contentLength = body.contentLength()
-                Log.d("HTTP_DEBUG", "Downloading $contentLength bytes...")
-
-                outputFile.outputStream().use { output ->
-                    body.byteStream().copyTo(output)
-                }
-
-                Log.d("HTTP_DEBUG", "Saved to ${outputFile.absolutePath}")
-            }
-        } catch (e: TimeoutCancellationException) {
-            throw IOException("Request timed out after 90 seconds", e)
-        } catch (e: Exception) {
-            throw IOException("Failed to download file: ${e.message}", e)
         }
     }
 }

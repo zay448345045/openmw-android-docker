@@ -70,6 +70,7 @@ import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.modList
+import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
@@ -160,6 +161,18 @@ fun SSOHome() {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(
+                                    checked = onlySync,
+                                    onCheckedChange = { newValue ->
+                                        onlySync = newValue
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (onlySync) "Only do the sync process" else "Only sync is ignored"
                                 )
                             }
                             ThreadCountSelector()
@@ -424,7 +437,7 @@ fun RateLimitDisplay() {
             // Title with premium badge
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Nexus Mods API Limits",
+                    text = "Nexus API Limits",
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f)
                 )
@@ -439,51 +452,29 @@ fun RateLimitDisplay() {
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-
-            // Hourly limit
             RateLimitBar(
                 name = "Hourly",
                 remaining = NexusInfo.hourlyremaining,
                 limit = NexusInfo.hourlylimit,
+                resetText = NexusInfo.hourlyResetFormatted,
                 color = MaterialTheme.colorScheme.primary
             )
-            Text(
-                text = "Resets in: ${NexusInfo.hourlyResetFormatted}",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
             Spacer(modifier = Modifier.height(8.dp))
-
-            // Daily limit
             RateLimitBar(
                 name = "Daily",
                 remaining = NexusInfo.dailyremaining,
                 limit = NexusInfo.dailylimit,
+                resetText = NexusInfo.dailyResetFormatted,
                 color = MaterialTheme.colorScheme.secondary
             )
+            Spacer(modifier = Modifier.height(8.dp))
+
+
             Text(
-                text = "Resets in: ${NexusInfo.dailyResetFormatted}",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 4.dp)
+                text = "Free Space: $availableSpace Cached Mods: $totalMods",
+                color = Color.White,
+                fontSize = 12.sp
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text("CPU Usage: ${cpuUsageFlow.value}%", color = Color.White, fontSize = 12.sp)
-                    Text(
-                        text = "Free Space: $availableSpace bytes \nMemory: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}",
-                        color = Color.White,
-                        fontSize = 12.sp
-                    )
-                    Text("Cached Mods: $totalMods", style = MaterialTheme.typography.bodySmall)
-                }
-            }
             HorizontalDivider(color = Color.White, thickness = 1.dp)
             fun isActive(modId: String): Boolean {
                 val progress = NexusInfo.downloadProgressMap[modId] ?: ""
@@ -505,14 +496,14 @@ fun RateLimitDisplay() {
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
                             Text(
-                                text = progress,
+                                text = progress.replace("Downloaded", ""),
                                 modifier = Modifier.weight(1f)
                             )
                             if (progress.contains("Downloaded")) {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Download Complete",
-                                    tint = Color.Green,
+                                    tint = if (allowExtract) Color.Green.copy(alpha = 0.6f) else Color.Green,
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
                             } else {
@@ -523,26 +514,27 @@ fun RateLimitDisplay() {
                             }
                         }
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = extractionStatus,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (extractionStatus.contains("Extracted")) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "Extraction Complete",
-                                tint = Color.Green,
-                                modifier = Modifier.padding(start = 8.dp)
-                            )
-                        } else {
+                    if (allowExtract) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
-                                modifier = Modifier.padding(start = 8.dp)
+                                text = extractionStatus.replace("Extracted", ""),
+                                modifier = Modifier.weight(1f)
                             )
+                            if (extractionStatus.contains("Extracted")) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Extraction Complete",
+                                    tint = Color.Green,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
                         }
                     }
                     HorizontalDivider(color = Color.White, thickness = 1.dp)
@@ -578,7 +570,13 @@ fun RateLimitDisplay() {
 }
 
 @Composable
-private fun RateLimitBar(name: String, remaining: Int, limit: Int, color: Color) {
+private fun RateLimitBar(
+    name: String,
+    remaining: Int,
+    limit: Int,
+    resetText: String,
+    color: Color
+) {
     val percentage = remaining.toFloat() / limit
 
     Column {
@@ -587,10 +585,18 @@ private fun RateLimitBar(name: String, remaining: Int, limit: Int, color: Color)
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelMedium
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Resets in: $resetText",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = color.copy(alpha = 0.7f)
+                )
+            }
             Text(
                 text = "$remaining / $limit",
                 style = MaterialTheme.typography.labelMedium,

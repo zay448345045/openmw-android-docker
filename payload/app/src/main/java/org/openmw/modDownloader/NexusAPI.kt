@@ -1,10 +1,13 @@
 package org.openmw.modDownloader
 
+import android.app.AlertDialog
+import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -27,6 +30,7 @@ import java.util.regex.Pattern
 
 object NexusInfo {
     var isNexusExpanded by mutableStateOf(false)
+    var isValidated by mutableStateOf(false)
     val hourlylimit by mutableStateOf(500)
     var hourlyremaining by mutableStateOf(0)
     val dailylimit by mutableStateOf(20000)
@@ -132,11 +136,6 @@ suspend fun fetchResponseBody(url: String): String? {
     }
 }
 
-//Usage
-//val updatedMod = getUpdatedModGallery(mod)
-//if (updatedMod != mod) {
-//    modDao.updateMod(updatedMod)
-//}
 suspend fun getUpdatedModGallery(mod: ModDesc): ModDesc {
     val modId = mod.modId
     val galleryUrl = "https://www.nexusmods.com/morrowind/mods/$modId?tab=images"
@@ -155,6 +154,8 @@ suspend fun getUpdatedModGallery(mod: ModDesc): ModDesc {
                         !it.contains("staticdelivery.nexusmods.com/images/News/")
             }
 
+        Log.i("getUpdatedModGallery", galleryImages.toString())
+
         mod.copy(galleryUrls = galleryImages)
     } catch (e: Exception) {
         Log.e("ModProcessing", "Failed to parse gallery images for mod $modId", e)
@@ -162,76 +163,10 @@ suspend fun getUpdatedModGallery(mod: ModDesc): ModDesc {
     }
 }
 
-suspend fun getFileIdForAllFiles(mod: ModDesc, modDao: ModDao): ModDesc = withContext(Dispatchers.IO) {
-    // Skip if not a Nexus mod
+suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = withContext(Dispatchers.IO) {
+    // Initial setup and Nexus Mods check
     if (!mod.url.contains("nexusmods.com/morrowind/mods/")) {
-        return@withContext mod
-    }
-
-    val modId = mod.url.substringAfter("mods/").substringBefore("?")
-    Log.i("GetFileID", "Started for mod ${mod.modId} (Nexus ID: $modId)")
-
-    // Fetch files from Nexus API
-    val jsonResponse = try {
-        fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files.json")
-    } catch (e: IOException) {
-        Log.e("GetFileID", "Failed to fetch JSON for mod $modId", e)
-        return@withContext mod
-    }
-
-    // Parse JSON response
-    val filesArray = try {
-        Json.parseToJsonElement(jsonResponse).jsonObject["files"]?.jsonArray
-            ?: return@withContext mod
-    } catch (e: Exception) {
-        Log.e("GetFileID", "Failed to parse JSON for mod $modId", e)
-        return@withContext mod
-    }
-
-    // Process each DownloadInfo entry using forEachIndexed
-    val updatedDownloadInfo = mod.downloadInfo.toMutableList()
-    mod.downloadInfo.forEachIndexed { index, info ->
-        if (info.nexusFileId != null) {
-            // Skip if we already have a file ID
-            return@forEachIndexed
-        }
-
-        val fileName = info.fileName ?: return@forEachIndexed
-        // Find matching file in Nexus API response
-        val matchingFile = filesArray.find { fileElement ->
-            val nexusFileName = fileElement.jsonObject["file_name"]?.jsonPrimitive?.contentOrNull
-            nexusFileName?.contains(fileName, ignoreCase = true) == true
-        }
-
-        matchingFile?.let { fileElement ->
-            val fileId = fileElement.jsonObject["file_id"]?.jsonPrimitive?.contentOrNull
-            val downloadUrl = fileElement.jsonObject["download_url"]?.jsonPrimitive?.contentOrNull
-            val category = fileElement.jsonObject["category_name"]?.jsonPrimitive?.contentOrNull
-            val actions = fileElement.jsonObject["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
-
-            if (fileId != null) {
-                Log.d("GetFileID", "Found file ID $fileId for ${info.fileName}")
-                updatedDownloadInfo[index] = info.copy(
-                    directDownload = downloadUrl ?: info.directDownload,
-                    fileName = fileName, // Preserve existing fileName
-                    extractTo = category?.let { "/mods/$it" } ?: info.extractTo, // Infer extractTo from category if available
-                    nexusFileId = fileId,
-                    //actions = if (actions.isNotEmpty()) actions else info.actions // Update actions if provided
-                )
-            }
-        }
-    }
-
-    val updatedModDownload = mod.copy(downloadInfo = updatedDownloadInfo)
-    modDao.insertOrUpdateMod(updatedModDownload)
-
-    return@withContext updatedModDownload
-}
-
-suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = withContext(Dispatchers.IO) {
-    // Initial setup and Nexus Mods check remains the same...
-    if (!mod.url.contains("nexusmods.com/morrowind/mods/")) {
-        return@withContext downloadInfo
+        return@withContext mod.downloadInfo // Return unchanged list
     }
 
     val modId = mod.url.substringAfter("mods/").substringBefore("?")
@@ -240,85 +175,160 @@ suspend fun getFileId(mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = 
         fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files.json")
     } catch (e: IOException) {
         Log.e("GetFileID", "Failed to fetch JSON for mod $modId", e)
-        return@withContext downloadInfo
+        return@withContext mod.downloadInfo
     }
-
-    // Skip if nexusFileId already exists
-    if (!downloadInfo.nexusFileId.isNullOrEmpty()) {
-        return@withContext downloadInfo
-    }
-
-    val targetFileName = downloadInfo.fileName ?: return@withContext downloadInfo
 
     val jsonElement = try {
         json.parseToJsonElement(jsonResponse)
     } catch (e: IllegalArgumentException) {
         Log.e("GetFileID", "Failed to parse JSON for mod $modId", e)
-        return@withContext downloadInfo
+        return@withContext mod.downloadInfo
     }
 
     val filesArray = jsonElement.jsonObject["files"]?.jsonArray
         ?: jsonElement.jsonArray.takeIf { it.isNotEmpty() }
         ?: run {
             Log.w("GetFileID", "No files array in JSON for mod $modId")
-            return@withContext downloadInfo
+            return@withContext mod.downloadInfo
         }
 
-    var selectedFileId: String? = null
-    var selectedFileName: String? = null
-    var highestVersion: String? = null
-    var selectedSizeInKd: String? = null
-
-    loop@ for (fileElement in filesArray) {
+    // Collect all file versions
+    val allFileVersions = filesArray.mapNotNull { fileElement ->
         val fileObject = fileElement.jsonObject
-        val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: continue
-        val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
+        val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
         val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
         val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
 
         Log.d("GetFileID", """
-        File Info for mod $modId:
-        - Name: $nexusFileName
-        - ID: $fileId
-        - Version: $version
-        - Size: $sizeInKb KB
-        - Category: $category
-    """.trimIndent())
+            File Info for mod $modId:
+            - Name: $nexusFileName
+            - ID: $fileId
+            - Version: $version
+            - Size: $sizeInKb KB
+            - Category: $category
+        """.trimIndent())
 
-        // Only consider files matching targetFileName
-        if (nexusFileName.startsWith(targetFileName, ignoreCase = true)) {
-            // Compare versions to find the highest
-            if (version != null && (highestVersion == null || isHigherVersion(version, highestVersion))) {
-                selectedFileId = fileId
-                selectedFileName = nexusFileName
-                highestVersion = version
-                selectedSizeInKd = sizeInKb
-                Log.d("GetFileID", "New highest version for targetFileName '$targetFileName': $nexusFileName with version $version")
+        DownloadInfo.Version(
+            fileName = nexusFileName,
+            fileId = fileId,
+            version = version,
+            sizeKb = sizeInKb,
+            category = category
+        )
+    }
+
+    // Process each DownloadInfo in mod.downloadInfo
+    mod.downloadInfo.map { downloadInfo ->
+        // Skip if nexusFileId already exists
+        if (!downloadInfo.nexusFileId.isNullOrEmpty()) {
+            return@map downloadInfo
+        }
+
+        val targetFileName = downloadInfo.fileName ?: return@map downloadInfo
+        downloadInfo.copy(versions = allFileVersions)
+
+        var selectedFileId: String? = null
+        var selectedFileName: String? = null
+        var highestVersion: String? = null
+        var selectedSizeInKd: String? = null
+        val matchingVersions = allFileVersions.filter {
+            it.fileName.startsWith(targetFileName, ignoreCase = true)
+        }
+
+        loop@ for (fileElement in filesArray) {
+            val fileObject = fileElement.jsonObject
+            val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
+            val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
+            val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
+            val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
+
+            Log.d("GetFileID", """
+                File Info for mod $modId:
+                - Name: $nexusFileName
+                - ID: $fileId
+                - Version: $version
+                - Size: $sizeInKb KB
+                - Category: $category
+            """.trimIndent())
+
+            if (nexusFileName.startsWith(targetFileName, ignoreCase = true)) {
+                // Compare versions to find the highest
+                if (version != null && (highestVersion == null || isHigherVersion(version, highestVersion))) {
+                    selectedFileId = fileId
+                    selectedFileName = nexusFileName
+                    highestVersion = version
+                    selectedSizeInKd = sizeInKb
+                    Log.d("GetFileID", "New highest version for targetFileName '$targetFileName': $nexusFileName with version $version")
+                }
             }
         }
-    }
 
-    // Log final result
-    if (selectedFileId == null) {
-        Log.w("GetFileID", "No valid files found for mod $modId matching targetFileName '$targetFileName'")
-    } else {
-        Log.d("GetFileID", """
-        Final Selected File for mod $modId:
-        - Name: $selectedFileName
-        - ID: $selectedFileId
-        - Version: $highestVersion
-        - Size: $selectedSizeInKd KB
-    """.trimIndent())
-    }
+        // Log final result
+        if (selectedFileId == null) {
+            Log.w("GetFileID", "No valid files found for mod $modId matching targetFileName '$targetFileName'")
+            val deferredInfo = CompletableDeferred<DownloadInfo>()
 
-    return@withContext downloadInfo.copy(
-        nexusFileId = selectedFileId,
-        fileName = selectedFileName,
-        fileSize = selectedSizeInKd
-    )
+            val fileOptions = filesArray.mapNotNull {
+                it.jsonObject["file_name"]?.jsonPrimitive?.contentOrNull
+            }.toTypedArray()
+
+            withContext(Dispatchers.Main) {
+                AlertDialog.Builder(context)
+                    .setTitle("Expected name:\n$targetFileName")
+                    .setItems(fileOptions) { _, which ->
+                        val chosenFileName = fileOptions[which]
+                        val chosenFile = filesArray.firstOrNull {
+                            it.jsonObject["file_name"]?.jsonPrimitive?.contentOrNull == chosenFileName
+                        }?.jsonObject
+
+                        selectedFileId = chosenFile?.get("file_id")?.jsonPrimitive?.contentOrNull
+                        selectedFileName = chosenFileName
+                        highestVersion = chosenFile?.get("version")?.jsonPrimitive?.contentOrNull
+                        selectedSizeInKd = chosenFile?.get("size_kb")?.jsonPrimitive?.contentOrNull
+
+                        val updatedDownloadInfo = downloadInfo.copy(
+                            nexusFileId = selectedFileId,
+                            fileName = selectedFileName,
+                            fileSize = selectedSizeInKd,
+                            versions = matchingVersions
+                        )
+
+                        deferredInfo.complete(updatedDownloadInfo)
+
+                        Log.d("GetFileID", """
+                    User selected file for mod $modId:
+                    - Name: $selectedFileName
+                    - ID: $selectedFileId
+                    - Version: $highestVersion
+                    - Size: $selectedSizeInKd KB
+                """.trimIndent())
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            return@map deferredInfo.await()
+
+        } else {
+            Log.d("GetFileID", """
+                Final Selected File for mod $modId:
+                - Name: $selectedFileName
+                - ID: $selectedFileId
+                - Version: $highestVersion
+                - Size: $selectedSizeInKd KB
+            """.trimIndent())
+        }
+
+        downloadInfo.copy(
+            nexusFileId = selectedFileId,
+            fileName = selectedFileName,
+            fileSize = selectedSizeInKd,
+            versions = matchingVersions
+        )
+    }
 }
-
 
 // Function to get archived Nexus file IDs
 suspend fun getArchivedNexusFileIds(modId: String): List<String>? {

@@ -336,6 +336,18 @@ object GameFilesPreferences {
         }
     }
 
+    suspend fun saveAPIKey(context: Context, apiKey: String) {
+        context.dataStore.edit { preferences ->
+            preferences[NEXUS_API_KEY] = apiKey
+        }
+    }
+
+    fun loadAPIKey(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[NEXUS_API_KEY] ?: ""
+        }
+    }
+
     suspend fun saveMatchIconColorState(context: Context, isEnabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[MATCH_ICON_COLOR_KEY] = isEnabled.toString()
