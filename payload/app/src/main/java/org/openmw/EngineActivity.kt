@@ -60,11 +60,15 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
+import org.openmw.ui.controls.UIStateManager.loadSavedButtonStates
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
+import org.openmw.ui.overlay.ExpandableCircleButton
 import org.openmw.ui.overlay.GridOverlay
+import org.openmw.ui.overlay.HiddenMenu
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.ui.view.BackgroundAnimation
 import org.openmw.ui.view.NavmeshScreen
@@ -72,6 +76,10 @@ import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
+import org.openmw.utils.GameFilesPreferences.getOffsetXRadial
+import org.openmw.utils.GameFilesPreferences.getOffsetXScroll
+import org.openmw.utils.GameFilesPreferences.getOffsetYRadial
+import org.openmw.utils.GameFilesPreferences.getOffsetYScroll
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import java.io.File
 import kotlin.math.roundToInt
@@ -210,6 +218,10 @@ class EngineActivity : SDLActivity() {
                     // Adds Overlay menu for buttons and edit mode
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
+                        val offsetXScroll by getOffsetXScroll(this@EngineActivity).collectAsState(initial = 0f)
+                        val offsetYScroll by getOffsetYScroll(this@EngineActivity).collectAsState(initial = 0f)
+                        val offsetXRadial by getOffsetXRadial(this@EngineActivity).collectAsState(initial = 0f)
+                        val offsetYRadial by getOffsetYRadial(this@EngineActivity).collectAsState(initial = 0f)
 
                         BackHandler {
                             // disable back exit
@@ -259,13 +271,28 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        //HiddenMenu()
+                        if (isCursorVisible == 0) {
+                            HiddenMenu(
+                                containerWidth = containerWidth,
+                                containerHeight = containerHeight,
+                                offsetXRadial = offsetXRadial ?: 0f,
+                                offsetYRadial = offsetYRadial ?: 0f
+                            )
+                        }
+
+                        if (isRadialMenuExpanded){
+                            Box(modifier = Modifier.wrapContentSize()) {
+                                ExpandableCircleButton()
+                            }
+                        }
 
                         if (isCursorVisible == 1) {
                             Box(modifier = Modifier.wrapContentSize()) {
                                 ScrollWheelIndicator(
                                     containerWidth = containerWidth,
-                                    containerHeight = containerHeight
+                                    containerHeight = containerHeight,
+                                    offsetXScroll = offsetXScroll ?: 0f,
+                                    offsetYScroll = offsetYScroll ?: 0f
                                 )
                             }
                         }

@@ -41,10 +41,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -65,6 +68,7 @@ import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
+import org.openmw.modDownloader.ModListManager.selectedThreadCount
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isPremium
@@ -81,6 +85,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+
+private val runSemaphore = Semaphore(selectedThreadCount)
 
 fun extractExpiresValue(url: String): Long? {
     val uri = Uri.parse(url)
@@ -104,11 +110,10 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
             mod.onLists?.contains(modList) == true
         }
 
-        // Process mods in chunks of 8
-        mods.chunked(ModListManager.selectedThreadCount).forEach { chunk ->
-            coroutineScope {
-                chunk.mapIndexed { index, mod ->
-                    async {
+
+    coroutineScope {
+        mods.mapIndexed { index, mod ->
+            async {
                         Log.i(
                             "ProcessModList",
                             "Processing mod ${index + 1}/${mods.size} (${mod.slug})"
@@ -315,71 +320,16 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                 }
                             }
                         }
-                        mod.downloadInfo.forEach { info ->
-                            // Attempt download if link is valid
-                            if (!info.directDownload.isNullOrEmpty() && !onlySync) {
-                                // Check if file already exists
-                                val destination =
-                                    File(
-                                        "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                        "${info.fileName}"
-                                    )
-
-                                if (destination.exists()) {
-                                    Log.d(
-                                        "DownloadSkip",
-                                        "File already exists for ${mod.slug}, skipping download"
-                                    )
-                                    NexusInfo.downloadProgressMap[mod.slug] =
-                                        "${mod.name} Downloaded"
-                                    NexusInfo.downloadProgressPercentMap[mod.slug] = 100
-                                    NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                } else {
+                        val downloadResults = mutableListOf<Pair<DownloadInfo, Boolean>>()
+                        for (info in mod.downloadInfo) {
+                            runSemaphore.withPermit {
+                                if (!info.directDownload.isNullOrEmpty() && !onlySync) {
                                     try {
                                         if (isPremium) {
-                                            withContext(Dispatchers.IO) {
-                                                val outputFile = File(
-                                                    "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                    "${info.fileName}"
-                                                )
-
-                                                val connection =
-                                                    URL(info.directDownload).openConnection() as HttpURLConnection
-                                                connection.connect()
-                                                val fileLength = connection.contentLengthLong
-                                                val inputStream: InputStream =
-                                                    connection.inputStream
-                                                val outputStream = FileOutputStream(outputFile)
-                                                var totalBytesRead: Long = 0
-                                                val buffer = ByteArray(65536)
-                                                val startTime = System.currentTimeMillis()
-
-                                                inputStream.use { input ->
-                                                    outputStream.use { output ->
-                                                        while (true) {
-                                                            val bytesRead = input.read(buffer)
-                                                            if (bytesRead == -1) break
-                                                            output.write(buffer, 0, bytesRead)
-                                                            totalBytesRead += bytesRead
-                                                            if (fileLength > 0) {
-                                                                val progress =
-                                                                    ((totalBytesRead * 100) / fileLength).toInt()
-                                                                val elapsedTime =
-                                                                    (System.currentTimeMillis() - startTime) / 1000.0
-                                                                val speedKBs =
-                                                                    if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
-
-                                                                NexusInfo.downloadProgressMap[mod.slug] =
-                                                                    "Downloading ${mod.name}"
-                                                                NexusInfo.downloadProgressPercentMap[mod.slug] =
-                                                                    progress
-                                                                NexusInfo.downloadSpeedMap[mod.slug] =
-                                                                    speedKBs
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            downloadModFile(mod, info)
+                                            downloadResults.add(info to true)
+                                        } else {
+                                            downloadResults.add(info to true)
                                         }
                                     } catch (e: Exception) {
                                         Log.e(
@@ -387,95 +337,30 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                             "Failed to download file for ${mod.slug}: ${e.message}",
                                             e
                                         )
+                                        NexusInfo.downloadProgressMap[mod.slug] =
+                                            "Failed to download ${mod.name}"
+                                        NexusInfo.downloadProgressPercentMap[mod.slug] = 0
+                                        downloadResults.add(info to false)
+                                    } finally {
+                                        NexusInfo.downloadSpeedMap.remove(mod.slug)
+                                    }
+                                } else {
+                                    downloadResults.add(info to false)
+                                }
+                                if (ModListManager.allowExtract && downloadResults.any { it.second }) {
+                                    downloadResults.forEach { (info, success) ->
+                                        if (success && File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", "${info.fileName}").exists()) {
+                                            extractModFile(mod, info)
+                                        }
                                     }
                                 }
-                                if (ModListManager.allowExtract) {
-                                    val extractTo = File(
-                                        "${Constants.USER_FILE_STORAGE}/OpenMW/Mods",
-                                        "${mod.category}/${info.extractTo}"
-                                    )
-
-
-                                        val archiveFormat = when {
-                                            info.fileName!!.endsWith(".zip") -> ArchiveFormat.ZIP
-                                            info.fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                                            info.fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                                            info.fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                            info.fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
-                                            info.fileName.endsWith(".tar") -> ArchiveFormat.TAR
-                                            info.fileName.endsWith(".xz") -> {
-                                                Log.w(
-                                                    "ProcessModList",
-                                                    "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
-                                                )
-                                                ArchiveFormat.ZIP
-                                            }
-
-                                            else -> {
-                                                Log.w(
-                                                    "ProcessModList",
-                                                    "Unknown archive format for ${mod.slug}, defaulting to ZIP"
-                                                )
-                                                ArchiveFormat.ZIP
-                                            }
-                                        }
-                                        var totalFiles = 0
-                                        var processedFiles = 0
-                                        nativeExtract(
-                                            pathFrom = destination.absolutePath,
-                                            pathTo = extractTo.absolutePath,
-                                            archiveFormat = archiveFormat,
-                                            listener = object :
-                                                ZipUtils.NameProgressListener {
-                                                override fun onStart() {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Starting extraction for ${mod.name}"
-                                                    extractionProgressPercentMap[mod.slug] = 0f
-                                                }
-
-                                                override fun onGetFileNum(num: Int) {
-                                                    totalFiles = num
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extracting ${mod.name} ($num files)"
-                                                }
-
-                                                override fun onProgressUpdate(
-                                                    item: String,
-                                                    fileSize: Long
-                                                ) {
-                                                    processedFiles++
-                                                    val progressPercent =
-                                                        if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extracting ${mod.name}: $item"
-                                                    extractionProgressPercentMap[mod.slug] =
-                                                        progressPercent
-                                                }
-
-                                                override fun onError(message: String) {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "Extraction error for ${mod.name}: $message"
-                                                    extractionProgressPercentMap[mod.slug] = 0f
-                                                    Log.e(
-                                                        "ProcessModList",
-                                                        "Extraction error for ${mod.slug}: $message"
-                                                    )
-                                                }
-
-                                                override fun onCompleted() {
-                                                    extractionProgressMap[mod.slug] =
-                                                        "${mod.name} Extracted"
-                                                    extractionProgressPercentMap[mod.slug] = 100f
-                                                }
-                                            }
-                                        )
-                                    }
                             }
                         }
                     }
-                }
-            }
+                }.awaitAll()
+
         }
+
         Log.d("ProcessModList", "Total updated mods: ${mods.size}")
         processing = false
 }
@@ -564,7 +449,7 @@ object ModListManager {
     var apiKeyNow by mutableStateOf("")
     var allowExtract by mutableStateOf(true)
     var onlySync by mutableStateOf(false)
-    var selectedThreadCount by mutableStateOf(4)  // Default to 4 threads
+    var selectedThreadCount by mutableStateOf(4)
     private var _applicationContext: Context? = null
     val applicationContext: Context
         get() = _applicationContext ?: throw IllegalStateException("ApplicationContext not initialized")
@@ -650,6 +535,7 @@ object ModListManager {
                     // Update other user info if needed
                 }
                 isValidated = true
+                Log.i("Validate", "Raw JSON: $jsonString")
             } catch (e: Exception) {
                 Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
                 // Handle error appropriately

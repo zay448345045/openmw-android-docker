@@ -2,6 +2,10 @@ package org.openmw.modDownloader
 
 import android.util.Log
 import com.hzy.libp7zip.P7ZipApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.progress.ProgressMonitor
@@ -20,6 +24,10 @@ import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import okhttp3.internal.closeQuietly
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.openmw.Constants
+import org.openmw.modDownloader.NexusInfo.extractionProgressMap
+import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.ZipUtils.nativeExtract
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileNotFoundException
@@ -29,6 +37,92 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
+suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
+    withContext(Dispatchers.IO) {
+        try {
+            val extractTo = File(
+                "${Constants.USER_FILE_STORAGE}/OpenMW/Mods",
+                "${mod.category}/${info.extractTo}"
+            )
+
+            val destination = File(
+                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                "${info.fileName}"
+            )
+
+            val archiveFormat = when {
+                info.fileName!!.endsWith(".zip") -> ArchiveFormat.ZIP
+                info.fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
+                info.fileName.endsWith(".rar") -> ArchiveFormat.RAR5
+                info.fileName.endsWith(".gz") -> ArchiveFormat.GZIP
+                info.fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
+                info.fileName.endsWith(".tar") -> ArchiveFormat.TAR
+                info.fileName.endsWith(".xz") -> {
+                    Log.w(
+                        "ProcessModList",
+                        "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
+                    )
+                    ArchiveFormat.ZIP
+                }
+                else -> {
+                    Log.w(
+                        "ProcessModList",
+                        "Unknown archive format for ${mod.slug}, defaulting to ZIP"
+                    )
+                    ArchiveFormat.ZIP
+                }
+            }
+
+            var totalFiles = 0
+            var processedFiles = 0
+            nativeExtract(
+                pathFrom = destination.absolutePath,
+                pathTo = extractTo.absolutePath,
+                archiveFormat = archiveFormat,
+                listener = object : ZipUtils.NameProgressListener {
+                    override fun onStart() {
+                        extractionProgressMap[mod.slug] = "Starting extraction for ${mod.name}"
+                        extractionProgressPercentMap[mod.slug] = 0f
+                    }
+
+                    override fun onGetFileNum(num: Int) {
+                        totalFiles = num
+                        extractionProgressMap[mod.slug] = "Extracting ${mod.name} ($num files)"
+                    }
+
+                    override fun onProgressUpdate(item: String, fileSize: Long) {
+                        processedFiles++
+                        val progressPercent = if (totalFiles > 0) (processedFiles * 100f) / totalFiles else 0f
+                        extractionProgressMap[mod.slug] = "Extracting ${mod.name}: $item"
+                        extractionProgressPercentMap[mod.slug] = progressPercent
+                    }
+
+                    override fun onError(message: String) {
+                        extractionProgressMap[mod.slug] = "Extraction error for ${mod.name}: $message"
+                        extractionProgressPercentMap[mod.slug] = 0f
+                        Log.e(
+                            "ProcessModList",
+                            "Extraction error for ${mod.slug}: $message"
+                        )
+                    }
+
+                    override fun onCompleted() {
+                        extractionProgressMap[mod.slug] = "${mod.name} Extracted"
+                        extractionProgressPercentMap[mod.slug] = 100f
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            Log.e(
+                "ProcessModList",
+                "Failed to extract file for ${mod.slug}: ${e.message}",
+                e
+            )
+            extractionProgressMap[mod.slug] = "Failed to extract ${mod.name}"
+            extractionProgressPercentMap[mod.slug] = 0f
+        }
+    }
+}
 
 object ZipUtils {
 

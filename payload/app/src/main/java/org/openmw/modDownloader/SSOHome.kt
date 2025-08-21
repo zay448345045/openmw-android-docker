@@ -399,22 +399,12 @@ fun ThreadCountSelector() {
 @Composable
 fun RateLimitDisplay() {
     val context = LocalContext.current
-    val memoryInfoFlow = remember { MutableStateFlow(MemoryInfo("", "", "")) }
     val availableSpace = getAvailableStorageSpace()
-    val memoryInfo by memoryInfoFlow.collectAsState()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
     var totalMods by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         totalMods = modDao.getModCount()
-        // Update memory and CPU info every second
-        launch(Dispatchers.Default) {
-            while (true) {
-                memoryInfoFlow.value = getMemoryInfo(context)
-                cpuUsageFlow.value = getCpuProcessUsage()
-                delay(1000) // Update every 1 second
-            }
-        }
     }
 
     Column(
@@ -476,17 +466,17 @@ fun RateLimitDisplay() {
                 fontSize = 12.sp
             )
             HorizontalDivider(color = Color.White, thickness = 1.dp)
-            fun isActive(modId: String): Boolean {
-                val progress = NexusInfo.downloadProgressMap[modId] ?: ""
-                val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
 
-                return !progress.contains("Downloaded") ||
-                        (!extractionStatus.contains("Extracted") && !extractionStatus.contains("Waiting"))
-            }
+            val statusPriority = mapOf(
+                ModStatus.DOWNLOADING to 0,
+                ModStatus.EXTRACTING to 1,
+                ModStatus.IDLE to 2,
+                ModStatus.COMPLETED to 3
+            )
 
             NexusInfo.downloadProgressMap
                 .toList()
-                .sortedBy { (modId, _) -> if (isActive(modId)) 0 else 1 }
+                .sortedBy { (modId, _) -> statusPriority[getModStatus(modId)] ?: 4 }
                 .forEach { (modId, progress) ->
                     val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
                     val showDownloadRow = extractionStatus.contains("Waiting")

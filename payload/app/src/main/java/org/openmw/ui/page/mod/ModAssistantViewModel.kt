@@ -3,6 +3,7 @@ package org.openmw.ui.page.mod
 import android.app.Application
 import android.content.Context
 import android.os.Environment
+import android.util.Log
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -12,13 +13,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.fetchJsonResponse
+import org.openmw.modDownloader.NexusInfo
+import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.ui.view.addCustomLog
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.findFilesWithExtensions
@@ -41,7 +50,6 @@ class ModAssistantViewModel @Inject constructor(
     var showMods = mutableStateOf(true)
     var showNav = mutableStateOf(false)
     var showDelta = mutableStateOf(false)
-    var autoMods = mutableStateOf(false)
     var downloader = mutableStateOf(false)
     var s3LightsDialog = mutableStateOf(false)
     var showDialogSettings = mutableStateOf(false)
@@ -49,133 +57,6 @@ class ModAssistantViewModel @Inject constructor(
     var launchFloatingActionButton = mutableStateOf(false)
 
     val newFeatureEnabledChecked = GameFilesPreferences.loadNewFeatureEnabledState(app)
-
-
-    suspend fun pathCorrector(): Map<String, String> {
-        val configFilePath = Constants.USER_OPENMW_CFG
-        val configFile = File(configFilePath)
-        val results = mutableMapOf<String, String>()
-
-        withContext(Dispatchers.IO) {
-            configFile.readLines().filter { it.startsWith("data=") }.forEach { line ->
-                val dataPath = line.substringAfter("data=")
-                val dataDirectory = File(dataPath)
-
-                // Check if the path is valid
-                if (!dataDirectory.exists() || !dataDirectory.isDirectory) {
-                    val fileName = dataDirectory.name
-                    val searchResult = searchFile(Environment.getExternalStorageDirectory(), fileName)
-
-                    if (searchResult != null) {
-                        val correctedLine = "data=$searchResult"
-                        results[line] = correctedLine
-                    }
-                }
-            }
-        }
-
-        return results
-    }
-
-    fun applyChanges(changes: Map<String, String>) {
-        val configFilePath = Constants.USER_OPENMW_CFG
-        val configFile = File(configFilePath)
-        val existingLines = configFile.readLines().toMutableList()
-
-        val updatedLines = existingLines.map { line ->
-            changes[line] ?: line
-        }
-
-        configFile.writeText(updatedLines.joinToString("\n"))
-    }
-
-    fun searchFile(directory: File, fileName: String): String? {
-        directory.listFiles()?.forEach { file ->
-            if (file.isDirectory) {
-                if (file.name.equals(fileName, ignoreCase = true)) {
-                    return file.absolutePath
-                } else {
-                    val result = searchFile(file, fileName)
-                    if (result != null) {
-                        return result
-                    }
-                }
-            }
-        }
-        return null
-    }
-
-    suspend fun startSearch(updateStatus: (String) -> Unit): List<String> {
-        val basePath = Environment.getExternalStorageDirectory().toString()
-        val baseDirectory = File(basePath)
-        val extensions = arrayOf("bsa", "esm", "esp", "esl", "omwaddon", "omwgame", "omwscripts")
-        val filterList = listOf("Morrowind.bsa", "Bloodmoon.bsa", "Tribunal.bsa") // Add your filters here
-        val results = mutableListOf<String>()
-
-        withContext(Dispatchers.IO) {
-            searchFiles(baseDirectory, extensions, results, updateStatus, filterList)
-        }
-        return results
-    }
-
-    suspend fun searchFiles(directory: File, extensions: Array<String>, results: MutableList<String>, updateStatus: (String) -> Unit, filterList: List<String>) {
-        directory.listFiles()?.forEach { file ->
-            if (file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
-                searchFiles(file, extensions, results, updateStatus, filterList)
-            } else if (!file.isDirectory && filterList.none { file.name.contains(it, ignoreCase = true) }) {
-                val fileName = file.name.lowercase()
-                if (extensions.any { fileName.endsWith(it) }) {
-                    results.add(file.absolutePath)
-
-                    withContext(Dispatchers.Main) {
-                        updateStatus(file.absolutePath)
-                    }
-                }
-            }
-        }
-    }
-
-    fun updateConfigFile(files: List<String>) {
-        val configFilePath = Constants.USER_OPENMW_CFG
-        val configFile = File(configFilePath)
-        val existingLines = configFile.readLines().toMutableList()
-        val newLines = mutableListOf<String>()
-
-        val dataLines = existingLines.filter { it.startsWith("data=") }.toMutableList()
-        val contentLines = existingLines.filter { it.startsWith("content=") }.toMutableList()
-        val groundcoverLines = existingLines.filter { it.startsWith("groundcover=") }.toMutableList()
-
-        val groundcoverPattern = Pattern.compile("Rem_.*", Pattern.CASE_INSENSITIVE) // Modify this regex to match your pattern
-
-        files.forEach { filePath ->
-            val file = File(filePath)
-            val directoryPath = file.parent
-            val fileName = file.name
-
-            val dataLine = "data=$directoryPath"
-            val categoryLine = if (groundcoverPattern.matcher(fileName).matches()) {
-                "groundcover=$fileName"
-            } else {
-                "content=$fileName"
-            }
-
-            if (!dataLines.contains(dataLine)) {
-                dataLines.add(dataLine)
-            }
-
-            if (categoryLine.startsWith("groundcover=") && !groundcoverLines.contains(categoryLine)) {
-                groundcoverLines.add(categoryLine)
-            } else if (categoryLine.startsWith("content=") && !contentLines.contains(categoryLine)) {
-                contentLines.add(categoryLine)
-            }
-        }
-
-        newLines.addAll(dataLines)
-        newLines.addAll(contentLines)
-        newLines.addAll(groundcoverLines)
-
-        configFile.writeText(newLines.joinToString("\n"))
-    }
 
     fun modPathSelection(context: Context, directory: File, onPathPersisted: (String?) -> Unit) {
         try {

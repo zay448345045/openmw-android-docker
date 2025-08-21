@@ -73,6 +73,10 @@ object GameFilesPreferences {
     val OFFSET_X_SCROLL = floatPreferencesKey("offset_x_scroll")
     val OFFSET_Y_SCROLL = floatPreferencesKey("offset_y_scroll")
 
+    // Radial Menu Position
+    val OFFSET_X_RADIAL = floatPreferencesKey("offset_x_radial")
+    val OFFSET_Y_RADIAL = floatPreferencesKey("offset_y_radial")
+
     val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
 
     val SELECTED_MOD_LIST_KEY = stringPreferencesKey("selected_mod_list")
@@ -135,13 +139,32 @@ object GameFilesPreferences {
 
     fun getOffsetXScroll(context: Context): Flow<Float?> {
         return context.dataStore.data.map { preferences ->
-            preferences[OFFSET_X_SCROLL]
+            preferences[OFFSET_X_SCROLL] ?: 0f
         }
     }
 
     fun getOffsetYScroll(context: Context): Flow<Float?> {
         return context.dataStore.data.map { preferences ->
-            preferences[OFFSET_Y_SCROLL]
+            preferences[OFFSET_Y_SCROLL] ?: 0f
+        }
+    }
+
+    suspend fun saveRadial(context: Context, offsetX: Float, offsetY: Float) {
+        context.dataStore.edit { preferences ->
+            preferences[OFFSET_X_RADIAL] = offsetX
+            preferences[OFFSET_Y_RADIAL] = offsetY
+        }
+    }
+
+    fun getOffsetXRadial(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_X_RADIAL] ?: 0f
+        }
+    }
+
+    fun getOffsetYRadial(context: Context): Flow<Float?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[OFFSET_Y_RADIAL] ?: 0f
         }
     }
 
