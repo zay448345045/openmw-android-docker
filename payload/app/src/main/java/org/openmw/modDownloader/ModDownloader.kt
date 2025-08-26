@@ -268,7 +268,33 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             }
 
                             mod.url.startsWith("https://baturin.org") -> {
-                                // Nothing yet
+                                Log.d(
+                                    "ProcessModList",
+                                    "Processing local file for ${mod.slug}: ${mod.url}"
+                                )
+                                try {
+                                    val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
+                                    val fileName = "${mod.slug.replace("-", "_")}.zip"
+
+                                    val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                        info.copy(
+                                            directDownload = directDownloadUrl,
+                                            fileName = fileName
+                                        )
+                                    }
+
+                                    val updatedMod = mod.copy(
+                                        downloadInfo = updatedDownloadInfo,
+                                        dlUrl = directDownloadUrl
+                                    )
+
+                                    modDao.insertOrUpdateMod(updatedMod)
+                                } catch (e: Exception) {
+                                    Log.i(
+                                        "ProcessModList",
+                                        "Failed to fetch a direct download link: ${e.message}"
+                                    )
+                                }
                             }
 
                             mod.url.startsWith("https://drive.google") -> {

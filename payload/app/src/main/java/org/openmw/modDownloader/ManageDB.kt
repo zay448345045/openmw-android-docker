@@ -569,6 +569,35 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
                     modDao.updateMod(updatedMod)
                 }
+                if (currentMod.url.contains("https://baturin.org")) {
+                    Log.d(
+                        "ProcessModList",
+                        "Processing local file for ${mod.slug}: ${mod.url}"
+                    )
+                    try {
+                        val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
+                        val fileName = "${mod.slug.replace("-", "_")}.zip"
+
+                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                            info.copy(
+                                directDownload = directDownloadUrl,
+                                fileName = fileName
+                            )
+                        }
+
+                        val updatedMod = mod.copy(
+                            downloadInfo = updatedDownloadInfo,
+                            dlUrl = directDownloadUrl
+                        )
+
+                        modDao.insertOrUpdateMod(updatedMod)
+                    } catch (e: Exception) {
+                        Log.i(
+                            "ProcessModList",
+                            "Failed to fetch a direct download link: ${e.message}"
+                        )
+                    }
+                }
 
                 if (mod.url.contains("gitlab")) {
                     fetchGitLabProjectId(mod, modDao)

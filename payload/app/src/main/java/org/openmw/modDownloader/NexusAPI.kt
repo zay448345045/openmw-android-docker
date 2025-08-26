@@ -195,7 +195,7 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
     // Collect all file versions
     val allFileVersions = filesArray.mapNotNull { fileElement ->
         val fileObject = fileElement.jsonObject
-        val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val nexusFileName = fileObject["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
         val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
@@ -231,16 +231,17 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
 
         var selectedFileId: String? = null
         var selectedFileName: String? = null
-        var highestVersion: String? = null
-        var selectedSizeInKd: String? = null
+        var latestTimestamp: Long? = null
+        var selectedSizeInKb: String? = null
         val matchingVersions = allFileVersions.filter {
             it.fileName.startsWith(targetFileName, ignoreCase = true)
         }
 
         loop@ for (fileElement in filesArray) {
             val fileObject = fileElement.jsonObject
-            val nexusFileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val nexusFileName = fileObject["name"]?.jsonPrimitive?.contentOrNull ?: continue
             val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
+            val timestamp = fileObject["uploaded_timestamp"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
             val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
             val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
             val category = fileObject["category_name"]?.jsonPrimitive?.contentOrNull ?: "N/A"
@@ -250,81 +251,27 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
                 - Name: $nexusFileName
                 - ID: $fileId
                 - Version: $version
+                - Timestamp: $timestamp
                 - Size: $sizeInKb KB
                 - Category: $category
             """.trimIndent())
 
             if (nexusFileName.startsWith(targetFileName, ignoreCase = true)) {
-                // Compare versions to find the highest
-                if (version != null && (highestVersion == null || isHigherVersion(version, highestVersion))) {
+                // Compare timestamps to find the latest
+                if (timestamp != null && (latestTimestamp == null || timestamp > latestTimestamp)) {
                     selectedFileId = fileId
                     selectedFileName = nexusFileName
-                    highestVersion = version
-                    selectedSizeInKd = sizeInKb
-                    Log.d("GetFileID", "New highest version for targetFileName '$targetFileName': $nexusFileName with version $version")
+                    latestTimestamp = timestamp
+                    selectedSizeInKb = sizeInKb
+                    Log.d("GetFileID", "New latest timestamp for targetFileName '$targetFileName': $nexusFileName with timestamp $timestamp")
                 }
             }
-        }
-
-        // Log final result
-        if (selectedFileId == null) {
-            Log.w("GetFileID", "No valid files found for mod $modId matching targetFileName '$targetFileName'")
-            val deferredInfo = CompletableDeferred<DownloadInfo>()
-
-            val fileOptions = filesArray.mapNotNull {
-                it.jsonObject["file_name"]?.jsonPrimitive?.contentOrNull
-            }.toTypedArray()
-
-            withContext(Dispatchers.Main) {
-                AlertDialog.Builder(context)
-                    .setTitle("Expected name:\n$targetFileName")
-                    .setItems(fileOptions) { _, which ->
-                        val chosenFileName = fileOptions[which]
-                        val chosenFile = filesArray.firstOrNull {
-                            it.jsonObject["file_name"]?.jsonPrimitive?.contentOrNull == chosenFileName
-                        }?.jsonObject
-
-                        selectedFileId = chosenFile?.get("file_id")?.jsonPrimitive?.contentOrNull
-                        selectedFileName = chosenFileName
-                        highestVersion = chosenFile?.get("version")?.jsonPrimitive?.contentOrNull
-                        selectedSizeInKd = chosenFile?.get("size_kb")?.jsonPrimitive?.contentOrNull
-
-                        val updatedDownloadInfo = downloadInfo.copy(
-                            nexusFileId = selectedFileId,
-                            fileName = selectedFileName,
-                            fileSize = selectedSizeInKd,
-                            versions = matchingVersions
-                        )
-
-                        deferredInfo.complete(updatedDownloadInfo)
-
-                        Log.d("GetFileID", """
-                    User selected file for mod $modId:
-                    - Name: $selectedFileName
-                    - ID: $selectedFileId
-                    - Version: $highestVersion
-                    - Size: $selectedSizeInKd KB
-                """.trimIndent())
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }
-            return@map deferredInfo.await()
-
-        } else {
-            Log.d("GetFileID", """
-                Final Selected File for mod $modId:
-                - Name: $selectedFileName
-                - ID: $selectedFileId
-                - Version: $highestVersion
-                - Size: $selectedSizeInKd KB
-            """.trimIndent())
         }
 
         downloadInfo.copy(
             nexusFileId = selectedFileId,
             fileName = selectedFileName,
-            fileSize = selectedSizeInKd,
+            fileSize = selectedSizeInKb,
             versions = matchingVersions
         )
     }
@@ -368,19 +315,4 @@ fun formatRemainingTime(expiresTimestamp: Long, currentTimestamp: Long): String 
             append("$minutes minute${if (minutes > 1) "s" else ""}")
         }
     }.takeIf { it.isNotEmpty() } ?: "Less than a minute"
-}
-
-fun isHigherVersion(newVersion: String, currentHighest: String): Boolean {
-    // Split version strings into parts (e.g., "1.2.3" -> ["1", "2", "3"])
-    val newParts = newVersion.split(".").map { it.toIntOrNull() ?: 0 }
-    val currentParts = currentHighest.split(".").map { it.toIntOrNull() ?: 0 }
-
-    // Compare each part
-    for (i in 0 until maxOf(newParts.size, currentParts.size)) {
-        val newPart = newParts.getOrElse(i) { 0 }
-        val currentPart = currentParts.getOrElse(i) { 0 }
-        if (newPart > currentPart) return true
-        if (newPart < currentPart) return false
-    }
-    return false // Equal versions, keep the first one
 }
