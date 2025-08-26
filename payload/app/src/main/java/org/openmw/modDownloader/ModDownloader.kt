@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -33,6 +34,7 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -352,6 +355,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                         }
                     }
                 }
+
                 val downloadResults = mutableListOf<Pair<DownloadInfo, Boolean>>()
                 for (info in mod.downloadInfo) {
                     runSemaphore.withPermit {
@@ -367,18 +371,30 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         "DownloadSkip",
                                         "File already exists for ${mod.slug}, skipping download"
                                     )
-                                    if (isPremium) {
-                                        NexusInfo.downloadProgressMap[mod.slug] =
-                                            "${mod.name} Downloaded"
-                                        NexusInfo.downloadProgressPercentMap[mod.slug] = 100
-                                        NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                        downloadResults.add(info to true)
-                                    }
+
+                                    NexusInfo.downloadProgressMap[mod.slug] =
+                                        "${mod.name} Downloaded"
+                                    NexusInfo.downloadProgressPercentMap[mod.slug] = 100
+                                    NexusInfo.downloadSpeedMap.remove(mod.slug)
+                                    downloadResults.add(info to true)
+
                                 } else {
                                     when {
                                         mod.url.contains("nexusmods.com") -> {
                                             if (!isPremium) {
                                                 NexusInfo.openWebView(url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}")
+
+                                                val readyPath = "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}.txt"
+                                                val completionFile = File(readyPath)
+                                                while (!completionFile.exists()) {
+                                                    Log.d(
+                                                        "DownloadCheck",
+                                                        "File does not exist for ${mod.slug}, checking again in 2 seconds"
+                                                    )
+                                                    delay(2000) // Wait for 2 seconds before checking again
+                                                }
+                                                downloadResults.add(info to true)
+
 
                                             } else {
                                                 if (!info.directDownload.isNullOrEmpty()) {
@@ -387,7 +403,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                                 }
                                             }
                                         }
-
                                         else -> {
                                             if (!info.directDownload.isNullOrEmpty()) {
                                                 downloadModFile(mod, info)
@@ -416,9 +431,9 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                         val completionFile = File(completionFilePath)
                         if (allowExtract && downloadResults.any { it.second }) {
                             downloadResults.forEach { (info, success) ->
-                                if (success && File(
-                                        "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                        "${info.fileName}"
+                            if (success && File(
+                                    "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                    "${info.fileName}"
                                     ).exists()
                                 ) {
                                     val alreadyExtracted = if (completionFile.exists()) {
@@ -955,8 +970,6 @@ fun WebViewScreen(
 ) {
     var isLoading by remember { mutableStateOf(true) }
 
-
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1178,6 +1191,16 @@ fun WebViewScreen(
                                         Log.d("WebViewScreen", "Download completed for $fileName")
                                         downloadProgressMap[fileName] = "$fileName downloaded"
                                         viewModel.markAsCompleted(fileName)
+
+                                        val readyPath = "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/$fileName.txt"
+                                        val completionFile = File(readyPath)
+                                        if (completionFile.exists()) {
+                                            completionFile.appendText("$fileName\n")
+                                        } else {
+                                            completionFile.writeText("$fileName\n")
+                                        }
+
+
                                     } catch (e: Exception) {
                                         Log.e("WebViewScreen", "Download failed for $fileName: ${e.message}")
                                         downloadProgressMap[fileName] = "Download failed: ${e.message}"

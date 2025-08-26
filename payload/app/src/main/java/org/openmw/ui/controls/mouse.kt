@@ -9,17 +9,28 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,11 +40,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -121,8 +134,8 @@ fun ScrollWheelIndicator(
     val controllerConnected = isControllerConnected(context)
 
     // Initialize relativeOffsetX and relativeOffsetY with initial values
-    val relativeOffsetX = remember(offsetXScroll) { mutableStateOf(offsetXScroll / containerWidth) }
-    val relativeOffsetY = remember(offsetYScroll) { mutableStateOf(offsetYScroll / containerHeight) }
+    val relativeOffsetX = remember { mutableStateOf(offsetXScroll / containerWidth) }
+    val relativeOffsetY = remember { mutableStateOf(offsetYScroll / containerHeight) }
 
     // Update relative offsets when scroll offsets change
     LaunchedEffect(offsetXScroll, offsetYScroll) {
@@ -138,6 +151,16 @@ fun ScrollWheelIndicator(
             )
         }
     }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
 
     // Colors and dimensions
     val wheelColor = scrollColor
@@ -231,6 +254,30 @@ fun ScrollWheelIndicator(
                         }
                     }
             ) {
+                if (editMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .size(30.dp)
+                            .background(Color.Black, shape = CircleShape)
+                            .clickable {  }
+                            .border(
+                                2.dp,
+                                Color.DarkGray,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More",
+                            tint = Color.Red,
+                            modifier = Modifier.graphicsLayer(
+                                rotationZ = rotation
+                            )
+                        )
+                    }
+                }
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val scrollOffset = scrollState.value
 

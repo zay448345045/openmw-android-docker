@@ -89,6 +89,22 @@ class UserManageAssets(val context: Context) {
     }
 
     fun onFirstLaunch() {
+        assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
+        // Setup storage directories
+        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->
+            ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
+        }
+        if (!File(Constants.USER_OPENMW_CFG).exists()) {
+            File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
+        }
+        assetCopier.copy("libopenmw/ui", Constants.USER_UI)
+        //assetCopier.copy("libopenmw/libuqm", Constants.USER_RESOURCES + "/libuqm")
+        copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
+        copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
+        copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
+    }
+
+    fun resourcePrepare() {
         val versionFile = File("${Constants.USER_RESOURCES}/version")
         val versionContent = if (versionFile.exists()) {
             versionFile.readLines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
@@ -96,18 +112,6 @@ class UserManageAssets(val context: Context) {
             ""
         }
         val RANDOM_NUM = "Alpha-14575"
-
-        assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
-
-        // Setup storage directories
-        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->
-            ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
-        }
-
-        if (!File(Constants.USER_OPENMW_CFG).exists()) {
-            File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
-        }
-
         if (versionContent != RANDOM_NUM) {
             Log.d("onFirstLaunch", "Version mismatch: versionContent='$versionContent', expected='$RANDOM_NUM'")
             // Delete the USER_RESOURCES folder if it exists
@@ -125,11 +129,6 @@ class UserManageAssets(val context: Context) {
         } else {
             Log.d("onFirstLaunch", "Version match: versionContent='$versionContent', no action needed")
         }
-        assetCopier.copy("libopenmw/ui", Constants.USER_UI)
-        //assetCopier.copy("libopenmw/libuqm", Constants.USER_RESOURCES + "/libuqm")
-        copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
-        copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
-        copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
     }
 
     fun resetUI() {

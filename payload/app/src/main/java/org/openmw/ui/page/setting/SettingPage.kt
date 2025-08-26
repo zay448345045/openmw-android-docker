@@ -100,6 +100,7 @@ import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.ui.page.mod.LandscapeSettings
+import org.openmw.utils.GameFilesPreferences.getQuickSlot
 import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
@@ -556,6 +557,7 @@ fun FeaturesSwitches() {
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
+    val quickSlot by getQuickSlot(context).collectAsState(initial = true)
     Column {
         // Conditionally display the "Exit to Launcher" button at the bottom center
         if (configureControls) {
@@ -836,6 +838,39 @@ fun FeaturesSwitches() {
                 }
             )
         }
+        HorizontalDivider(color = White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Column to stack the two Text components on the left
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f) // This ensures the Column takes up available space on the left
+            ) {
+                Text(
+                    text = if (quickSlot) {
+                        "Quick Slot enabled"
+                    } else {
+                        "Quick Slot Disabled"
+                    },
+                    color = White
+                )
+            }
+            Switch(
+                checked = quickSlot,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        GameFilesPreferences.setQuickSlot(context, !quickSlot)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = White, thickness = 1.dp)
         if (!launchedActivity) {
             HorizontalDivider(color = White, thickness = 1.dp)
             Row(

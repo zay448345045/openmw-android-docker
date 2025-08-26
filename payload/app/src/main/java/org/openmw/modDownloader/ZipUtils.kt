@@ -111,8 +111,29 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                     }
 
                     override fun onCompleted() {
+                        val completionFilePath = "${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${mod.category}/${info.extractTo}/completed.txt"
+                        val completionFile = File(completionFilePath)
                         extractionProgressMap[mod.slug] = "${mod.name} Extracted"
                         extractionProgressPercentMap[mod.slug] = 100f
+                        if (completionFile.exists()) {
+                            completionFile.appendText("${info.fileName}\n")
+                        } else {
+                            completionFile.writeText("${info.fileName}\n")
+                        }
+
+                        Log.i("FileTracker", "Added ${info.fileName} to completion tracker at: ${completionFile.absolutePath}")
+                        val readyPath = "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}.txt"
+                        val readyFile = File(readyPath)
+                        if (readyFile.exists()) {
+                            val deleted = readyFile.delete()
+                            if (deleted) {
+                                Log.d("FileDelete", "Successfully deleted ${info.fileName}.txt")
+                            } else {
+                                Log.e("FileDelete", "Failed to delete ${info.fileName}.txt")
+                            }
+                        } else {
+                            Log.d("FileDelete", "${info.fileName}.txt not exist for ${mod.slug}, no deletion needed")
+                        }
                     }
                 }
             )

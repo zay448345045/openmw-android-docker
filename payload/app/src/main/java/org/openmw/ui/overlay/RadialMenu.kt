@@ -5,7 +5,12 @@ import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -51,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +68,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -73,7 +79,6 @@ import org.openmw.ui.controls.keyCodeToChar
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.saveRadial
-import org.openmw.utils.GameFilesPreferences.saveScrollOffsets
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -95,7 +100,6 @@ fun ExpandableCircleButton() {
         targetValue = if (isRadialMenuExpanded) expandedSize else 60.dp,
         animationSpec = tween(durationMillis = animationDuration), label = ""
     )
-
 
     // Empty mutable state for sections
     val sections = remember { mutableStateListOf<Pair<String, () -> Unit>>() }
@@ -181,113 +185,85 @@ fun ExpandableCircleButton() {
         usedKeys = sections.map { (label, _) -> labelToKeyCode(label) }.filter { it != -1 }
     }
 
-
     val radius = expandedSize / 2
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize()
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.Transparent)
+            .clickable { isRadialMenuExpanded = false },
+        contentAlignment = Alignment.Center
     ) {
-        // Pie chart container
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(Color.Transparent)
-                .clickable { isRadialMenuExpanded = false },
-            contentAlignment = Alignment.Center
-        ) {
-            if (isRadialMenuExpanded) {
-                if (sections.isNotEmpty()) {
-                    PieChart(
-                        sections = sections,
-                        radius = radius,
-                        onSectionClick = { index ->
-                            if (index == sections.size) {
-                                showKeyDialog = true
-                            } else {
-                                sections[index].second.invoke()
-                                isRadialMenuExpanded = false
-                            }
-                        },
-                        onAddButtonClick = { showKeyDialog = true }
-                    )
-                } else {
-                    // Show add button when no sections exist
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.DarkGray.copy(alpha = 0.3f), CircleShape)
-                            .clickable { showKeyDialog = !showKeyDialog },
-                        contentAlignment = Alignment.Center
+        if (isRadialMenuExpanded) {
+            if (sections.isNotEmpty()) {
+                PieChart(
+                    sections = sections,
+                    radius = radius,
+                    onSectionClick = { index ->
+                        if (index == sections.size) {
+                            showKeyDialog = true
+                        } else {
+                            sections[index].second.invoke()
+                            isRadialMenuExpanded = false
+                        }
+                    },
+                    onAddButtonClick = { showKeyDialog = true }
+                )
+            } else {
+                // Show add button when no sections exist
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.DarkGray.copy(alpha = 0.3f), CircleShape)
+                        .clickable { showKeyDialog = !showKeyDialog },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Text(
+                            text = "No buttons added",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        Button(
+                            onClick = { showKeyDialog = true },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                            modifier = Modifier.size(60.dp)
                         ) {
-                            Text(
-                                text = "No buttons added",
-                                color = Color.White,
-                                fontSize = 16.sp,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            Button(
-                                onClick = { showKeyDialog = true },
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                                modifier = Modifier.size(60.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    contentDescription = "Add button",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(40.dp)
-                                )
-                            }
-                            Text(
-                                text = "Tap + to add a button",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 8.dp)
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Add button",
+                                tint = Color.White,
+                                modifier = Modifier.size(40.dp)
                             )
                         }
+                        Text(
+                            text = "Tap + to add a button",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
                 }
             }
         }
+    }
 
-        // Main toggle button stays visible
-        /*
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(
-            onClick = { isRadialMenuExpanded = !isRadialMenuExpanded },
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Blue.copy(alpha = 0.7f)
-            ),
-            modifier = Modifier.size(60.dp)
-        ) {
-            Icon(
-                Icons.Default.Menu,
-                contentDescription = "Expand menu",
-                tint = Color.White
-            )
-        }
-         */
-
-        // Key selection dialog
-        if (showKeyDialog) {
-            SimpleKeySelectionDialog(
-                onKeySelected = { keyCode ->
-                    addSection(keyCode)
-                    usedKeys = usedKeys + keyCode
-                    showKeyDialog = false
-                },
-                onDismiss = { showKeyDialog = false },
-                usedKeys = usedKeys
-            )
-        }
+    if (showKeyDialog) {
+        SimpleKeySelectionDialog(
+            onKeySelected = { keyCode ->
+                addSection(keyCode)
+                usedKeys = usedKeys + keyCode
+                showKeyDialog = false
+            },
+            onDismiss = { showKeyDialog = false },
+            usedKeys = usedKeys
+        )
     }
 }
 
@@ -503,9 +479,17 @@ fun HiddenMenu(
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
 
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-
-        val relativeOffsetX = remember(offsetXRadial) { mutableStateOf(offsetXRadial / containerWidth) }
-        val relativeOffsetY = remember(offsetYRadial) { mutableStateOf(offsetYRadial / containerHeight) }
+        val relativeOffsetX = remember { mutableStateOf(offsetXRadial / containerWidth) }
+        val relativeOffsetY = remember { mutableStateOf(offsetYRadial / containerHeight) }
+        val infiniteTransition = rememberInfiniteTransition(label = "")
+        val rotation by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ), label = ""
+        )
 
         // Update relative offsets when scroll offsets change
         LaunchedEffect(offsetXRadial, offsetYRadial) {
@@ -565,6 +549,30 @@ fun HiddenMenu(
                         } else Modifier
                     )
             ) {
+                if (editMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .size(30.dp)
+                            .background(Color.Black, shape = CircleShape)
+                            .clickable {  }
+                            .border(
+                                2.dp,
+                                Color.DarkGray,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More",
+                            tint = Color.Red,
+                            modifier = Modifier.graphicsLayer(
+                                rotationZ = rotation
+                            )
+                        )
+                    }
+                }
                 Button(
                     onClick = { isRadialMenuExpanded = !isRadialMenuExpanded },
                     shape = CircleShape,

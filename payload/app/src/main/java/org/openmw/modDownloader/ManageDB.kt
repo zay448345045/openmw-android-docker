@@ -207,7 +207,6 @@ interface ModDao {
 
     @Query("SELECT * FROM mods WHERE modId = :modId")
     fun getModsByModIdFlow(modId: String): Flow<List<ModDesc>>
-
 }
 
 class Converters {
