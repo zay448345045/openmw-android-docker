@@ -65,10 +65,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.availableLists
+import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.validate
@@ -76,6 +81,7 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
 import org.openmw.modDownloader.NexusInfo.isPremium
+import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -103,7 +109,6 @@ fun SSOHome() {
 
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
-            validate()
             _mods.value = ModListManager.downloadAndParseModList()
         }
         context.dataStore.data.map { preferences ->
@@ -230,6 +235,7 @@ fun SSOHome() {
                                             }
                                             hasApiKey = apiKey.isNotEmpty()
                                             apiKeyNow = apiKey
+                                            validate()
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(

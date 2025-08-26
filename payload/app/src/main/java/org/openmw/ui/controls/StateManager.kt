@@ -165,6 +165,8 @@ object UIStateManager {
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
     var launchedActivity by mutableStateOf(false)
+
+    var isRadialMenuExpanded by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 

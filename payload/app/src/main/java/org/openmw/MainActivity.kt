@@ -120,35 +120,19 @@ class MainActivity : ComponentActivity() {
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
             val (width, height) = windowManager.currentDeviceRealSize()
 
-
-
             setContent {
                 OpenMWTheme(
                     darkTheme = true // have to force it bcs hardcode color is used
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
-                        var showInitingDialog by rememberSaveable { mutableStateOf(false) }
                         val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = true)
-                        val webViewUrls by NexusInfo.webViewUrlsFlow.collectAsState(initial = emptyList()).also {
-                            Log.d("MainActivityDebug", "Current webViewUrls: $it")
-                        }
 
                         if (hideSystemBars) {
                             hideSystemBars(this@MainActivity)
                         }
 
-                        var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
-
-                        Log.d("MainActivity", "Current webViewUrls: $webViewUrls, currentTabIndex: $currentTabIndex")
-                        if (showInitingDialog) {
-                            ProgressDialog(
-                                text = stringRes(R.string.loading)
-                            )
-                        }
-
                         LaunchedEffect(Unit) {
-                            showInitingDialog = true
                             scope.launch(Dispatchers.IO) {
                                 startObservingCodeGroup(this@MainActivity, uiScope)
                                 val configFilePath = Constants.SETTINGS_FILE
@@ -164,7 +148,6 @@ class MainActivity : ComponentActivity() {
                                 )
 //                                fileObserver = MultiPathFileObserver(pathsToWatch)
 //                                fileObserver.startWatching()
-                                showInitingDialog = false
                             }
                         }
 
@@ -183,24 +166,6 @@ class MainActivity : ComponentActivity() {
                         MoeDialog()
                         if (UIStateManager.isAppLoggingEnabled) {
                             LogsBox(logs = LogRepository.logs, fontSize = 10f, boxWidth = 300f, boxHeight = 300f)
-                        }
-
-                        // Show WebView only if there are valid URLs
-                        if (webViewUrls.isNotEmpty() && currentTabIndex in webViewUrls.indices && webViewUrls[currentTabIndex].isNotBlank()) {
-                            Log.d("MainActivity", "Showing WebViewScreen with URL: ${webViewUrls[currentTabIndex]}")
-                            WebViewScreen(
-                                urls = webViewUrls,
-                                currentTabIndex = currentTabIndex,
-                                onTabChange = { index -> currentTabIndex = index },
-                                onCloseTab = { url ->
-                                    scope.launch {
-                                        NexusInfo.closeWebViewTab(url)
-                                        if (currentTabIndex >= webViewUrls.size - 1 && currentTabIndex > 0) {
-                                            currentTabIndex -= 1
-                                        }
-                                    }
-                                }
-                            )
                         }
                     }
                 }

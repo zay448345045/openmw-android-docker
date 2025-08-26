@@ -2,7 +2,9 @@ package org.openmw.modDownloader
 
 import android.util.Log
 import com.hzy.libp7zip.P7ZipApi
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -19,6 +21,7 @@ import net.sf.sevenzipjbinding.IInArchive
 import net.sf.sevenzipjbinding.ISequentialOutStream
 import net.sf.sevenzipjbinding.PropID
 import net.sf.sevenzipjbinding.SevenZip
+import net.sf.sevenzipjbinding.SevenZip.getSevenZipVersion
 import net.sf.sevenzipjbinding.SevenZipException
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import okhttp3.internal.closeQuietly
@@ -40,6 +43,7 @@ import java.nio.charset.StandardCharsets
 suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {
         try {
+            getSevenZipVersion()
             val extractTo = File(
                 "${Constants.USER_FILE_STORAGE}/OpenMW/Mods",
                 "${mod.category}/${info.extractTo}"

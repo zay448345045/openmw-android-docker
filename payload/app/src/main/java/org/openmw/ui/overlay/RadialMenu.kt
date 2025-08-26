@@ -522,7 +522,6 @@ fun HiddenMenu(
             }
         }
 
-
         AnimatedVisibility(
             visible = !isUIHidden,
             enter = currentEnterAnimation,
@@ -539,7 +538,7 @@ fun HiddenMenu(
                     }
                     .border(
                         2.dp,
-                        if (isDragging.value) Color.Red else Color.Transparent
+                        if (isDragging.value) Color.Red else Color.Transparent, shape = CircleShape
                     )
                     .then(
                         if (editMode) {

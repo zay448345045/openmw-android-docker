@@ -1,14 +1,16 @@
 @file:OptIn(ExperimentalCoroutinesApi::class)
+@file:Suppress("DEPRECATION")
 
 package org.openmw.modDownloader
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.URLUtil
-import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -19,22 +21,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +58,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -57,24 +73,25 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import net.sf.sevenzipjbinding.ArchiveFormat
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.selectedThreadCount
+import org.openmw.modDownloader.ModListManager.validate
+import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
-import org.openmw.modDownloader.ZipUtils.nativeExtract
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
 import java.io.File
@@ -103,292 +120,350 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     NexusInfo.downloadProgressPercentMap.clear()
 
     val allMods = modDao.getAllMods()
-    //modDao.getAllModsFlow().collect { allMods ->
 
-        // Filter the DB mods by the selected mod list
-        val mods = allMods.filter { mod ->
-            mod.onLists?.contains(modList) == true
-        }
-
+    // Filter the DB mods by the selected mod list
+    val mods = allMods.filter { mod ->
+        mod.onLists?.contains(modList) == true
+    }
 
     coroutineScope {
+        validate()
         mods.mapIndexed { index, mod ->
             async {
-                        Log.i(
-                            "ProcessModList",
-                            "Processing mod ${index + 1}/${mods.size} (${mod.slug})"
-                        )
-                        when {
-                            mod.url.contains("nexusmods.com") -> {
-                                val currentUnixTimestamp = Instant.now().epochSecond
+                Log.i(
+                    "ProcessModList",
+                    "Processing mod ${index + 1}/${mods.size} (${mod.slug})"
+                )
+                when {
+                    mod.url.contains("nexusmods.com") -> {
+                        val currentUnixTimestamp = Instant.now().epochSecond
 
-                                // Step 1: Get updated DownloadInfo list with nexusFileId values
-                                val updatedInfoList = try {
-                                    getFileIds(context, mod) // Fetch nexusFileId for all DownloadInfo objects
-                                } catch (e: Exception) {
-                                    Log.i("ProcessModList", "Failed to fetch file IDs for ${mod.slug}: ${e.message}")
-                                    mod.downloadInfo // Fallback to original list on error
+                        // Step 1: Get updated DownloadInfo list with nexusFileId values
+                        val updatedInfoList = try {
+                            getFileIds(context, mod) // Fetch nexusFileId for all DownloadInfo objects
+                        } catch (e: Exception) {
+                            Log.i("ProcessModList", "Failed to fetch file IDs for ${mod.slug}: ${e.message}")
+                            mod.downloadInfo // Fallback to original list on error
+                        }
+
+                        // Step 2: Process each DownloadInfo for direct download links or non-premium actions
+                        val finalInfoList = updatedInfoList.map { info ->
+                            var updatedInfo = info
+
+                            // Refresh direct download link if expired
+                            val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
+                            val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+
+                            if (isPremium) {
+                                if (isExpired && updatedInfo.nexusFileId != null) {
+                                    try {
+                                        updatedInfo = getDirectDownload(context, mod, updatedInfo)
+                                    } catch (e: Exception) {
+                                        Log.i("ProcessModList", "Failed to fetch direct download for ${mod.slug}: ${e.message}")
+                                    }
+                                }
+                            }
+                            updatedInfo
+                        }
+
+                        // Update the mod with the new DownloadInfo list
+                        val updatedMod = mod.copy(downloadInfo = finalInfoList)
+                        modDao.updateMod(updatedMod)
+                    }
+
+                    mod.url.startsWith("/") -> {
+                        Log.d(
+                            "ProcessModList",
+                            "Processing local file for ${mod.slug}: ${mod.url}"
+                        )
+                        try {
+                            val directDownloadUrl = "https://modding-openmw.com${mod.url}"
+                            val fileName =
+                                mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
+                                    ?: "${mod.slug}.zip"
+
+                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                info.copy(
+                                    directDownload = directDownloadUrl,
+                                    fileName = fileName
+                                )
+                            }
+
+                            val updatedMod = mod.copy(
+                                downloadInfo = updatedDownloadInfo,
+                                dlUrl = directDownloadUrl
+                            )
+
+                            modDao.insertOrUpdateMod(updatedMod)
+                        } catch (e: Exception) {
+                            Log.i(
+                                "ProcessModList",
+                                "Failed to fetch a direct download link: ${e.message}"
+                            )
+                        }
+                    }
+
+                    mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
+                        mod.downloadInfo.forEach { info ->
+                            if (info.directDownload.isNullOrEmpty()) {
+                                fetchGitLabProjectId(mod, modDao)
+                            } else {
+                                Log.d(
+                                    "fetchGitLabProjectId",
+                                    "Download Link and Filename already exists for ${mod.slug}, skipping"
+                                )
+                            }
+                        }
+                    }
+
+                    mod.url.startsWith("https://github.com/") -> {
+                        // Nothing yet
+                    }
+
+                    mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
+                        Log.d(
+                            "ProcessModList",
+                            "Processing Tamriel Rebuilt URL for ${mod.slug}: ${mod.url}"
+                        )
+                        try {
+                            // Make HTTP request to get page content
+                            val response = java.net.URL(mod.url).readText()
+                            // Find Google Drive URLs using regex
+                            val pattern = Regex("https://drive.google.com/.*?usp=sharing")
+                            val matches =
+                                pattern.findAll(response).map { it.value }.toList()
+
+                            // Select index based on URL ending
+                            val index = if (mod.url.endsWith("resources")) 1 else 0
+
+                            // Ensure we have a valid match
+                            if (matches.isNotEmpty() && index < matches.size) {
+                                val directDownloadUrl = matches[index]
+                                val fileName = mod.url.substringAfterLast('/')
+                                    .takeIf { it.isNotBlank() }
+                                    ?: "${mod.slug}.zip"
+
+                                val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                    info.copy(
+                                        directDownload = directDownloadUrl,
+                                        fileName = fileName
+                                    )
                                 }
 
-                                // Step 2: Process each DownloadInfo for direct download links or non-premium actions
-                                val finalInfoList = updatedInfoList.map { info ->
-                                    var updatedInfo = info
+                                val updatedModDownload =
+                                    mod.copy(downloadInfo = updatedDownloadInfo)
+                                modDao.insertOrUpdateMod(updatedModDownload)
 
-                                    // Refresh direct download link if expired
-                                    val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
-                                    val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+                                val updatedMod = mod.copy(
+                                    dlUrl = directDownloadUrl
+                                )
 
+                                modDao.updateMod(updatedMod)
+                            } else {
+                                Log.i(
+                                    "ProcessModList",
+                                    "No valid Google Drive URL found for ${mod.slug}"
+                                )
+                            }
+                        } catch (e: Exception) {
+                            Log.i(
+                                "ProcessModList",
+                                "Failed to process Tamriel Rebuilt URL: ${e.message}"
+                            )
+                        }
+                    }
+
+                    mod.url.startsWith("https://baturin.org") -> {
+                        Log.d(
+                            "ProcessModList",
+                            "Processing local file for ${mod.slug}: ${mod.url}"
+                        )
+                        try {
+                            val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
+                            val fileName = "${mod.slug.replace("-", "_")}.zip"
+
+                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                info.copy(
+                                    directDownload = directDownloadUrl,
+                                    fileName = fileName
+                                )
+                            }
+
+                            val updatedMod = mod.copy(
+                                downloadInfo = updatedDownloadInfo,
+                                dlUrl = directDownloadUrl
+                            )
+
+                            modDao.insertOrUpdateMod(updatedMod)
+                        } catch (e: Exception) {
+                            Log.i(
+                                "ProcessModList",
+                                "Failed to fetch a direct download link: ${e.message}"
+                            )
+                        }
+                    }
+
+                    mod.url.startsWith("https://drive.google") -> {
+                        Log.d(
+                            "ProcessModList",
+                            "Processing Google Drive URL for ${mod.slug}: ${mod.url}"
+                        )
+                        try {
+                            // Extract file ID from Google Drive URL
+                            val pattern = Regex(".*file/d/(.*?)/")
+                            val match = pattern.find(mod.url)
+
+                            if (match != null) {
+                                val fileId = match.groupValues[1]
+                                val directDownloadUrl =
+                                    "https://drive.usercontent.google.com/download?id=$fileId&confirm=xxx"
+                                val fileName = mod.url.substringAfterLast('/')
+                                    .takeIf { it.isNotBlank() }
+                                    ?: "${mod.slug}.zip"
+
+                                val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                    info.copy(
+                                        directDownload = directDownloadUrl,
+                                        fileName = fileName
+                                    )
+                                }
+
+                                val updatedModDownload =
+                                    mod.copy(downloadInfo = updatedDownloadInfo)
+                                modDao.insertOrUpdateMod(updatedModDownload)
+
+                                val updatedMod = mod.copy(
+                                    dlUrl = directDownloadUrl
+                                )
+
+                                modDao.updateMod(updatedMod)
+                            } else {
+                                Log.e(
+                                    "ProcessModList",
+                                    "Couldn't extract Google Drive file ID for ${mod.slug}"
+                                )
+                                Log.e("ProcessModList", "Skipping ${mod.slug}")
+                            }
+                        } catch (e: Exception) {
+                            Log.e(
+                                "ProcessModList",
+                                "Failed to process Google Drive URL for ${mod.slug}: ${e.message}"
+                            )
+                        }
+                    }
+                }
+                val downloadResults = mutableListOf<Pair<DownloadInfo, Boolean>>()
+                for (info in mod.downloadInfo) {
+                    runSemaphore.withPermit {
+                        if (!onlySync) {
+                            try {
+                                val destination = File(
+                                    "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                    "${info.fileName}"
+                                )
+
+                                if (destination.exists()) {
+                                    Log.d(
+                                        "DownloadSkip",
+                                        "File already exists for ${mod.slug}, skipping download"
+                                    )
                                     if (isPremium) {
-                                        if (isExpired && updatedInfo.nexusFileId != null) {
+                                        NexusInfo.downloadProgressMap[mod.slug] =
+                                            "${mod.name} Downloaded"
+                                        NexusInfo.downloadProgressPercentMap[mod.slug] = 100
+                                        NexusInfo.downloadSpeedMap.remove(mod.slug)
+                                        downloadResults.add(info to true)
+                                    }
+                                } else {
+                                    when {
+                                        mod.url.contains("nexusmods.com") -> {
+                                            if (!isPremium) {
+                                                NexusInfo.openWebView(url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}")
+
+                                            } else {
+                                                if (!info.directDownload.isNullOrEmpty()) {
+                                                    downloadModFile(mod, info)
+                                                    downloadResults.add(info to true)
+                                                }
+                                            }
+                                        }
+
+                                        else -> {
+                                            if (!info.directDownload.isNullOrEmpty()) {
+                                                downloadModFile(mod, info)
+                                                downloadResults.add(info to true)
+                                            }
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                Log.e(
+                                    "ProcessModList",
+                                    "Failed to download file for ${mod.slug}: ${e.message}",
+                                    e
+                                )
+                                NexusInfo.downloadProgressMap[mod.slug] =
+                                    "Failed to download ${mod.name}"
+                                NexusInfo.downloadProgressPercentMap[mod.slug] = 0
+                                downloadResults.add(info to false)
+                            } finally {
+                                NexusInfo.downloadSpeedMap.remove(mod.slug)
+                            }
+                        } else {
+                            downloadResults.add(info to false)
+                        }
+                        val completionFilePath = "${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${mod.category}/${info.extractTo}/completed.txt"
+                        val completionFile = File(completionFilePath)
+                        if (allowExtract && downloadResults.any { it.second }) {
+                            downloadResults.forEach { (info, success) ->
+                                if (success && File(
+                                        "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                        "${info.fileName}"
+                                    ).exists()
+                                ) {
+                                    val alreadyExtracted = if (completionFile.exists()) {
+                                        val completedFiles =
+                                            completionFile.readLines().map { it.trim() }
+                                        completedFiles.contains(info.fileName)
+                                    } else {
+                                        false
+                                    }
+
+                                    if (!alreadyExtracted) {
+                                        extractModFile(mod, info)
+                                        CoroutineScope(Dispatchers.IO).launch {
                                             try {
-                                                updatedInfo = getDirectDownload(context, mod, updatedInfo)
+                                                // Ensure parent directory exists
+                                                completionFile.parentFile?.mkdirs()
+
+                                                // Append the extracted filename to completion file
+                                                if (completionFile.exists()) {
+                                                    completionFile.appendText("${info.fileName}\n")
+                                                } else {
+                                                    completionFile.writeText("${info.fileName}\n")
+                                                }
+
+                                                Log.i("FileTracker", "Added ${info.fileName} to completion tracker at: ${completionFile.absolutePath}")
                                             } catch (e: Exception) {
-                                                Log.i("ProcessModList", "Failed to fetch direct download for ${mod.slug}: ${e.message}")
+                                                Log.e("FileTracker", "Failed to update completion file", e)
                                             }
                                         }
                                     } else {
-                                        val fileName = info.fileName ?: "${mod.slug}.zip"
-                                        val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
-                                        if (!destination.exists()) {
-                                            // For non-premium users, open WebView for manual download
-                                            NexusInfo.openWebView("https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}")
-                                        } else {
-                                            Log.d("DownloadSkip", "File already exists for ${mod.slug}, skipping download")
-                                        }
-                                    }
-
-                                    updatedInfo // Return the updated DownloadInfo for the new list
-                                }
-
-                                // Update the mod with the new DownloadInfo list
-                                val updatedMod = mod.copy(downloadInfo = finalInfoList)
-                                modDao.updateMod(updatedMod)
-                            }
-
-                            mod.url.startsWith("/") -> {
-                                Log.d(
-                                    "ProcessModList",
-                                    "Processing local file for ${mod.slug}: ${mod.url}"
-                                )
-                                try {
-                                    val directDownloadUrl = "https://modding-openmw.com${mod.url}"
-                                    val fileName =
-                                        mod.url.substringAfterLast('/').takeIf { it.isNotBlank() }
-                                            ?: "${mod.slug}.zip"
-
-                                    val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                        info.copy(
-                                            directDownload = directDownloadUrl,
-                                            fileName = fileName
-                                        )
-                                    }
-
-                                    val updatedMod = mod.copy(
-                                        downloadInfo = updatedDownloadInfo,
-                                        dlUrl = directDownloadUrl
-                                    )
-
-                                    modDao.insertOrUpdateMod(updatedMod)
-                                } catch (e: Exception) {
-                                    Log.i(
-                                        "ProcessModList",
-                                        "Failed to fetch a direct download link: ${e.message}"
-                                    )
-                                }
-                            }
-
-                            mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
-                                mod.downloadInfo.forEach { info ->
-                                    if (info.directDownload.isNullOrEmpty()) {
-                                        fetchGitLabProjectId(mod, modDao)
-                                    } else {
-                                        Log.d(
-                                            "fetchGitLabProjectId",
-                                            "Download Link and Filename already exists for ${mod.slug}, skipping"
-                                        )
-                                    }
-                                }
-                            }
-
-                            mod.url.startsWith("https://github.com/") -> {
-                                // Nothing yet
-                            }
-
-                            mod.url.startsWith("http://www.tamriel-rebuilt.org") -> {
-                                Log.d(
-                                    "ProcessModList",
-                                    "Processing Tamriel Rebuilt URL for ${mod.slug}: ${mod.url}"
-                                )
-                                try {
-                                    // Make HTTP request to get page content
-                                    val response = java.net.URL(mod.url).readText()
-                                    // Find Google Drive URLs using regex
-                                    val pattern = Regex("https://drive.google.com/.*?usp=sharing")
-                                    val matches =
-                                        pattern.findAll(response).map { it.value }.toList()
-
-                                    // Select index based on URL ending
-                                    val index = if (mod.url.endsWith("resources")) 1 else 0
-
-                                    // Ensure we have a valid match
-                                    if (matches.isNotEmpty() && index < matches.size) {
-                                        val directDownloadUrl = matches[index]
-                                        val fileName = mod.url.substringAfterLast('/')
-                                            .takeIf { it.isNotBlank() }
-                                            ?: "${mod.slug}.zip"
-
-                                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                            info.copy(
-                                                directDownload = directDownloadUrl,
-                                                fileName = fileName
-                                            )
-                                        }
-
-                                        val updatedModDownload =
-                                            mod.copy(downloadInfo = updatedDownloadInfo)
-                                        modDao.insertOrUpdateMod(updatedModDownload)
-
-                                        val updatedMod = mod.copy(
-                                            dlUrl = directDownloadUrl
-                                        )
-
-                                        modDao.updateMod(updatedMod)
-                                    } else {
-                                        Log.i(
-                                            "ProcessModList",
-                                            "No valid Google Drive URL found for ${mod.slug}"
-                                        )
-                                    }
-                                } catch (e: Exception) {
-                                    Log.i(
-                                        "ProcessModList",
-                                        "Failed to process Tamriel Rebuilt URL: ${e.message}"
-                                    )
-                                }
-                            }
-
-                            mod.url.startsWith("https://baturin.org") -> {
-                                Log.d(
-                                    "ProcessModList",
-                                    "Processing local file for ${mod.slug}: ${mod.url}"
-                                )
-                                try {
-                                    val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
-                                    val fileName = "${mod.slug.replace("-", "_")}.zip"
-
-                                    val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                        info.copy(
-                                            directDownload = directDownloadUrl,
-                                            fileName = fileName
-                                        )
-                                    }
-
-                                    val updatedMod = mod.copy(
-                                        downloadInfo = updatedDownloadInfo,
-                                        dlUrl = directDownloadUrl
-                                    )
-
-                                    modDao.insertOrUpdateMod(updatedMod)
-                                } catch (e: Exception) {
-                                    Log.i(
-                                        "ProcessModList",
-                                        "Failed to fetch a direct download link: ${e.message}"
-                                    )
-                                }
-                            }
-
-                            mod.url.startsWith("https://drive.google") -> {
-                                Log.d(
-                                    "ProcessModList",
-                                    "Processing Google Drive URL for ${mod.slug}: ${mod.url}"
-                                )
-                                try {
-                                    // Extract file ID from Google Drive URL
-                                    val pattern = Regex(".*file/d/(.*?)/")
-                                    val match = pattern.find(mod.url)
-
-                                    if (match != null) {
-                                        val fileId = match.groupValues[1]
-                                        val directDownloadUrl =
-                                            "https://drive.usercontent.google.com/download?id=$fileId&confirm=xxx"
-                                        val fileName = mod.url.substringAfterLast('/')
-                                            .takeIf { it.isNotBlank() }
-                                            ?: "${mod.slug}.zip"
-
-                                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                            info.copy(
-                                                directDownload = directDownloadUrl,
-                                                fileName = fileName
-                                            )
-                                        }
-
-                                        val updatedModDownload =
-                                            mod.copy(downloadInfo = updatedDownloadInfo)
-                                        modDao.insertOrUpdateMod(updatedModDownload)
-
-                                        val updatedMod = mod.copy(
-                                            dlUrl = directDownloadUrl
-                                        )
-
-                                        modDao.updateMod(updatedMod)
-                                    } else {
-                                        Log.e(
-                                            "ProcessModList",
-                                            "Couldn't extract Google Drive file ID for ${mod.slug}"
-                                        )
-                                        Log.e("ProcessModList", "Skipping ${mod.slug}")
-                                    }
-                                } catch (e: Exception) {
-                                    Log.e(
-                                        "ProcessModList",
-                                        "Failed to process Google Drive URL for ${mod.slug}: ${e.message}"
-                                    )
-                                }
-                            }
-                        }
-                        val downloadResults = mutableListOf<Pair<DownloadInfo, Boolean>>()
-                        for (info in mod.downloadInfo) {
-                            runSemaphore.withPermit {
-                                if (!info.directDownload.isNullOrEmpty() && !onlySync) {
-                                    try {
-                                        if (isPremium) {
-                                            downloadModFile(mod, info)
-                                            downloadResults.add(info to true)
-                                        } else {
-                                            downloadResults.add(info to true)
-                                        }
-                                    } catch (e: Exception) {
-                                        Log.e(
-                                            "ProcessModList",
-                                            "Failed to download file for ${mod.slug}: ${e.message}",
-                                            e
-                                        )
-                                        NexusInfo.downloadProgressMap[mod.slug] =
-                                            "Failed to download ${mod.name}"
-                                        NexusInfo.downloadProgressPercentMap[mod.slug] = 0
-                                        downloadResults.add(info to false)
-                                    } finally {
-                                        NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                    }
-                                } else {
-                                    downloadResults.add(info to false)
-                                }
-                                if (ModListManager.allowExtract && downloadResults.any { it.second }) {
-                                    downloadResults.forEach { (info, success) ->
-                                        if (success && File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", "${info.fileName}").exists()) {
-                                            extractModFile(mod, info)
-                                        }
+                                        extractionProgressMap[mod.slug] = "${mod.name} Extracted"
+                                        extractionProgressPercentMap[mod.slug] = 100f
+                                        Log.i("FileTracker", "${info.fileName} already extracted, skipping")
                                     }
                                 }
                             }
                         }
                     }
-                }.awaitAll()
+                }
+            }
+        }.awaitAll()
+    }
 
-        }
-
-        Log.d("ProcessModList", "Total updated mods: ${mods.size}")
-        processing = false
+    Log.d("ProcessModList", "Total updated mods: ${mods.size}")
+    processing = false
 }
 
 @OptIn(DelicateCoroutinesApi::class)
@@ -872,29 +947,106 @@ object ModListManager {
 @SuppressLint("JavascriptInterface", "SetJavaScriptEnabled")
 @Composable
 fun WebViewScreen(
-    urls: List<String>,
+    tabs: List<WebTab>,
     currentTabIndex: Int,
     onTabChange: (Int) -> Unit,
-    onCloseTab: (String) -> Unit
+    onCloseTab: (String) -> Unit,
+    viewModel: DownloadViewModel = viewModel()
 ) {
+    var isLoading by remember { mutableStateOf(true) }
+
+
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(customColor)
     ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
         Column {
+            val statusPriority = mapOf(
+                ModStatus.DOWNLOADING to 0,
+                ModStatus.EXTRACTING to 1,
+                ModStatus.IDLE to 2,
+                ModStatus.COMPLETED to 3
+            )
+
+            val activeDownloads by remember(downloadProgressMap, viewModel.completedDownloads) {
+                derivedStateOf {
+                    downloadProgressMap
+                        .filter { (modId, _) -> modId !in viewModel.completedDownloads }
+                        .toList()
+                        .sortedBy { (modId, _) -> statusPriority[getModStatus(modId)] ?: 4 }
+                }
+            }
+
+            if (activeDownloads.isNotEmpty()) {
+                Text(
+                    text = "Downloads:",
+                    modifier = Modifier.padding(8.dp),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            activeDownloads.forEach { (modId, progress) ->
+                val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
+                val isDownloading = extractionStatus.contains("Waiting")
+                val isExtracting = extractionStatus.contains("Extracting")
+
+                if (!progress.contains("Downloaded") && isDownloading || isExtracting) {
+                    Row(
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .fillMaxWidth()
+                            .background(customColor)
+                    ) {
+                        Text(
+                            text = if (isDownloading) {
+                                progress.replace("Downloaded", "")
+                            } else {
+                                extractionStatus
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (isDownloading) {
+                                "${NexusInfo.downloadProgressPercentMap[modId] ?: 0}% (${NexusInfo.downloadSpeedMap[modId] ?: 0} KB/s)"
+                            } else {
+                                "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%"
+                            },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+
+                    // Progress bar for download or extraction
+                    LinearProgressIndicator(
+                        progress = if (isDownloading) {
+                            (NexusInfo.downloadProgressPercentMap[modId] ?: 0) / 100f
+                        } else {
+                            (extractionProgressPercentMap[modId] ?: 0f) / 100f
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .padding(horizontal = 8.dp)
+                    )
+                }
+            }
             Row {
                 IconButton(
                     onClick = {
-                        if (urls.isNotEmpty() && currentTabIndex in urls.indices) {
-                            onCloseTab(urls[currentTabIndex])
+                        if (tabs.isNotEmpty() && currentTabIndex in tabs.indices) {
+                            onCloseTab(tabs[currentTabIndex].id)
                         }
                     }
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Close Tab")
                 }
-                // Tab bar
-                if (urls.size > 1) {
+                if (tabs.size > 1) {
                     ScrollableTabRow(
                         selectedTabIndex = currentTabIndex,
                         modifier = Modifier
@@ -903,7 +1055,7 @@ fun WebViewScreen(
                         edgePadding = 0.dp,
                         divider = {}
                     ) {
-                        urls.forEachIndexed { index, url ->
+                        tabs.forEachIndexed { index, tab ->
                             Tab(
                                 selected = currentTabIndex == index,
                                 onClick = { onTabChange(index) },
@@ -929,144 +1081,143 @@ fun WebViewScreen(
                 }
             }
 
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            setSupportZoom(true)
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                            allowContentAccess = true
-                            allowFileAccess = true
-                            allowFileAccessFromFileURLs = true
-                            allowUniversalAccessFromFileURLs = true
-                        }
-
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onShowFileChooser(
-                                webView: WebView?,
-                                filePathCallback: ValueCallback<Array<Uri>>?,
-                                fileChooserParams: FileChooserParams?
-                            ): Boolean {
-                                // Handle file uploads if needed
-                                return super.onShowFileChooser(webView, filePathCallback, fileChooserParams)
+            // Wrap AndroidView in a key block to force recreation when tabs or currentTabIndex change
+            key(tabs.hashCode(), currentTabIndex) {
+                AndroidView(
+                    factory = { context ->
+                        WebView(context).apply {
+                            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                setSupportZoom(true)
+                                builtInZoomControls = true
+                                displayZoomControls = false
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                                allowContentAccess = true
+                                allowFileAccess = true
+                                allowFileAccessFromFileURLs = true
+                                allowUniversalAccessFromFileURLs = true
                             }
-                        }
 
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?
-                            ): Boolean {
-                                view?.loadUrl(request?.url.toString())
-                                return true
-                            }
-                        }
-
-                        // Add download listener
-                        setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
-                            val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
-
-                            // Close the tab or WebView when download starts
-                            if (urls.isNotEmpty()) {
-                                if (urls.size == 1) {
-                                    // If only one tab exists, close the entire WebView
-                                    onCloseTab(urls[0])  // Close the single tab
-                                } else if (currentTabIndex in urls.indices) {
-                                    // If multiple tabs exist, close just the current tab
-                                    onCloseTab(urls[currentTabIndex])
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    isLoading = newProgress < 100
                                 }
                             }
 
-                            CoroutineScope(Dispatchers.IO).launch {
-                                try {
-                                    val outputFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    isLoading = true
+                                }
 
-                                    val connection = URL(url).openConnection() as HttpURLConnection
-                                    connection.connect()
-                                    val fileLength = connection.contentLengthLong
-                                    val inputStream: InputStream = connection.inputStream
-                                    val outputStream = FileOutputStream(outputFile)
-                                    var totalBytesRead: Long = 0
-                                    val buffer = ByteArray(65536)
-                                    val startTime = System.currentTimeMillis()
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    isLoading = false
+                                }
 
-                                    inputStream.use { input ->
-                                        outputStream.use { output ->
-                                            while (true) {
-                                                val bytesRead = input.read(buffer)
-                                                if (bytesRead == -1) break
-                                                output.write(buffer, 0, bytesRead)
-                                                totalBytesRead += bytesRead
-                                                if (fileLength > 0) {
-                                                    val progress = ((totalBytesRead * 100) / fileLength).toInt()
-                                                    val elapsedTime = (System.currentTimeMillis() - startTime) / 1000.0
-                                                    val speedKBs = if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    view?.loadUrl(request?.url.toString())
+                                    return true
+                                }
+                            }
 
-                                                    NexusInfo.downloadProgressMap[fileName] = "Downloading $fileName"
-                                                    NexusInfo.downloadProgressPercentMap[fileName] = progress
-                                                    NexusInfo.downloadSpeedMap[fileName] = speedKBs
-                                                }
-                                            }
+                            setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                                val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                                Log.d("WebViewScreen", "Download started for $fileName, currentTabIndex: $currentTabIndex, tabs: $tabs")
+
+                                // Find the tab associated with the download URL or filename
+                                val tabToClose = tabs.firstOrNull { it.fileName == fileName || it.url == url }
+                                    ?: tabs.getOrNull(currentTabIndex)
+
+                                if (tabToClose != null) {
+                                    // Update the tab with the filename if not already set
+                                    if (tabToClose.fileName == null) {
+                                        CoroutineScope(Dispatchers.Default).launch {
+                                            NexusInfo.updateTabFileName(tabToClose.id, fileName)
                                         }
                                     }
 
-                                    // Optional: Notify completion
-                                    NexusInfo.downloadProgressMap[fileName] = "$fileName downloaded"
-                                } catch (e: Exception) {
-                                    NexusInfo.downloadProgressMap[fileName] = "Download failed: ${e.message}"
+                                    Log.d("WebViewScreen", "Closing tab with ID: ${tabToClose.id} for file: $fileName")
+                                    onCloseTab(tabToClose.id)
+                                } else {
+                                    Log.w("WebViewScreen", "No tab found to close for file: $fileName, tabs=$tabs, currentTabIndex=$currentTabIndex")
+                                }
+
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    try {
+                                        val outputFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", fileName)
+                                        Log.d("WebViewScreen", "Starting download to: ${outputFile.absolutePath}")
+                                        val connection = URL(url).openConnection() as HttpURLConnection
+                                        connection.connect()
+                                        val fileLength = connection.contentLengthLong
+                                        val inputStream: InputStream = connection.inputStream
+                                        val outputStream = FileOutputStream(outputFile)
+                                        var totalBytesRead: Long = 0
+                                        val buffer = ByteArray(65536)
+                                        val startTime = System.currentTimeMillis()
+
+                                        inputStream.use { input ->
+                                            outputStream.use { output ->
+                                                while (true) {
+                                                    val bytesRead = input.read(buffer)
+                                                    if (bytesRead == -1) break
+                                                    output.write(buffer, 0, bytesRead)
+                                                    totalBytesRead += bytesRead
+                                                    if (fileLength > 0) {
+                                                        val progress = ((totalBytesRead * 100) / fileLength).toInt()
+                                                        val elapsedTime = (System.currentTimeMillis() - startTime) / 1000.0
+                                                        val speedKBs = if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+                                                        downloadProgressMap[fileName] = "Downloading $fileName"
+                                                        NexusInfo.downloadProgressPercentMap[fileName] = progress
+                                                        NexusInfo.downloadSpeedMap[fileName] = speedKBs
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Log.d("WebViewScreen", "Download completed for $fileName")
+                                        downloadProgressMap[fileName] = "$fileName downloaded"
+                                        viewModel.markAsCompleted(fileName)
+                                    } catch (e: Exception) {
+                                        Log.e("WebViewScreen", "Download failed for $fileName: ${e.message}")
+                                        downloadProgressMap[fileName] = "Download failed: ${e.message}"
+                                    }
                                 }
                             }
 
+                            val cookieManager = CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
 
-                            /*
-                            // Handle the download using DownloadManager
-                            val request = DownloadManager.Request(Uri.parse(url))
-                                .setMimeType(mimetype)
-                                .addRequestHeader("User-Agent", userAgent)
-                                .setDescription("Downloading file...")
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setDestinationInExternalPublicDir(
-                                    Environment.DIRECTORY_DOWNLOADS,
-                                    URLUtil.guessFileName(url, contentDisposition, mimetype)
-                                )
-
-                            val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                            downloadManager.enqueue(request)
-
-                            Toast.makeText(
-                                context,
-                                "Downloading file...",
-                                Toast.LENGTH_LONG
-                            ).show()
-
-                             */
+                            tabs.getOrNull(currentTabIndex)?.url?.let { loadUrl(it) }
                         }
-
-                        val cookieManager = CookieManager.getInstance()
-                        cookieManager.setAcceptCookie(true)
-                        cookieManager.setAcceptThirdPartyCookies(this, true)
-
-                        // Load the URL based on currentTabIndex
-                        /*
-                        val urlToLoad = urls.getOrNull(currentTabIndex)
-                        if (!urlToLoad.isNullOrBlank()) {
-                            loadUrl(urlToLoad)
+                    },
+                    update = { webView ->
+                        val urlToLoad = tabs.getOrNull(currentTabIndex)?.url
+                        if (!urlToLoad.isNullOrBlank() && webView.url != urlToLoad) {
+                            Log.d("WebViewScreen", "Updating WebView to load URL: $urlToLoad")
+                            webView.loadUrl(urlToLoad)
                         }
-                         */
-                    }
-                },
-                update = { webView ->
-                    val urlToLoad = urls.getOrNull(currentTabIndex)
-                    if (!urlToLoad.isNullOrBlank()) {
-                        webView.loadUrl(urlToLoad)
-                    }
-                }
-            )
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+}
+
+class DownloadViewModel : ViewModel() {
+    val completedDownloads = mutableStateSetOf<String>()
+
+    fun markAsCompleted(modId: String) {
+        completedDownloads.add(modId)
+        // Clean up after a short delay to show completion
+        viewModelScope.launch {
+            delay(2000) // Wait 2 seconds before cleanup
+            NexusInfo.downloadProgressMap.remove(modId)
+            NexusInfo.downloadProgressPercentMap.remove(modId)
+            NexusInfo.downloadSpeedMap.remove(modId)
+            completedDownloads.remove(modId)
         }
     }
 }

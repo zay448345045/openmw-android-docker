@@ -34,12 +34,10 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.ClickableText
-import androidx.compose.material.Divider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,26 +70,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
-import androidx.room.Embedded
 import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import androidx.room.Relation
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
@@ -99,13 +90,9 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
@@ -118,17 +105,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
-import net.sf.sevenzipjbinding.ArchiveFormat
 import org.openmw.Constants
-import org.openmw.modDownloader.ModListManager.applicationContext
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
-import org.openmw.modDownloader.NexusInfo.extractionProgressMap
-import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.activeMods
-import org.openmw.modDownloader.ZipUtils.nativeExtract
 import org.openmw.ui.controls.UIStateManager.customColor
 import java.io.File
 import java.io.FileOutputStream
@@ -1115,97 +1097,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
 
                                             Button(
                                                 onClick = {
-                                                    scope.launch(Dispatchers.IO) {
-                                                        val fileName =
-                                                            info.fileName ?: "${mod.slug}.zip"
-                                                        val destination =
-                                                            File(
-                                                                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                                fileName
-                                                            )
-
-                                                        val extractTo = File(
-                                                            "${Constants.USER_FILE_STORAGE}/OpenMW/Mods",
-                                                            "${mod.category}/${info.extractTo}"
-                                                        )
-                                                        extractTo.mkdirs()
-
-                                                        val archiveFormat = when {
-                                                            fileName.endsWith(".zip") -> ArchiveFormat.ZIP
-                                                            fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                                                            fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                                                            fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                                                            fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
-                                                            fileName.endsWith(".tar") -> ArchiveFormat.TAR
-                                                            fileName.endsWith(".xz") -> {
-                                                                Log.w(
-                                                                    "ProcessModList",
-                                                                    "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
-                                                                )
-                                                                ArchiveFormat.ZIP
-                                                            }
-
-                                                            else -> {
-                                                                Log.w(
-                                                                    "ProcessModList",
-                                                                    "Unknown archive format for ${mod.slug}, defaulting to ZIP"
-                                                                )
-                                                                ArchiveFormat.ZIP
-                                                            }
-                                                        }
-                                                        var totalFiles = 0
-                                                        var processedFiles = 0
-                                                        nativeExtract(
-                                                            pathFrom = destination.absolutePath,
-                                                            pathTo = extractTo.absolutePath,
-                                                            archiveFormat = archiveFormat,
-                                                            listener = object :
-                                                                ZipUtils.NameProgressListener {
-                                                                override fun onStart() {
-                                                                    extractionProgressMap[mod.slug] =
-                                                                        "Starting extraction for ${mod.name}"
-                                                                    extractionProgressPercentMap[mod.slug] =
-                                                                        0f
-                                                                }
-
-                                                                override fun onGetFileNum(num: Int) {
-                                                                    totalFiles = num
-                                                                    extractionProgressMap[mod.slug] =
-                                                                        "Extracting ${mod.name} ($num files)"
-                                                                }
-
-                                                                override fun onProgressUpdate(
-                                                                    item: String,
-                                                                    fileSize: Long
-                                                                ) {
-                                                                    processedFiles++
-                                                                    val progressPercent =
-                                                                        if (totalFiles > 0f) (processedFiles * 100f) / totalFiles else 0f
-                                                                    extractionProgressMap[mod.slug] =
-                                                                        "Extracting ${mod.name}: $item"
-                                                                    extractionProgressPercentMap[mod.slug] =
-                                                                        progressPercent
-                                                                }
-
-                                                                override fun onError(message: String) {
-                                                                    extractionProgressMap[mod.slug] =
-                                                                        "Extraction error for ${mod.name}: $message"
-                                                                    extractionProgressPercentMap[mod.slug] =
-                                                                        0f
-                                                                    Log.e(
-                                                                        "ProcessModList",
-                                                                        "Extraction error for ${mod.slug}: $message"
-                                                                    )
-                                                                }
-
-                                                                override fun onCompleted() {
-                                                                    extractionProgressMap[mod.slug] =
-                                                                        "${mod.name} Extracted"
-                                                                    extractionProgressPercentMap[mod.slug] =
-                                                                        100f
-                                                                }
-                                                            }
-                                                        )
+                                                    CoroutineScope(Dispatchers.IO).launch {
+                                                        extractModFile(mod, info)
                                                     }
                                                 },
                                                 colors = ButtonDefaults.buttonColors(

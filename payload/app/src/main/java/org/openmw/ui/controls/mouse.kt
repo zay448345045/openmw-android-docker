@@ -105,7 +105,9 @@ fun MouseIcon() {
 @Composable
 fun ScrollWheelIndicator(
     containerWidth: Float,
-    containerHeight: Float
+    containerHeight: Float,
+    offsetXScroll: Float,
+    offsetYScroll: Float
 ) {
     val context = LocalContext.current
     val scrollState = remember { Animatable(0f) }
@@ -116,18 +118,16 @@ fun ScrollWheelIndicator(
     val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
     val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-    val offsetXScroll by getOffsetXScroll(context).collectAsState(initial = 0f)
-    val offsetYScroll by getOffsetYScroll(context).collectAsState(initial = 0f)
     val controllerConnected = isControllerConnected(context)
 
-    // Use mutableStateOf for reactive updates
-    val relativeOffsetX = remember { mutableStateOf(offsetXScroll!! / containerWidth) }
-    val relativeOffsetY = remember { mutableStateOf(offsetYScroll!! / containerHeight) }
+    // Initialize relativeOffsetX and relativeOffsetY with initial values
+    val relativeOffsetX = remember(offsetXScroll) { mutableStateOf(offsetXScroll / containerWidth) }
+    val relativeOffsetY = remember(offsetYScroll) { mutableStateOf(offsetYScroll / containerHeight) }
 
     // Update relative offsets when scroll offsets change
     LaunchedEffect(offsetXScroll, offsetYScroll) {
-        relativeOffsetX.value = (offsetXScroll ?: 0f) / containerWidth
-        relativeOffsetY.value = (offsetYScroll ?: 0f) / containerHeight
+        relativeOffsetX.value = offsetXScroll / containerWidth
+        relativeOffsetY.value = offsetYScroll / containerHeight
     }
 
     fun saveOffsets() {

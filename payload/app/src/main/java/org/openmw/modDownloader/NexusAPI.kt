@@ -1,19 +1,16 @@
 package org.openmw.modDownloader
 
-import android.app.AlertDialog
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -26,7 +23,14 @@ import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 import java.util.regex.Pattern
+
+data class WebTab(
+    val id: String = UUID.randomUUID().toString(),
+    val url: String,
+    val fileName: String? = null
+)
 
 object NexusInfo {
     var isNexusExpanded by mutableStateOf(false)
@@ -40,7 +44,6 @@ object NexusInfo {
     var dailyResetTime by mutableStateOf<ZonedDateTime?>(null)
     var hourlyResetInMinutes by mutableStateOf(0L)
     var dailyResetInMinutes by mutableStateOf(0L)
-
     val downloadProgressMap = mutableStateMapOf<String, String>()
     val downloadProgressPercentMap = mutableStateMapOf<String, Int>()
     val downloadSpeedMap = mutableStateMapOf<String, Int>()
@@ -48,23 +51,23 @@ object NexusInfo {
     val extractionProgressPercentMap = mutableStateMapOf<String, Float>()
 
     // SharedFlow to emit new URLs for WebView tabs
-    private val _webViewUrlsFlow = MutableSharedFlow<List<String>>(replay = 1, extraBufferCapacity = 1)
-    val webViewUrlsFlow: SharedFlow<List<String>> = _webViewUrlsFlow.asSharedFlow()
+    private val _webViewTabsFlow = MutableSharedFlow<List<WebTab>>(replay = 1, extraBufferCapacity = 1)
+    val webViewTabsFlow: SharedFlow<List<WebTab>> = _webViewTabsFlow.asSharedFlow()
 
-    // Initialize with an empty list
     init {
-        _webViewUrlsFlow.tryEmit(emptyList())
-        Log.d("NexusInfo", "Initialized webViewUrlsFlow with empty list")
+        _webViewTabsFlow.tryEmit(emptyList())
+        Log.d("NexusInfo", "Initialized webViewTabsFlow with empty list")
     }
 
     // Function to add a new URL to open in WebView
     suspend fun openWebView(url: String) {
         if (url.isNotBlank()) {
-            val currentUrls = _webViewUrlsFlow.replayCache.firstOrNull() ?: emptyList()
-            if (url !in currentUrls) {
-                val newUrls = currentUrls + url
-                _webViewUrlsFlow.emit(newUrls)
-                Log.d("NexusInfo", "Emitted new URL: $url, Current URLs: $newUrls")
+            val currentTabs = _webViewTabsFlow.replayCache.firstOrNull() ?: emptyList()
+            if (currentTabs.none { it.url == url }) {
+                val newTab = WebTab(url = url)
+                val newTabs = currentTabs + newTab
+                _webViewTabsFlow.emit(newTabs)
+                Log.d("NexusInfo", "Opened new tab: $newTab, Current tabs: $newTabs")
             } else {
                 Log.d("NexusInfo", "Skipped duplicate URL: $url")
             }
@@ -73,12 +76,22 @@ object NexusInfo {
         }
     }
 
-    // Function to remove a URL (e.g., when closing a tab)
-    suspend fun closeWebViewTab(url: String) {
-        val currentUrls = _webViewUrlsFlow.replayCache.firstOrNull() ?: emptyList()
-        val newUrls = currentUrls.filter { it != url }
-        _webViewUrlsFlow.emit(newUrls)
-        Log.d("NexusInfo", "Closed tab for URL: $url, Remaining URLs: $newUrls")
+    suspend fun closeWebViewTab(tabId: String) {
+        val currentTabs = _webViewTabsFlow.replayCache.firstOrNull() ?: emptyList()
+        val newTabs = currentTabs.filter { it.id != tabId }
+        _webViewTabsFlow.emit(newTabs)
+        Log.d("NexusInfo", "Closed tab with ID: $tabId, Remaining tabs: $newTabs, Emitted to flow")
+        Log.d("NexusInfo", "Flow state after emission: $newTabs")
+    }
+
+    // New function to update tab with filename
+    suspend fun updateTabFileName(tabId: String, fileName: String) {
+        val currentTabs = _webViewTabsFlow.replayCache.firstOrNull() ?: emptyList()
+        val newTabs = currentTabs.map { tab ->
+            if (tab.id == tabId) tab.copy(fileName = fileName) else tab
+        }
+        _webViewTabsFlow.emit(newTabs)
+        Log.d("NexusInfo", "Updated tab $tabId with fileName: $fileName, New tabs: $newTabs")
     }
 
     // Helper properties
@@ -196,6 +209,7 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
     val allFileVersions = filesArray.mapNotNull { fileElement ->
         val fileObject = fileElement.jsonObject
         val nexusFileName = fileObject["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val fileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
         val sizeInKb = fileObject["size_kb"]?.jsonPrimitive?.contentOrNull
@@ -204,6 +218,7 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
         Log.d("GetFileID", """
             File Info for mod $modId:
             - Name: $nexusFileName
+            - fileName: $fileName
             - ID: $fileId
             - Version: $version
             - Size: $sizeInKb KB
@@ -234,12 +249,13 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
         var latestTimestamp: Long? = null
         var selectedSizeInKb: String? = null
         val matchingVersions = allFileVersions.filter {
-            it.fileName.startsWith(targetFileName, ignoreCase = true)
+            it.fileName.equals(targetFileName, ignoreCase = true)
         }
 
         loop@ for (fileElement in filesArray) {
             val fileObject = fileElement.jsonObject
             val nexusFileName = fileObject["name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val fileName = fileObject["file_name"]?.jsonPrimitive?.contentOrNull ?: continue
             val fileId = fileObject["file_id"]?.jsonPrimitive?.contentOrNull
             val timestamp = fileObject["uploaded_timestamp"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
             val version = fileObject["version"]?.jsonPrimitive?.contentOrNull
@@ -249,6 +265,7 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
             Log.d("GetFileID", """
                 File Info for mod $modId:
                 - Name: $nexusFileName
+                - fileName: $fileName
                 - ID: $fileId
                 - Version: $version
                 - Timestamp: $timestamp
@@ -256,11 +273,11 @@ suspend fun getFileIds(context: Context, mod: ModDesc): List<DownloadInfo> = wit
                 - Category: $category
             """.trimIndent())
 
-            if (nexusFileName.startsWith(targetFileName, ignoreCase = true)) {
+            if (nexusFileName.equals(targetFileName, ignoreCase = true)) {
                 // Compare timestamps to find the latest
                 if (timestamp != null && (latestTimestamp == null || timestamp > latestTimestamp)) {
                     selectedFileId = fileId
-                    selectedFileName = nexusFileName
+                    selectedFileName = fileName
                     latestTimestamp = timestamp
                     selectedSizeInKb = sizeInKb
                     Log.d("GetFileID", "New latest timestamp for targetFileName '$targetFileName': $nexusFileName with timestamp $timestamp")

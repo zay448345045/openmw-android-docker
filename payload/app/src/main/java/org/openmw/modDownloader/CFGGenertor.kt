@@ -10,7 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 fun saveConfigToFile(context: Context, fileName: String, content: String): File {
-    val file = File(Constants.USER_CONFIG, fileName)
+    val file = File("${Constants.USER_FILE_STORAGE}/OpenMW/", fileName)
     FileOutputStream(file).use { output ->
         output.write(content.toByteArray())
     }
