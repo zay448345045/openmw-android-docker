@@ -36,8 +36,6 @@ import org.openmw.modDownloader.ModListManager
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.navigation.RootNav
 import org.openmw.ui.theme.OpenMWTheme
-import org.openmw.ui.view.LogRepository
-import org.openmw.ui.view.LogsBox
 import org.openmw.ui.view.MoeDialog
 import org.openmw.ui.view.currentDeviceRealSize
 import org.openmw.ui.view.updateResolutionInConfig
@@ -76,7 +74,6 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val permissionGranted = getManageExternalStoragePermission(this@MainActivity)
             if (permissionGranted) {
-                //NexusInfo.clearWebViewUrls()
                 proceedWithNextSteps()
             }
         }
@@ -152,9 +149,6 @@ class MainActivity : ComponentActivity() {
                         }
                         RootNav()
                         MoeDialog()
-                        if (UIStateManager.isAppLoggingEnabled) {
-                            LogsBox(logs = LogRepository.logs, fontSize = 10f, boxWidth = 300f, boxHeight = 300f)
-                        }
                     }
                 }
             }

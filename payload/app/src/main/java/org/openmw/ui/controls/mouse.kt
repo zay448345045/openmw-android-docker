@@ -70,9 +70,7 @@ import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
-import org.openmw.utils.GameFilesPreferences.getOffsetXScroll
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
-import org.openmw.utils.GameFilesPreferences.getOffsetYScroll
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
 import org.openmw.utils.GameFilesPreferences.saveScrollOffsets
 import org.openmw.ui.view.currentDeviceRealSize

@@ -1,10 +1,8 @@
 package org.openmw.ui.view
 
 import android.content.Context
-import android.content.Intent
 import android.system.Os
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,10 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,11 +55,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.isTabExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
@@ -197,6 +196,16 @@ fun BarOptions (context: Context) {
     val settingsFile = File(SETTINGS_FILE)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
 
+    if (UIStateManager.isAppLoggingEnabled) {
+        IconButton(onClick = { isTabExpanded = !isTabExpanded }) {
+            Icon(
+                imageVector = if (isTabExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = "Toggle Tab",
+                tint = Color.White
+            )
+        }
+    }
+
     IconButton(onClick = { expanded = true }) {
         Icon(
             imageVector = Icons.Filled.Menu,
@@ -204,6 +213,7 @@ fun BarOptions (context: Context) {
             contentDescription = "Localized description"
         )
     }
+
     DropdownMenu(
         modifier = Modifier
             .background(color = transparentBlack)

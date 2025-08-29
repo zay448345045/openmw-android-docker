@@ -3,31 +3,33 @@ package org.openmw.ui.page.main
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -37,38 +39,54 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customCFG
-import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
+import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.controls.UIStateManager.gold
+import org.openmw.ui.controls.UIStateManager.isTabExpanded
+import org.openmw.ui.controls.UIStateManager.logMessagesFlow
+import org.openmw.ui.controls.UIStateManager.showLogCat
 import org.openmw.ui.controls.UIStateManager.transparentBlack
-import org.openmw.ui.overlay.ExpandableCircleButton
+import org.openmw.ui.page.mod.ModValuesList
+import org.openmw.ui.page.mod.readModValues
+import org.openmw.ui.view.LogRepository
+import org.openmw.ui.view.LogsBox
 import org.openmw.ui.view.MyTopBar
+import org.openmw.ui.view.startLoggingUpdates
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
-import org.openmw.ui.page.mod.readModValues
 import org.openmw.utils.stringRes
+import org.openmw.utils.updateConsoleOutput
 import java.io.File
 
 @InternalCoroutinesApi
 @DelicateCoroutinesApi
-@ExperimentalFoundationApi // ModValuesList
-@OptIn(ExperimentalMaterial3Api::class) // MyFloatingActionButton && MyTopBar
+@ExperimentalFoundationApi
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun MainPage(
@@ -79,43 +97,153 @@ fun MainPage(
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val layoutType = getLayoutType()
+    var showAppLog by rememberSaveable { mutableStateOf(false) }
+    var consoleOutput by remember { mutableStateOf("") }
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+    val animatedTabHeight by animateDpAsState(
+        targetValue = if (isTabExpanded) (LocalConfiguration.current.screenHeightDp * 0.75).dp else 1.dp,
+        animationSpec = tween(durationMillis = 300)
+    )
+    val animatedTabWidth by animateDpAsState(
+        targetValue = (LocalConfiguration.current.screenWidthDp * 0.95).dp,
+        animationSpec = tween(durationMillis = 300)
+    )
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        topBar = {
-            if (layoutType == NavigationSuiteType.NavigationBar) {
-                MyTopBar(context)
-            } else {
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                        .background(transparentBlack)
-                )
+    if (UIStateManager.isAppLoggingEnabled) {
+        updateConsoleOutput = { newOutput ->
+            consoleOutput += newOutput
+        }
+
+        LaunchedEffect(scrollState.maxValue) {
+            coroutineScope.launch {
+                scrollState.animateScrollTo(scrollState.maxValue)
             }
-        },
-        content = { innerPadding ->
-            Column(
-                modifier = Modifier.padding(innerPadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                when (codeGroupOption) {
-                    "OpenMW" -> {
-                        if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
-                            OpenMW()
-                        }
-                        ModValuesList(modValues)
-                    }
-                    /*
-                    else -> UqmDownloads()
-                     */
+        }
+
+        LaunchedEffect(showLogCat) {
+            if (showLogCat) {
+                startLoggingUpdates()
+            }
+            launch {
+                logMessagesFlow.collect { logMessages ->
+                    UIStateManager.logMessagesText = logMessages
                 }
             }
-
         }
-    )
+    }
+
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = modifier,
+            containerColor = Color.Transparent,
+            topBar = {
+                if (layoutType == NavigationSuiteType.NavigationBar) {
+                    MyTopBar(context)
+                } else {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                            .background(transparentBlack)
+                    )
+                }
+            },
+            content = { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    when (codeGroupOption) {
+                        "OpenMW" -> {
+                            if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
+                                OpenMW()
+                            }
+                            ModValuesList(modValues)
+                        }
+                    }
+                }
+            }
+        )
+        // Frosted glass tab overlay
+        if (UIStateManager.isAppLoggingEnabled) {
+            Box(
+                modifier = Modifier
+                    .height(animatedTabHeight)
+                    .width(animatedTabWidth)
+                    .background(
+                        /*
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x80FFFFFF), // Semi-transparent white
+                                Color(0x66FFFFFF)  // Slightly more transparent
+                            )
+                        ),
+
+                         */
+                        color = customColor,
+                        shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+                    )
+                    .clickable { isTabExpanded = !isTabExpanded }
+                    .align(Alignment.TopCenter)
+            ) {
+                // Content of the expanded tab
+                if (isTabExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp, top = 48.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row {
+                            Button(onClick = {
+                                showLogCat = false
+                                showAppLog = true
+                            }) {
+                                Text("AppLog")
+                            }
+                            Button(onClick = {
+                                showAppLog = false
+                                showLogCat = true
+                            }) {
+                                Text("Logcat")
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (showAppLog) {
+                                LogsBox(
+                                    logs = LogRepository.logs,
+                                    fontSize = 10f,
+                                    boxWidth = Float.MAX_VALUE,
+                                    boxHeight = 600f
+                                )
+                            }
+                            if (showLogCat) {
+                                Text(
+                                    text = UIStateManager.logMessagesText,
+                                    color = gold,
+                                    style = TextStyle(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Serif
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -574,15 +574,10 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     val lines = remember(textContent) { textContent.split("\n").toMutableStateList() }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
-    val customColor = Color(0xFF1f1e23)
 
-    Popup(onDismissRequest = { onDismiss() }) {
+    Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .wrapContentHeight()
-                .padding(8.dp),
-            color = customColor
+            shape = MaterialTheme.shapes.medium
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -630,9 +625,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                                     lines.forEachIndexed { index, _ ->
                                         Text(
                                             text = "${index + 1}",
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 14.sp
-                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = LocalContentColor.current
                                         )
                                     }

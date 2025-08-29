@@ -105,16 +105,20 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
+import net.sf.sevenzipjbinding.SevenZip
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.activeMods
+import org.openmw.modDownloader.ZipUtils.nativeGetArchiveFileList
 import org.openmw.ui.controls.UIStateManager.customColor
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -141,6 +145,12 @@ interface ModDao {
 
     @Query("SELECT * FROM mods WHERE slug LIKE :slug")
     fun getModsBySlugFlowFilter(slug: String): Flow<List<ModDesc>>
+
+    suspend fun getModByFileName(fileName: String): ModDesc? {
+        return getAllMods().find { mod ->
+            mod.downloadInfo.any { it.fileName == fileName || it.versions.any { v -> v.fileName == fileName } }
+        }
+    }
 
     @Query("SELECT * FROM mods WHERE slug = :slug")
     fun getModBySlug(slug: String): Flow<ModDesc?>
@@ -802,34 +812,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
                     )
-                    /*
-                    if (mod == null || mod.downloadInfo.all { it.actions.isEmpty() }) {
-                        Text(
-                            text = "None",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Column {
-                            mod.downloadInfo.forEachIndexed { index, info ->
-                                if (info.actions.isNotEmpty()) {
-                                    Text(
-                                        text = "• Actions for ${info.fileName ?: "File ${index + 1}"}:",
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    info.actions.forEach { action ->
-                                        Text(
-                                            text = "  - $action",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.padding(start = 16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                     */
 
                     // Modified to use forEach with downloadInfo for multiple directDownloads
                     if (isPremium && mod.url.contains("nexusmods.com")) {
@@ -903,7 +885,11 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                     }
                                                 } else {
                                                     info.nexusFileId?.let { fileId ->
-                                                        NexusInfo.openWebView("https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=$fileId")
+                                                        NexusInfo.openWebView(
+                                                            url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
+                                                            fileName = "${info.fileName}",
+                                                            id = mod.modId
+                                                        )
                                                     }
                                                     info // return original
                                                 }
@@ -1096,8 +1082,16 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
 
                                             Button(
                                                 onClick = {
-                                                    CoroutineScope(Dispatchers.IO).launch {
-                                                        extractModFile(mod, info)
+                                                    scope.launch {
+                                                        val archiveFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}")
+                                                        val fileList = nativeGetArchiveFileList(archiveFile)
+                                                        val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${info.extractTo}")
+
+                                                        if (shouldSkipExtraction(fileList, extractTo)) {
+                                                            Log.i("ExtractionDecision", "Skipping extraction for ${info.fileName}")
+                                                        } else {
+                                                            extractModFile(mod, info)
+                                                        }
                                                     }
                                                 },
                                                 colors = ButtonDefaults.buttonColors(
@@ -1110,7 +1104,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Button(
                                                 onClick = {
-                                                    scope.launch(Dispatchers.IO) {
+                                                    scope.launch {
                                                         val fileName = info.fileName ?: "${mod.slug}.zip"
                                                         val destination = File(
                                                             "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
@@ -1141,60 +1135,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         Button(
                                             onClick = {
                                                 scope.launch {
-                                                    downloadingMap[mod.slug] = true
-                                                    withContext(Dispatchers.IO) {
-                                                        val fileName =
-                                                            info.fileName ?: "${mod.slug}.zip"
-                                                        val outputFile = File(
-                                                            "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                                            fileName
-                                                        )
-
-                                                        val connection =
-                                                            URL(info.directDownload).openConnection() as HttpURLConnection
-                                                        connection.connect()
-                                                        val fileLength =
-                                                            connection.contentLengthLong
-                                                        val inputStream: InputStream =
-                                                            connection.inputStream
-                                                        val outputStream =
-                                                            FileOutputStream(outputFile)
-                                                        var totalBytesRead: Long = 0
-                                                        val buffer = ByteArray(65536)
-                                                        val startTime = System.currentTimeMillis()
-
-                                                        inputStream.use { input ->
-                                                            outputStream.use { output ->
-                                                                while (true) {
-                                                                    val bytesRead =
-                                                                        input.read(buffer)
-                                                                    if (bytesRead == -1) break
-                                                                    output.write(
-                                                                        buffer,
-                                                                        0,
-                                                                        bytesRead
-                                                                    )
-                                                                    totalBytesRead += bytesRead
-                                                                    if (fileLength > 0) {
-                                                                        val progress =
-                                                                            ((totalBytesRead * 100) / fileLength).toInt()
-                                                                        val elapsedTime =
-                                                                            (System.currentTimeMillis() - startTime) / 1000.0
-                                                                        val speedKBs =
-                                                                            if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
-
-                                                                        downloadProgressMap[mod.slug] =
-                                                                            "Downloading ${mod.name}"
-                                                                        NexusInfo.downloadProgressPercentMap[mod.slug] =
-                                                                            progress
-                                                                        NexusInfo.downloadSpeedMap[mod.slug] =
-                                                                            speedKBs
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                    downloadingMap[mod.slug] = false
+                                                    downloadModFile(mod, info)
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
@@ -1365,6 +1306,27 @@ fun HtmlText(html: String, style: TextStyle) {
         }
     )
 }
+
+fun shouldSkipExtraction(archiveFiles: List<ZipUtils.ArchiveFile>, targetFolder: File): Boolean {
+    archiveFiles.forEach { archiveFile ->
+        if (archiveFile.isFolder) return@forEach // Skip folders
+
+        val targetFile = File(targetFolder, archiveFile.path)
+        if (!targetFile.exists()) {
+            Log.i("ExtractionCheck", "Missing file: ${archiveFile.path}")
+            return false
+        }
+
+        if (targetFile.length() != archiveFile.size) {
+            Log.i("ExtractionCheck", "Size mismatch: ${archiveFile.path}")
+            return false
+        }
+    }
+
+    Log.i("ExtractionCheck", "All files match — skipping extraction")
+    return true
+}
+
 
 fun formatSize(kb: Long): String {
     return when {

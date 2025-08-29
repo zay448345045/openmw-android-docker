@@ -94,6 +94,9 @@ class UserManageAssets(val context: Context) {
         listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->
             ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
         }
+        if (!File("${Constants.USER_FILE_STORAGE}/.nomedia").exists()) {
+            File("${Constants.USER_FILE_STORAGE}/.nomedia").writeText("nomedia")
+        }
         if (!File(Constants.USER_OPENMW_CFG).exists()) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }

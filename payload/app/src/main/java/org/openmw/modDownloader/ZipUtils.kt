@@ -2,11 +2,7 @@ package org.openmw.modDownloader
 
 import android.util.Log
 import com.hzy.libp7zip.P7ZipApi
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
@@ -30,6 +26,7 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.openmw.Constants
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.SevenZip.isInitialized
 import org.openmw.modDownloader.ZipUtils.nativeExtract
 import java.io.BufferedOutputStream
 import java.io.File
@@ -40,8 +37,20 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
+object SevenZip {
+    private const val TAG = "7-Zip-JBinding-4Android"
+
+    fun isInitialized() {
+        val version = getSevenZipVersion()
+        Log.i(TAG, "7-zip version: ${version.major}.${version.minor}.${version.build} (${version.version}), ${version.date}${version.copyright}")
+        Log.i(TAG, "7-Zip-JBinding version: ${SevenZip.getSevenZipJBindingVersion()}")
+        Log.i(TAG, "Native library initialized: ${SevenZip.isInitializedSuccessfully()}")
+    }
+}
+
 suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {
+        //isInitialized()
         try {
             getSevenZipVersion()
             val extractTo = File(
@@ -53,6 +62,14 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                 "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
                 "${info.fileName}"
             )
+
+            val randomAccessFile = RandomAccessFile(destination, "r")
+            val inStream = RandomAccessFileInStream(randomAccessFile)
+            val inArchive = SevenZip.openInArchive(null, inStream) // Auto-detect format
+            val detectedFormat = inArchive.archiveFormat
+            Log.i("ArchiveDetect", "Detected format: ${detectedFormat.methodName}")
+            inArchive.close()
+            inStream.close()
 
             val archiveFormat = when {
                 info.fileName!!.endsWith(".zip") -> ArchiveFormat.ZIP
@@ -82,7 +99,7 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
             nativeExtract(
                 pathFrom = destination.absolutePath,
                 pathTo = extractTo.absolutePath,
-                archiveFormat = archiveFormat,
+                archiveFormat = detectedFormat,
                 listener = object : ZipUtils.NameProgressListener {
                     override fun onStart() {
                         extractionProgressMap[mod.slug] = "Starting extraction for ${mod.name}"
@@ -111,29 +128,8 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                     }
 
                     override fun onCompleted() {
-                        val completionFilePath = "${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${mod.category}/${info.extractTo}/completed.txt"
-                        val completionFile = File(completionFilePath)
                         extractionProgressMap[mod.slug] = "${mod.name} Extracted"
                         extractionProgressPercentMap[mod.slug] = 100f
-                        if (completionFile.exists()) {
-                            completionFile.appendText("${info.fileName}\n")
-                        } else {
-                            completionFile.writeText("${info.fileName}\n")
-                        }
-
-                        Log.i("FileTracker", "Added ${info.fileName} to completion tracker at: ${completionFile.absolutePath}")
-                        val readyPath = "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}.txt"
-                        val readyFile = File(readyPath)
-                        if (readyFile.exists()) {
-                            val deleted = readyFile.delete()
-                            if (deleted) {
-                                Log.d("FileDelete", "Successfully deleted ${info.fileName}.txt")
-                            } else {
-                                Log.e("FileDelete", "Failed to delete ${info.fileName}.txt")
-                            }
-                        } else {
-                            Log.d("FileDelete", "${info.fileName}.txt not exist for ${mod.slug}, no deletion needed")
-                        }
                     }
                 }
             )
@@ -283,6 +279,15 @@ object ZipUtils {
         )
     }
 
+    /*
+    val archiveFile = File("/path/to/your/file.7z")
+    val fileList = nativeGetArchiveFileList(archiveFile)
+
+    fileList.forEach {
+        Log.i("ArchiveContents", "Found: ${it.path} (${it.size} bytes)")
+    }
+     */
+
     data class ArchiveFile(
         val path: String,
         val name: String,
@@ -292,10 +297,7 @@ object ZipUtils {
         val encrypted: Boolean
     )
 
-    fun nativeGetArchiveFileList(
-        file: File,
-        archiveFormat: ArchiveFormat = ArchiveFormat.SEVEN_ZIP
-    ): List<ArchiveFile> {
+    fun nativeGetArchiveFileList(file: File): List<ArchiveFile> {
         val fileList = mutableListOf<ArchiveFile>()
         var inStream: RandomAccessFileInStream? = null
         var inArchive: IInArchive? = null
@@ -303,10 +305,11 @@ object ZipUtils {
         try {
             val randomAccessFile = RandomAccessFile(file, "r")
             inStream = RandomAccessFileInStream(randomAccessFile)
-            inArchive = SevenZip.openInArchive(archiveFormat, inStream)
 
-            val format: ArchiveFormat = inArchive.getArchiveFormat()
-            Log.i("ArchiveRead", "Archive format: ${format.methodName}")
+            // Auto-detect format
+            inArchive = SevenZip.openInArchive(null, inStream)
+            val format = inArchive.archiveFormat
+            Log.i("ArchiveRead", "Detected format: ${format.methodName}")
 
             val itemCount = inArchive.numberOfItems
             Log.i("ArchiveRead", "Items in archive: $itemCount")
@@ -348,7 +351,6 @@ object ZipUtils {
 
         return fileList
     }
-
 
     fun nativeExtract(
         pathFrom: String,

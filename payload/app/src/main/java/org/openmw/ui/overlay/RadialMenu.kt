@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -61,6 +60,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -340,7 +341,7 @@ fun SimpleKeySelectionDialog(
     onDismiss: () -> Unit,
     usedKeys: List<Int>
 ) {
-    val tabTitles = listOf("Function", "Letters", "Special")
+    val tabTitles = listOf("F1 - 12", "A - Z", "0-9", "Extra")
     var selectedTabIndex by remember { mutableStateOf(0) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -348,7 +349,6 @@ fun SimpleKeySelectionDialog(
             shape = MaterialTheme.shapes.medium,
             color = Color(0xFF2C2C2C),
             modifier = Modifier
-                .width(320.dp)
                 .wrapContentHeight()
         ) {
             Column(modifier = Modifier.padding(8.dp)) {
@@ -421,6 +421,28 @@ fun SimpleKeySelectionDialog(
                     }
 
                     2 -> {
+                        val availableNumbers = (0..9).filter {
+                            val keyCode = KeyEvent.KEYCODE_0 + it
+                            keyCode !in usedKeys
+                        }
+
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(4),
+                            modifier = Modifier.wrapContentHeight()
+                        ) {
+                            availableNumbers.forEach { number ->
+                                val keyCode = KeyEvent.KEYCODE_0 + number
+                                item {
+                                    KeyButton(
+                                        label = number.toString(),
+                                        onClick = { onKeySelected(keyCode) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    3 -> {
                         val specialKeys = listOf(
                             KeyEvent.KEYCODE_SPACE to "Space",
                             KeyEvent.KEYCODE_ENTER to "Enter",
@@ -599,9 +621,6 @@ fun HiddenMenu(
     }
 }
 
-
-
-
 @Composable
 fun KeyButton(label: String, onClick: () -> Unit) {
     Button(
@@ -609,13 +628,18 @@ fun KeyButton(label: String, onClick: () -> Unit) {
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
         modifier = Modifier
-            .size(48.dp)
-            .padding(4.dp)
+            .size(60.dp)
+            .padding(1.dp)
     ) {
         Text(
             text = label,
             color = Color.Black,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif
+            )
         )
     }
 }

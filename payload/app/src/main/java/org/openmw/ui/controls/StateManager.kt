@@ -155,6 +155,10 @@ object UIStateManager {
     var isMemoryInfoEnabled by mutableStateOf(false)
     var isBatteryStatusEnabled by mutableStateOf(false)
     var isLoggingEnabled by mutableStateOf(false)
+    // this is for MainPage.kt
+    var showLogCat by mutableStateOf(false)
+    var isTabExpanded by mutableStateOf(false)
+
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
     val gridSize = mutableIntStateOf(50)

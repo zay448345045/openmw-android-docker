@@ -27,9 +27,9 @@ import java.util.UUID
 import java.util.regex.Pattern
 
 data class WebTab(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String,
     val url: String,
-    val fileName: String? = null
+    val fileName: String
 )
 
 object NexusInfo {
@@ -60,11 +60,15 @@ object NexusInfo {
     }
 
     // Function to add a new URL to open in WebView
-    suspend fun openWebView(url: String) {
+    suspend fun openWebView(url: String, fileName: String, id: String? = null) {
         if (url.isNotBlank()) {
             val currentTabs = _webViewTabsFlow.replayCache.firstOrNull() ?: emptyList()
             if (currentTabs.none { it.url == url }) {
-                val newTab = WebTab(url = url)
+                val newTab = WebTab(
+                    id = id ?: UUID.randomUUID().toString(),
+                    fileName = fileName,
+                    url = url
+                )
                 val newTabs = currentTabs + newTab
                 _webViewTabsFlow.emit(newTabs)
                 Log.d("NexusInfo", "Opened new tab: $newTab, Current tabs: $newTabs")

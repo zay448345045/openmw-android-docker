@@ -160,7 +160,7 @@ fun LogsBox(logs: StateFlow<List<LogEntry>>, fontSize: Float, boxWidth: Float, b
 @DelicateCoroutinesApi
 fun startLoggingUpdates() {
     GlobalScope.launch {
-        while (UIStateManager.isLoggingEnabled) {
+        while (UIStateManager.isLoggingEnabled || UIStateManager.showLogCat) {
             val logMessages = getMessages().joinToString("\n")
             logMessagesFlow.value = logMessages
             delay(2000)

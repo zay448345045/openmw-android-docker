@@ -44,9 +44,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,19 +63,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import org.openmw.Constants
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.availableLists
-import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.validate
@@ -81,16 +78,14 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
 import org.openmw.modDownloader.NexusInfo.isPremium
-import org.openmw.modDownloader.NexusInfo.isValidated
+import org.openmw.modDownloader.SevenZip.isInitialized
 import org.openmw.modDownloader.StatusInfo.activeMods
-import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.customColor
-import org.openmw.ui.overlay.MemoryInfo
+import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.getAvailableStorageSpace
-import org.openmw.ui.view.getCpuProcessUsage
-import org.openmw.ui.view.getMemoryInfo
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
 import org.openmw.utils.dataStore
+import org.openmw.utils.stringRes
 
 object StatusInfo {
     var processing by mutableStateOf(false)
@@ -106,6 +101,49 @@ fun SSOHome() {
     var apiKey by remember { mutableStateOf("") }
     var hasApiKey by remember { mutableStateOf(false) }
     val _mods = remember { MutableStateFlow<List<ModDesc>>(emptyList()) }
+    var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showInitingDialog by rememberSaveable { mutableStateOf(false) }
+    val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
+
+    isInitialized()
+
+    Log.d("MainActivity", "Current webViewUrls: $webViewTabs, currentTabIndex: $currentTabIndex")
+    LaunchedEffect(webViewTabs) {
+        if (webViewTabs.isEmpty()) {
+            currentTabIndex = 0
+        } else if (currentTabIndex >= webViewTabs.size) {
+            currentTabIndex = webViewTabs.size - 1
+        }
+        Log.d("MainActivity", "Updated currentTabIndex: $currentTabIndex, tabs size: ${webViewTabs.size}")
+    }
+    if (showInitingDialog) {
+        ProgressDialog(
+            text = stringRes(R.string.loading)
+        )
+    }
+
+    if (
+        webViewTabs.isNotEmpty() &&
+        currentTabIndex in webViewTabs.indices &&
+        webViewTabs[currentTabIndex].url.isNotBlank()
+    ) {
+        Log.d(
+            "MainActivity",
+            "Showing WebViewScreen with URL: ${webViewTabs[currentTabIndex].url}"
+        )
+        Box(modifier = Modifier.wrapContentSize()) {
+            WebViewScreen(
+                tabs = webViewTabs,
+                currentTabIndex = currentTabIndex,
+                onTabChange = { index -> currentTabIndex = index },
+                onCloseTab = { tabId ->
+                    scope.launch {
+                        NexusInfo.closeWebViewTab(tabId)
+                    }
+                }
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
