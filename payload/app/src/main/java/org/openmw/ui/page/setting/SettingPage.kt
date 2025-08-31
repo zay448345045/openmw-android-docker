@@ -3,7 +3,6 @@
 package org.openmw.ui.page.setting
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background

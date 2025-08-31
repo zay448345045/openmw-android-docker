@@ -5,8 +5,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
+import org.openmw.modDownloader.ModListManager.applicationContext
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
+import org.openmw.modDownloader.ZipUtils.formatFileSize
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -83,9 +85,67 @@ suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
             NexusInfo.downloadProgressPercentMap[mod.slug] = 100
             NexusInfo.downloadSpeedMap.remove(mod.slug)
 
+            calculateAndUpdateSizeOnDisk(mod, info)
+
             if (allowExtract) {
                 extractModFile(mod, info)
             }
+        }
+    }
+}
+
+suspend fun calculateAndUpdateSizeOnDisk(mod: ModDesc, info: DownloadInfo) {
+    withContext(Dispatchers.IO) {
+        try {
+            val destination = File(
+                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                "${info.fileName}"
+            )
+
+            if (destination.exists()) {
+                val totalExtractedSize = getTotalExtractedSize(destination)
+
+                // Store as raw bytes instead of formatted string
+                val updatedInfo = info.copy(extractedSizeBytes = totalExtractedSize)
+
+                // Update the database
+                updateDownloadInfoInDatabase(mod.modId, updatedInfo)
+
+                Log.d("SizeCalculation", "Updated sizeOnDisk for ${mod.slug}: ${formatSize(totalExtractedSize)}")
+            }
+        } catch (e: Exception) {
+            Log.e("SizeCalculation", "Failed to calculate size for ${mod.slug}: ${e.message}")
+        }
+    }
+}
+
+suspend fun updateDownloadInfoInDatabase(modId: String, updatedInfo: DownloadInfo) {
+    withContext(Dispatchers.IO) {
+        try {
+            val modDao = ModDatabase.getDatabase(applicationContext).modDao()
+
+            // Get the current mod from database
+            val currentMod = modDao.getModById(modId)
+            if (currentMod == null) {
+                Log.e("DatabaseUpdate", "Mod with ID $modId not found in database")
+                return@withContext
+            }
+
+            // Update the download info
+            val updatedDownloadInfo = currentMod.downloadInfo.map { info ->
+                if (info.fileName == updatedInfo.fileName) updatedInfo else info
+            }
+
+            // Create updated mod object
+            val updatedMod = currentMod.copy(downloadInfo = updatedDownloadInfo)
+
+            // Update in database
+            modDao.updateMod(updatedMod)
+
+            Log.d("DatabaseUpdate", "Successfully updated sizeOnDisk for mod $modId")
+
+        } catch (e: Exception) {
+            Log.e("DatabaseUpdate", "Failed to update sizeOnDisk in database for mod $modId: ${e.message}", e)
         }
     }
 }

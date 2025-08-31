@@ -274,6 +274,19 @@ fun getBatteryStatus(context: Context): String {
     return "${stringRes(R.string.battery)}: ${batteryPct.toInt()}%${if (isCharging) " (${stringRes(R.string.charging)})" else ""}"
 }
 
+fun getFolderSize(folder: File): Long {
+    if (!folder.exists() || !folder.isDirectory) return 0L
+    var totalSize: Long = 0
+    folder.listFiles()?.forEach { file ->
+        if (file.isFile) {
+            totalSize += file.length()
+        } else if (file.isDirectory) {
+            totalSize += getFolderSize(file)
+        }
+    }
+    return totalSize
+}
+
 fun getMessages(): List<String> {
     val logMessages = mutableListOf<String>()
     try {

@@ -2,8 +2,10 @@ package org.openmw.modDownloader
 
 import android.util.Log
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -54,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -66,11 +71,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.openmw.Constants
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
+import org.openmw.modDownloader.ModListManager.apiKey
 import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.availableLists
+import org.openmw.modDownloader.ModListManager.brokenMods
+import org.openmw.modDownloader.ModListManager.hasApiKey
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.validate
@@ -78,9 +85,10 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
 import org.openmw.modDownloader.NexusInfo.isPremium
+import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.SevenZip.isInitialized
-import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.getAvailableStorageSpace
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
@@ -93,13 +101,89 @@ object StatusInfo {
 }
 
 @Composable
+fun OnboardingScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    Box(
+        modifier = Modifier
+            .wrapContentHeight()
+            .fillMaxWidth()
+            .background(customColor)
+            .padding(8.dp)
+    ) {
+        Column {
+            Text(
+                "Please enter your nexus API key",
+                style = MaterialTheme.typography.labelLarge,
+                color = gold
+            )
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = {
+                    apiKey = it
+                },
+                label = { Text(stringResource(R.string.nexus_api_key)) },
+                modifier = Modifier
+                    .height(100.dp)
+                    .fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.padding(8.dp))
+            Row {
+                TextButton(
+                    onClick = {
+                        scope.launch(Dispatchers.Default) {
+                            NexusInfo.openWebView(
+                                url = "https://users.nexusmods.com/auth/sign_in?redirect_url=https%3A%2F%2Fwww.nexusmods.com%2F",
+                                fileName = "null",
+                                id = "null"
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = gold,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Text("Sign in to nexus (If free user)")
+                }
+                Spacer(modifier = Modifier.weight(1f))
+
+                TextButton(
+                    onClick = {
+                        hasApiKey = apiKey.isNotEmpty()
+                        apiKeyNow = apiKey
+                        scope.launch(Dispatchers.Default) {
+                            try {
+                                validate()
+                            } catch (e: Exception) {
+                                Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
+                                // Handle error appropriately
+                            } finally {
+                                context.dataStore.edit { preferences ->
+                                    preferences[NEXUS_API_KEY] = apiKey
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = gold,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Text("OK")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SSOHome() {
     val context = LocalContext.current
     val modDao = ModDatabase.getDatabase(context).modDao()
     var settings by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var apiKey by remember { mutableStateOf("") }
-    var hasApiKey by remember { mutableStateOf(false) }
     val _mods = remember { MutableStateFlow<List<ModDesc>>(emptyList()) }
     var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showInitingDialog by rememberSaveable { mutableStateOf(false) }
@@ -155,195 +239,211 @@ fun SSOHome() {
             apiKey = storedApiKey
             apiKeyNow = storedApiKey
             hasApiKey = storedApiKey.isNotEmpty()
+            isValidated = hasApiKey
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .padding(10.dp)
-    ) {
-        Row {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable {
-                        settings = !settings
-                    }
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-            if (settings) {
-                AlertDialog(
-                    onDismissRequest = { settings = false },
-                    confirmButton = {
-                        TextButton(onClick = { settings = false }) {
-                            Text("OK")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { settings = false }) {
-                            Text("Cancel")
-                        }
-                    },
-                    title = {
-                        Text("Download Options")
-                    },
-                    text = {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(
-                                    checked = allowExtract,
-                                    onCheckedChange = { newValue ->
-                                        allowExtract = newValue
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
-                                )
+    if (settings) {
+        AlertDialog(
+            onDismissRequest = { settings = false },
+            confirmButton = {
+                TextButton(onClick = { settings = false }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { settings = false }) {
+                    Text("Cancel")
+                }
+            },
+            title = {
+                Text("Download Options")
+            },
+            text = {
+                Column {
+                    Text(
+                        brokenMods,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(
+                            checked = allowExtract,
+                            onCheckedChange = { newValue ->
+                                allowExtract = newValue
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(
-                                    checked = onlySync,
-                                    onCheckedChange = { newValue ->
-                                        onlySync = newValue
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (onlySync) "Only do the sync process" else "Only sync is ignored"
-                                )
-                            }
-                            ThreadCountSelector()
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    scope.launch(Dispatchers.IO) {
-                                        modDao.clearAllMods()
-                                    }
-
-                                }) {
-                                    Text("Wipe Cache")
-                                }
-                            }
-                            if (hasApiKey) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                                    contentDescription = "Checkmark",
-                                    colorFilter = ColorFilter.tint(Color.Green),
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                )
-                                Button(
-                                    onClick = {
-                                        // Remove the API key and set it to an empty string
-                                        scope.launch {
-                                            context.dataStore.edit { preferences ->
-                                                preferences[NEXUS_API_KEY] = ""
-                                            }
-                                            hasApiKey = false
-                                            apiKey = ""
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = customColor, // Background color
-                                        contentColor = Color.White   // Text color
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.remove_api_key))
-                                }
-                            } else {
-                                OutlinedTextField(
-                                    value = apiKey,
-                                    onValueChange = { apiKey = it },
-                                    label = { Text(stringResource(R.string.nexus_api_key)) },
-                                    modifier = Modifier
-                                        .height(100.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(
-                                    onClick = {
-                                        // Save the value to DataStore
-                                        scope.launch {
-                                            context.dataStore.edit { preferences ->
-                                                preferences[NEXUS_API_KEY] = apiKey
-                                            }
-                                            hasApiKey = apiKey.isNotEmpty()
-                                            apiKeyNow = apiKey
-                                            validate()
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = customColor, // Background color
-                                        contentColor = Color.White   // Text color
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.save))
-                                }
-                            }
-                        }
-                    }
-                )
-            }
-
-            availableModLists(modDao = modDao)
-            Spacer(modifier = Modifier.weight(1f))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(64.dp)
-            ) {
-                if (!StatusInfo.processing) {
-                    IconButton(
-                        onClick = {
-                            settings = false
-                            isNexusExpanded = true
-                            StatusInfo.processing = true
-                            scope.launch(Dispatchers.Default) {
-                                processModList(context).collect { processedMods ->
-                                    // Optional: Log or handle processed mods
-                                    Log.d(
-                                        "RateLimitDisplay",
-                                        "Processed ${processedMods.size} mods"
-                                    )
-                                }
-                            }
-                            scope.launch(Dispatchers.IO) {
-                                try {
-                                    val jsonString = fetchJsonFromUrl("https://modding-openmw.com/api/cfg-generator/$modList")
-                                    val config = parseOpenMWConfig(jsonString)
-                                    val formattedConfig = formatOpenMWConfig(context, config)
-                                    val savedFile = saveConfigToFile(context, "$modList.cfg", formattedConfig)
-                                    Log.d("ConfigSave", "Saved to ${savedFile.absolutePath}")
-                                } catch (e: Exception) {
-                                    Log.e("ConfigFetch", "Error fetching config: ${e.message}")
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = "Download",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
                         )
                     }
-                } else {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(100.dp)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(
+                            checked = onlySync,
+                            onCheckedChange = { newValue ->
+                                onlySync = newValue
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (onlySync) "Only do the sync process" else "Only sync is ignored"
+                        )
+                    }
+                    ThreadCountSelector()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                modDao.clearAllMods()
+                            }
+
+                        }) {
+                            Text("Wipe Cache")
+                        }
+                    }
+                    if (hasApiKey) {
+                        Image(
+                            painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                            contentDescription = "Checkmark",
+                            colorFilter = ColorFilter.tint(Color.Green),
+                            modifier = Modifier
+                                .size(36.dp)
+                        )
+                        Button(
+                            onClick = {
+                                // Remove the API key and set it to an empty string
+                                scope.launch {
+                                    context.dataStore.edit { preferences ->
+                                        preferences[NEXUS_API_KEY] = ""
+                                    }
+                                    hasApiKey = false
+                                    apiKey = ""
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = customColor, // Background color
+                                contentColor = Color.White   // Text color
+                            )
+                        ) {
+                            Text(stringResource(R.string.remove_api_key))
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = apiKey,
+                            onValueChange = { apiKey = it },
+                            label = { Text(stringResource(R.string.nexus_api_key)) },
+                            modifier = Modifier
+                                .height(100.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                // Save the value to DataStore
+                                scope.launch {
+                                    context.dataStore.edit { preferences ->
+                                        preferences[NEXUS_API_KEY] = apiKey
+                                    }
+                                    hasApiKey = apiKey.isNotEmpty()
+                                    apiKeyNow = apiKey
+                                    validate()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = customColor, // Background color
+                                contentColor = Color.White   // Text color
+                            )
+                        ) {
+                            Text(stringResource(R.string.save))
+                        }
+                    }
                 }
             }
+        )
+    }
+
+    if (isValidated) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .padding(10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable {
+                            settings = !settings
+                        }
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                availableModLists(modDao = modDao)
+                Spacer(modifier = Modifier.weight(1f))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    if (!StatusInfo.processing) {
+                        IconButton(
+                            onClick = {
+                                settings = false
+                                isNexusExpanded = true
+                                StatusInfo.processing = true
+                                scope.launch(Dispatchers.Default) {
+                                    processModList(context).collect { processedMods ->
+                                        // Optional: Log or handle processed mods
+                                        Log.d(
+                                            "RateLimitDisplay",
+                                            "Processed ${processedMods.size} mods"
+                                        )
+                                    }
+                                }
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        val jsonString =
+                                            fetchJsonFromUrl("https://modding-openmw.com/api/cfg-generator/$modList")
+                                        val config = parseOpenMWConfig(jsonString)
+                                        val formattedConfig = formatOpenMWConfig(context, config)
+                                        val savedFile = saveConfigToFile(
+                                            context,
+                                            "$modList.cfg",
+                                            formattedConfig
+                                        )
+                                        Log.d("ConfigSave", "Saved to ${savedFile.absolutePath}")
+                                    } catch (e: Exception) {
+                                        Log.e("ConfigFetch", "Error fetching config: ${e.message}")
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(customColor)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = "Download",
+                                tint = gold,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    } else {
+                        CircularProgressIndicator(
+                            color = gold,
+                            modifier = Modifier.size(46.dp)
+                        )
+                    }
+                }
+            }
+            RateLimitDisplay()
+            ModListScreen()
         }
-        RateLimitDisplay()
-        ModListScreen()
+    } else {
+        OnboardingScreen()
     }
 }
 
@@ -353,13 +453,6 @@ fun availableModLists(modDao: ModDao) {
 
     // Collect all mods as state
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
-
-    val totalSizeForModListKb = remember(mods, modList) {
-        mods.filter { it.onLists.contains(modList) }
-            .flatMap { it.downloadInfo }
-            .mapNotNull { it.fileSize?.toLongOrNull() }
-            .sum()
-    }
 
     // Compute counts per list
     val modCounts = remember(mods) {
@@ -372,15 +465,41 @@ fun availableModLists(modDao: ModDao) {
         counts
     }
 
-    Box(modifier = Modifier.wrapContentSize()) {
-        Button(onClick = { expanded = true }) {
-            Text("Modlist: $modList / $activeMods")
+    Box(
+        modifier = Modifier
+            .wrapContentSize()
+    ) {
+        Row(
+            modifier = Modifier
+                .wrapContentSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Modlist:    "
+            )
+            Button(
+                onClick = { expanded = true },
+                modifier = Modifier
+                    .wrapContentSize(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor,
+                    contentColor = White,
+                    disabledContainerColor = Color.Gray,
+                    disabledContentColor = Color.DarkGray
+                ),
+                shape = RoundedCornerShape(12.dp), // Rounded corners with 12dp radius
+                border = BorderStroke(1.dp, gold) // Optional border
+            ) {
+                Text(modList)
+            }
         }
 
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(customColor)
+            modifier = Modifier
+                .background(customColor)
+                .border(1.dp, Color.White)
         ) {
             availableLists.forEach { option ->
                 val count = modCounts[option] ?: 0
@@ -389,14 +508,26 @@ fun availableModLists(modDao: ModDao) {
                     .flatMap { it.downloadInfo }
                     .mapNotNull { it.fileSize?.toLongOrNull() }
                     .sum()
+
+                val extractionSizeBytes = mods
+                    .filter { it.onLists.contains(option) }
+                    .flatMap { it.downloadInfo }
+                    .mapNotNull { it.extractedSizeBytes }
+                    .sum()
+
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text("$option ($count)")
+                            Text("$option (Mods: $count)")
                             Text(
                                 "Download Size: ${formatSize(sizeForThisListKb)}",
                                 style = MaterialTheme.typography.labelSmall
                             )
+                            Text(
+                                "Extracted Size: ${formatSize(extractionSizeBytes)}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            HorizontalDivider(color = White, thickness = 1.dp)
                         }
                     },
                     onClick = {

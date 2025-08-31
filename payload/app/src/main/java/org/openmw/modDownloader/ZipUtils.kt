@@ -164,6 +164,52 @@ object ZipUtils {
         fun onError(error: String)
     }
 
+    fun getArchiveTotalSize(archiveFile: File): Long {
+        var totalSize: Long = 0
+        var inStream: RandomAccessFileInStream? = null
+        var inArchive: IInArchive? = null
+
+        try {
+            val randomAccessFile = RandomAccessFile(archiveFile, "r")
+            inStream = RandomAccessFileInStream(randomAccessFile)
+            inArchive = SevenZip.openInArchive(null, inStream)
+
+            val itemCount = inArchive.numberOfItems
+            for (i in 0 until itemCount) {
+                val isDirectory = inArchive.getProperty(i, PropID.IS_FOLDER) as? Boolean ?: false
+                if (!isDirectory) {
+                    val size = (inArchive.getProperty(i, PropID.SIZE) as? Long) ?: 0L
+                    totalSize += size
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error calculating total size: ${e.message}")
+        } finally {
+            try {
+                inArchive?.close()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to close archive: ${e.message}")
+            }
+            try {
+                inStream?.close()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to close stream: ${e.message}")
+            }
+        }
+
+        return totalSize
+    }
+
+    // Helper function to format file size for display
+    fun formatFileSize(size: Long): String {
+        return when {
+            size < 1024 -> "$size B"
+            size < 1024 * 1024 -> "${String.format("%.1f", size / 1024.0)} KB"
+            size < 1024 * 1024 * 1024 -> "${String.format("%.1f", size / (1024.0 * 1024.0))} MB"
+            else -> "${String.format("%.1f", size / (1024.0 * 1024.0 * 1024.0))} GB"
+        }
+    }
+
     /**
      * 解压 Zip
      */
@@ -603,4 +649,40 @@ object ZipUtils {
         // native7Zip3rd(pathFrom, pathTo, listener)
         native7ZipMT(pathFrom, pathTo, listener)
     }
+}
+
+fun getTotalExtractedSize(archiveFile: File): Long {
+    var totalSize: Long = 0
+    var inStream: RandomAccessFileInStream? = null
+    var inArchive: IInArchive? = null
+
+    try {
+        val randomAccessFile = RandomAccessFile(archiveFile, "r")
+        inStream = RandomAccessFileInStream(randomAccessFile)
+        inArchive = SevenZip.openInArchive(null, inStream)
+
+        val itemCount = inArchive.numberOfItems
+        for (i in 0 until itemCount) {
+            val isDirectory = inArchive.getProperty(i, PropID.IS_FOLDER) as? Boolean ?: false
+            if (!isDirectory) {
+                val size = (inArchive.getProperty(i, PropID.SIZE) as? Long) ?: 0L
+                totalSize += size
+            }
+        }
+    } catch (e: Exception) {
+        Log.e("SizeCalculation", "Error calculating total size: ${e.message}")
+    } finally {
+        try {
+            inArchive?.close()
+        } catch (e: Exception) {
+            Log.e("SizeCalculation", "Failed to close archive: ${e.message}")
+        }
+        try {
+            inStream?.close()
+        } catch (e: Exception) {
+            Log.e("SizeCalculation", "Failed to close stream: ${e.message}")
+        }
+    }
+
+    return totalSize
 }

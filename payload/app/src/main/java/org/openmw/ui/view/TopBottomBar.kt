@@ -59,6 +59,7 @@ import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isTabExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
@@ -148,18 +149,21 @@ fun MyFloatingActionButton() {
                             val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
                             if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                                 editMode = false
+                                isAppLoggingEnabled = false
                                 launchedActivity = true
                                 context.startGame()
                             } else {
                                 MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                             }
                         } else if (codeGroupOption == "UQM") {
+                            isAppLoggingEnabled = false
                             launchedActivity = true
                             context.startGame()
                         }
                     }
                 } else {
                     if (codeGroupOption == "OpenMW") {
+                        isAppLoggingEnabled = false
                         launchedActivity = true
                         context.startGame()
                     } else if (codeGroupOption == "UQM") {

@@ -109,6 +109,7 @@ import net.sf.sevenzipjbinding.SevenZip
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
+import org.openmw.modDownloader.ModListManager.fetchModDownloadLink
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.NexusInfo.isPremium
@@ -273,7 +274,8 @@ data class DownloadInfo(
     @SerialName("extract_to") val extractTo: String? = null,
     @SerialName("nexus_file_id") val nexusFileId: String? = null,
     @SerialName("size_kb") val fileSize: String? = null,
-    @SerialName("versions") val versions: List<Version> = emptyList()
+    @SerialName("versions") val versions: List<Version> = emptyList(),
+    val extractedSizeBytes: Long? = null,
     //val actions: List<String> = emptyList()
 ){
     @Serializable
@@ -519,19 +521,16 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
         if (expanded) {
             try {
                 if (currentMod.url.contains("nexusmods.com")) {
-
-
-                        try {
-                            isLoadingGallery = true
-                            val updatedModGal = getUpdatedModGallery(currentMod)
-                            modDao.updateMod(updatedModGal)
-                            currentMod = updatedModGal
-                        } catch (e: Exception) {
-                            galleryError = "Failed to load gallery: ${e.message}"
-                        } finally {
-                            isLoadingGallery = false
-                        }
-
+                    try {
+                        isLoadingGallery = true
+                        val updatedModGal = getUpdatedModGallery(currentMod)
+                        modDao.updateMod(updatedModGal)
+                        currentMod = updatedModGal
+                    } catch (e: Exception) {
+                        galleryError = "Failed to load gallery: ${e.message}"
+                    } finally {
+                        isLoadingGallery = false
+                    }
 
                     val allNexusFileIdsPresent = mod.downloadInfo.all { !it.nexusFileId.isNullOrEmpty() }
 
@@ -560,6 +559,31 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
                     modDao.updateMod(updatedMod)
                 }
+                /*
+                if (currentMod.url.contains("web.archive.org")) {
+                    val downloadLink = fetchModDownloadLink(mod.name)
+                    val cleanedDlUrl = mod.dlUrl?.replace("/files/", "")
+                    if (downloadLink != null) {
+                        println("Download link: $downloadLink")
+                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                            info.copy(
+                                directDownload = downloadLink,
+                                fileName = cleanedDlUrl
+                            )
+                        }
+
+                        val updatedMod = mod.copy(
+                            downloadInfo = updatedDownloadInfo
+                        )
+
+                        modDao.insertOrUpdateMod(updatedMod)
+                    } else {
+                        println("Mod not found or error occurred")
+                    }
+
+                }
+
+                 */
                 if (currentMod.url.contains("https://baturin.org")) {
                     Log.d(
                         "ProcessModList",
@@ -1043,6 +1067,12 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         modifier = Modifier.padding(top = 16.dp)
                     ) {
                         mod.downloadInfo.forEach { info ->
+                            val archiveFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}")
+                            val filePath = File(
+                                "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
+                                info.fileName ?: "${mod.slug}.zip"
+                            )
+                            val fileExists = filePath.exists()
                             if (!info.directDownload.isNullOrBlank()) {
                                 HorizontalDivider(color = White, thickness = 1.dp)
                                 Text(
@@ -1050,6 +1080,14 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
+                                if (fileExists) {
+                                    Text(
+                                        text = "Extracted archive size: ${info.extractedSizeBytes}",
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        style = MaterialTheme.typography.labelMedium
+                                    ) // Extracted size on disk: ${ZipUtils.formatFileSize(ZipUtils.getArchiveTotalSize(archiveFile))}
+                                }
+
                                 if (isDownloading) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         CircularProgressIndicator(
@@ -1063,12 +1101,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         }
                                     }
                                 } else {
-                                    val filePath = File(
-                                        "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                                        info.fileName ?: "${mod.slug}.zip"
-                                    )
-                                    val fileExists = filePath.exists()
-
                                     if (fileExists) {
                                         // Show both "Downloaded" text and Extract button
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1083,14 +1115,22 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             Button(
                                                 onClick = {
                                                     scope.launch {
-                                                        val archiveFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}")
                                                         val fileList = nativeGetArchiveFileList(archiveFile)
                                                         val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${info.extractTo}")
+
+                                                        if (info.extractedSizeBytes == null && fileExists) {
+                                                            calculateAndUpdateSizeOnDisk(mod, info)
+                                                        }
+
+                                                        /*
+                                                        val totalSize = ZipUtils.getArchiveTotalSize(archiveFile)
+                                                        Log.i("ArchiveInfo", "Total extracted size: ${ZipUtils.formatFileSize(totalSize)}")
+                                                         */
 
                                                         if (shouldSkipExtraction(fileList, extractTo)) {
                                                             Log.i("ExtractionDecision", "Skipping extraction for ${info.fileName}")
                                                         } else {
-                                                            extractModFile(mod, info)
+                                                            //extractModFile(mod, info)
                                                         }
                                                     }
                                                 },

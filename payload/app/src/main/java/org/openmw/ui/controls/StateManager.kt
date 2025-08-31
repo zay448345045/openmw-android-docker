@@ -130,7 +130,7 @@ object UIStateManager {
     // Odd bug where dragging either thumbstick and a button at the same time removes one from the UI so lets
     // just lock them for now.
     var isThumbDragging by mutableStateOf(false)
-    // Is the Right thumb visable?
+    // Is the Right thumb visible?
     var enableRightThumb by mutableStateOf(false)
     // isMouseShown() toggles this on and off at EngineActivity line 372.
     var isCursorVisible by mutableIntStateOf(0)

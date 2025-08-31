@@ -41,8 +41,10 @@ import okhttp3.Request
 import okhttp3.Response
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
+import org.openmw.modDownloader.ModListManager.brokenMods
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
+import org.openmw.modDownloader.ModListManager.fetchModDownloadLink
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
@@ -51,7 +53,9 @@ import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
+import org.openmw.modDownloader.ZipUtils.formatFileSize
 import org.openmw.ui.view.addCustomLog
+import org.openmw.ui.view.getFolderSize
 import java.io.File
 import java.io.IOException
 import java.net.URL
@@ -69,6 +73,7 @@ fun extractExpiresValue(url: String): Long? {
 @OptIn(DelicateCoroutinesApi::class)
 fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     val modDao = ModDatabase.getDatabase(context).modDao()
+    var brokenModCount = 0
 
     // Clear previous progress data
     NexusInfo.downloadProgressMap.clear()
@@ -168,6 +173,31 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             )
                         }
                     }
+                    /*
+
+                    mod.url.contains("web.archive.org") -> {
+                        val downloadLink = fetchModDownloadLink(mod.name)
+                        val cleanedDlUrl = mod.dlUrl?.replace("/files/", "")
+                        if (downloadLink != null) {
+                            println("Download link: $downloadLink")
+                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                info.copy(
+                                    directDownload = downloadLink,
+                                    fileName = cleanedDlUrl
+                                )
+                            }
+
+                            val updatedMod = mod.copy(
+                                downloadInfo = updatedDownloadInfo
+                            )
+
+                            modDao.insertOrUpdateMod(updatedMod)
+                        } else {
+                            println("Mod not found or error occurred")
+                        }
+                    }
+
+                     */
 
                     mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
                         mod.downloadInfo.forEach { info ->
@@ -213,7 +243,11 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             addCustomLog("Failed to fetch a direct download link: ${e.message}", textSize = 10, textColor = Color.Red)
                         }
                     }
+                    else  -> {
+                        brokenModCount++
+                    }
                 }
+                brokenMods = "Total Broken mods: $brokenModCount"
 
                 for (info in mod.downloadInfo) {
                     runSemaphore.withPermit {
@@ -233,7 +267,15 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                                         "${mod.name} Downloaded"
                                     NexusInfo.downloadProgressPercentMap[mod.slug] = 100
                                     NexusInfo.downloadSpeedMap.remove(mod.slug)
-                                    if (allowExtract) {
+
+                                    if (info.extractedSizeBytes == null) {
+                                        calculateAndUpdateSizeOnDisk(mod, info)
+                                    }
+
+                                    val extractToFolder = File("${info.extractTo}") // Assuming info.extractTo is a path string
+                                    val folderSize = getFolderSize(extractToFolder)
+
+                                    if (allowExtract && info.extractedSizeBytes != folderSize) {
                                         extractModFile(mod, info)
                                     }
                                 } else {
@@ -363,9 +405,12 @@ object ModListManager {
     // Mod Manager
     var modList by mutableStateOf("i-heart-vanilla")
     var apiKeyNow by mutableStateOf("")
+    var apiKey by mutableStateOf("")
+    var hasApiKey by mutableStateOf(false)
     var allowExtract by mutableStateOf(true)
     var onlySync by mutableStateOf(false)
     var selectedThreadCount by mutableStateOf(4)
+    var brokenMods by mutableStateOf("")
     private var _applicationContext: Context? = null
     val applicationContext: Context
         get() = _applicationContext ?: throw IllegalStateException("ApplicationContext not initialized")
@@ -669,6 +714,27 @@ object ModListManager {
             }
         } catch (e: Exception) {
             Log.e("FETCH_ERROR", "Failed to fetch packages: ${e.message}", e)
+            null
+        }
+    }
+
+    suspend fun fetchModDownloadLink(modName: String): String? = withContext(Dispatchers.IO) {
+        try {
+            // URL of the JSON file
+            val url = "https://gitlab.com/modding-openmw/modding-openmw.com/-/raw/master/momw/momw/data_seeds/data/mod-archives.json?ref_type=heads"
+
+            val jsonText = fetchJsonResponse(url)
+            val jsonArray = Json.parseToJsonElement(jsonText).jsonArray
+
+            // Find matching mod
+            val matchingMod = jsonArray.firstOrNull { mod ->
+                mod.jsonObject["name"]?.jsonPrimitive?.content?.equals(modName, ignoreCase = true) == true
+            }
+
+            // Return the direct_download link if found
+            matchingMod?.jsonObject?.get("direct_download")?.jsonPrimitive?.content
+        } catch (e: Exception) {
+            Log.e("FETCH_ERROR", "Failed to get mod download link for $modName", e)
             null
         }
     }
