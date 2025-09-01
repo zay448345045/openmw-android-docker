@@ -161,7 +161,11 @@ index 6afbfcfe7dd..f861938eb24 100644
          // It is unnecessary to stop/start the viewer as no frames are being rendered yet.
          mResourceSystem->getSceneManager()->getShaderManager().setGlobalDefines(globalDefines);
  
-@@ -510,8 +525,8 @@ namespace MWRender
+diff --git a/apps/openmw/mwrender/renderingmanager.cpp b/apps/openmw/mwrender/renderingmanager.cpp
+index 67d1cfb587..5275c816f5 100644
+--- a/apps/openmw/mwrender/renderingmanager.cpp
++++ b/apps/openmw/mwrender/renderingmanager.cpp
+@@ -510,8 +510,8 @@ namespace MWRender
  
          mPostProcessor = new PostProcessor(*this, viewer, mRootNode, resourceSystem->getVFS());
          resourceSystem->getSceneManager()->setOpaqueDepthTex(
@@ -169,9 +173,9 @@ index 6afbfcfe7dd..f861938eb24 100644
 -            mPostProcessor->getTexture(PostProcessor::Tex_OpaqueDepth, 1));
 +            mPostProcessor->getTexture(PostProcessor::Tex_Depth/*Tex_OpaqueDepth*/, 0),
 +            mPostProcessor->getTexture(PostProcessor::Tex_Depth/*Tex_OpaqueDepth*/, 1));
-         resourceSystem->getSceneManager()->setSoftParticles(Settings::shaders().mSoftParticles);
          resourceSystem->getSceneManager()->setSupportsNormalsRT(mPostProcessor->getSupportsNormalsRT());
          resourceSystem->getSceneManager()->setWeatherParticleOcclusion(Settings::shaders().mWeatherParticleOcclusion);
+ 
 @@ -1541,17 +1556,21 @@ namespace MWRender
              else if (it->first == "Shaders"
                  && (it->second == "force per pixel lighting" || it->second == "classic falloff"))
