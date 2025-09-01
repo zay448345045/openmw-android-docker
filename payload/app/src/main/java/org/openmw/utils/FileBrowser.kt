@@ -67,7 +67,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -213,9 +212,9 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(file.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), maxLines = 2)
+                    Text(file.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), maxLines = 2, color = Color.White)
                     if (!file.isDirectory) {
-                        Text(text = formatFileSize(file.length()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, modifier = Modifier.alpha(0.8f))
+                        Text(text = formatFileSize(file.length()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, color = Color.White, modifier = Modifier.alpha(0.8f))
                     }
                 }
             }
@@ -319,7 +318,7 @@ fun CustomIconPickerButton(
         }
 
         val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
-        val buttonTextColor = if (buttonState?.uri == null) White else Color.Red
+        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
 
         Button(
             onClick = {
@@ -327,9 +326,9 @@ fun CustomIconPickerButton(
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(202, 165, 96),
-                contentColor = White,
+                contentColor = Color.White,
                 disabledContainerColor = Color.Gray,
-                disabledContentColor = White.copy(alpha = 0.5f)
+                disabledContentColor = Color.White.copy(alpha = 0.5f)
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 4.dp,
@@ -354,7 +353,7 @@ fun CustomIconPickerButton(
                         .build()
                 )
             } else {
-                rememberImagePainter(uri)
+                rememberAsyncImagePainter(uri)
             }
 
             Image(

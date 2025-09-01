@@ -879,173 +879,182 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         }
                     }
                     Column {
-                        Button(
-                            onClick = {
-                                isLoading = true
-                                errorMessage = null
-                                coroutineScope.launch {
-                                    try {
-                                        if (mod.url.contains("nexusmods.com")) {
-                                            val currentUnixTimestamp = Instant.now().epochSecond
+                        if (isPremium) {
+                            Button(
+                                onClick = {
+                                    isLoading = true
+                                    errorMessage = null
+                                    coroutineScope.launch {
+                                        try {
+                                            if (mod.url.contains("nexusmods.com")) {
+                                                val currentUnixTimestamp = Instant.now().epochSecond
 
-                                            val updatedDownloadInfoList = mod.downloadInfo.map { info ->
-                                                if (isPremium) {
-                                                    val expiresTimestamp = info.directDownload?.let { extractExpiresValue(it) } ?: 0
-                                                    val isExpired = info.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+                                                val updatedDownloadInfoList =
+                                                    mod.downloadInfo.map { info ->
 
-                                                    if (isExpired && info.nexusFileId != null) {
-                                                        try {
-                                                            val updatedInfo = withContext(Dispatchers.IO) {
-                                                                getDirectDownload(context, mod, info)
+                                                        val expiresTimestamp =
+                                                            info.directDownload?.let {
+                                                                extractExpiresValue(it)
+                                                            } ?: 0
+                                                        val isExpired =
+                                                            info.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+
+                                                        if (isExpired && info.nexusFileId != null) {
+                                                            try {
+                                                                val updatedInfo =
+                                                                    withContext(Dispatchers.IO) {
+                                                                        getDirectDownload(
+                                                                            context,
+                                                                            mod,
+                                                                            info
+                                                                        )
+                                                                    }
+                                                                Log.d(
+                                                                    "Refresh",
+                                                                    "Updated download info for ${mod.slug}"
+                                                                )
+                                                                updatedInfo
+                                                            } catch (e: Exception) {
+                                                                errorMessage =
+                                                                    "Failed to fetch Direct Download Link: ${e.message}"
+                                                                info // fallback to original
                                                             }
-                                                            Log.d("Refresh", "Updated download info for ${mod.slug}")
-                                                            updatedInfo
-                                                        } catch (e: Exception) {
-                                                            errorMessage = "Failed to fetch Direct Download Link: ${e.message}"
-                                                            info // fallback to original
+                                                        } else {
+                                                            info // not expired
                                                         }
-                                                    } else {
-                                                        info // not expired
                                                     }
-                                                } else {
-                                                    info.nexusFileId?.let { fileId ->
-                                                        NexusInfo.openWebView(
-                                                            url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
-                                                            fileName = "${info.fileName}",
-                                                            id = mod.modId
-                                                        )
-                                                    }
-                                                    info // return original
-                                                }
-                                            }
-
-                                            val updatedMod = mod.copy(downloadInfo = updatedDownloadInfoList)
-                                            val modDao = ModDatabase.getDatabase(context).modDao()
-                                            modDao.insertOrUpdateMod(updatedMod)
-                                            Log.d("Refresh", "Saved updated mod ${mod.slug} with refreshed downloadInfo list")
-                                        }
-                                        if (mod.url.contains("gitlab")) {
-                                            fetchGitLabProjectId(mod, modDao)
-                                        }
-                                        // Direct Handler
-                                        if (mod.url.startsWith("/")) {
-                                            val directDownloadUrl = "https://modding-openmw.com${mod.url}"
-                                            val fileName = mod.url.substringAfterLast('/').takeIf { it.isNotBlank() } ?: "${mod.slug}.zip"
-
-                                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                                info.copy(
-                                                    directDownload = directDownloadUrl,
-                                                    fileName = fileName
+                                                val updatedMod =
+                                                    mod.copy(downloadInfo = updatedDownloadInfoList)
+                                                val modDao =
+                                                    ModDatabase.getDatabase(context).modDao()
+                                                modDao.insertOrUpdateMod(updatedMod)
+                                                Log.d(
+                                                    "Refresh",
+                                                    "Saved updated mod ${mod.slug} with refreshed downloadInfo list"
                                                 )
                                             }
 
-                                            val updatedMod = mod.copy(
-                                                downloadInfo = updatedDownloadInfo,
-                                                dlUrl = directDownloadUrl
-                                            )
+                                            if (mod.url.contains("gitlab")) {
+                                                fetchGitLabProjectId(mod, modDao)
+                                            }
+                                            // Direct Handler
+                                            if (mod.url.startsWith("/")) {
+                                                val directDownloadUrl =
+                                                    "https://modding-openmw.com${mod.url}"
+                                                val fileName = mod.url.substringAfterLast('/')
+                                                    .takeIf { it.isNotBlank() } ?: "${mod.slug}.zip"
 
-                                            modDao.insertOrUpdateMod(updatedMod)
+                                                val updatedDownloadInfo =
+                                                    mod.downloadInfo.map { info ->
+                                                        info.copy(
+                                                            directDownload = directDownloadUrl,
+                                                            fileName = fileName
+                                                        )
+                                                    }
+
+                                                val updatedMod = mod.copy(
+                                                    downloadInfo = updatedDownloadInfo,
+                                                    dlUrl = directDownloadUrl
+                                                )
+
+                                                modDao.insertOrUpdateMod(updatedMod)
+                                            }
+                                        } catch (e: Exception) {
+                                            errorMessage = "Failed to refresh: ${e.message}"
+                                            Log.e("Refresh", "Error refreshing link", e)
+                                        } finally {
+                                            isLoading = false
                                         }
-
-                                    } catch (e: Exception) {
-                                        errorMessage = "Failed to refresh: ${e.message}"
-                                        Log.e("Refresh", "Error refreshing link", e)
-                                    } finally {
-                                        isLoading = false
                                     }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = customColor, // Background color
+                                    contentColor = Color.White   // Text color
+                                ),
+                                enabled = !isLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Refresh Download Links",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
                                 }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = customColor, // Background color
-                                contentColor = Color.White   // Text color
-                            ),
-                            enabled = !isLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
+                            }
+                            errorMessage?.let { message ->
                                 Text(
-                                    text = if (isPremium) "Refresh Download Links" else "Download",
-                                    style = MaterialTheme.typography.titleSmall
+                                    text = message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp)
                                 )
                             }
-                        }
-
-                        errorMessage?.let { message ->
-                            Text(
-                                text = message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
                         }
                     }
-
-                        if (isLoadingGallery) {
-                            Box(
+                    if (isLoadingGallery) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    } else if (galleryError != null) {
+                        Text(
+                            text = galleryError ?: "Unknown error",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    } else if (currentMod.galleryUrls.isNotEmpty()) {
+                        Column {
+                            HorizontalPager(
+                                state = pagerState,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(200.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        } else if (galleryError != null) {
-                            Text(
-                                text = galleryError ?: "Unknown error",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                        } else if (currentMod.galleryUrls.isNotEmpty()) {
-                            Column {
-                                HorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(200.dp)
-                                ) { page ->
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        AsyncImage(
-                                            model = currentMod.galleryUrls[page],
-                                            contentDescription = "Mod Image",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(180.dp)
-                                                .clickable {
-                                                    selectedImageUrl = currentMod.galleryUrls[page]
-                                                }
-                                        )
-                                        val imageName =
-                                            currentMod.galleryUrls[page].substringAfterLast("/")
-                                        InfoRow(label = "Image Name", value = imageName)
-                                    }
+                                    .height(200.dp)
+                            ) { page ->
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    AsyncImage(
+                                        model = currentMod.galleryUrls[page],
+                                        contentDescription = "Mod Image",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                            .clickable {
+                                                selectedImageUrl = currentMod.galleryUrls[page]
+                                            }
+                                    )
+                                    val imageName =
+                                        currentMod.galleryUrls[page].substringAfterLast("/")
+                                    InfoRow(label = "Image Name", value = imageName)
                                 }
-                                CustomPagerIndicator(
-                                    pagerState = pagerState,
-                                    pageCount = currentMod.galleryUrls.size,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .padding(16.dp)
-                                )
                             }
-                        } else {
-                            Text(
-                                text = "No gallery images available",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 8.dp)
+                            CustomPagerIndicator(
+                                pagerState = pagerState,
+                                pageCount = currentMod.galleryUrls.size,
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(16.dp)
                             )
                         }
-
-
+                    } else {
+                        Text(
+                            text = "No gallery images available",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
 
                     // Tags Section
                     if (mod.tags.isNotEmpty()) {
@@ -1080,12 +1089,13 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                if (fileExists) {
+                                if (fileExists && info.extractedSizeBytes != null) {
+                                    val sizeKb = info.extractedSizeBytes / 1024
                                     Text(
-                                        text = "Extracted archive size: ${info.extractedSizeBytes}",
+                                        text = "Extracted archive size: ${formatSize(sizeKb)}",
                                         color = MaterialTheme.colorScheme.secondary,
                                         style = MaterialTheme.typography.labelMedium
-                                    ) // Extracted size on disk: ${ZipUtils.formatFileSize(ZipUtils.getArchiveTotalSize(archiveFile))}
+                                    )
                                 }
 
                                 if (isDownloading) {
@@ -1130,7 +1140,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                         if (shouldSkipExtraction(fileList, extractTo)) {
                                                             Log.i("ExtractionDecision", "Skipping extraction for ${info.fileName}")
                                                         } else {
-                                                            //extractModFile(mod, info)
+                                                            extractModFile(mod, info)
                                                         }
                                                     }
                                                 },
@@ -1172,18 +1182,31 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             }
                                         }
                                     } else {
-                                        Button(
-                                            onClick = {
-                                                scope.launch {
-                                                    downloadModFile(mod, info)
+                                        if (isPremium) {
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        downloadModFile(mod, info)
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = customColor, // Background color
+                                                    contentColor = Color.White   // Text color
+                                                )
+                                            ) {
+                                                Text("Download")
+                                            }
+                                        } else {
+                                            coroutineScope.launch {
+                                                info.nexusFileId?.let { fileId ->
+                                                    NexusInfo.openWebView(
+                                                        url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
+                                                        fileName = "${info.fileName}",
+                                                        id = mod.modId
+                                                    )
                                                 }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = customColor, // Background color
-                                                contentColor = Color.White   // Text color
-                                            )
-                                        ) {
-                                            Text("Download")
+                                                info
+                                            }
                                         }
                                     }
                                 }

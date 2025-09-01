@@ -82,10 +82,13 @@ import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.R
+import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.SSOHome
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
@@ -258,6 +261,7 @@ fun ModValuesList(
     modValues: List<ModValue>,
     viewModel: ModAssistantViewModel = hiltViewModel()
 ) {
+    val scope = rememberCoroutineScope()
     var selectedTabIndex by viewModel.selectedTabIndex
     var showFileBrowser by viewModel.showFileBrowser
     var selectedModPath by remember { mutableStateOf<String?>(null) }

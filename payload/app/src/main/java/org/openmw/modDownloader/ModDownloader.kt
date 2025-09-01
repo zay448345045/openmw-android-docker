@@ -44,7 +44,6 @@ import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.brokenMods
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchJsonResponse
-import org.openmw.modDownloader.ModListManager.fetchModDownloadLink
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
@@ -53,7 +52,6 @@ import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
-import org.openmw.modDownloader.ZipUtils.formatFileSize
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.getFolderSize
 import java.io.File

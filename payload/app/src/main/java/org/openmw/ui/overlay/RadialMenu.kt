@@ -12,13 +12,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,26 +30,40 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,12 +71,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,27 +91,37 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import coil.compose.rememberAsyncImagePainter
+import coil.decode.GifDecoder
+import coil.request.ImageRequest
+import com.composables.core.ScrollArea
+import com.composables.core.Thumb
+import com.composables.core.VerticalScrollbar
+import com.composables.core.rememberScrollAreaState
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import org.libsdl.app.SDLActivity
-import org.openmw.Constants
+import org.openmw.R
+import org.openmw.ui.controls.ButtonConfig
+import org.openmw.ui.controls.ButtonConfigManager
+import org.openmw.ui.controls.ButtonConfigManager.filterButtonsByType
+import org.openmw.ui.controls.ButtonConfigManager.loadAllButtons
+import org.openmw.ui.controls.ButtonConfigManager.saveButtons
+import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.globalColorChange
+import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.keyCodeToChar
+import org.openmw.utils.ColorPickerWheel
+import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
-import org.openmw.utils.GameFilesPreferences.saveRadial
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
+import org.openmw.utils.fromHex
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-@Serializable
-data class ButtonConfig(val keyCode: Int, val label: String, val position: Int)
 
 @Composable
 fun ExpandableCircleButton() {
@@ -104,86 +136,69 @@ fun ExpandableCircleButton() {
 
     // Empty mutable state for sections
     val sections = remember { mutableStateListOf<Pair<String, () -> Unit>>() }
+    val allButtons = remember { mutableStateListOf<ButtonConfig>() }
+    val radialButtons = remember { derivedStateOf {
+        filterButtonsByType(allButtons, "radial")
+    } }
 
-    fun saveButtons() {
-        try {
-            val buttonConfigs = sections.mapIndexed { index, (label, _) ->
-                ButtonConfig(
-                    keyCode = labelToKeyCode(label),
-                    label = label,
-                    position = index // Save the current position
-                )
-            }
-
-            val json = Json.encodeToString(buttonConfigs)
-            val file = File("${Constants.USER_UI}/button_configs.json")
-            FileOutputStream(file).use { output ->
-                output.write(json.toByteArray())
-            }
-        } catch (e: Exception) {
-            Log.e("ExpandableCircleButton", "Error saving buttons to file", e)
-        }
-    }
-
-    // Function to load saved buttons from SharedPreferences
-    fun loadSavedButtons(): List<ButtonConfig>? {
-        return try {
-            val file = File("${Constants.USER_UI}/button_configs.json")
-            if (file.exists()) {
-                val json = FileInputStream(file).use { input ->
-                    input.bufferedReader().use { it.readText() }
-                }
-                Json.decodeFromString<List<ButtonConfig>>(json)
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            Log.e("ExpandableCircleButton", "Error loading buttons from file", e)
-            null
-        }
-    }
-
-    fun clearSavedButtons() {
-        try {
-            val file = File("${Constants.USER_UI}/button_configs.json")
-            if (file.exists()) {
-                file.delete()
-            }
-            sections.clear()
-            usedKeys = emptyList()
-        } catch (e: Exception) {
-            Log.e("ExpandableCircleButton", "Error clearing saved buttons", e)
-        }
-    }
-
-    fun moveButton(fromIndex: Int, toIndex: Int) {
-        if (fromIndex in sections.indices && toIndex in sections.indices) {
-            val item = sections.removeAt(fromIndex)
-            sections.add(toIndex, item)
-            saveButtons()
-        }
-    }
-
-    fun addSection(keyCode: Int, label: String? = null, save: Boolean = true) {
+    // Function to add a radial button
+    fun addRadialButton(keyCode: Int, label: String? = null) {
         val buttonLabel = label ?: keyCodeToChar(keyCode)
-        val action = {
+        val newConfig = ButtonConfig(
+            type = "radial",
+            keyCode = keyCode,
+            label = buttonLabel,
+            position = radialButtons.value.size,
+            color = "#FFFFFF",
+            alpha = 0.8f,
+            uri = null
+        )
+
+        allButtons.add(newConfig)
+
+        // Create proper lambda that triggers the key event
+        sections.add(buttonLabel to {
             SDLActivity.onNativeKeyDown(keyCode)
             SDLActivity.onNativeKeyUp(keyCode)
-        }
-        sections.add(buttonLabel to action)
+        })
 
-        if (save) {
-            usedKeys = usedKeys + keyCode
-            saveButtons()
+        usedKeys = usedKeys + keyCode
+        saveButtons(allButtons)
+    }
+
+    // Function to delete a radial button
+    fun deleteRadialButton(index: Int) {
+        if (index in radialButtons.value.indices) {
+            val configToRemove = radialButtons.value[index]
+            allButtons.remove(configToRemove)
+            sections.removeAt(index)
+
+            // Update positions of remaining radial buttons
+            val updatedRadials = filterButtonsByType(allButtons, "radial")
+            updatedRadials.forEachIndexed { newIndex, config ->
+                val updatedConfig = config.copy(position = newIndex)
+                allButtons[allButtons.indexOf(config)] = updatedConfig
+            }
+
+            saveButtons(allButtons)
         }
     }
 
     LaunchedEffect(Unit) {
-        loadSavedButtons()?.forEach { config ->
-            addSection(config.keyCode, config.label, false)
+        val loadedButtons = loadAllButtons()
+        allButtons.addAll(loadedButtons)
+
+        // Initialize sections from radial buttons with proper key event lambdas
+        radialButtons.value.sortedBy { it.position }.forEach { config ->
+            sections.add(config.label to {
+                // Create proper lambda that triggers the key event
+                SDLActivity.onNativeKeyDown(config.keyCode)
+                SDLActivity.onNativeKeyUp(config.keyCode)
+            })
         }
-        // Update used keys after loading
-        usedKeys = sections.map { (label, _) -> labelToKeyCode(label) }.filter { it != -1 }
+
+        // Update used keys
+        usedKeys = radialButtons.value.map { it.keyCode }
     }
 
     val radius = expandedSize / 2
@@ -196,12 +211,14 @@ fun ExpandableCircleButton() {
             .clickable { isRadialMenuExpanded = false },
         contentAlignment = Alignment.Center
     ) {
-        if (isRadialMenuExpanded) {
+        if (isRadialMenuExpanded && !editMode) {
+            Log.d("PieChart", "Rendering PieChart with ${sections.size} sections")
             if (sections.isNotEmpty()) {
                 PieChart(
                     sections = sections,
                     radius = radius,
                     onSectionClick = { index ->
+                        Log.d("PieChart", "Section clicked: $index")
                         if (index == sections.size) {
                             showKeyDialog = true
                         } else {
@@ -209,7 +226,8 @@ fun ExpandableCircleButton() {
                             isRadialMenuExpanded = false
                         }
                     },
-                    onAddButtonClick = { showKeyDialog = true }
+                    onAddButtonClick = { showKeyDialog = true },
+                    onDeleteSection = ::deleteRadialButton
                 )
             } else {
                 // Show add button when no sections exist
@@ -258,7 +276,7 @@ fun ExpandableCircleButton() {
     if (showKeyDialog) {
         SimpleKeySelectionDialog(
             onKeySelected = { keyCode ->
-                addSection(keyCode)
+                addRadialButton(keyCode)
                 usedKeys = usedKeys + keyCode
                 showKeyDialog = false
             },
@@ -273,7 +291,8 @@ fun PieChart(
     sections: List<Pair<String, () -> Unit>>,
     radius: Dp,
     onSectionClick: (Int) -> Unit,
-    onAddButtonClick: () -> Unit
+    onAddButtonClick: () -> Unit,
+    onDeleteSection: (Int) -> Unit
 ) {
     val radiusPx = with(LocalDensity.current) { radius.toPx() }
 
@@ -287,8 +306,14 @@ fun PieChart(
         Button(
             onClick = onAddButtonClick,
             shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Blue),
-            modifier = Modifier.size(radius / 2.0f)
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+            modifier = Modifier
+                .size(radius / 2.0f)
+                .border(
+                    2.dp,
+                    Color.Black,
+                    shape = CircleShape
+                )
         ) {
             Icon(
                 Icons.Default.Add,
@@ -303,7 +328,11 @@ fun PieChart(
             val angle = (angleStep * index - 90) * PI / 180
             val x = cos(angle) * adjustedRadiusPx / 1.8f
             val y = sin(angle) * adjustedRadiusPx / 1.8f
-            SectionButton(x, y, radius, label) { onSectionClick(index) }
+            SectionButton(
+                x, y, radius, label,
+                onDelete = { onDeleteSection(index) },
+                onClick = { onSectionClick(index) }
+            )
         }
     }
 }
@@ -314,14 +343,41 @@ private fun SectionButton(
     y: Double,
     radius: Dp,
     label: String,
+    onDelete: () -> Unit,
     onClick: () -> Unit
 ) {
+    var showDelete by remember { mutableStateOf(false) }
+    if (showDelete) {
+        // Delete button
+        Box(
+            modifier = Modifier
+                .size(radius / 3f)
+                .background(Color.Red.copy(alpha = 0.9f), CircleShape)
+                .clickable {
+                    onDelete()
+                    showDelete = false
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "✕",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
     Box(
         modifier = Modifier
             .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
             .size(radius / 2.5f)
             .background(Color.DarkGray.copy(alpha = 0.9f), CircleShape)
-            .clickable { onClick() },
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { showDelete = true }
+                )
+            },
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -484,9 +540,7 @@ fun SimpleKeySelectionDialog(
 @Composable
 fun HiddenMenu(
     containerWidth: Float,
-    containerHeight: Float,
-    offsetXRadial: Float,
-    offsetYRadial: Float
+    containerHeight: Float
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -495,14 +549,26 @@ fun HiddenMenu(
     ) {
         val context = LocalContext.current
         val coroutineScope = rememberCoroutineScope()
+        val scrollState = rememberScrollState()
+        val stateSB = rememberScrollAreaState(scrollState)
+        val parentButton by remember { mutableStateOf(ButtonConfigManager.getOrCreateParentButton()) }
         val isDragging = remember { mutableStateOf(false) }
+        var showControlsPopup by remember { mutableStateOf(false) }
+        var offset by remember { mutableStateOf(IntOffset.Zero) }
+        val offsetX = remember { mutableFloatStateOf(parentButton.offsetX ?: 200f) }
+        val offsetY = remember { mutableFloatStateOf(parentButton.offsetY ?: 200f) }
+        val buttonSize = remember { mutableStateOf((parentButton.size ?: 60f).dp) }
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
         val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
-
+        val snapX = remember { mutableStateOf<Float?>(null) }
+        val snapY = remember { mutableStateOf<Float?>(null) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-        val relativeOffsetX = remember { mutableStateOf(offsetXRadial / containerWidth) }
-        val relativeOffsetY = remember { mutableStateOf(offsetYRadial / containerHeight) }
+        val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
+        val buttonUri = remember { mutableStateOf(parentButton.uri) } // Handling URI state
+        var hexCode by remember { mutableStateOf(parentButton.color) } // Set initial hex code directly from state
+        var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
+        var buttonAlpha by remember { mutableFloatStateOf(parentButton.alpha) }
         val infiniteTransition = rememberInfiniteTransition(label = "")
         val rotation by infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -513,18 +579,58 @@ fun HiddenMenu(
             ), label = ""
         )
 
-        // Update relative offsets when scroll offsets change
-        LaunchedEffect(offsetXRadial, offsetYRadial) {
-            relativeOffsetX.value = offsetXRadial / containerWidth
-            relativeOffsetY.value = offsetYRadial / containerHeight
+        LaunchedEffect(containerWidth, containerHeight, parentButton) {
+            offsetX.value = parentButton.offsetX ?: (200f / containerWidth)
+            offsetY.value = parentButton.offsetY ?: (200f / containerHeight)
+        }
+        LaunchedEffect(globalColorChange) {
+            if (globalColorChange) {
+                hexCode = UIStateManager.globalColor
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = UIStateManager.globalAlpha
+            } else {
+                hexCode = parentButton.color
+                buttonColor = Color.fromHex(hexCode)
+                buttonAlpha = parentButton.alpha
+            }
         }
 
-        fun saveOffsets() {
-            coroutineScope.launch {
-                saveRadial(context,
-                    relativeOffsetX.value * containerWidth,
-                    relativeOffsetY.value * containerHeight
+        val painter: Painter? = buttonUri.value?.let { uri ->
+            if (uri.toString().endsWith(".gif", ignoreCase = true)) {
+                // Use Coil's GIF decoder for animated GIFs
+                rememberAsyncImagePainter(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .decoderFactory(GifDecoder.Factory())
+                        .build()
                 )
+            } else {
+                // Regular image handling
+                rememberAsyncImagePainter(uri)
+            }
+        }
+
+        // Manage whats in the tabs here
+        var options by remember { mutableStateOf(true) }
+        var colors by remember { mutableStateOf(false) }
+
+        fun resetStates() {
+            options = false
+            colors = false
+        }
+
+        fun saveState() {
+            coroutineScope.launch {
+                // Save the parent button position to JSON
+                val updatedParentButton = parentButton.copy(
+                    offsetX = offsetX.value,
+                    offsetY = offsetY.value,
+                    size = buttonSize.value.value,
+                    color = hexCode,
+                    alpha = buttonAlpha,
+                    uri = buttonUri.value
+                )
+                ButtonConfigManager.saveParentButton(updatedParentButton)
             }
         }
 
@@ -538,13 +644,14 @@ fun HiddenMenu(
                     .background(Color.Transparent)
                     .offset {
                         IntOffset(
-                            (relativeOffsetX.value * containerWidth).roundToInt(),
-                            (relativeOffsetY.value * containerHeight).roundToInt()
+                            (offsetX.value).roundToInt(),
+                            (offsetY.value).roundToInt()
                         )
                     }
                     .border(
                         2.dp,
-                        if (isDragging.value) Color.Red else Color.Transparent, shape = CircleShape
+                        if (isDragging.value && painter == null) Color.Red else Color.Transparent,
+                        shape = CircleShape
                     )
                     .then(
                         if (editMode) {
@@ -555,29 +662,80 @@ fun HiddenMenu(
                                     },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
-                                        relativeOffsetX.value += dragAmount.x / containerWidth
-                                        relativeOffsetY.value += dragAmount.y / containerHeight
+                                        offsetX.floatValue += dragAmount.x
+                                        offsetY.floatValue += dragAmount.y
+
+                                        // Calculate snap points with current grid size
+                                        val currentGridSize =
+                                            UIStateManager.gridSize.intValue
+                                        snapX.value =
+                                            ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                        snapY.value =
+                                            ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
                                     },
                                     onDragEnd = {
                                         isDragging.value = false
-                                        saveOffsets()
+                                        val currentGridSize =
+                                            UIStateManager.gridSize.intValue
+                                        offsetX.floatValue =
+                                            ((offsetX.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                        offsetY.floatValue =
+                                            ((offsetY.floatValue / currentGridSize).roundToInt() * currentGridSize).toFloat()
+                                        saveState()
                                     },
                                     onDragCancel = {
                                         isDragging.value = false
-                                        saveOffsets()
+                                        saveState()
                                     }
                                 )
                             }
                         } else Modifier
                     )
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(buttonSize.value)
+                        .background(
+                            if (painter != null) {
+                                Color.Transparent
+                            } else {
+                                buttonColor.copy(alpha = buttonAlpha)
+                            },
+                            shape = CircleShape
+                        )
+                        .clickable(enabled = !editMode) {
+                            isRadialMenuExpanded = !isRadialMenuExpanded
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (painter != null) {
+                        Image(
+                            painter = painter,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .alpha(buttonAlpha),
+                            colorFilter = if (buttonTint) {
+                                ColorFilter.tint(buttonColor.copy(alpha = buttonAlpha))
+                            } else {
+                                null
+                            }
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Menu,
+                            contentDescription = "Expand menu",
+                            tint = (buttonColor.copy(alpha = buttonAlpha))
+                        )
+                    }
+                }
                 if (editMode) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .size(30.dp)
                             .background(Color.Black, shape = CircleShape)
-                            .clickable {  }
+                            .clickable { showControlsPopup = true }
                             .border(
                                 2.dp,
                                 Color.DarkGray,
@@ -595,26 +753,266 @@ fun HiddenMenu(
                         )
                     }
                 }
-                Button(
-                    onClick = { isRadialMenuExpanded = !isRadialMenuExpanded },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .size(60.dp)
-                        .border(
-                            width = 2.dp,
-                            color = Color.Black.copy(alpha = 0.5f),
-                            shape = CircleShape
-                        )
-                ) {
-                    Icon(
-                        Icons.Default.Menu,
-                        contentDescription = "Expand menu",
-                        tint = Color.White
-                    )
+                if (showControlsPopup) {
+                        Popup(
+                            alignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Transparent),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .width(300.dp)
+                                        .offset { offset }
+                                        .padding(top = 5.dp)
+                                        .background(
+                                            Color.Black.copy(alpha = 0.8f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            2.dp,
+                                            Color(202, 165, 96),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .pointerInput(Unit) {
+                                            detectDragGestures { change, dragAmount ->
+                                                change.consume()
+                                                offset = IntOffset(
+                                                    offset.x + dragAmount.x.roundToInt(),
+                                                    offset.y // + dragAmount.y.roundToInt()
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    Column {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            val selectedTabIndex = when {
+                                                options -> 0
+                                                colors -> 1
+                                                else -> 0
+                                            }
+                                            ScrollableTabRow(
+                                                selectedTabIndex = selectedTabIndex,
+                                                edgePadding = 1.dp,
+                                                contentColor = White,
+                                                containerColor = Color.Transparent,
+                                                modifier = Modifier.weight(1f),
+                                                indicator = { tabPositions ->
+                                                    TabRowDefaults.Indicator(
+                                                        Modifier.tabIndicatorOffset(
+                                                            tabPositions[selectedTabIndex]
+                                                        ),
+                                                        color = Color(202, 165, 96)
+                                                    )
+                                                }
+                                            ) {
+                                                Tab(
+                                                    selected = options,
+                                                    onClick = {
+                                                        resetStates()
+                                                        options = true
+                                                    },
+                                                    text = { Text(stringResource(R.string.options)) }
+                                                )
+                                                Tab(
+                                                    selected = colors,
+                                                    onClick = {
+                                                        resetStates()
+                                                        colors = true
+                                                    },
+                                                    text = { Text(stringResource(R.string.colors)) }
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    showControlsPopup = false
+                                                    saveState()
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Close",
+                                                    tint = White
+                                                )
+                                            }
+                                        }
+
+                                        ScrollArea(state = stateSB) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .padding(8.dp)
+                                                    .verticalScroll(scrollState)
+                                            ) {
+                                                if (options) {
+                                                    HorizontalDivider(
+                                                        color = Color(202, 165, 96),
+                                                        thickness = 1.dp
+                                                    )
+                                                    if (buttonUri.value != null) {
+                                                        Row {
+                                                            TextButton(
+                                                                onClick = {
+                                                                    buttonUri.value = null
+                                                                    saveState()
+                                                                },
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = gold,
+                                                                    contentColor = Color.Red
+                                                                )
+                                                            ) {
+                                                                Text("Remove Icon")
+                                                            }
+                                                            if (painter != null) {
+                                                                Image(
+                                                                    painter = painter,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier
+                                                                        .fillMaxSize()
+                                                                        .alpha(buttonAlpha),
+                                                                    colorFilter = if (buttonTint) {
+                                                                        ColorFilter.tint(
+                                                                            buttonColor.copy(
+                                                                                alpha = buttonAlpha
+                                                                            )
+                                                                        )
+                                                                    } else {
+                                                                        null
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = "${buttonUri.value}",
+                                                            color = White,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(bottom = 8.dp)
+                                                        )
+                                                    } else {
+                                                        CustomIconPickerButton(
+                                                            context = context,
+                                                            buttonId = 100,
+                                                            buttonUri = buttonUri,
+                                                            containerWidth = containerWidth,
+                                                            containerHeight = containerHeight
+                                                        )
+                                                    }
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(8.dp)
+                                                    ) {
+                                                        HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+
+
+                                                        Text(
+                                                            text = stringResource(R.string.increase_size_delete_decrease_size),
+                                                            color = White,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(bottom = 8.dp)
+                                                        )
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.SpaceEvenly, // Even spacing
+                                                            modifier = Modifier
+                                                                .height(48.dp)
+                                                                .fillMaxWidth()
+                                                        ) {
+                                                            // Increase size button (+)
+                                                            IconButton(
+                                                                onClick = {
+                                                                    buttonSize.value += 10.dp
+                                                                    saveState()
+                                                                },
+                                                                modifier = Modifier
+                                                                    .size(40.dp)
+                                                                    .background(
+                                                                        Color.Black,
+                                                                        CircleShape
+                                                                    )
+                                                                    .border(
+                                                                        2.dp,
+                                                                        White,
+                                                                        CircleShape
+                                                                    )
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Add,
+                                                                    contentDescription = "Increase size",
+                                                                    tint = White,
+                                                                    modifier = Modifier.size(24.dp)
+                                                                )
+                                                            }
+
+                                                            // Decrease size button (-)
+                                                            IconButton(
+                                                                onClick = {
+                                                                    buttonSize.value -= 10.dp
+                                                                    if (buttonSize.value < 50.dp) buttonSize.value =
+                                                                        30.dp
+                                                                    saveState()
+                                                                },
+                                                                modifier = Modifier
+                                                                    .size(40.dp)
+                                                                    .background(
+                                                                        Color.Black,
+                                                                        CircleShape
+                                                                    )
+                                                                    .border(
+                                                                        2.dp,
+                                                                        White,
+                                                                        CircleShape
+                                                                    )
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Remove,
+                                                                    contentDescription = "Decrease size",
+                                                                    tint = White,
+                                                                    modifier = Modifier.size(24.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                if (colors) {
+                                                    ColorPickerWheel(
+                                                        initialColor = buttonColor,
+                                                        onColorSelected = { color, hex, alphaValue ->
+                                                            hexCode = hex
+                                                            buttonAlpha = alphaValue
+                                                            buttonColor = color
+                                                            saveState()
+                                                            Log.d("ColorWheel", "Selected Color: $color, Hex: $hex, Alpha: $alphaValue")
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            VerticalScrollbar(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .fillMaxHeight()
+                                                    .width(10.dp)
+                                            ) {
+                                                Thumb(
+                                                    modifier = Modifier.background(
+                                                        Color(202, 165, 96).copy(0.3f),
+                                                        RoundedCornerShape(100)
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                 }
             }
         }
@@ -641,36 +1039,5 @@ fun KeyButton(label: String, onClick: () -> Unit) {
                 fontFamily = FontFamily.Serif
             )
         )
-    }
-}
-
-private fun labelToKeyCode(label: String): Int {
-    return when {
-        label.startsWith("F") && label.length > 1 -> {
-            val fNumber = label.substring(1).toIntOrNull()
-            if (fNumber != null && fNumber in 1..12) {
-                KeyEvent.KEYCODE_F1 + (fNumber - 1)
-            } else {
-                -1
-            }
-        }
-        label == "Shift-L" -> KeyEvent.KEYCODE_SHIFT_LEFT
-        label == "Shift-R" -> KeyEvent.KEYCODE_SHIFT_RIGHT
-        label == "Ctrl-L" -> KeyEvent.KEYCODE_CTRL_LEFT
-        label == "Ctrl-R" -> KeyEvent.KEYCODE_CTRL_RIGHT
-        label == "Alt-L" -> KeyEvent.KEYCODE_ALT_LEFT
-        label == "Alt-R" -> KeyEvent.KEYCODE_ALT_RIGHT
-        label == "Space" -> KeyEvent.KEYCODE_SPACE
-        label == "Escape" -> KeyEvent.KEYCODE_ESCAPE
-        label == "Enter" -> KeyEvent.KEYCODE_ENTER
-        label == "Grave" -> KeyEvent.KEYCODE_GRAVE
-        label == "Tab" -> KeyEvent.KEYCODE_TAB
-        label.length == 1 && label[0].isLetter() -> {
-            KeyEvent.KEYCODE_A + (label[0].uppercaseChar() - 'A')
-        }
-        label.length == 1 && label[0].isDigit() -> {
-            KeyEvent.KEYCODE_0 + (label[0] - '0')
-        }
-        else -> -1
     }
 }

@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
+import org.openmw.ui.controls.ButtonConfigManager
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -75,10 +76,6 @@ import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
-import org.openmw.utils.GameFilesPreferences.getOffsetXRadial
-import org.openmw.utils.GameFilesPreferences.getOffsetXScroll
-import org.openmw.utils.GameFilesPreferences.getOffsetYRadial
-import org.openmw.utils.GameFilesPreferences.getOffsetYScroll
 import org.openmw.utils.GameFilesPreferences.getQuickSlot
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import java.io.File
@@ -212,16 +209,13 @@ class EngineActivity : SDLActivity() {
 
                 // Load button states into UIStateManager with container dimensions
                 UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
+                ButtonConfigManager.getOrCreateParentButton()
+                ButtonConfigManager.getUtilityButtons()
 
                 if (!UIStateManager.useNavmesh) {
-
                     // Adds Overlay menu for buttons and edit mode
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
-                        val offsetXScroll by getOffsetXScroll(this@EngineActivity).collectAsState(initial = 0f)
-                        val offsetYScroll by getOffsetYScroll(this@EngineActivity).collectAsState(initial = 0f)
-                        val offsetXRadial by getOffsetXRadial(this@EngineActivity).collectAsState(initial = 0f)
-                        val offsetYRadial by getOffsetYRadial(this@EngineActivity).collectAsState(initial = 0f)
                         val quickSlot by getQuickSlot(this@EngineActivity).collectAsState(initial = true)
 
                         BackHandler {
@@ -275,9 +269,7 @@ class EngineActivity : SDLActivity() {
                         if (isCursorVisible == 0 && quickSlot) {
                             HiddenMenu(
                                 containerWidth = containerWidth,
-                                containerHeight = containerHeight,
-                                offsetXRadial = offsetXRadial ?: 0f,
-                                offsetYRadial = offsetYRadial ?: 0f
+                                containerHeight = containerHeight
                             )
                         }
 
@@ -291,9 +283,7 @@ class EngineActivity : SDLActivity() {
                             Box(modifier = Modifier.wrapContentSize()) {
                                 ScrollWheelIndicator(
                                     containerWidth = containerWidth,
-                                    containerHeight = containerHeight,
-                                    offsetXScroll = offsetXScroll ?: 0f,
-                                    offsetYScroll = offsetYScroll ?: 0f
+                                    containerHeight = containerHeight
                                 )
                             }
                         }

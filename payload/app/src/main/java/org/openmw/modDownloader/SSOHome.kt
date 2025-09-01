@@ -114,7 +114,7 @@ fun OnboardingScreen() {
     ) {
         Column {
             Text(
-                "Please enter your nexus API key",
+                "Please enter your nexus API key,\nif nothing happens when you try to press the ok button the key is not valid ",
                 style = MaterialTheme.typography.labelLarge,
                 color = gold
             )
@@ -239,7 +239,13 @@ fun SSOHome() {
             apiKey = storedApiKey
             apiKeyNow = storedApiKey
             hasApiKey = storedApiKey.isNotEmpty()
-            isValidated = hasApiKey
+        }
+        scope.launch(Dispatchers.Default) {
+            try {
+                validate()
+            } catch (e: Exception) {
+                Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
+            }
         }
     }
 
@@ -360,7 +366,7 @@ fun SSOHome() {
         )
     }
 
-    if (isValidated) {
+    if (hasApiKey) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -524,7 +530,7 @@ fun availableModLists(modDao: ModDao) {
                                 style = MaterialTheme.typography.labelSmall
                             )
                             Text(
-                                "Extracted Size: ${formatSize(extractionSizeBytes)}",
+                                "Extracted Size: ${formatSize(extractionSizeBytes / 1024)}",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             HorizontalDivider(color = White, thickness = 1.dp)
