@@ -88,7 +88,6 @@ import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.R
-import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.SSOHome
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack

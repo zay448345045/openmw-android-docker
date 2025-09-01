@@ -124,7 +124,7 @@ fun S3LightFixes() {
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so -o $overrideFolder"
+        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" ./libS3LightFixes.so -o $overrideFolder"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
@@ -158,6 +158,8 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
             directory(File(workingDir))
             command("/system/bin/sh", "-c",
                 """
+            export S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1;
+            export RUST_BACKTRACE=full;
             export OPENMW_OVERRIDE_DIR=$overrideFolder;
             export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
             export OPENMW_CFG=${Constants.OPENMW_CFG};

@@ -39,7 +39,6 @@ object NexusInfo {
     var hourlyremaining by mutableStateOf(0)
     val dailylimit by mutableStateOf(20000)
     var dailyremaining by mutableStateOf(0)
-    var isPremium by mutableStateOf(false)
     var hourlyResetTime by mutableStateOf<ZonedDateTime?>(null)
     var dailyResetTime by mutableStateOf<ZonedDateTime?>(null)
     var hourlyResetInMinutes by mutableStateOf(0L)

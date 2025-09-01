@@ -112,10 +112,10 @@ import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.fetchModDownloadLink
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
-import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.StatusInfo.activeMods
 import org.openmw.modDownloader.ZipUtils.nativeGetArchiveFileList
 import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -516,6 +516,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val plainText = stripHtml(mod.usageNotes ?: "")
+    val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
 
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -838,7 +839,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
 
                     // Modified to use forEach with downloadInfo for multiple directDownloads
-                    if (isPremium && mod.url.contains("nexusmods.com")) {
+                    if (isPremium == true && mod.url.contains("nexusmods.com")) {
                         mod.downloadInfo.forEach { info ->
                             val expiresTimestamp = info.directDownload?.let { extractExpiresValue(it) }
                             val isExpired = info.directDownload.isNullOrEmpty() ||
@@ -879,7 +880,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         }
                     }
                     Column {
-                        if (isPremium) {
+                        if (isPremium == true) {
                             Button(
                                 onClick = {
                                     isLoading = true
@@ -1182,7 +1183,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             }
                                         }
                                     } else {
-                                        if (isPremium) {
+                                        if (isPremium == true) {
                                             Button(
                                                 onClick = {
                                                     scope.launch {

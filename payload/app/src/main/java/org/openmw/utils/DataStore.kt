@@ -28,6 +28,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ga
 object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
     val NEXUS_API_KEY = stringPreferencesKey("nexus_api_key")
+    val IS_NEXUS_PREMIUM = booleanPreferencesKey("nexus_is_premium")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
     val VIBRATION_STATE_KEY = stringPreferencesKey("vibration_state")
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
@@ -80,6 +81,30 @@ object GameFilesPreferences {
     // Enable Virtual Left Thumbstick
     val VIRTUAL_LEFT_THUMBSTICK = booleanPreferencesKey("enable_virtual_left_thumbstick")
     val VIRTUAL_RIGHT_THUMBSTICK = booleanPreferencesKey("enable_virtual_right_thumbstick")
+
+    fun getNexusAPIFlow(context: Context): Flow<String> {
+        return context.dataStore.data.map { preferences ->
+            preferences[NEXUS_API_KEY] ?: ""
+        }
+    }
+
+    suspend fun setNexusAPIFlow(context: Context, api: String) {
+        context.dataStore.edit { preferences ->
+            preferences[NEXUS_API_KEY] = api
+        }
+    }
+
+    suspend fun saveIsPremiumTier(context: Context, isPremium: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[IS_NEXUS_PREMIUM] = isPremium
+        }
+    }
+
+    fun loadIsPremiumTier(context: Context): Flow<Boolean?> {
+        return context.dataStore.data.map { preferences ->
+            preferences[IS_NEXUS_PREMIUM]
+        }
+    }
 
     fun getVirtualRightThumbstick(context: Context): Flow<Boolean> {
         return context.dataStore.data

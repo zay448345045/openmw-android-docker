@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -49,11 +50,12 @@ import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.selectedThreadCount
 import org.openmw.modDownloader.ModListManager.validate
-import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.getFolderSize
+import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.dataStore
 import java.io.File
 import java.io.IOException
 import java.net.URL
@@ -69,7 +71,7 @@ fun extractExpiresValue(url: String): Long? {
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-fun processModList(context: Context): Flow<List<ModDesc>> = flow {
+fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = flow {
     val modDao = ModDatabase.getDatabase(context).modDao()
     var brokenModCount = 0
 
@@ -85,7 +87,7 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
     }
 
     coroutineScope {
-        validate()
+        validate(context)
         mods.mapIndexed { index, mod ->
             async {
                 Log.i(
@@ -209,7 +211,6 @@ fun processModList(context: Context): Flow<List<ModDesc>> = flow {
                             }
                         }
                     }
-
                     mod.url.startsWith("https://baturin.org") -> {
                         Log.d(
                             "ProcessModList",
@@ -402,9 +403,7 @@ suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: Down
 object ModListManager {
     // Mod Manager
     var modList by mutableStateOf("i-heart-vanilla")
-    var apiKeyNow by mutableStateOf("")
     var apiKey by mutableStateOf("")
-    var hasApiKey by mutableStateOf(false)
     var allowExtract by mutableStateOf(true)
     var onlySync by mutableStateOf(false)
     var selectedThreadCount by mutableStateOf(4)
@@ -481,23 +480,24 @@ object ModListManager {
         }
     }
 
-    suspend fun validate() {
+    suspend fun validate(context: Context) {
         if (!isValidated) {
             try {
                 val jsonString =
                     fetchJsonResponse("https://api.nexusmods.com/v1/users/validate.json")
 
-                // Parse the JSON and update NexusInfo
                 val json = Json.parseToJsonElement(jsonString).jsonObject
-                NexusInfo.apply {
-                    isPremium = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
-                    // Update other user info if needed
+                val premiumStatus = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
+
+                // Save to DataStore
+                context.dataStore.edit { preferences ->
+                    preferences[GameFilesPreferences.IS_NEXUS_PREMIUM] = premiumStatus
                 }
+
                 isValidated = true
                 Log.i("Validate", "Raw JSON: $jsonString")
             } catch (e: Exception) {
                 Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
-                // Handle error appropriately
             }
         }
     }
@@ -774,7 +774,7 @@ object ModListManager {
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
-                .header("apikey", apiKeyNow)
+                .header("apikey", apiKey)
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
                 .build()
 
@@ -783,7 +783,6 @@ object ModListManager {
                     NexusInfo.apply {
                         hourlyremaining = response.header("x-rl-hourly-remaining")?.toIntOrNull() ?: hourlyremaining
                         dailyremaining = response.header("x-rl-daily-remaining")?.toIntOrNull() ?: dailyremaining
-                        isPremium = response.header("x-is-premium")?.toBooleanStrictOrNull() ?: isPremium
                         val hourlyResetHeader = response.header("x-rl-hourly-reset")
                         val dailyResetHeader = response.header("x-rl-daily-reset")
 

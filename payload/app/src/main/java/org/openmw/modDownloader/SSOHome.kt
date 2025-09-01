@@ -74,24 +74,24 @@ import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKey
-import org.openmw.modDownloader.ModListManager.apiKeyNow
 import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.brokenMods
-import org.openmw.modDownloader.ModListManager.hasApiKey
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
-import org.openmw.modDownloader.NexusInfo.isPremium
 import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.SevenZip.isInitialized
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.getAvailableStorageSpace
+import org.openmw.utils.GameFilesPreferences.IS_NEXUS_PREMIUM
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
+import org.openmw.utils.GameFilesPreferences.getNexusAPIFlow
+import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import org.openmw.utils.dataStore
 import org.openmw.utils.stringRes
 
@@ -151,11 +151,9 @@ fun OnboardingScreen() {
 
                 TextButton(
                     onClick = {
-                        hasApiKey = apiKey.isNotEmpty()
-                        apiKeyNow = apiKey
                         scope.launch(Dispatchers.Default) {
                             try {
-                                validate()
+                                validate(context)
                             } catch (e: Exception) {
                                 Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
                                 // Handle error appropriately
@@ -188,6 +186,12 @@ fun SSOHome() {
     var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showInitingDialog by rememberSaveable { mutableStateOf(false) }
     val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
+    val fetchNexusAPI by getNexusAPIFlow(context).collectAsState(initial = "")
+    val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
+
+    if (isPremium == true || isPremium == false) {
+        isValidated = true
+    }
 
     isInitialized()
 
@@ -237,15 +241,6 @@ fun SSOHome() {
             preferences[NEXUS_API_KEY] ?: ""
         }.collect { storedApiKey ->
             apiKey = storedApiKey
-            apiKeyNow = storedApiKey
-            hasApiKey = storedApiKey.isNotEmpty()
-        }
-        scope.launch(Dispatchers.Default) {
-            try {
-                validate()
-            } catch (e: Exception) {
-                Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
-            }
         }
     }
 
@@ -306,7 +301,7 @@ fun SSOHome() {
                             Text("Wipe Cache")
                         }
                     }
-                    if (hasApiKey) {
+                    if (fetchNexusAPI.isNotEmpty()) {
                         Image(
                             painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
                             contentDescription = "Checkmark",
@@ -321,8 +316,11 @@ fun SSOHome() {
                                     context.dataStore.edit { preferences ->
                                         preferences[NEXUS_API_KEY] = ""
                                     }
-                                    hasApiKey = false
+                                    context.dataStore.edit { preferences ->
+                                        preferences.remove(IS_NEXUS_PREMIUM)
+                                    }
                                     apiKey = ""
+                                    isValidated = false
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -348,9 +346,7 @@ fun SSOHome() {
                                     context.dataStore.edit { preferences ->
                                         preferences[NEXUS_API_KEY] = apiKey
                                     }
-                                    hasApiKey = apiKey.isNotEmpty()
-                                    apiKeyNow = apiKey
-                                    validate()
+                                    validate(context)
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -366,7 +362,7 @@ fun SSOHome() {
         )
     }
 
-    if (hasApiKey) {
+    if (isValidated) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -400,7 +396,7 @@ fun SSOHome() {
                                 isNexusExpanded = true
                                 StatusInfo.processing = true
                                 scope.launch(Dispatchers.Default) {
-                                    processModList(context).collect { processedMods ->
+                                    processModList(context, isPremium!!).collect { processedMods ->
                                         // Optional: Log or handle processed mods
                                         Log.d(
                                             "RateLimitDisplay",
@@ -583,6 +579,7 @@ fun RateLimitDisplay() {
     val availableSpace = getAvailableStorageSpace()
     val modDao = remember { ModDatabase.getDatabase(context).modDao() }
     var totalMods by remember { mutableStateOf(0) }
+    val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
         totalMods = modDao.getModCount()
@@ -612,12 +609,19 @@ fun RateLimitDisplay() {
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.weight(1f)
                 )
-                if (isPremium) {
+                if (isPremium== true) {
                     Badge(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     ) {
                         Text("Premium")
+                    }
+                } else {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    ) {
+                        Text("Free User")
                     }
                 }
             }
