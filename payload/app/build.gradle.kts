@@ -33,6 +33,13 @@ android {
         multiDexEnabled = true
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -41,6 +48,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
+            externalNativeBuild {
+                cmake {
+                    arguments(
+                        "-DCMAKE_CXX_FLAGS=-fvisibility=hidden",
+                        "-fvisibility-inlines-hidden"
+                    )
+                }
+            }
         }
         debug {
             /*isDebuggable = false
