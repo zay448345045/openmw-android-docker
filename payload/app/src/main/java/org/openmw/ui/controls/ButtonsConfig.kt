@@ -65,8 +65,8 @@ object ButtonConfigManager {
                 offsetX = 100f,
                 offsetY = 100f,
                 isLocked = true,
-                color = "#FFFFFF",
-                alpha = 0.8f,
+                color = "#64f3f8ff",
+                alpha = 0.39215687f,
                 uri = null
             )
 
@@ -106,8 +106,8 @@ object ButtonConfigManager {
                 offsetX = 100f,
                 offsetY = 200f,
                 isLocked = false,
-                color = "#00BFFF", // deep sky blue
-                alpha = 1f,
+                color = "#64f3f8ff", // deep sky blue
+                alpha = 0.39215687f,
                 uri = null,
                 group = null
             )

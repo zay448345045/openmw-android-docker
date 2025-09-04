@@ -26,7 +26,6 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.openmw.Constants
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
-import org.openmw.modDownloader.SevenZip.isInitialized
 import org.openmw.modDownloader.ZipUtils.nativeExtract
 import java.io.BufferedOutputStream
 import java.io.File

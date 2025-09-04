@@ -90,7 +90,6 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
 import coil.compose.AsyncImage
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -105,11 +104,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
-import net.sf.sevenzipjbinding.SevenZip
-import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
-import org.openmw.modDownloader.ModListManager.fetchModDownloadLink
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.StatusInfo.activeMods
@@ -117,11 +113,6 @@ import org.openmw.modDownloader.ZipUtils.nativeGetArchiveFileList
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Instant
 
 @Dao
@@ -1081,7 +1072,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 info.fileName ?: "${mod.slug}.zip"
                             )
                             val fileExists = filePath.exists()
-                            if (!info.directDownload.isNullOrBlank()) {
+                            if (!info.directDownload.isNullOrBlank() || isPremium == false) {
                                 HorizontalDivider(color = White, thickness = 1.dp)
                                 Text(
                                     text = "${info.fileName}",
@@ -1181,31 +1172,30 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                             }
                                         }
                                     } else {
-                                        if (isPremium == true) {
-                                            Button(
-                                                onClick = {
-                                                    scope.launch {
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    if (mod.url.contains("nexusmods.com")) {
+                                                        if (isPremium == true) {
+                                                            downloadModFile(mod, info)
+                                                        } else {
+                                                            NexusInfo.openWebView(
+                                                                url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
+                                                                fileName = "${info.fileName}",
+                                                                id = mod.modId
+                                                            )
+                                                        }
+                                                    } else {
                                                         downloadModFile(mod, info)
                                                     }
-                                                },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = customColor, // Background color
-                                                    contentColor = Color.White   // Text color
-                                                )
-                                            ) {
-                                                Text("Download")
-                                            }
-                                        } else {
-                                            coroutineScope.launch {
-                                                info.nexusFileId?.let { fileId ->
-                                                    NexusInfo.openWebView(
-                                                        url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
-                                                        fileName = "${info.fileName}",
-                                                        id = mod.modId
-                                                    )
                                                 }
-                                                info
-                                            }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = customColor, // Background color
+                                                contentColor = Color.White   // Text color
+                                            )
+                                        ) {
+                                            Text("Download")
                                         }
                                     }
                                 }

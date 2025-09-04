@@ -317,7 +317,7 @@ fun CustomIconPickerButton(
             }
         }
 
-        val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
+        val buttonText = if (buttonState?.uri == null) "Choose Icon (png, jpg, gif)" else "Remove Icon"
         val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
 
         Button(

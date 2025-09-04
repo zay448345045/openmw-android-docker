@@ -7,8 +7,6 @@ import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.applicationContext
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
-import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
-import org.openmw.modDownloader.ZipUtils.formatFileSize
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream

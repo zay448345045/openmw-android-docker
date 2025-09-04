@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
@@ -81,6 +80,7 @@ import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.brokenMods
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
+import org.openmw.modDownloader.ModListManager.selectedThreadCount
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
@@ -121,7 +121,7 @@ fun OnboardingScreen() {
                 color = gold
             )
             OutlinedTextField(
-                value = apiKey,
+                value = apiKey.replace("null", ""),
                 onValueChange = {
                     apiKey = it
                 },
@@ -280,6 +280,7 @@ fun SSOHome() {
                         brokenMods,
                         style = MaterialTheme.typography.labelSmall
                     )
+                    HorizontalDivider(thickness = 2.dp)
                     if (!onlySync) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -302,6 +303,7 @@ fun SSOHome() {
                             )
                         }
                     }
+                    HorizontalDivider(thickness = 1.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (onlySync) "Only do the sync process" else "Sync, Download, and Extract", color = gold
@@ -322,7 +324,9 @@ fun SSOHome() {
                             )
                         )
                     }
-                    ThreadCountSelector()
+                    HorizontalDivider(thickness = 2.dp)
+                    HorizontalDivider(color = Color.Transparent, thickness = 20.dp)
+                    HorizontalDivider(thickness = 2.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = {
@@ -333,18 +337,20 @@ fun SSOHome() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .border(2.dp, White)
-                                .background(customColor),
+                                .background(Color.Red.copy(alpha = 0.2f)),
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = White
                             )
                         ) {
                             Text(
-                                "Wipe mod database cache",
+                                "Wipe database",
                                 style = TextStyle(color = gold)
                             )
                         }
 
                     }
+                    HorizontalDivider(thickness = 2.dp)
+                    HorizontalDivider(color = Color.Transparent, thickness = 20.dp)
                     if (fetchNexusAPI != null) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -445,7 +451,7 @@ fun SSOHome() {
                                 isNexusExpanded = true
                                 StatusInfo.processing = true
                                 scope.launch(Dispatchers.Default) {
-                                    processModList(context, isValidated).collect { processedMods ->
+                                    processModList(context, isPremium!!).collect { processedMods ->
                                         // Optional: Log or handle processed mods
                                         Log.d(
                                             "RateLimitDisplay",
@@ -592,48 +598,6 @@ fun availableModLists(modDao: ModDao) {
 }
 
 @Composable
-fun ThreadCountSelector() {
-    var expanded by remember { mutableStateOf(false) }
-    val availableThreadCounts = listOf(1, 2, 4, 6, 8)
-
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(color = customColor)
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Threads:", modifier = Modifier.padding(8.dp), color = gold)
-            Box(
-                modifier = Modifier
-                    .clickable { expanded = true }
-            ) {
-                Text("${ModListManager.selectedThreadCount}", modifier = Modifier.padding(8.dp), color = gold)
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                    modifier = Modifier
-                        .border(1.dp, Color.Black)
-                ) {
-                    availableThreadCounts.forEach { count ->
-                        DropdownMenuItem(
-                            text = { Text("$count", color = gold) },
-                            onClick = {
-                                ModListManager.selectedThreadCount = count
-                                expanded = false
-                                // You might want to do something with the selected count here
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun RateLimitDisplay() {
     val context = LocalContext.current
     val availableSpace = getAvailableStorageSpace()
@@ -706,7 +670,7 @@ fun RateLimitDisplay() {
 
 
             Text(
-                text = "Free Space: $availableSpace Cached Mods: $totalMods",
+                text = "Free Space: $availableSpace    Cached Mods: $totalMods    $selectedThreadCount Threads Detected",
                 color = Color.White,
                 fontSize = 12.sp
             )

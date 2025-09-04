@@ -9,7 +9,6 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.edit
@@ -49,7 +48,7 @@ import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
-import org.openmw.modDownloader.ModListManager.selectedThreadCount
+import org.openmw.modDownloader.ModListManager.runSemaphore
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.view.addCustomLog
@@ -62,8 +61,6 @@ import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-val runSemaphore = Semaphore(selectedThreadCount)
-
 fun extractExpiresValue(url: String): Long? {
     val uri = Uri.parse(url)
     val expiresValue = uri.getQueryParameter("expires")
@@ -71,7 +68,8 @@ fun extractExpiresValue(url: String): Long? {
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-fun processModList(context: Context, isValidated: Boolean): Flow<List<ModDesc>> = flow {
+fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = flow {
+    // isValidated is required, but also isvalidated = isPremium in this case.
     val modDao = ModDatabase.getDatabase(context).modDao()
     var brokenModCount = 0
 
@@ -92,7 +90,7 @@ fun processModList(context: Context, isValidated: Boolean): Flow<List<ModDesc>> 
             async {
                 Log.i(
                     "ProcessModList",
-                    "Processing mod ${index + 1}/${mods.size} (${mod.slug})"
+                    "Processing mod ${index + 1}/${mods.size} (${mod.slug}) with ${mod.downloadInfo.size} download links and Premium statue of $isPremium"
                 )
                 addCustomLog("Processing mod ${index + 1}/${mods.size} (${mod.slug})", textSize = 10, textColor = Color.White)
                 when {
@@ -125,7 +123,7 @@ fun processModList(context: Context, isValidated: Boolean): Flow<List<ModDesc>> 
                             val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
                             val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
 
-                            if (isValidated) {
+                            if (isPremium) {
                                 if (isExpired && updatedInfo.nexusFileId != null) {
                                     try {
                                         updatedInfo = getDirectDownload(context, mod, updatedInfo)
@@ -280,13 +278,12 @@ fun processModList(context: Context, isValidated: Boolean): Flow<List<ModDesc>> 
                                 } else {
                                     when {
                                         mod.url.contains("nexusmods.com") -> {
-                                            if (!isValidated) {
+                                            if (!isPremium) {
                                                 NexusInfo.openWebView(
                                                     url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
                                                     fileName = "${info.fileName}",
                                                     id = mod.modId
                                                 )
-
                                             } else {
                                                 if (!info.directDownload.isNullOrEmpty()) {
                                                     downloadModFile(mod, info)
@@ -333,7 +330,7 @@ suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: Down
     val prioritizedFileIds = mutableListOf<String>().apply {
         // First, try MAIN category files
         downloadInfo.versions
-            .filter { it.category == "MAIN" && !it.fileId.isNullOrEmpty() }
+            .filter { it.category == "MAIN" && it.fileId.isNotEmpty() }
             .forEach { add(it.fileId) }
 
         // Then try the current file ID (if not already included)
@@ -343,7 +340,7 @@ suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: Down
 
         // Then try all other files
         downloadInfo.versions
-            .filter { it.category != "MAIN" && !it.fileId.isNullOrEmpty() && !contains(it.fileId) }
+            .filter { it.category != "MAIN" && it.fileId.isNotEmpty() && !contains(it.fileId) }
             .forEach { add(it.fileId) }
     }.distinct().filter { it.isNotEmpty() }
 
@@ -406,8 +403,11 @@ object ModListManager {
     var apiKey by mutableStateOf("")
     var allowExtract by mutableStateOf(true)
     var onlySync by mutableStateOf(false)
-    var selectedThreadCount by mutableStateOf(4)
     var brokenMods by mutableStateOf("")
+
+    val cpuThreadCount = Runtime.getRuntime().availableProcessors()
+    var selectedThreadCount by mutableStateOf(cpuThreadCount)
+    val runSemaphore = Semaphore(selectedThreadCount)
     private var _applicationContext: Context? = null
     val applicationContext: Context
         get() = _applicationContext ?: throw IllegalStateException("ApplicationContext not initialized")
