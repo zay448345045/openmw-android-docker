@@ -410,7 +410,7 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
+    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/astc.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DOPENGL_PROFILE=GL2 \
@@ -423,6 +423,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
         -DBUILD_OSG_PLUGIN_BMP=ON \
         -DBUILD_OSG_PLUGIN_JPEG=ON \
         -DBUILD_OSG_PLUGIN_PNG=ON \
+        -DBUILD_OSG_PLUGIN_KTX=ON \
         -DBUILD_OSG_PLUGIN_FREETYPE=ON \
         -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
         -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
@@ -464,6 +465,8 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
@@ -550,7 +553,7 @@ RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-#RUN cd /root/payload/ && ./gradlew assembleDebug
+RUN cd /root/payload/ && ./gradlew assembleDebug
 
-#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 

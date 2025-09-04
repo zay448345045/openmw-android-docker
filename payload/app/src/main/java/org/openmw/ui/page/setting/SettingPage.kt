@@ -464,6 +464,7 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.ICON_GLOW_KEY.name -> saveIconGlow(context, value.toBoolean())
                                     GameFilesPreferences.ARG_LINE_KEY.name -> GameFilesPreferences.saveARGLine(context, value)
                                     GameFilesPreferences.ENV_LINE_KEY.name -> GameFilesPreferences.saveENVLine(context, value)
+                                    //GameFilesPreferences.NEXUS_API_KEY.name -> GameFilesPreferences.saveNexusApi(context, value)
                                     GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
                                     GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> saveAutoMouseMode(context, value)
                                     GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())

@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.edit
@@ -50,7 +51,6 @@ import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.selectedThreadCount
 import org.openmw.modDownloader.ModListManager.validate
-import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.view.addCustomLog
 import org.openmw.ui.view.getFolderSize
@@ -71,7 +71,7 @@ fun extractExpiresValue(url: String): Long? {
 }
 
 @OptIn(DelicateCoroutinesApi::class)
-fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = flow {
+fun processModList(context: Context, isValidated: Boolean): Flow<List<ModDesc>> = flow {
     val modDao = ModDatabase.getDatabase(context).modDao()
     var brokenModCount = 0
 
@@ -125,7 +125,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                             val expiresTimestamp = updatedInfo.directDownload?.let { extractExpiresValue(it) } ?: Long.MAX_VALUE
                             val isExpired = updatedInfo.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
 
-                            if (isPremium) {
+                            if (isValidated) {
                                 if (isExpired && updatedInfo.nexusFileId != null) {
                                     try {
                                         updatedInfo = getDirectDownload(context, mod, updatedInfo)
@@ -280,7 +280,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                                 } else {
                                     when {
                                         mod.url.contains("nexusmods.com") -> {
-                                            if (!isPremium) {
+                                            if (!isValidated) {
                                                 NexusInfo.openWebView(
                                                     url = "https://www.nexusmods.com/morrowind/mods/${mod.modId}?tab=files&file_id=${info.nexusFileId}",
                                                     fileName = "${info.fileName}",
@@ -481,24 +481,20 @@ object ModListManager {
     }
 
     suspend fun validate(context: Context) {
-        if (!isValidated) {
-            try {
-                val jsonString =
-                    fetchJsonResponse("https://api.nexusmods.com/v1/users/validate.json")
+        try {
+            val jsonString =
+                fetchJsonResponse("https://api.nexusmods.com/v1/users/validate.json")
 
-                val json = Json.parseToJsonElement(jsonString).jsonObject
-                val premiumStatus = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
+            val json = Json.parseToJsonElement(jsonString).jsonObject
+            val premiumStatus = json["is_premium"]?.jsonPrimitive?.booleanOrNull ?: false
 
-                // Save to DataStore
-                context.dataStore.edit { preferences ->
-                    preferences[GameFilesPreferences.IS_NEXUS_PREMIUM] = premiumStatus
-                }
-
-                isValidated = true
-                Log.i("Validate", "Raw JSON: $jsonString")
-            } catch (e: Exception) {
-                Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
+            // Save to DataStore
+            context.dataStore.edit { preferences ->
+                preferences[GameFilesPreferences.IS_NEXUS_PREMIUM] = premiumStatus
             }
+            Log.i("Validate", "Raw JSON: $jsonString")
+        } catch (e: Exception) {
+            Log.e("VALIDATE_ERROR", "Validation failed: ${e.message}")
         }
     }
 

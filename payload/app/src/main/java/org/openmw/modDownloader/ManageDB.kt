@@ -864,6 +864,122 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                     fileName = info.fileName
                                 )
                             }
+                            if (isPremium == true && isExpired) {
+                                Button(
+                                    onClick = {
+                                        isLoading = true
+                                        errorMessage = null
+                                        coroutineScope.launch {
+                                            try {
+                                                if (mod.url.contains("nexusmods.com")) {
+                                                    val currentUnixTimestamp = Instant.now().epochSecond
+
+                                                    val updatedDownloadInfoList =
+                                                        mod.downloadInfo.map { info ->
+
+                                                            val expiresTimestamp =
+                                                                info.directDownload?.let {
+                                                                    extractExpiresValue(it)
+                                                                } ?: 0
+                                                            val isExpired =
+                                                                info.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
+
+                                                            if (isExpired && info.nexusFileId != null) {
+                                                                try {
+                                                                    val updatedInfo =
+                                                                        withContext(Dispatchers.IO) {
+                                                                            getDirectDownload(
+                                                                                context,
+                                                                                mod,
+                                                                                info
+                                                                            )
+                                                                        }
+                                                                    Log.d(
+                                                                        "Refresh",
+                                                                        "Updated download info for ${mod.slug}"
+                                                                    )
+                                                                    updatedInfo
+                                                                } catch (e: Exception) {
+                                                                    errorMessage =
+                                                                        "Failed to fetch Direct Download Link: ${e.message}"
+                                                                    info // fallback to original
+                                                                }
+                                                            } else {
+                                                                info // not expired
+                                                            }
+                                                        }
+                                                    val updatedMod =
+                                                        mod.copy(downloadInfo = updatedDownloadInfoList)
+                                                    val modDao =
+                                                        ModDatabase.getDatabase(context).modDao()
+                                                    modDao.insertOrUpdateMod(updatedMod)
+                                                    Log.d(
+                                                        "Refresh",
+                                                        "Saved updated mod ${mod.slug} with refreshed downloadInfo list"
+                                                    )
+                                                }
+
+                                                if (mod.url.contains("gitlab")) {
+                                                    fetchGitLabProjectId(mod, modDao)
+                                                }
+                                                // Direct Handler
+                                                if (mod.url.startsWith("/")) {
+                                                    val directDownloadUrl =
+                                                        "https://modding-openmw.com${mod.url}"
+                                                    val fileName = mod.url.substringAfterLast('/')
+                                                        .takeIf { it.isNotBlank() } ?: "${mod.slug}.zip"
+
+                                                    val updatedDownloadInfo =
+                                                        mod.downloadInfo.map { info ->
+                                                            info.copy(
+                                                                directDownload = directDownloadUrl,
+                                                                fileName = fileName
+                                                            )
+                                                        }
+
+                                                    val updatedMod = mod.copy(
+                                                        downloadInfo = updatedDownloadInfo,
+                                                        dlUrl = directDownloadUrl
+                                                    )
+
+                                                    modDao.insertOrUpdateMod(updatedMod)
+                                                }
+                                            } catch (e: Exception) {
+                                                errorMessage = "Failed to refresh: ${e.message}"
+                                                Log.e("Refresh", "Error refreshing link", e)
+                                            } finally {
+                                                isLoading = false
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = customColor, // Background color
+                                        contentColor = Color.White   // Text color
+                                    ),
+                                    enabled = !isLoading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (isLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Refresh Download Links",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                    }
+                                }
+                                errorMessage?.let { message ->
+                                    Text(
+                                        text = message,
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+                            }
                         }
                         if (mod.downloadInfo.none { info -> !info.directDownload.isNullOrEmpty() }) {
                             InfoRow(
@@ -877,124 +993,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 isLink = false,
                                 fileName = null
                             )
-                        }
-                    }
-                    Column {
-                        if (isPremium == true) {
-                            Button(
-                                onClick = {
-                                    isLoading = true
-                                    errorMessage = null
-                                    coroutineScope.launch {
-                                        try {
-                                            if (mod.url.contains("nexusmods.com")) {
-                                                val currentUnixTimestamp = Instant.now().epochSecond
-
-                                                val updatedDownloadInfoList =
-                                                    mod.downloadInfo.map { info ->
-
-                                                        val expiresTimestamp =
-                                                            info.directDownload?.let {
-                                                                extractExpiresValue(it)
-                                                            } ?: 0
-                                                        val isExpired =
-                                                            info.directDownload.isNullOrEmpty() || expiresTimestamp < currentUnixTimestamp
-
-                                                        if (isExpired && info.nexusFileId != null) {
-                                                            try {
-                                                                val updatedInfo =
-                                                                    withContext(Dispatchers.IO) {
-                                                                        getDirectDownload(
-                                                                            context,
-                                                                            mod,
-                                                                            info
-                                                                        )
-                                                                    }
-                                                                Log.d(
-                                                                    "Refresh",
-                                                                    "Updated download info for ${mod.slug}"
-                                                                )
-                                                                updatedInfo
-                                                            } catch (e: Exception) {
-                                                                errorMessage =
-                                                                    "Failed to fetch Direct Download Link: ${e.message}"
-                                                                info // fallback to original
-                                                            }
-                                                        } else {
-                                                            info // not expired
-                                                        }
-                                                    }
-                                                val updatedMod =
-                                                    mod.copy(downloadInfo = updatedDownloadInfoList)
-                                                val modDao =
-                                                    ModDatabase.getDatabase(context).modDao()
-                                                modDao.insertOrUpdateMod(updatedMod)
-                                                Log.d(
-                                                    "Refresh",
-                                                    "Saved updated mod ${mod.slug} with refreshed downloadInfo list"
-                                                )
-                                            }
-
-                                            if (mod.url.contains("gitlab")) {
-                                                fetchGitLabProjectId(mod, modDao)
-                                            }
-                                            // Direct Handler
-                                            if (mod.url.startsWith("/")) {
-                                                val directDownloadUrl =
-                                                    "https://modding-openmw.com${mod.url}"
-                                                val fileName = mod.url.substringAfterLast('/')
-                                                    .takeIf { it.isNotBlank() } ?: "${mod.slug}.zip"
-
-                                                val updatedDownloadInfo =
-                                                    mod.downloadInfo.map { info ->
-                                                        info.copy(
-                                                            directDownload = directDownloadUrl,
-                                                            fileName = fileName
-                                                        )
-                                                    }
-
-                                                val updatedMod = mod.copy(
-                                                    downloadInfo = updatedDownloadInfo,
-                                                    dlUrl = directDownloadUrl
-                                                )
-
-                                                modDao.insertOrUpdateMod(updatedMod)
-                                            }
-                                        } catch (e: Exception) {
-                                            errorMessage = "Failed to refresh: ${e.message}"
-                                            Log.e("Refresh", "Error refreshing link", e)
-                                        } finally {
-                                            isLoading = false
-                                        }
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = customColor, // Background color
-                                    contentColor = Color.White   // Text color
-                                ),
-                                enabled = !isLoading,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                if (isLoading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Text(
-                                        text = "Refresh Download Links",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                }
-                            }
-                            errorMessage?.let { message ->
-                                Text(
-                                    text = message,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
                         }
                     }
                     if (isLoadingGallery) {

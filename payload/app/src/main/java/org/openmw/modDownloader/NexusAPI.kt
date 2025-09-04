@@ -34,7 +34,6 @@ data class WebTab(
 
 object NexusInfo {
     var isNexusExpanded by mutableStateOf(false)
-    var isValidated by mutableStateOf(false)
     val hourlylimit by mutableStateOf(500)
     var hourlyremaining by mutableStateOf(0)
     val dailylimit by mutableStateOf(20000)
@@ -105,7 +104,9 @@ object NexusInfo {
         get() = if (dailylimit > 0) dailyremaining.toFloat() / dailylimit else 1f
 
     val isNearLimit: Boolean
-        get() = hourlyPercentage < 0.2f || dailyPercentage < 0.2f
+        get() = (hourlyPercentage in 0.0001f..0.2f && dailyPercentage != 0f) ||
+                (dailyPercentage in 0.0001f..0.2f && hourlyPercentage != 0f)
+
 
     val hourlyResetFormatted: String
         get() = formatTimeUntilReset(hourlyResetInMinutes)

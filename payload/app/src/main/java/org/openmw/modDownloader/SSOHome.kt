@@ -42,11 +42,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,7 +85,6 @@ import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
-import org.openmw.modDownloader.NexusInfo.isValidated
 import org.openmw.modDownloader.SevenZip.isInitialized
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
@@ -152,6 +154,12 @@ fun OnboardingScreen() {
                 TextButton(
                     onClick = {
                         scope.launch(Dispatchers.Default) {
+                            /*
+                            context.dataStore.edit { preferences ->
+                                preferences.remove(IS_NEXUS_PREMIUM)
+                                preferences.remove(NEXUS_API_KEY)
+                            }
+                             */
                             try {
                                 validate(context)
                             } catch (e: Exception) {
@@ -188,9 +196,26 @@ fun SSOHome() {
     val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
     val fetchNexusAPI by getNexusAPIFlow(context).collectAsState(initial = "")
     val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
+    val isValidated by remember {
+        derivedStateOf { isPremium != null }
+    }
 
-    if (isPremium == true || isPremium == false) {
-        isValidated = true
+    LaunchedEffect(Unit) {
+        launch(Dispatchers.Default) {
+            _mods.value = ModListManager.downloadAndParseModList()
+        }
+
+        println("Entry nexusAPI: $fetchNexusAPI")
+        println("Entry isNowPremium: $isPremium")
+        println("Entry isValidated: $isValidated")
+    }
+
+    LaunchedEffect(fetchNexusAPI, isPremium) {
+        apiKey = "$fetchNexusAPI"
+        println("nexusAPI changed: $fetchNexusAPI")
+        println("apiKey changed: $apiKey")
+        println("isNowPremium changed: $isPremium")
+        println("isValidated Changed: $isValidated")
     }
 
     isInitialized()
@@ -233,32 +258,21 @@ fun SSOHome() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        launch(Dispatchers.Default) {
-            _mods.value = ModListManager.downloadAndParseModList()
-        }
-        context.dataStore.data.map { preferences ->
-            preferences[NEXUS_API_KEY] ?: ""
-        }.collect { storedApiKey ->
-            apiKey = storedApiKey
-        }
-    }
-
-    if (settings) {
+    if (settings && isValidated) {
         AlertDialog(
             onDismissRequest = { settings = false },
             confirmButton = {
                 TextButton(onClick = { settings = false }) {
-                    Text("OK")
+                    Text("OK", color = gold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { settings = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = gold)
                 }
             },
             title = {
-                Text("Download Options")
+                Text("Download Options", color = gold)
             },
             text = {
                 Column {
@@ -266,69 +280,104 @@ fun SSOHome() {
                         brokenMods,
                         style = MaterialTheme.typography.labelSmall
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(
-                            checked = allowExtract,
-                            onCheckedChange = { newValue ->
-                                allowExtract = newValue
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (allowExtract) "Allow Archive Extraction" else "Download Only"
-                        )
+                    if (!onlySync) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (allowExtract) "Allow Archive Extraction" else "Download Only", color = gold
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = allowExtract,
+                                onCheckedChange = { newValue ->
+                                    allowExtract = newValue
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = gold,
+                                    uncheckedThumbColor = gold.copy(alpha = 0.5f),
+                                    checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                    uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                    checkedBorderColor = White,
+                                    uncheckedBorderColor = White
+                                )
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (onlySync) "Only do the sync process" else "Sync, Download, and Extract", color = gold
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
                         Switch(
                             checked = onlySync,
                             onCheckedChange = { newValue ->
                                 onlySync = newValue
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (onlySync) "Only do the sync process" else "Only sync is ignored"
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = gold,
+                                uncheckedThumbColor = gold.copy(alpha = 0.5f),
+                                checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                checkedBorderColor = White,
+                                uncheckedBorderColor = White
+                            )
                         )
                     }
                     ThreadCountSelector()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            scope.launch(Dispatchers.IO) {
-                                modDao.clearAllMods()
-                            }
-
-                        }) {
-                            Text("Wipe Cache")
-                        }
-                    }
-                    if (fetchNexusAPI.isNotEmpty()) {
-                        Image(
-                            painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
-                            contentDescription = "Checkmark",
-                            colorFilter = ColorFilter.tint(Color.Green),
-                            modifier = Modifier
-                                .size(36.dp)
-                        )
-                        Button(
+                        TextButton(
                             onClick = {
-                                // Remove the API key and set it to an empty string
-                                scope.launch {
-                                    context.dataStore.edit { preferences ->
-                                        preferences[NEXUS_API_KEY] = ""
-                                    }
-                                    context.dataStore.edit { preferences ->
-                                        preferences.remove(IS_NEXUS_PREMIUM)
-                                    }
-                                    apiKey = ""
-                                    isValidated = false
+                                scope.launch(Dispatchers.IO) {
+                                    modDao.clearAllMods()
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = customColor, // Background color
-                                contentColor = Color.White   // Text color
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(2.dp, White)
+                                .background(customColor),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = White
                             )
                         ) {
-                            Text(stringResource(R.string.remove_api_key))
+                            Text(
+                                "Wipe mod database cache",
+                                style = TextStyle(color = gold)
+                            )
+                        }
+
+                    }
+                    if (fetchNexusAPI != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.approval_delegation_24dp_e8eaed_fill0_wght400_grad0_opsz24),
+                                contentDescription = "Checkmark",
+                                colorFilter = ColorFilter.tint(Color.Green),
+                                modifier = Modifier
+                                    .size(36.dp)
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Button(
+                                onClick = {
+                                    // Remove the API key and set it to an empty string
+                                    scope.launch {
+                                        context.dataStore.edit { preferences ->
+                                            preferences.remove(IS_NEXUS_PREMIUM)
+                                            preferences.remove(NEXUS_API_KEY)
+                                        }
+                                        apiKey = ""
+                                        settings = false
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = customColor, // Background color
+                                    contentColor = Color.White   // Text color
+                                )
+                            ) {
+                                Text(stringResource(R.string.remove_api_key), color = gold)
+                            }
                         }
                     } else {
                         OutlinedTextField(
@@ -354,7 +403,7 @@ fun SSOHome() {
                                 contentColor = Color.White   // Text color
                             )
                         ) {
-                            Text(stringResource(R.string.save))
+                            Text(stringResource(R.string.save), color = gold)
                         }
                     }
                 }
@@ -396,7 +445,7 @@ fun SSOHome() {
                                 isNexusExpanded = true
                                 StatusInfo.processing = true
                                 scope.launch(Dispatchers.Default) {
-                                    processModList(context, isPremium!!).collect { processedMods ->
+                                    processModList(context, isValidated).collect { processedMods ->
                                         // Optional: Log or handle processed mods
                                         Log.d(
                                             "RateLimitDisplay",
@@ -547,27 +596,38 @@ fun ThreadCountSelector() {
     var expanded by remember { mutableStateOf(false) }
     val availableThreadCounts = listOf(1, 2, 4, 6, 8)
 
-    Box(modifier = Modifier.wrapContentSize()) {
-        // Button to open the menu
-        Button(onClick = { expanded = true }) {
-            Text("Threads: ${ModListManager.selectedThreadCount}")
-        }
-
-        // Dropdown menu
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(customColor)
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(color = customColor)
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            availableThreadCounts.forEach { count ->
-                DropdownMenuItem(
-                    text = { Text("$count threads") },
-                    onClick = {
-                        ModListManager.selectedThreadCount = count
-                        expanded = false
-                        // You might want to do something with the selected count here
+            Text("Threads:", modifier = Modifier.padding(8.dp), color = gold)
+            Box(
+                modifier = Modifier
+                    .clickable { expanded = true }
+            ) {
+                Text("${ModListManager.selectedThreadCount}", modifier = Modifier.padding(8.dp), color = gold)
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier
+                        .border(1.dp, Color.Black)
+                ) {
+                    availableThreadCounts.forEach { count ->
+                        DropdownMenuItem(
+                            text = { Text("$count", color = gold) },
+                            onClick = {
+                                ModListManager.selectedThreadCount = count
+                                expanded = false
+                                // You might want to do something with the selected count here
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
