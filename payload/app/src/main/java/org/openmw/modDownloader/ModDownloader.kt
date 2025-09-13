@@ -171,16 +171,17 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                             )
                         }
                     }
-                    /*
-
                     mod.url.contains("web.archive.org") -> {
-                        val downloadLink = fetchModDownloadLink(mod.name)
+                        val lastDigits = extractLastDigits(mod.url)
+
+                        val archivedUrl = "https://web.archive.org/cdx/search/cdx?url=mw.modhistory.com/file.php?id=$lastDigits&output=json&sort=descending&limit=1"
+                        val updatedUrl = getLatestWaybackUrl(archivedUrl)
                         val cleanedDlUrl = mod.dlUrl?.replace("/files/", "")
-                        if (downloadLink != null) {
-                            println("Download link: $downloadLink")
+                        if (updatedUrl != null) {
+                            println("Download link: $updatedUrl")
                             val updatedDownloadInfo = mod.downloadInfo.map { info ->
                                 info.copy(
-                                    directDownload = downloadLink,
+                                    directDownload = updatedUrl,
                                     fileName = cleanedDlUrl
                                 )
                             }
@@ -194,8 +195,6 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                             println("Mod not found or error occurred")
                         }
                     }
-
-                     */
 
                     mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
                         mod.downloadInfo.forEach { info ->

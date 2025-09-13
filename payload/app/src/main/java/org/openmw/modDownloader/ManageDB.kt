@@ -551,15 +551,18 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     )
                     modDao.updateMod(updatedMod)
                 }
-                /*
+
                 if (currentMod.url.contains("web.archive.org")) {
-                    val downloadLink = fetchModDownloadLink(mod.name)
+                    val lastDigits = extractLastDigits(currentMod.url)
+
+                    val archivedUrl = "https://web.archive.org/cdx/search/cdx?url=mw.modhistory.com/file.php?id=$lastDigits&output=json&sort=descending&limit=1"
+                    val updatedUrl = getLatestWaybackUrl(archivedUrl)
                     val cleanedDlUrl = mod.dlUrl?.replace("/files/", "")
-                    if (downloadLink != null) {
-                        println("Download link: $downloadLink")
+                    if (updatedUrl != null) {
+                        println("Download link: $updatedUrl")
                         val updatedDownloadInfo = mod.downloadInfo.map { info ->
                             info.copy(
-                                directDownload = downloadLink,
+                                directDownload = updatedUrl,
                                 fileName = cleanedDlUrl
                             )
                         }
@@ -572,10 +575,8 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     } else {
                         println("Mod not found or error occurred")
                     }
-
                 }
 
-                 */
                 if (currentMod.url.contains("https://baturin.org")) {
                     Log.d(
                         "ProcessModList",
