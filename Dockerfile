@@ -1,44 +1,41 @@
 # syntax=docker/dockerfile:labs
 FROM rockylinux:9
 
-#Set build type : release, debug
+#Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
 
 # App versions - change settings here
-ENV LIBJPEG_TURBO_VERSION=3.0.2
-ENV LIBPNG_VERSION=1.6.42
-ENV FREETYPE2_VERSION=2.13.2
-ENV OPENAL_VERSION=1.23.1
-ENV BOOST_VERSION=1.85.0
-ENV LIBICU_VERSION=70-1
-ENV FFMPEG_VERSION=6.1
-ENV SDL2_VERSION=2.24.0
-ENV BULLET_VERSION=3.25
-ENV ZLIB_VERSION=1.3.1
-ENV LIBXML2_VERSION=2.12.5
-ENV MYGUI_VERSION=3.4.3
-ENV GL4ES_VERSION=1.1.8
-ENV COLLADA_DOM_VERSION=2.5.0
-ENV OSG_VERSION=69cfecebfb6dc703b42e8de39eed750a84a87489
-ENV LZ4_VERSION=1.9.3
-ENV LUAJIT_VERSION=2.1.ROLLING
-ENV OPENMW_VERSION=7d884747fa0da94eed29c14c51c4aad4a9f1d437
-ENV NDK_VERSION=26.3.11579264
-ENV SDK_CMDLINE_TOOLS=10406996_latest
-ENV PLATFORM_TOOLS_VERSION=29.0.0
-ENV JAVA_VERSION=17
-
+ARG LIBJPEG_TURBO_VERSION=3.1.0
+ARG LIBPNG_VERSION=1.6.48
+ARG FREETYPE2_VERSION=2.13.3
+ARG OBOE_VERSION=1.9.3
+ARG OPENAL_VERSION=1.24.3
+ARG OPENSSL_VERSION=3.3.2
+ARG BOOST_VERSION=1.88.0
+ARG LIBICU_VERSION=70-1
+ARG FFMPEG_VERSION=7.1.1
+ARG SDL2_VERSION=2.32.4
+ARG BULLET_VERSION=3.25
+ARG ZLIB_VERSION=1.3.1
+ARG LIBXML2_VERSION=2.14.3
+ARG MYGUI_VERSION=3.4.3
+ARG GL4ES_VERSION=2d7949c0ad55e850f9aa9ed28f5e6ff6490984ee
+ARG COLLADA_DOM_VERSION=2.5.0
+ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
+ARG LZ4_VERSION=1.10.0
+ARG LUAJIT_VERSION=2.1.ROLLING
+ARG OPENMW_VERSION=92b7ed5964ec00011abd8c897e5d504c56fdf747
+ARG NDK_VERSION=27.2.12479018
+ARG SDK_CMDLINE_TOOLS=10406996_latest
+ARG JAVA_VERSION=21
+# NDK 29 29.0.13113456
 # Version of Release
-ARG APP_VERSION=unknown
+ARG APP_VERSION=Alpha
 
 RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
 RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
-    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel java-11-openjdk which wget python-devel doxygen nano gcc-c++ git java-${JAVA_VERSION}-openjdk cmake patch
+    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch perl perl-FindBin
 
-RUN alternatives --set java java-17-openjdk.x86_64
-RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
-ENV ANDROID_SDK_ROOT=/root/Android/cmdline-tools/latest/bin
-ENV ANDROID_HOME=/root/Android
 RUN mkdir -p ${HOME}/prefix
 RUN mkdir -p ${HOME}/src
 
@@ -46,15 +43,24 @@ RUN mkdir -p ${HOME}/src
 ENV PREFIX=/root/prefix
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
-RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}" "platforms;android-28" "platform-tools" "build-tools;29.0.2" --channel=0
-RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
-COPY --chmod=0755 patches /root/patches
+
+# Setup sdkmanager and all tools
+ENV ANDROID_HOME=/root/Android
+RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
+RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}" "platforms;android-34" "platform-tools" "build-tools;34.0.0" --channel=0
+RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 #Setup ICU for the Host
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin:$PATH
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+
+#Setup Python for the Host
+RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.4.tar.xz && \
+    tar -xf Python-3.13.4.tar.xz && \
+    cd Python-3.13.4 && \
+    ./configure --prefix=${HOME}/src/python-host-install && \
+    make -j$(nproc) && make install
 
 # NDK Settings
 ENV API=24
@@ -64,6 +70,7 @@ ENV NDK_TRIPLET=${ARCH}-linux-android
 ENV TOOLCHAIN=/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64
 ENV NDK_SYSROOT=${TOOLCHAIN}/sysroot/
 ENV ANDROID_SYSROOT=${TOOLCHAIN}/sysroot/
+ # ANDROID_NDK is needed for SDL2 cmake
 ENV ANDROID_NDK=/root/Android/ndk/${NDK_VERSION}/
 ENV AR=${TOOLCHAIN}/bin/llvm-ar
 ENV LD=${TOOLCHAIN}/bin/ld
@@ -73,20 +80,37 @@ ENV CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
 ENV CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++
 ENV clang=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
 ENV clang++=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++
+ENV PKG_CONFIG_LIBDIR=${PREFIX}/lib/pkgconfig
+    # pkg-config cross-compilation setup
+ENV PKG_CONFIG_ALLOW_CROSS=1
+ENV PKG_CONFIG_SYSROOT_DIR=${PREFIX}
+ENV PKG_CONFIG_PATH=${PREFIX}/lib/pkgconfig
+ENV PKG_CONFIG_LIBDIR=${PREFIX}/lib/pkgconfig
+# Create a pkg-config wrapper for cross-compilation
+RUN echo '#!/bin/sh' > /usr/local/bin/aarch64-linux-android-pkg-config && \
+    echo 'export PKG_CONFIG_SYSROOT_DIR="'${PREFIX}'"' >> /usr/local/bin/aarch64-linux-android-pkg-config && \
+    echo 'export PKG_CONFIG_PATH="'${PREFIX}'/lib/pkgconfig"' >> /usr/local/bin/aarch64-linux-android-pkg-config && \
+    echo 'export PKG_CONFIG_LIBDIR="'${PREFIX}'/lib/pkgconfig"' >> /usr/local/bin/aarch64-linux-android-pkg-config && \
+    echo 'exec pkg-config "$@"' >> /usr/local/bin/aarch64-linux-android-pkg-config && \
+    chmod +x /usr/local/bin/aarch64-linux-android-pkg-config
+
+# Set the pkg-config environment variable for cargo
+ENV PKG_CONFIG=/usr/local/bin/aarch64-linux-android-pkg-config
 
 # Global C, CXX and LDFLAGS
-ENV CFLAGS="-fPIC -O3 -flto=thin -I${PREFIX}"
-ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions -flto=thin -I${PREFIX}"
+ENV CFLAGS="-fPIC -O3 -flto=thin"
+ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions -flto=thin"
 ENV LDFLAGS="-fPIC -Wl,--undefined-version -flto=thin -fuse-ld=lld"
 
 ENV COMMON_CMAKE_ARGS \
   "-DCMAKE_TOOLCHAIN_FILE=/root/Android/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
-  "-DANDROID_ABI=$ABI" \
+  "-DANDROID_ABI=${ABI}" \
   "-DANDROID_PLATFORM=${API}" \
   "-DANDROID_STL=c++_shared" \
   "-DANDROID_CPP_FEATURES=" \
   "-DANDROID_ALLOW_UNDEFINED_VERSION_SCRIPT_SYMBOLS=ON" \
   "-DCMAKE_BUILD_TYPE=$BUILD_TYPE" \
+  "-DCMAKE_C_FLAGS=-I${PREFIX}" \
   "-DCMAKE_DEBUG_POSTFIX=" \
   "-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
   "-DCMAKE_FIND_ROOT_PATH=${PREFIX}" \
@@ -102,6 +126,53 @@ ENV NDK_BUILD_FLAGS \
     "APP_PLATFORM=${API}" \
     "APP_ABI=${ABI}"
 
+# Build OpenSSL
+RUN cd ${HOME}/src && \
+    wget https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz && \
+    tar -xzf openssl-${OPENSSL_VERSION}.tar.gz && \
+    rm openssl-${OPENSSL_VERSION}.tar.gz
+
+RUN cd ${HOME}/src/openssl-${OPENSSL_VERSION} && \
+    # Set the NDK environment variable that OpenSSL expects
+    export ANDROID_NDK_HOME=${ANDROID_NDK} && \
+    # Configure for Android arm64
+    ./Configure android-arm64 \
+        -D__ANDROID_API__=${API} \
+        --prefix=${PREFIX} \
+        --openssldir=${PREFIX} \
+        no-shared \
+        no-tests \
+        no-legacy \
+        no-ssl3 \
+        no-weak-ssl-ciphers && \
+    # Build and install
+    make -j$(nproc) && \
+    make install_sw
+
+# Setup Python for Android
+RUN cd ${HOME}/src/Python-3.13.4 && make clean && rm -rf Modules/_hacl/*.o Modules/_hacl/*.a
+RUN cd ${HOME}/src/Python-3.13.4 && \
+    ./configure \
+  --host=aarch64-linux-android \
+  --build=x86_64-linux-gnu \
+  --prefix=/src/python-install \
+  --enable-shared \
+  --disable-ipv6 \
+  --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
+  ac_cv_file__dev_ptmx=no \
+  ac_cv_file__dev_ptc=no && \
+  make -j$(nproc)
+
+# Setup rust build system for android
+RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
+    echo "17247e4bcacf6027ec2e11c79a72c494c9af69ac8d1abcc1b271fa4375a106c2  rustup.sh" | sha256sum -c - && \
+    sh rustup.sh -y && rm rustup.sh && \
+    ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
+    ${HOME}/.cargo/bin/rustup toolchain install nightly && \
+    ${HOME}/.cargo/bin/rustup target add --toolchain nightly ${NDK_TRIPLET} && \
+    echo "[target.${NDK_TRIPLET}]" >> /root/.cargo/config && \
+    echo "linker = \"${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang\"" >> /root/.cargo/config
+
 # Setup LIBICU
 RUN mkdir -p ${HOME}/src/icu-${LIBICU_VERSION} && cd $_ && \
     ${HOME}/src/icu-release-${LIBICU_VERSION}/icu4c/source/configure \
@@ -116,19 +187,22 @@ RUN mkdir -p ${HOME}/src/icu-${LIBICU_VERSION} && cd $_ && \
     make install check_PROGRAMS= bin_PROGRAMS=
 
 # Setup Bzip2
-RUN cd $HOME/src/ && git clone https://github.com/libarchive/bzip2 && cd bzip2 && cmake . $COMMON_CMAKE_ARGS && make -j $(nproc) && make install
+RUN cd $HOME/src/ && git clone https://github.com/libarchive/bzip2 && cd bzip2 && \
+    cmake . \
+        $COMMON_CMAKE_ARGS && \
+    make -j $(nproc) && make install
 
 # Setup ZLIB
 RUN wget -c https://github.com/madler/zlib/archive/refs/tags/v${ZLIB_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/zlib-${ZLIB_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/zlib-${ZLIB_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && make install
 
 # Setup LIBJPEG_TURBO
 RUN wget -c https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${LIBJPEG_TURBO_VERSION}/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/libjpeg-turbo-${LIBJPEG_TURBO_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DENABLE_SHARED=false && \
     make -j $(nproc) && make install
@@ -144,15 +218,17 @@ RUN wget -c http://prdownloads.sourceforge.net/libpng/libpng-${LIBPNG_VERSION}.t
 # Setup FREETYPE2
 RUN wget -c http://prdownloads.sourceforge.net/freetype/freetype-${FREETYPE2_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/freetype-${FREETYPE2_VERSION}/build && cd $_ && \
-        ${HOME}/src/freetype-${FREETYPE2_VERSION}/configure \
-        ${COMMON_AUTOCONF_FLAGS} \
-        --with-png=no && \
+    cmake ../ \
+        ${COMMON_CMAKE_ARGS} \
+        -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=TRUE \
+        -DCMAKE_DISABLE_FIND_PACKAGE_BZip2=TRUE \
+        -DCMAKE_DISABLE_FIND_PACKAGE_PNG=TRUE && \
     make -j $(nproc) && make install
 
 # Setup LIBXML
 RUN wget -c https://github.com/GNOME/libxml2/archive/refs/tags/v${LIBXML2_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/libxml2-${LIBXML2_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/libxml2-${LIBXML2_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DBUILD_SHARED_LIBS=OFF \
         -DLIBXML2_WITH_THREADS=ON \
@@ -165,29 +241,35 @@ RUN wget -c https://github.com/GNOME/libxml2/archive/refs/tags/v${LIBXML2_VERSIO
         -DLIBXML2_WITH_ZLIB=ON && \
     make -j $(nproc) && make install
 
+# Setup OBOE
+RUN wget -c https://github.com/google/oboe/archive/refs/tags/${OBOE_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+
 # Setup OPENAL
 RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/openal-soft-${OPENAL_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/openal-soft-${OPENAL_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DALSOFT_EXAMPLES=OFF \
         -DALSOFT_TESTS=OFF \
         -DALSOFT_UTILS=OFF \
         -DALSOFT_NO_CONFIG_UTIL=ON \
-        -DALSOFT_BACKEND_OPENSL=ON \
+        -DALSOFT_BACKEND_OPENSL=OFF \
+        -DALSOFT_BACKEND_OBOE=ON \
+        -DOBOE_SOURCE=${HOME}/src/oboe-${OBOE_VERSION} \
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
+COPY --chmod=0755 patches /root/patches
+
 # Setup BOOST
 RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.gz -O - | tar -xz -C $HOME/src/ && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/system/ -p1 -t -N < /root/patches/openmw/system.diff && \
+    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/regex/ -p1 -t -N < /root/patches/openmw/regex.diff && \
     mkdir -p ${HOME}/src/boost-${BOOST_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry" && \
-    make -j $(nproc) && make install
-# build system and regex
-RUN llvm-ar rc ${PREFIX}/lib/libboost_system.a $(find / -name "error_code.o" 2>/dev/null)
-RUN llvm-ar rc ${PREFIX}/lib/libboost_regex.a $(find / \( -name "posix_api.o" -o -name "regex.o" -o -name "regex_debug.o" -o -name "static_mutex.o" -o -name "wide_posix_api.o" \) 2>/dev/null)
-RUN $RANLIB ${PREFIX}/lib/libboost_{system,filesystem,program_options,iostreams,regex}.a
+        -DCMAKE_CXX_FLAGS=-I${HOME}/src/boost-${BOOST_VERSION}/libs/core/include/\ "${CXXFLAGS}" \
+        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry;system;regex" && \
+    make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
 
 # Setup FFMPEG_VERSION
 RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | tar -xjf - -C ${HOME}/src/ && \
@@ -229,14 +311,15 @@ RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | t
 RUN wget -c https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-${SDL2_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/SDL2-${SDL2_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-    -DSDL_STATIC=OFF \
-    -DCMAKE_C_FLAGS="-latomic -no-canonical-prefixes -Wl,--gc-sections  -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,--no-undefined -Wl,--fatal-warnings -Wl,--no-undefined-version -ldl -lGLESv1_CM -lGLESv2 -lOpenSLES -llog -landroid -ldl -lc -lm -I${PREFIX}" && \
+        -DSDL_STATIC=OFF \
+        -DCMAKE_C_FLAGS=-DHAVE_GCC_FVISIBILITY=OFF\ "${CFLAGS}" && \
     make -j $(nproc) && make install
+RUN cp -rf ${HOME}/src/SDL2-${SDL2_VERSION}/include/* /root/prefix/include/
 
 # Setup BULLET
 RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/bullet3-${BULLET_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/bullet3-${BULLET_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DBUILD_BULLET2_DEMOS=OFF \
         -DBUILD_CPU_DEMOS=OFF \
@@ -247,15 +330,18 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
     make -j $(nproc) && make install
 
 # Setup GL4ES_VERSION
-RUN wget -c https://github.com/Duron27/gl4es/archive/refs/tags/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/gl4es-${GL4ES_VERSION}/build && cd $_ && \
+RUN wget -c https://github.com/Duron27/NG-GL4ES/archive/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
+    make -j $(nproc) && cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/libraries/arm64-v8a/*.so ${PREFIX}/lib/ &&\
+    cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build/*.so ${PREFIX}/lib/ && \
+    cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/ && \
+    cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/include/gl4es
 
 # Setup MYGUI
 RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/mygui-MyGUI${MYGUI_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/mygui-MyGUI${MYGUI_VERSION} \
+    cmake ../ \
         ${COMMON_CMAKE_ARGS} \
         -DMYGUI_RENDERSYSTEM=1 \
         -DMYGUI_BUILD_DEMOS=OFF \
@@ -268,7 +354,7 @@ RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz 
 # Setup LZ4
 RUN wget -c https://github.com/lz4/lz4/archive/v${LZ4_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
     mkdir -p ${HOME}/src/lz4-${LZ4_VERSION}/build && cd $_ && \
-    cmake ${HOME}/src/lz4-${LZ4_VERSION}/build/cmake/ \
+    cmake cmake/ \
         ${COMMON_CMAKE_ARGS} \
         -DBUILD_STATIC_LIBS=ON \
         -DBUILD_SHARED_LIBS=OFF && \
@@ -283,22 +369,53 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
     TARGET_CFLAGS="${CFLAGS}" \
     PREFIX=${PREFIX} \
     CROSS=${TOOLCHAIN}/bin/llvm- \
-    STATIC_CC=${CC} \
-    DYNAMIC_CC="${CC} -fPIC" \
-    TARGET_AR="${TOOLCHAIN}/bin/llvm-ar rcus" \
-    TARGET_LD=${CC} && \
+    STATIC_CC=${NDK_TRIPLET}${API}-clang \
+    DYNAMIC_CC="${NDK_TRIPLET}${API}-clang -fPIC" \
+    TARGET_LD=${NDK_TRIPLET}${API}-clang && \
     make install \
     HOST_CC='gcc -m64' \
     CFLAGS= \
     TARGET_CFLAGS="${CFLAGS}" \
     PREFIX=${PREFIX} \
     CROSS=${TOOLCHAIN}/bin/llvm- \
-    STATIC_CC=${CC} \
-    DYNAMIC_CC="${CC} -fPIC" \
-    TARGET_AR="${TOOLCHAIN}/bin/llvm-ar rcus" \
-    TARGET_LD=${CC}
+    STATIC_CC=${NDK_TRIPLET}${API}-clang \
+    DYNAMIC_CC="${NDK_TRIPLET}${API}-clang -fPIC" \
+    TARGET_LD=${NDK_TRIPLET}${API}-clang
 
-RUN bash -c "rm ${PREFIX}/lib/libluajit*.so*"
+RUN rm ${PREFIX}/lib/libluajit*.so*
+
+# Begin Star Control 2 Port
+
+# Setup Libogg
+RUN wget -c https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libogg-1.3.5 && \
+    mkdir -p ${HOME}/src/libogg-1.3.5/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+# Setup Vorbis
+RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.3.7.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libvorbis-1.3.7 && \
+    mkdir -p ${HOME}/src/libvorbis-1.3.7/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+# Setup SDL_image
+RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.4/SDL2_image-2.8.4.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/SDL2_image-2.8.4 && \
+    mkdir -p ${HOME}/src/SDL2_image-2.8.4/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
+    make -j $(nproc) && make install
+
+RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
+    mkdir sc2-uqm/build && cd $_ && \
+    cmake ../ \
+        ${COMMON_CMAKE_ARGS} \
+        -DOPENGL_opengl_LIBRARY=${PREFIX}/include/gl4es/ \
+        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so && \
+    make -j $(nproc)
+
+# End Port
 
 # Setup LIBCOLLADA_VERSION
 # The 3 sed commands are required for boost 1.85.0
@@ -317,14 +434,28 @@ RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSI
         -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
+# Setup Delta Plugin
+RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
+
+# Setup S3LightFixes
+RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
+RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+
+# Setup Plox
+RUN wget -c https://github.com/Duron27/plox/archive/refs/tags/1.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/plox-1 && cargo build --target ${NDK_TRIPLET} --release
+
+# Install QT for android
+#RUN pip install aqtinstall
+#RUN aqt install-qt linux android 5.15.2 android --autodesktop
+#RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
+
 # Setup OPENSCENEGRAPH_VERSION
-RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
-    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/osgcombined.patch && \
-    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/mipmaps.patch && \
+RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/astc.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_PROFILE=GL1 \
+        -DOPENGL_PROFILE=GL2 \
         -DDYNAMIC_OPENTHREADS=OFF \
         -DDYNAMIC_OPENSCENEGRAPH=OFF \
         -DBUILD_OSG_PLUGIN_OSG=ON \
@@ -334,20 +465,19 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DBUILD_OSG_PLUGIN_BMP=ON \
         -DBUILD_OSG_PLUGIN_JPEG=ON \
         -DBUILD_OSG_PLUGIN_PNG=ON \
+        -DBUILD_OSG_PLUGIN_KTX=ON \
         -DBUILD_OSG_PLUGIN_FREETYPE=ON \
         -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
         -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
         -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
-        -DFREETYPE_DIR=${PREFIX}/include/freetype2/ \
         -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
-        -DCOLLADA_DIR=${PREFIX}/include/collada-dom2.5/1.4 \
         -DOSG_GL1_AVAILABLE=ON \
-        -DOSG_GL2_AVAILABLE=OFF \
+        -DOSG_GL2_AVAILABLE=ON \
         -DOSG_GL3_AVAILABLE=OFF \
         -DOSG_GLES1_AVAILABLE=OFF \
         -DOSG_GLES2_AVAILABLE=OFF \
         -DOSG_GL_LIBRARY_STATIC=OFF \
-        -DOSG_GL_DISPLAYLISTS_AVAILABLE=OFF \
+        -DOSG_GL_DISPLAYLISTS_AVAILABLE=ON \
         -DOSG_GL_MATRICES_AVAILABLE=ON \
         -DOSG_GL_VERTEX_FUNCS_AVAILABLE=ON \
         -DOSG_GL_VERTEX_ARRAY_FUNCS_AVAILABLE=ON \
@@ -357,21 +487,41 @@ RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | t
         -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
         -DOSG_FIND_3RD_PARTY_DEPS=OFF \
         -DOPENGL_INCLUDE_DIR=${PREFIX}/include/gl4es/ \
-        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ "${CXXFLAGS}" && \
+        -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
+        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
     make -j $(nproc) && make install
 
-# Setup OPENMW_VERSION
+# Create a zip of all the libraries
+#RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
+
+# Setup OPENMW_VERSION (pick one, COPY or RUN wget)
+# For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
+#COPY --chmod=0755 openmw /root/src/openmw
+#COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
+
+# Or you can enable this
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
-RUN wget https://github.com/Duron27/openmw-android/raw/master/buildscripts/patches/cfix.patch &&\
-    patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < cfix.patch && \
-    wget https://github.com/Duron27/openmw/commit/9b76e392fa2e720d091bcf900ca89e078645c76b.patch &&\
-    patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < 9b76e392fa2e720d091bcf900ca89e078645c76b.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0010-android-fix-context-being-lost-on-app-minimize.patch
-RUN cp /root/patches/openmw/android_main.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/android_main.cpp
-RUN cp -rf ${HOME}/src/SDL2-${SDL2_VERSION}/include/* /root/prefix/include/
-RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && cmake .. \
+
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
+RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
+
+# sed commands
+# change post processing window size for android
+RUN sed -i 's/600 600/600 400/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/data/mygui/openmw_postprocessor_hud.layout
+
+# Snells Window
+RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior = 1.333;/g' ${HOME}/src/openmw-${OPENMW_VERSION}/files/shaders/compatibility/water.frag
+
+RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
+    cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DBUILD_BSATOOL=0 \
+        -DBUILD_BSATOOL=1 \
         -DBUILD_NIFTEST=0 \
         -DBUILD_ESMTOOL=0 \
         -DBUILD_LAUNCHER=0 \
@@ -381,47 +531,39 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && cmake .. \
         -DBUILD_NAVMESHTOOL=0 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
-        -DOPENMW_GL4ES_MANUAL_INIT=ON \
         -DBUILD_BULLETOBJECTTOOL=0 \
         -DOPENMW_USE_SYSTEM_SQLITE3=OFF \
         -DOPENMW_USE_SYSTEM_YAML_CPP=OFF \
         -DOPENMW_USE_SYSTEM_ICU=ON \
+        -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
+        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
         -DOPENAL_INCLUDE_DIR=${PREFIX}/include/AL/ \
         -DBullet_INCLUDE_DIR=${PREFIX}/include/bullet/ \
         -DOSG_STATIC=TRUE \
-        -DCMAKE_CXX_FLAGS=-I${PREFIX}/include/\ "${CXXFLAGS}" \
+        -DCMAKE_CXX_FLAGS=-std=gnu++20\ -I${PREFIX}/include/\ "${CXXFLAGS}" \
         -DMyGUI_LIBRARY=${PREFIX}/lib/libMyGUIEngineStatic.a && \
     make -j $(nproc)
-
-RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
-    echo "32a680a84cf76014915b3f8aa44e3e40731f3af92cd45eb0fcc6264fd257c428  rustup.sh" | sha256sum -c - && \
-    sh rustup.sh -y && rm rustup.sh && \
-    ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
-    ${HOME}/.cargo/bin/rustup toolchain install nightly && \
-    ${HOME}/.cargo/bin/rustup target add --toolchain nightly ${NDK_TRIPLET} && \
-    echo "[target.${NDK_TRIPLET}]" >> /root/.cargo/config && \
-    echo "linker = \"${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang\"" >> /root/.cargo/config
-
-RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
-RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 COPY --chmod=0755 payload /root/payload
 COPY --chmod=0755 mods /root/mods
 
-# Finalize
-RUN rm -rf /root/payload/app/wrap/ && rm -rf /root/payload/app/src/main/jniLibs/${ABI}/ && mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
+# Prepare Launcher
+RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libopenmw.so is a special case
-RUN find /root/src/openmw-${OPENMW_VERSION}/ -iname "libopenmw.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/libopenmw.so \;
+# libopenmw.so is a special cases
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+
+# libuqm.so is a special cases
+RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
-RUN cp ${PREFIX}/lib/{libopenal,libSDL2,libGL,libcollada-dom2.5-dp,libdelta_plugin}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
 ENV DST=/root/payload/app/src/main/assets/libopenmw/
 ENV SRC=/root/src/openmw-${OPENMW_VERSION}/build/
-RUN rm -rf "${DST}" && mkdir -p "${DST}"
+RUN mkdir -p ${DST}/{openmw,resources,ui}
 
 # Copy over Resources
 RUN cp -r "${SRC}/resources" "${DST}"
@@ -429,28 +571,30 @@ RUN cp -r "${SRC}/resources" "${DST}"
 # Copy over Mods
 RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
 
+# Copy over UI
+RUN cp -r "${HOME}/payload/app/ui" "${DST}"
+
 # Global Config
-RUN mkdir -p "${DST}/openmw/"
 RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
 RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
-RUN cat "${SRC}/openmw.cfg" | grep -v "data=" | grep -v "data-local=" >> "${DST}/openmw/openmw.base.cfg"
-RUN cat "/root/payload/app/openmw.base.cfg" >> "${DST}/openmw/openmw.base.cfg"
-RUN mkdir -p /root/payload/app/src/main/assets/libopenmw/resources && cd $_ && echo "${APP_VERSION}" >> version
-RUN sed -i "4i\    <string name='version_info'>CaveBros Version ${APP_VERSION}</string>" /root/payload/app/src/main/res/values/strings.xml
-RUN sed -i "92i\    ndkVersion \"${NDK_VERSION}\"" /root/payload/app/build.gradle
+RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
+RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
+RUN RANDOM_NUM=$RANDOM && \
+    echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
+    sed -i "s/val RANDOM_NUM = \".*\"/val RANDOM_NUM = \\\"$APP_VERSION-$RANDOM_NUM\\\"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
+RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 
 # Remove Debug Symbols
-RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
+#RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r Package.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN alternatives --set java java-11-openjdk.x86_64
-RUN JAVA_HOME=$(dirname $(dirname $(readlink $(readlink $(which java)))))
-RUN cd /root/payload/ && ./gradlew assembleRelease
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/mainline/release/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
