@@ -282,4 +282,6 @@
     <string name="btn_dismiss">Отклонить</string>
     <string name="loading">Загрузка</string>
     <string name="failed_to_save_openmw_config">Не удалось сохранить конфиг OpenMW</string>
+    <string name="cfg_key_data">Data</string>
+
 </resources>

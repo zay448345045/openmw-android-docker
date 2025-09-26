@@ -281,4 +281,6 @@
     <string name="btn_dismiss">Dismiss</string>
     <string name="loading">Loading</string>
     <string name="failed_to_save_openmw_config">Failed to Save OpenMW config</string>
+    <string name="cfg_key_data">Data</string>
+
 </resources>

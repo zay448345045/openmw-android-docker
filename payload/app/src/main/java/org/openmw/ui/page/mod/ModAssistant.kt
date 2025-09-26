@@ -1,21 +1,14 @@
 package org.openmw.ui.page.mod
 
-import android.content.Context
 import android.os.Build
-import android.os.Environment
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -32,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,7 +44,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,10 +56,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,10 +72,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -90,30 +79,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.documentfile.provider.DocumentFile
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.ui.page.setting.ControlsInsert
-import org.openmw.ui.page.setting.DevInsert
-import org.openmw.ui.page.setting.FeaturesSwitches
 import org.openmw.R
 import org.openmw.modDownloader.SSOHome
-import org.openmw.ui.view.BarOptions
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.navigation.LocalModAssistantViewModel
 import org.openmw.ui.page.setting.ControlsInsert
 import org.openmw.ui.page.setting.DevInsert
 import org.openmw.ui.page.setting.FeaturesSwitches
@@ -127,34 +107,12 @@ import org.openmw.utils.MToast
 import org.openmw.utils.S3LightFixes
 import org.openmw.utils.TranslateText
 import org.openmw.utils.UserManageAssets
-import org.openmw.utils.getLayoutType
-import org.openmw.utils.stringRes
-import org.openmw.ui.navigation.LocalModAssistantViewModel
-import org.openmw.ui.view.addCustomLog
-import org.openmw.ui.view.hasInternetPermission
-import org.openmw.ui.view.vibrate
-import org.openmw.utils.DeltaScreen
-import org.openmw.utils.FileBrowserMode
-import org.openmw.utils.FileBrowserPopup
-import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.IniSettings
-import org.openmw.utils.MToast
-import org.openmw.utils.ModFilterAndDisplay
-import org.openmw.utils.S3LightFixes
-import org.openmw.utils.TranslateText
-import org.openmw.utils.UserManageAssets
-import org.openmw.utils.findFilesWithExtensions
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.stringRes
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
-import java.util.Locale
-import java.util.regex.Pattern
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 @Composable
 fun PathCorrectorDialog(
@@ -271,7 +229,7 @@ private fun ModTabRow(
                 onClick = { showFileBrowser = true },
                 text = { Text(stringResource(R.string.add_mod)) }
             )*/
-            if (newFeatureEnabledChecked) {
+            /*if (newFeatureEnabledChecked) {
                 Tab(
                     selected = selectedTabIndex == 3,
                     onClick = {
@@ -281,41 +239,41 @@ private fun ModTabRow(
                     },
                     text = { Text(stringResource(R.string.search_repair)) }
                 )
-                Tab(
-                    selected = selectedTabIndex == 4,
-                    onClick = {
-                        resetStates()
-                        downloader = true
-                        selectedTabIndex = 4
-                    },
-                    text = { Text(stringResource(R.string.mod_downloader)) }
-                )
-            }
+            }*/
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 5 else selectedTabIndex == 3,
+                selected = selectedTabIndex == 3,
+                onClick = {
+                    resetStates()
+                    downloader = true
+                    selectedTabIndex = 3
+                },
+                text = { Text(stringResource(R.string.mod_downloader)) }
+            )
+            Tab(
+                selected = selectedTabIndex == 4,
                 onClick = {
                     resetStates()
                     s3LightsDialog = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 5 else selectedTabIndex = 3
+                    selectedTabIndex = 4
                 },
                 text = { Text(stringResource(R.string.s3lightfixes)) }
             )
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 6 else selectedTabIndex == 4,
+                selected = selectedTabIndex == 5,
                 onClick = {
                     resetStates()
                     showDelta = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 6 else selectedTabIndex = 4
+                    selectedTabIndex = 5
                 },
 
                 text = { Text(stringResource(R.string.delta_plugin)) }
             )
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 7 else selectedTabIndex == 5,
+                selected = selectedTabIndex == 6,
                 onClick = {
                     resetStates()
                     showSearchDialog = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 7 else selectedTabIndex = 5
+                    selectedTabIndex = 6
                 },
                 icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
             )
@@ -331,8 +289,6 @@ private fun ModTabRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
-
-@OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
 fun ModValuesList(
     modValues: List<ModValue>,
@@ -515,7 +471,7 @@ fun ModValuesList(
                                 selectedCategory = if (checked) category.key else null
                                 // Trigger search update when category changes
                                 searchResults = if (checked) {
-                                    viewModel.searchMods(searchQuery, modValues, category)  // Show only selected category
+                                    viewModel.searchMods(searchQuery, modValues, category.key)  // Show only selected category
                                 } else {
                                     emptyList()  // Or use searchMods(searchQuery, modValues, null) to show all
                                 }
@@ -616,7 +572,7 @@ fun ModValuesList(
                                         scaleY = scaling
                                     },
                                 elevation = CardDefaults.cardElevation(
-                                    if (isDragging) 8.dp else 4.dp
+                                    if (isDragging) 0.dp else 0.dp // fix transparent shadow bug
                                 ),
                                 onClick = { showPopup = true },
                             ) {

@@ -154,66 +154,66 @@ fun MainPage(
     val modAssistantViewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 
     Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = modAssistantViewModel.selectedTabIndex.intValue == 0,
-                enter = scaleIn(
-                    initialScale = 0.0f,
-                    animationSpec = tween(durationMillis = 300),
-                    transformOrigin = TransformOrigin.Center
-                ) + fadeIn(animationSpec = tween(300)),
-                exit = scaleOut(
-                    targetScale = 0.0f,
-                    animationSpec = tween(durationMillis = 300),
-                    transformOrigin = TransformOrigin.Center
-                ) + fadeOut(animationSpec = tween(300))
-            ) {
-                // show add Mods folder button
-                FloatingActionButton(
-                    onClick = {
-                        modAssistantViewModel.showFileBrowser.value = true
-                        MToast(stringRes(R.string.add_mod))
-                    },
-                    containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = 0.7f)
+        Scaffold(
+            modifier = modifier,
+            containerColor = Color.Transparent,
+            floatingActionButton = {
+                AnimatedVisibility(
+                    visible = modAssistantViewModel.selectedTabIndex.intValue == 0,
+                    enter = scaleIn(
+                        initialScale = 0.0f,
+                        animationSpec = tween(durationMillis = 300),
+                        transformOrigin = TransformOrigin.Center
+                    ) + fadeIn(animationSpec = tween(300)),
+                    exit = scaleOut(
+                        targetScale = 0.0f,
+                        animationSpec = tween(durationMillis = 300),
+                        transformOrigin = TransformOrigin.Center
+                    ) + fadeOut(animationSpec = tween(300))
                 ) {
-                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Add Mods folder")
-                }
-            }
-        },
-        floatingActionButtonPosition = FabPosition.Center,
-        topBar = {
-            if (layoutType == NavigationSuiteType.NavigationBar) {
-                MyTopBar(context)
-            } else {
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                        .background(transparentBlack)
-                )
-            }
-        },
-        content = { innerPadding ->
-            Column(
-                modifier = Modifier.padding(innerPadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                when (codeGroupOption) {
-                    "OpenMW" -> {
-                        if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
-                            OpenMW()
-                        }
-                        ModValuesList(modValues)
+                    // show add Mods folder button
+                    FloatingActionButton(
+                        onClick = {
+                            modAssistantViewModel.showFileBrowser.value = true
+                            MToast(stringRes(R.string.add_mod))
+                        },
+                        containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = 0.7f)
+                    ) {
+                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Add Mods folder")
                     }
                 }
-            }
+            },
+            floatingActionButtonPosition = FabPosition.Center,
+            topBar = {
+                if (layoutType == NavigationSuiteType.NavigationBar) {
+                    MyTopBar(context)
+                } else {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                            .background(transparentBlack)
+                    )
+                }
+            },
+            content = { innerPadding ->
+                Column(
+                    modifier = Modifier.padding(innerPadding),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    when (codeGroupOption) {
+                        "OpenMW" -> {
+                            if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
+                                OpenMW()
+                            }
+                            ModValuesList(modValues)
+                        }
+                    }
+                }
 
-        }
-    )
+            }
+        )
         // Frosted glass tab overlay
         if (UIStateManager.isAppLoggingEnabled) {
             Box(
@@ -288,7 +288,7 @@ fun MainPage(
                 }
             }
         }
-        }
+    }
 }
 
 @Composable
