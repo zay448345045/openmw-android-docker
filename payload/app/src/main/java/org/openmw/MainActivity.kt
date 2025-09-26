@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
-                        val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = true)
+                        val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = false)
 
                         if (hideSystemBars) {
                             hideSystemBars(this@MainActivity)
