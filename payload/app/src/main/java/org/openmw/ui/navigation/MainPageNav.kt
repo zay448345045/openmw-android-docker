@@ -22,6 +22,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.InternalCoroutinesApi
 import org.openmw.R
 import org.openmw.ui.page.main.MainPage
+import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.page.setting.SettingPage
 import org.openmw.utils.navigateSingleTopTo
 
@@ -58,6 +59,10 @@ val LocalMainPageNav = staticCompositionLocalOf<NavHostController> {
     error("LocalMainPageNav Not Provide")
 }
 
+val LocalModAssistantViewModel = staticCompositionLocalOf<ModAssistantViewModel> {
+    error("LocalModAssistantViewModel Not Provide")
+}
+
 @OptIn(ExperimentalFoundationApi::class, InternalCoroutinesApi::class, DelicateCoroutinesApi::class,
     ExperimentalMaterial3Api::class
 )
@@ -66,8 +71,12 @@ fun MainPageNav(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
+    val modAssistantViewModel = hiltViewModel<ModAssistantViewModel>(
+        viewModelStoreOwner = LocalViewModelStoreOwner.current!!
+    )
     CompositionLocalProvider(
-        LocalMainPageNav provides navController
+        LocalMainPageNav provides navController,
+        LocalModAssistantViewModel provides modAssistantViewModel
     ) {
         NavHost(
             navController = navController,

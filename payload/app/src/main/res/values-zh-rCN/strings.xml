@@ -58,8 +58,9 @@
     <string name="name">名称</string>
     <string name="category">分类</string>
     <string name="switch_to">切换到</string>
-    <string name="groundcover">groudcover</string>
-    <string name="content">content</string>
+    <string name="groundcover">地面植被</string>
+    <string name="content">内容文件</string>
+    <string name="cfg_key_data">数据目录</string>
     <string name="delete">删除</string>
     <string name="move">移动</string>
     <string name="confirm_deletion">确认删除</string>

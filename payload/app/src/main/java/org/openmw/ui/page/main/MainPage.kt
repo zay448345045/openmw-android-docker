@@ -2,12 +2,17 @@ package org.openmw.ui.page.main
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,9 +32,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -46,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -72,13 +86,18 @@ import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.ui.page.mod.readModValues
 import org.openmw.ui.view.LogRepository
 import org.openmw.ui.view.LogsBox
+import org.openmw.ui.navigation.LocalModAssistantViewModel
+import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.view.startLoggingUpdates
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
+import org.openmw.ui.page.mod.readModValues
+import org.openmw.utils.MToast
 import org.openmw.utils.stringRes
 import org.openmw.utils.updateConsoleOutput
 import java.io.File
@@ -132,43 +151,69 @@ fun MainPage(
             }
         }
     }
-
+    val modAssistantViewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = modifier,
-            containerColor = Color.Transparent,
-            topBar = {
-                if (layoutType == NavigationSuiteType.NavigationBar) {
-                    MyTopBar(context)
-                } else {
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                            .background(transparentBlack)
-                    )
-                }
-            },
-            content = { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .padding(innerPadding)
-                        .fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+    Scaffold(
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = modAssistantViewModel.selectedTabIndex.intValue == 0,
+                enter = scaleIn(
+                    initialScale = 0.0f,
+                    animationSpec = tween(durationMillis = 300),
+                    transformOrigin = TransformOrigin.Center
+                ) + fadeIn(animationSpec = tween(300)),
+                exit = scaleOut(
+                    targetScale = 0.0f,
+                    animationSpec = tween(durationMillis = 300),
+                    transformOrigin = TransformOrigin.Center
+                ) + fadeOut(animationSpec = tween(300))
+            ) {
+                // show add Mods folder button
+                FloatingActionButton(
+                    onClick = {
+                        modAssistantViewModel.showFileBrowser.value = true
+                        MToast(stringRes(R.string.add_mod))
+                    },
+                    containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = 0.7f)
                 ) {
-                    when (codeGroupOption) {
-                        "OpenMW" -> {
-                            if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
-                                OpenMW()
-                            }
-                            ModValuesList(modValues)
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Add Mods folder")
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
+        topBar = {
+            if (layoutType == NavigationSuiteType.NavigationBar) {
+                MyTopBar(context)
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                        .background(transparentBlack)
+                )
+            }
+        },
+        content = { innerPadding ->
+            Column(
+                modifier = Modifier.padding(innerPadding),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (codeGroupOption) {
+                    "OpenMW" -> {
+                        if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
+                            OpenMW()
                         }
+                        ModValuesList(modValues)
                     }
                 }
             }
-        )
+
+        }
+    )
         // Frosted glass tab overlay
         if (UIStateManager.isAppLoggingEnabled) {
             Box(
@@ -243,7 +288,7 @@ fun MainPage(
                 }
             }
         }
-    }
+        }
 }
 
 @Composable

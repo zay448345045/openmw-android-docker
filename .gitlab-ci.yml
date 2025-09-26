@@ -1,6 +1,6 @@
 default:
   tags:
-    - selfmanaged_1
+    - saas-linux-large-amd64
 
 stages:
     - building

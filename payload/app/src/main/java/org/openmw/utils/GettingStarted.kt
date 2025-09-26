@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.R
+import org.openmw.EngineActivity
+import org.openmw.R
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.highlightStep
 import org.openmw.utils.GameFilesPreferences.setTutorial

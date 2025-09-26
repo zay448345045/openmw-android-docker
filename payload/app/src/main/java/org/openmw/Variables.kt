@@ -10,6 +10,8 @@ const val UQM_MAIN_LIB = "libuqm.so"
 
 // Openmw Path Variables
 object Constants {
+    const val RANDOM_NUM = "Alpha-22556"
+
     var USER_FILE_STORAGE = ""
     var SECOND_USER_FILE_STORAGE = ""
     var DEFAULTS_BIN = ""

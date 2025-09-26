@@ -68,7 +68,6 @@ import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.ExpandableCircleButton
 import org.openmw.ui.overlay.GridOverlay
-import org.openmw.ui.overlay.HiddenMenu
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.ui.view.BackgroundAnimation
 import org.openmw.ui.view.NavmeshScreen
@@ -86,7 +85,10 @@ import kotlin.math.roundToInt
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
 
+    external fun initAlpha3()
+
     init {
+        System.loadLibrary("Alpha3")
         setEnvironmentVariables(this@EngineActivity)
     }
 
@@ -161,7 +163,13 @@ class EngineActivity : SDLActivity() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        runCatching {
+            initAlpha3()
+        }.onFailure {
+            Log.e(TAG, "initAlpha3: ", it)
+        }
         super.onCreate(savedInstanceState)
+
         launchedActivity = true
         val controllerConnected = isControllerConnected(this)
 
@@ -217,6 +225,11 @@ class EngineActivity : SDLActivity() {
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
                         val quickSlot by getQuickSlot(this@EngineActivity).collectAsState(initial = true)
+
+                        BackHandler {
+                            // disable back exit
+                            Log.d(TAG, "onGlobalLayout: Back pressed")
+                        }
 
                         BackHandler {
                             // disable back exit

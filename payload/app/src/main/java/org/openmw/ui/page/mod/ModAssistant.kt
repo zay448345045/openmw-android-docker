@@ -1,12 +1,20 @@
 package org.openmw.ui.page.mod
 
+import android.content.Context
 import android.os.Build
+import android.os.Environment
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.AlertDialog
@@ -41,6 +50,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,6 +79,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -76,19 +91,27 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
+import org.openmw.ui.page.setting.ControlsInsert
+import org.openmw.ui.page.setting.DevInsert
+import org.openmw.ui.page.setting.FeaturesSwitches
 import org.openmw.R
 import org.openmw.modDownloader.SSOHome
+import org.openmw.ui.view.BarOptions
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.page.setting.ControlsInsert
@@ -106,25 +129,97 @@ import org.openmw.utils.TranslateText
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.stringRes
+import org.openmw.ui.navigation.LocalModAssistantViewModel
+import org.openmw.ui.view.addCustomLog
+import org.openmw.ui.view.hasInternetPermission
+import org.openmw.ui.view.vibrate
+import org.openmw.utils.DeltaScreen
+import org.openmw.utils.FileBrowserMode
+import org.openmw.utils.FileBrowserPopup
+import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.utils.IniSettings
+import org.openmw.utils.MToast
+import org.openmw.utils.ModFilterAndDisplay
+import org.openmw.utils.S3LightFixes
+import org.openmw.utils.TranslateText
+import org.openmw.utils.UserManageAssets
+import org.openmw.utils.findFilesWithExtensions
+import org.openmw.utils.getLayoutType
+import org.openmw.utils.stringRes
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import java.util.Locale
+import java.util.regex.Pattern
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+@Composable
+fun PathCorrectorDialog(
+    changes: Map<String, String>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(text = stringResource(R.string.confirm_changes))
+            }
+        },
+        text = {
+            if (changes.isNotEmpty()) {
+                Column {
+                    Text(text = stringResource(R.string.the_following_changes_will_be_made))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyColumn {
+                        items(changes.entries.toList()) { (oldLine, newLine) ->
+                            Text(text = "$oldLine -> $newLine")
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(text = stringResource(R.string.no_changes_required), color = Color.Green, fontSize = 20.sp)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Icon(Icons.Default.CheckCircle, contentDescription = "Checkmark", tint = Color.Green, modifier = Modifier.size(48.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = changes.isNotEmpty()) {
+                Text(stringRes(R.string.btn_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringRes(R.string.btn_cancel))
+            }
+        }
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
 private fun ModTabRow(
-    viewModel: ModAssistantViewModel = hiltViewModel()
+    viewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var selectedTabIndex by viewModel.selectedTabIndex
     val categories = viewModel.categories
     var showMods by viewModel.showMods
     var showNav by viewModel.showNav
     var showDelta by viewModel.showDelta
+    var autoMods by viewModel.autoMods
     var downloader by viewModel.downloader
     var s3LightsDialog by viewModel.s3LightsDialog
     var showDialogSettings by viewModel.showDialogSettings
@@ -137,6 +232,7 @@ private fun ModTabRow(
     val layoutType = getLayoutType()
 
     fun resetStates() {
+        autoMods = false
         downloader = false
         showMods = false
         showNav = false
@@ -167,83 +263,63 @@ private fun ModTabRow(
                         selectedTabIndex = index
 
                     },
-                    text = {
-                        Text(
-                            text = category.replaceFirstChar { it.titlecase(Locale.getDefault()) },
-                            color = Color.White
-                        )
-                    },
+                    text = { Text(category.tag) }
                 )
             }
-            Tab(
+            /*Tab(
                 selected = selectedTabIndex == categories.size,
                 onClick = { showFileBrowser = true },
-                text = {
-                    Text(
-                        stringResource(R.string.add_mod),
-                        color = Color.White
-                    )
-                }
-            )
-
-
+                text = { Text(stringResource(R.string.add_mod)) }
+            )*/
+            if (newFeatureEnabledChecked) {
                 Tab(
-                    selected = false,
+                    selected = selectedTabIndex == 3,
+                    onClick = {
+                        resetStates()
+                        autoMods = true
+                        selectedTabIndex = 3
+                    },
+                    text = { Text(stringResource(R.string.search_repair)) }
+                )
+                Tab(
+                    selected = selectedTabIndex == 4,
                     onClick = {
                         resetStates()
                         downloader = true
+                        selectedTabIndex = 4
                     },
-                    text = {
-                        Text(
-                            stringResource(R.string.mod_downloader),
-                            color = Color.White
-                        )
-                     }
+                    text = { Text(stringResource(R.string.mod_downloader)) }
                 )
-
-
-
+            }
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 5 else selectedTabIndex == 3,
                 onClick = {
                     resetStates()
                     s3LightsDialog = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 5 else selectedTabIndex = 3
                 },
-                text = {
-                    Text(
-                        stringResource(R.string.s3lightfixes),
-                        color = Color.White
-                    )
-                }
+                text = { Text(stringResource(R.string.s3lightfixes)) }
             )
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 6 else selectedTabIndex == 4,
                 onClick = {
                     resetStates()
                     showDelta = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 6 else selectedTabIndex = 4
                 },
 
-                text = {
-                    Text(
-                        stringResource(R.string.delta_plugin),
-                        color = Color.White
-                    )
-                }
+                text = { Text(stringResource(R.string.delta_plugin)) }
             )
             Tab(
-                selected = false,
+                selected = if (newFeatureEnabledChecked) selectedTabIndex == 7 else selectedTabIndex == 5,
                 onClick = {
                     resetStates()
                     showSearchDialog = true
+                    if (newFeatureEnabledChecked) selectedTabIndex = 7 else selectedTabIndex = 5
                 },
-                icon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = stringResource(R.string.search_mods),
-                        tint = Color.White
-                    )
-                }
+                icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
             )
+
         }
         if (layoutType != NavigationSuiteType.NavigationBar) {
             BarOptions(context)
@@ -255,19 +331,21 @@ private fun ModTabRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @DelicateCoroutinesApi
 @ExperimentalFoundationApi
+
+@OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
 fun ModValuesList(
     modValues: List<ModValue>,
-    viewModel: ModAssistantViewModel = hiltViewModel()
+    viewModel: ModAssistantViewModel = LocalModAssistantViewModel.current
 ) {
-    val scope = rememberCoroutineScope()
     var selectedTabIndex by viewModel.selectedTabIndex
     var showFileBrowser by viewModel.showFileBrowser
+
     var selectedModPath by remember { mutableStateOf<String?>(null) }
     val categories = viewModel.categories
     var categorizedModValues by remember {
         mutableStateOf(categories.map { category ->
-            modValues.filter { it.category == category }
+            modValues.filter { it.category == category.key }
         })
     }
     val lazyListState = rememberLazyListState()
@@ -275,9 +353,15 @@ fun ModValuesList(
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var showDialogPC by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf(emptyList<ModValue>()) }
-
-
+    var searchInProgress by remember { mutableStateOf(false) }
+    var pathCorrectorInProgress by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("Status") }
+    var changes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val foundFiles = remember { mutableStateListOf<String>() }
+    /*val orientation = LocalConfiguration.current.orientation
+    val newModValues by lazy { readModValues() }*/
     val stateSB = rememberScrollAreaState(lazyListState)
     var expanded by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
@@ -287,11 +371,24 @@ fun ModValuesList(
     var showMods by viewModel.showMods
     var showNav by viewModel.showNav
     var showDelta by viewModel.showDelta
+    var autoMods by viewModel.autoMods
     var downloader by viewModel.downloader
     var s3LightsDialog by viewModel.s3LightsDialog
     var showDialogSettings by viewModel.showDialogSettings
 
     var showSearchDialog by viewModel.showSearchDialog
+
+    // Launch the app
+    // var launchFloatingActionButton by viewModel.launchFloatingActionButton
+
+    // val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
+
+    /*val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
+    val image: Painter = when (codeGroupOption) {
+        "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
+        "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
+        else -> painterResource(id = R.drawable.ic_launcher_foreground)
+    }*/
 
     val coroutineScope = rememberCoroutineScope()
     var highlightedCardId by remember { mutableStateOf<Int?>(null) }
@@ -309,7 +406,19 @@ fun ModValuesList(
     }
 
     // Reload the mod values and update the UI
-    categorizedModValues = ModValue.updateUIFromModValues(categories)
+    categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
+
+    val infiniteTransition = rememberInfiniteTransition(label = "")
+    /*val pulse by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.01f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 500
+            ),
+            repeatMode = RepeatMode.Reverse
+        ), label = ""
+    )*/
 
     Column {
         Row(
@@ -363,7 +472,7 @@ fun ModValuesList(
 
                         // Reload the mod values
                         categorizedModValues = categories.map { category ->
-                            readModValues().filter { it.category == category }
+                            readModValues().filter { it.category == category.key }
                         }
                     }
                     showFileBrowser = false
@@ -399,11 +508,11 @@ fun ModValuesList(
                 ) {
                     // Category Filter Checkboxes
                     categories.forEach { category ->
-                        val isChecked = selectedCategory == category
+                        val isChecked = selectedCategory == category.key
                         Checkbox(
                             checked = isChecked,
                             onCheckedChange = { checked ->
-                                selectedCategory = if (checked) category else null
+                                selectedCategory = if (checked) category.key else null
                                 // Trigger search update when category changes
                                 searchResults = if (checked) {
                                     viewModel.searchMods(searchQuery, modValues, category)  // Show only selected category
@@ -412,7 +521,7 @@ fun ModValuesList(
                                 }
                             }
                         )
-                        Text(category)
+                        Text(category.tag)
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -463,7 +572,7 @@ fun ModValuesList(
             LandscapeSettings(newFeatureEnabledChecked)
         } else {
             // Update UI after dialog closes
-            categorizedModValues = ModValue.updateUIFromModValues(categories)
+            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
 
         }
 
@@ -609,11 +718,19 @@ fun ModValuesList(
                                                     val modifiedCategory = categories[selectedTabIndex]
 
                                                     // Write ONLY the modified category's section
-                                                    viewModel.writeModValuesToFile(
-                                                        modValues = categorizedModValues.flatten(),
-                                                        filePath = Constants.USER_OPENMW_CFG,
-                                                        targetCategory = modifiedCategory  // This ensures only that section is updated
-                                                    )
+                                                    coroutineScope.launch {
+                                                        viewModel.writeModValuesToFile(
+                                                            modValues = categorizedModValues.flatten(),
+                                                            filePath = Constants.USER_OPENMW_CFG,
+                                                            targetCategory = modifiedCategory.key,  // This ensures only that section is updated
+                                                            onFinish = { isSuccess ->
+                                                                if (!isSuccess) {
+                                                                    MToast(stringRes(R.string.failed_to_save_openmw_config))
+                                                                }
+                                                            }
+                                                        )
+                                                    }
+
 
                                                     // Reload the UI (no need)
                                                     // categorizedModValues = ModValue.updateUIFromModValues(categories)
@@ -700,7 +817,7 @@ fun ModValuesList(
                                                             file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
-                                                            categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                         }
                                                         showPopup = false
                                                     }
@@ -789,7 +906,7 @@ fun ModValuesList(
                                                         file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                     }
                                                     showDeleteConfirmation = false
                                                     showPopup = false
@@ -951,7 +1068,7 @@ fun ModValuesList(
                                                             file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                             // Reload the mod values and update the UI
-                                                            categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                             Log.d("MoveDialog", "Mod values reloaded")
                                                         } else {
                                                             Log.d("MoveDialog", "Mod with value not found.")
@@ -1021,7 +1138,7 @@ fun ModValuesList(
                                                         file.writeText(updatedLines.joinToString("\n") + if (updatedLines.lastOrNull()?.isNotEmpty() == true) "\n" else "")
 
                                                         // Reload the mod values and update the UI
-                                                        categorizedModValues = ModValue.updateUIFromModValues(categories)
+                                                        categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
                                                     }
                                                     showDialog2 = false
                                                 }

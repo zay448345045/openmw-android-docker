@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -35,20 +37,30 @@ import org.openmw.modDownloader.ModDatabase
 import org.openmw.modDownloader.ModListManager
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.navigation.RootNav
+import org.openmw.ui.controls.UIStateManager.firstLaunch
+import org.openmw.ui.navigation.RootNav
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.ui.view.MoeDialog
 import org.openmw.ui.view.currentDeviceRealSize
 import org.openmw.ui.view.updateResolutionInConfig
+import org.openmw.ui.view.MoeDialog
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ConfigFileObserver
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
+import org.openmw.ui.view.LogRepository
+import org.openmw.ui.view.LogsBox
 import org.openmw.utils.MultiPathFileObserver
 import org.openmw.utils.MyAlertDialog
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
 import org.openmw.utils.UserManageAssets
+import org.openmw.ui.view.currentDeviceRealSize
+import org.openmw.ui.page.mod.readModValues
+import org.openmw.ui.view.ProgressDialog
+import org.openmw.ui.view.updateResolutionInConfig
+import org.openmw.utils.stringRes
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
@@ -137,6 +149,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val showDialog = remember { mutableStateOf(true) }
+                        val modValues by lazy { readModValues() }
                         val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
                         val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)
 

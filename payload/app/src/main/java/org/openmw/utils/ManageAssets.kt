@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import org.openmw.Constants
+import org.openmw.Constants.RANDOM_NUM
 import org.openmw.ui.view.addCustomLog
 import java.io.File
 import java.io.FileOutputStream
@@ -89,6 +90,13 @@ class UserManageAssets(val context: Context) {
     }
 
     fun onFirstLaunch() {
+        val versionFile = File("${Constants.USER_RESOURCES}/version")
+        val versionContent = if (versionFile.exists()) {
+            versionFile.readLines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
+        } else {
+            ""
+        }
+
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
         // Setup storage directories
         listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->

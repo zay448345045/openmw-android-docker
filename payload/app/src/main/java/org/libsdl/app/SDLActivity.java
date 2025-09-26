@@ -67,6 +67,7 @@ public class SDLActivity extends AppCompatActivity implements View.OnSystemUiVis
     private static final int SDL_MAJOR_VERSION = 2;
     private static final int SDL_MINOR_VERSION = 32;
     private static final int SDL_MICRO_VERSION = 4;
+
 /*
     // Display InputType.SOURCE/CLASS of events and devices
     //

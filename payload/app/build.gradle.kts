@@ -17,6 +17,7 @@ android {
     defaultConfig {
         applicationId = "com.alpha3.launcher"
         minSdk = 24
+
         targetSdk = 35
         versionCode = 2
         versionName = "2.7"
@@ -33,14 +34,12 @@ android {
         multiDexEnabled = true
     }
 
-    /*
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
-     */
 
     buildTypes {
         release {
@@ -50,7 +49,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
             )
-            /*
             externalNativeBuild {
                 cmake {
                     arguments(
@@ -60,7 +58,6 @@ android {
                     )
                 }
             }
-             */
         }
         debug {
             /*isDebuggable = false

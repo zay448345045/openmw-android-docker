@@ -15,4 +15,6 @@ output.json
 .ccls-cache
 app/nightly
 app/mainline
+app/release
+.kotlin
 .cxx
