@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.R
+import org.openmw.ui.controls.UIStateManager.customColor
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -55,15 +57,21 @@ fun S3LightFixes() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    s3LightFixesCMD(context) { commandOutput ->
-                        withContext(Dispatchers.Main) {
-                            output = output.plus(commandOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        s3LightFixesCMD(context) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(commandOutput).plus("\n")
+                            }
                         }
                     }
-                }
-            }) {
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
                 Text(stringResource(R.string.run_s3lightfixes))
             }
             if (newFeatureEnabledChecked) {
@@ -75,7 +83,12 @@ fun S3LightFixes() {
                             }
                         }
                     }
-                }) {
+                },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = customColor, // Background color
+                        contentColor = Color.White   // Text color
+                    )
+                ) {
                     Text("Custom")
                 }
             }
@@ -110,8 +123,9 @@ fun S3LightFixes() {
 
 fun s3LightFixesCMD(context: Context, onOutputUpdate: suspend (String) -> Unit) {
     val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
+    val cfgFolder = File(Constants.USER_FILE_STORAGE, "config")
     val commands = listOf(
-        "OPENMW_CONFIG=\"${Constants.USER_OPENMW_CFG}\" S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1 ./libS3LightFixes.so -o $overrideFolder"
+        "./libS3LightFixes.so -o $overrideFolder"
     )
     appendFallbackArchives(context)
     CoroutineScope(Dispatchers.IO).launch {
@@ -130,6 +144,7 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
     val output = StringBuilder()
     val workingDir = context.applicationInfo.nativeLibraryDir
     val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
+    val cfgFolder = File(Constants.USER_FILE_STORAGE, "config")
 
     // Ensure there's at least one empty line at the bottom of Constants.USER_OPENMW_CFG
     val userOpenMWCfgFile = File(Constants.USER_OPENMW_CFG)
@@ -145,7 +160,10 @@ suspend fun shellExec2(context: Context, cmd: String, onOutputUpdate: suspend (S
             directory(File(workingDir))
             command("/system/bin/sh", "-c",
                 """
+            export S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1;
+            export RUST_BACKTRACE=full;            
             export OPENMW_OVERRIDE_DIR=$overrideFolder;
+            export OPENMW_CONFIG=$cfgFolder;
             export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
             export OPENMW_CFG=${Constants.OPENMW_CFG};
             $cmd

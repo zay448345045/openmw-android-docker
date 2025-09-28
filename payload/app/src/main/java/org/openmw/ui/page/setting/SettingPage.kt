@@ -3,7 +3,6 @@
 package org.openmw.ui.page.setting
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -36,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +62,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.Constants
@@ -96,6 +99,8 @@ import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
 import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.ui.page.mod.LandscapeSettings
+import org.openmw.utils.GameFilesPreferences.getQuickSlot
+import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.startGame
@@ -179,7 +184,7 @@ fun DeveloperMenu() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -188,7 +193,7 @@ fun DeveloperMenu() {
                 text = stringResource(R.string.developer_tools),
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
-                color = Color.White
+                color = White
             )
             Icon(
                 imageVector = if (isColumnExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -210,6 +215,7 @@ fun DevInsert() {
     val scope = rememberCoroutineScope()
     val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
     val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
+    val hideSystemBars by getSystemBars(context).collectAsState(initial = true)
 
     Column {
         Row(
@@ -226,11 +232,11 @@ fun DevInsert() {
             ) {
                 Text(
                     text = stringResource(R.string.app_logging),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.enable_a_custom_logging_system_tip),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -246,7 +252,30 @@ fun DevInsert() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Show / Hide system bars",
+                color = White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Switch(
+                checked = hideSystemBars,
+                onCheckedChange = { isChecked ->
+                    CoroutineScope(Dispatchers.Main).launch {
+                        GameFilesPreferences.setSystemBars(context, !isChecked)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -261,11 +290,11 @@ fun DevInsert() {
             ) {
                 Text(
                     text = stringResource(R.string.don_t_inject_resolution_settings_automatically),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.overwriting_resolution_settings_tip),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -283,7 +312,7 @@ fun DevInsert() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,11 +327,11 @@ fun DevInsert() {
             ) {
                 Text(
                     text = stringResource(R.string.bypass_the_game_files_check_tip),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.this_enables_disables_the_launcher_files_check_tip),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -320,7 +349,7 @@ fun DevInsert() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Button(
             onClick = { showPopup = true },
             modifier = Modifier
@@ -331,9 +360,9 @@ fun DevInsert() {
                 containerColor = Color.Transparent
             )
         ) {
-            Text(stringResource(R.string.show_datastore_content), color = Color.White)
+            Text(stringResource(R.string.show_datastore_content), color = White)
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Button(
             onClick = {
                 selectedInitialDirectory = null
@@ -347,9 +376,9 @@ fun DevInsert() {
                 containerColor = Color.Transparent
             )
         ) {
-            Text(stringResource(R.string.open_file_browser), color = Color.White)
+            Text(stringResource(R.string.open_file_browser), color = White)
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
     }
 
     if (showPopup) {
@@ -376,6 +405,7 @@ fun DevInsert() {
         )
     }
 }
+
 @SuppressLint("MutableCollectionMutableState")
 @Composable
 fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
@@ -434,6 +464,7 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.ICON_GLOW_KEY.name -> saveIconGlow(context, value.toBoolean())
                                     GameFilesPreferences.ARG_LINE_KEY.name -> GameFilesPreferences.saveARGLine(context, value)
                                     GameFilesPreferences.ENV_LINE_KEY.name -> GameFilesPreferences.saveENVLine(context, value)
+                                    //GameFilesPreferences.NEXUS_API_KEY.name -> GameFilesPreferences.saveNexusApi(context, value)
                                     GameFilesPreferences.USER_OPTIONS_KEY.name -> GameFilesPreferences.saveUserOptions(context, value.split(",").toSet())
                                     GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> saveAutoMouseMode(context, value)
                                     GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
@@ -457,12 +488,12 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(
                             containerColor = customColor
                         )) {
-                        Text(stringResource(R.string.save), color = Color.White)
+                        Text(stringResource(R.string.save), color = White)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { onDismiss() }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-                        Text(stringResource(R.string.cancel), color = Color.White)
+                        Text(stringResource(R.string.cancel), color = White)
                     }
                 }
     )
@@ -487,7 +518,7 @@ fun ToggleFeatureSwitch(context: Context) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -496,7 +527,7 @@ fun ToggleFeatureSwitch(context: Context) {
                 text = stringResource(R.string.launcher_settings),
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
-                color = Color.White
+                color = White
             )
             Icon(
                 imageVector = if (isColumnExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -526,6 +557,7 @@ fun FeaturesSwitches() {
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = true)
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
+    val quickSlot by getQuickSlot(context).collectAsState(initial = true)
     Column {
         // Conditionally display the "Exit to Launcher" button at the bottom center
         if (configureControls) {
@@ -548,7 +580,7 @@ fun FeaturesSwitches() {
         if (!launchedActivity) {
             OpenMW()
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         if (launchedActivity) {
             Row(
                 modifier = Modifier
@@ -564,11 +596,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.display_memory_info),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.create_a_window_showing_memory_info),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -584,7 +616,7 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -599,11 +631,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.display_battery_info),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.create_a_window_showing_battery_info),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -619,7 +651,7 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -634,11 +666,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.logcat),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.create_a_window_showing_logcat_info),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -654,7 +686,7 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -669,11 +701,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.custom_log_output),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.create_a_window_showing_custom_log_output),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -689,7 +721,7 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
         }
         Row(
             modifier = Modifier
@@ -710,11 +742,11 @@ fun FeaturesSwitches() {
                     } else {
                         stringResource(R.string.ui_is_hidden)
                     },
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.set_the_ui_visible_state_tip),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -731,7 +763,7 @@ fun FeaturesSwitches() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -746,11 +778,11 @@ fun FeaturesSwitches() {
         ) {
             Text(
                 text = stringResource(R.string.use_virtual_keyboard),
-                color = Color.White
+                color = White
             )
             Text(
                 text = "${stringResource(R.string.use_virtual_keyboard)}.",
-                color = Color.White,
+                color = White,
                 style = TextStyle(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -767,7 +799,7 @@ fun FeaturesSwitches() {
         )
     }
 
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -785,11 +817,11 @@ fun FeaturesSwitches() {
                     text = if (!isVibrationOn) stringResource(R.string.vibration_disabled) else stringResource(
                         R.string.vibration_enabled
                     ),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.set_the_vibration_state_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -806,8 +838,41 @@ fun FeaturesSwitches() {
                 }
             )
         }
+        HorizontalDivider(color = White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Column to stack the two Text components on the left
+            Column(
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f) // This ensures the Column takes up available space on the left
+            ) {
+                Text(
+                    text = if (quickSlot) {
+                        "Quick Slot enabled"
+                    } else {
+                        "Quick Slot Disabled"
+                    },
+                    color = White
+                )
+            }
+            Switch(
+                checked = quickSlot,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        GameFilesPreferences.setQuickSlot(context, !quickSlot)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = White, thickness = 1.dp)
         if (!launchedActivity) {
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -822,11 +887,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.avoid_16_bits),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.helps_with_devices_that_have_less_memory_feat),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -844,11 +909,11 @@ fun FeaturesSwitches() {
                     }
                 )
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             if (newFeatureEnabledChecked) {
                 CodeGroupOptionSelector()
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             // Add the new feature enabled switch
             Row(
                 modifier = Modifier
@@ -864,11 +929,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.enable_translation),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.this_enables_language_translation_feat),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -887,22 +952,22 @@ fun FeaturesSwitches() {
                 )
             }
             if (translationChecked) {
-                HorizontalDivider(color = Color.White, thickness = 1.dp)
+                HorizontalDivider(color = White, thickness = 1.dp)
                 LanguageSelector(context)
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             BackgroundAnimationOptionSelector()
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             TextureShrinkingOptionSelector()
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             CharsetDropdownMenu { newEncoding ->
                 updateCharset(newEncoding)
             }
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         AnimationSettings(context, scope)
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -917,11 +982,11 @@ fun FeaturesSwitches() {
             ) {
                 Text(
                     text = stringResource(R.string.match_icon_color_to_thumbstick),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.thumbstick_share_its_color_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -940,7 +1005,7 @@ fun FeaturesSwitches() {
             )
         }
 
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
 
         Row(
             modifier = Modifier
@@ -956,11 +1021,11 @@ fun FeaturesSwitches() {
             ) {
                 Text(
                     text = stringResource(R.string.icon_glow),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.glow_to_all_the_icons_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -978,9 +1043,9 @@ fun FeaturesSwitches() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         AutoMouseModeOptionSelector()
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -995,11 +1060,11 @@ fun FeaturesSwitches() {
             ) {
                 Text(
                     text = stringResource(R.string.allow_button_groups),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.allow_btn_group_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -1017,7 +1082,7 @@ fun FeaturesSwitches() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1032,11 +1097,11 @@ fun FeaturesSwitches() {
             ) {
                 Text(
                     text = stringResource(R.string.allow_button_tint),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.allow_button_tint_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -1054,7 +1119,7 @@ fun FeaturesSwitches() {
                 }
             )
         }
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         ButtonShapeDropdownMenu { selectedShape ->
             scope.launch {
                 GameFilesPreferences.saveButtonShape(context, selectedShape)
@@ -1062,7 +1127,7 @@ fun FeaturesSwitches() {
         }
 
         if (!launchedActivity) {
-            HorizontalDivider(color = Color.White, thickness = 1.dp)
+            HorizontalDivider(color = White, thickness = 1.dp)
             // Add the new feature enabled switch
             Row(
                 modifier = Modifier
@@ -1078,11 +1143,11 @@ fun FeaturesSwitches() {
                 ) {
                     Text(
                         text = stringResource(R.string.enable_developer_options),
-                        color = Color.White
+                        color = White
                     )
                     Text(
                         text = stringResource(R.string.enable_developer_options_feat),
-                        color = Color.White,
+                        color = White,
                         style = TextStyle(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -1161,12 +1226,12 @@ fun TextureShrinkingOptionSelector() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.texture_shrinking_option), color = Color.White)
+            Text(stringResource(R.string.texture_shrinking_option), color = White)
             Box(
                 modifier = Modifier
                 .clickable { expanded = true }
             ) {
-                Text(textureShrinkingOption, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(textureShrinkingOption, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -1174,7 +1239,7 @@ fun TextureShrinkingOptionSelector() {
                         .border(1.dp, Color.Black)
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.none), color = Color.White) },
+                        text = { Text(stringResource(R.string.none), color = White) },
                                      onClick = {
                                          scope.launch {
                                              try {
@@ -1186,7 +1251,7 @@ fun TextureShrinkingOptionSelector() {
                                          expanded = false
                                      })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.low), color = Color.White) },
+                        text = { Text(stringResource(R.string.low), color = White) },
                                      onClick = {
                                          scope.launch {
                                              try {
@@ -1198,7 +1263,7 @@ fun TextureShrinkingOptionSelector() {
                                          expanded = false
                                      })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.medium), color = Color.White) },
+                        text = { Text(stringResource(R.string.medium), color = White) },
                                      onClick = {
                                          scope.launch {
                                              try {
@@ -1210,7 +1275,7 @@ fun TextureShrinkingOptionSelector() {
                                          expanded = false
                                      })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.high), color = Color.White) },
+                        text = { Text(stringResource(R.string.high), color = White) },
                         onClick = {
                                 scope.launch {
                                     try {
@@ -1243,12 +1308,12 @@ fun LanguageSelector(context: Context) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.select_language), color = Color.White)
+            Text(stringResource(R.string.select_language), color = White)
             Box(
                 modifier = Modifier
                     .clickable { expanded = true }
             ) {
-                Text(languageSelection, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(languageSelection, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -1257,7 +1322,7 @@ fun LanguageSelector(context: Context) {
                 ) {
                     supportedLanguages.forEach { language ->
                         DropdownMenuItem(
-                            text = { Text(language, color = Color.White) },
+                            text = { Text(language, color = White) },
                             onClick = {
                                 scope.launch {
                                     try {
@@ -1293,12 +1358,12 @@ fun CodeGroupOptionSelector() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.select_game), color = Color.White)
+            Text(stringResource(R.string.select_game), color = White)
             Box(
                 modifier = Modifier
                 .clickable { expanded = true }
             ) {
-                Text(codeGroupOption, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(codeGroupOption, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -1306,7 +1371,7 @@ fun CodeGroupOptionSelector() {
                         .border(1.dp, Color.Black)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("OpenMW", color = Color.White) },
+                        text = { Text("OpenMW", color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1318,7 +1383,7 @@ fun CodeGroupOptionSelector() {
                         expanded = false
                         })
                     DropdownMenuItem(
-                        text = { Text("UQM", color = Color.White) },
+                        text = { Text("UQM", color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1360,11 +1425,11 @@ fun AutoMouseModeOptionSelector() {
             ) {
                 Text(
                     text = stringResource(R.string.mouse_mode),
-                    color = Color.White
+                    color = White
                 )
                 Text(
                     text = stringResource(R.string.mouse_mode_feat),
-                    color = Color.White,
+                    color = White,
                     style = TextStyle(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -1376,7 +1441,7 @@ fun AutoMouseModeOptionSelector() {
                 modifier = Modifier
                     .clickable { expanded = true }
             ) {
-                Text(autoMouseMode, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(autoMouseMode, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -1385,7 +1450,7 @@ fun AutoMouseModeOptionSelector() {
                         .background(color = customColor)
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.none), color = Color.White) },
+                        text = { Text(stringResource(R.string.none), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1397,7 +1462,7 @@ fun AutoMouseModeOptionSelector() {
                             expanded = false
                         })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.hybrid), color = Color.White) },
+                        text = { Text(stringResource(R.string.hybrid), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1441,7 +1506,7 @@ fun CharsetDropdownMenu(updateCharset: (String) -> Unit) {
         ) {
             charsets.forEach { charset ->
                 DropdownMenuItem(
-                    text = { Text(charset, color = Color.White) },
+                    text = { Text(charset, color = White) },
                     onClick = {
                         selectedCharset = charset
                         expanded = false
@@ -1500,7 +1565,7 @@ fun ControlsMenu() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                .background(color = customColor)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -1509,7 +1574,7 @@ fun ControlsMenu() {
                 text = stringResource(R.string.customize_controls),
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
-                color = Color.White
+                color = White
             )
             Icon(
                 imageVector = if (isColumnExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -1538,12 +1603,12 @@ fun BackgroundAnimationOptionSelector() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.background_animations), color = Color.White)
+            Text(stringResource(R.string.background_animations), color = White)
             Box(
                 modifier = Modifier
                     .clickable { expanded = true }
             ) {
-                Text(backgroundAnimation, modifier = Modifier.padding(8.dp), color = Color.White)
+                Text(backgroundAnimation, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -1551,7 +1616,7 @@ fun BackgroundAnimationOptionSelector() {
                         .border(1.dp, Color.Black)
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.none), color = Color.White) },
+                        text = { Text(stringResource(R.string.none), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1563,7 +1628,7 @@ fun BackgroundAnimationOptionSelector() {
                             expanded = false
                         })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.bouncing_background), color = Color.White) },
+                        text = { Text(stringResource(R.string.bouncing_background), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1575,7 +1640,7 @@ fun BackgroundAnimationOptionSelector() {
                             expanded = false
                         })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.rotating_image_background), color = Color.White) },
+                        text = { Text(stringResource(R.string.rotating_image_background), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1587,7 +1652,7 @@ fun BackgroundAnimationOptionSelector() {
                             expanded = false
                         })
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.circular_background), color = Color.White) },
+                        text = { Text(stringResource(R.string.circular_background), color = White) },
                         onClick = {
                             scope.launch {
                                 try {
@@ -1608,7 +1673,7 @@ fun BackgroundAnimationOptionSelector() {
 fun ControlsInsert() {
     val context = LocalContext.current
     var showDialog2 by remember { mutableStateOf(false) }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
+    HorizontalDivider(color = White, thickness = 1.dp)
     Button(
         onClick = {
             configureControls = true
@@ -1622,9 +1687,9 @@ fun ControlsInsert() {
             containerColor = Color.Transparent
         )
     ) {
-        Text(stringResource(R.string.configure_controls), color = Color.White)
+        Text(stringResource(R.string.configure_controls), color = White)
     }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
+    HorizontalDivider(color = White, thickness = 1.dp)
     Button(
         onClick = {
             showDialog2 = true
@@ -1637,9 +1702,9 @@ fun ControlsInsert() {
             containerColor = Color.Transparent
         )
     ) {
-        Text(stringResource(R.string.reset_controls), color = Color.White)
+        Text(stringResource(R.string.reset_controls), color = White)
     }
-    HorizontalDivider(color = Color.White, thickness = 1.dp)
+    HorizontalDivider(color = White, thickness = 1.dp)
 
     if (showDialog2) {
         AlertDialog(
@@ -1647,12 +1712,12 @@ fun ControlsInsert() {
                 showDialog2 = false
             },
             title = {
-                Text(text = stringResource(R.string.confirm_reset), color = Color.White)
+                Text(text = stringResource(R.string.confirm_reset), color = White)
             },
             text = {
                 Text(
                     stringResource(R.string.reset_the_controls_and_icons_tip),
-                    color = Color.White
+                    color = White
                 )
             },
             confirmButton = {
@@ -1662,7 +1727,7 @@ fun ControlsInsert() {
                         showDialog2 = false
                     }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                 ) {
-                    Text(stringResource(R.string.btn_confirm), color = Color.White)
+                    Text(stringResource(R.string.btn_confirm), color = White)
                 }
             },
             dismissButton = {
@@ -1671,7 +1736,7 @@ fun ControlsInsert() {
                         showDialog2 = false
                     }, colors = ButtonDefaults.buttonColors(Color.Transparent)
                 ) {
-                    Text(stringResource(R.string.btn_cancel), color = Color.White)
+                    Text(stringResource(R.string.btn_cancel), color = White)
                 }
             }
         )
@@ -1687,13 +1752,13 @@ fun UQM() {
             .border(1.dp, Color.Black),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         CodeGroupOptionSelector()
-        HorizontalDivider(color = Color.White, thickness = 1.dp)
+        HorizontalDivider(color = White, thickness = 1.dp)
         Button(onClick = {
             UserManageAssets(context).installUQMResourceFiles()
         }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
-            Text(stringResource(R.string.install_uqm_base_files), color = Color.White)
+            Text(stringResource(R.string.install_uqm_base_files), color = White)
         }
     }
 }
@@ -1715,7 +1780,7 @@ fun ButtonShapeDropdownMenu(updateShape: (String) -> Unit) {
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.select_button_shape), color = Color.White, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.select_button_shape), color = White, modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.width(8.dp))
         Button(
             onClick = { expanded = true },
@@ -1726,7 +1791,7 @@ fun ButtonShapeDropdownMenu(updateShape: (String) -> Unit) {
                 contentColor = Color.Black
             )
         ) {
-            Text(stringResource(R.string.shape), color = Color.White)
+            Text(stringResource(R.string.shape), color = White)
         }
         DropdownMenu(
             expanded = expanded,
@@ -1737,7 +1802,7 @@ fun ButtonShapeDropdownMenu(updateShape: (String) -> Unit) {
         ) {
             shapes.forEach { shape ->
                 DropdownMenuItem(
-                    text = { Text(shape, color = Color.White) },
+                    text = { Text(shape, color = White) },
                     onClick = {
                         updateShape(shape)
                         expanded = false

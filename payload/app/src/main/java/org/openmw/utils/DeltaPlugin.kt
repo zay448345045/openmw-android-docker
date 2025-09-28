@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.R
+import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import java.io.File
 import java.io.PrintWriter
@@ -78,57 +80,81 @@ fun DeltaScreen() {
         )
         Spacer(modifier = Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    executeQueryCommand(context, commandInput) { commandOutput ->
-                        withContext(Dispatchers.Main) {
-                            output += commandOutput
-                            output = output.plus(commandOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        executeQueryCommand(context, commandInput) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output += commandOutput
+                                output = output.plus(commandOutput).plus("\n")
+                            }
                         }
                     }
-                }
-            }) {
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
                 Text(stringResource(R.string.query))
             }
 
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    delta(context, commandInput) { commandOutput ->
-                        withContext(Dispatchers.Main) {
-                            output = output.plus(commandOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        delta(context, commandInput) { commandOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(commandOutput).plus("\n")
+                            }
                         }
                     }
-                }
-            }) {
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
                 Text(stringResource(R.string.delta))
             }
 
 
-            Button(onClick = { 
-                CoroutineScope(Dispatchers.IO).launch {
-                    groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
-                        withContext(Dispatchers.Main) {
-                            output = output.plus(newOutput).plus("\n")
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        groundcoverify(context, pretend = false, onOutputUpdate = { newOutput ->
+                            withContext(Dispatchers.Main) {
+                                output = output.plus(newOutput).plus("\n")
 
-                        }
-                    })
-                }
-            }) {
+                            }
+                        })
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = customColor, // Background color
+                    contentColor = Color.White   // Text color
+                )
+            ) {
                 Text(stringResource(R.string.groundcoverify))
             }
 
 
         }
 
-        Button(onClick = {
-            CoroutineScope(Dispatchers.IO).launch {
-                revertChanges(context) { newOutput ->
-                    withContext(Dispatchers.Main) {
-                        output += newOutput + "\n"
+        Button(
+            onClick = {
+                CoroutineScope(Dispatchers.IO).launch {
+                    revertChanges(context) { newOutput ->
+                        withContext(Dispatchers.Main) {
+                            output += newOutput + "\n"
+                        }
                     }
                 }
-            }
-        }) {
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = customColor, // Background color
+                contentColor = Color.White   // Text color
+            )
+        ) {
             Text(stringResource(R.string.reset_all))
         }
 

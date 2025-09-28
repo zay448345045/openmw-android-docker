@@ -1,10 +1,8 @@
 package org.openmw.ui.view
 
 import android.content.Context
-import android.content.Intent
 import android.system.Os
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,10 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,14 +49,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.editMode
+import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
+import org.openmw.ui.controls.UIStateManager.isTabExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.utils.GameFilesPreferences
@@ -117,6 +122,9 @@ fun MyFloatingActionButton() {
     val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
+    var isCopyingResources by remember { mutableStateOf(false) } // Track copying state
+    val coroutineScope = rememberCoroutineScope()
+
     val image: Painter = when (codeGroupOption) {
         "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
         "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
@@ -125,44 +133,61 @@ fun MyFloatingActionButton() {
 
     FloatingActionButton(
         onClick = {
-            UIStateManager.configureControls = false
-            if (!bypassGameCheck) {
-                val uri = savedPath
-                if (uri != null) {
-                    if (codeGroupOption == "OpenMW") {
-                        val morrowindEsm = File(uri, "Morrowind.esm")
-                        val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
-                        if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
-                            editMode = false
+            coroutineScope.launch {
+                isCopyingResources = true // Start copying
+                withContext(Dispatchers.Default) {
+                    UserManageAssets(context).resourcePrepare()
+                }
+                isCopyingResources = false // Copying complete
+
+                UIStateManager.configureControls = false
+                if (!bypassGameCheck) {
+                    val uri = savedPath
+                    if (uri != null) {
+                        if (codeGroupOption == "OpenMW") {
+                            val morrowindEsm = File(uri, "Morrowind.esm")
+                            val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
+                            if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
+                                editMode = false
+                                isAppLoggingEnabled = false
+                                launchedActivity = true
+                                context.startGame()
+                            } else {
+                                MToast(stringRes(R.string.morrowind_folder_not_found_tip))
+                            }
+                        } else if (codeGroupOption == "UQM") {
+                            isAppLoggingEnabled = false
                             launchedActivity = true
                             context.startGame()
-                        } else {
-                            MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                         }
+                    }
+                } else {
+                    if (codeGroupOption == "OpenMW") {
+                        isAppLoggingEnabled = false
+                        launchedActivity = true
+                        context.startGame()
                     } else if (codeGroupOption == "UQM") {
-                        // Additional logic for UQM can be added here if needed
                         launchedActivity = true
                         context.startGame()
                     }
-                }
-            } else {
-                if (codeGroupOption == "OpenMW") {
-                    launchedActivity = true
-                    context.startGame()
-                } else if (codeGroupOption == "UQM") {
-                    // Additional logic for UQM can be added here if needed
-                    launchedActivity = true
-                    context.startGame()
                 }
             }
         },
         containerColor = Color(alpha = 0.6f, red = 0f, green = 0f, blue = 0f),
         elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()
     ) {
-        Image(
-            painter = image,
-            contentDescription = "Launch"
-        )
+        if (isCopyingResources) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp), // Adjust size as needed
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp
+            )
+        } else {
+            Image(
+                painter = image,
+                contentDescription = "Launch"
+            )
+        }
     }
 }
 
@@ -175,6 +200,16 @@ fun BarOptions (context: Context) {
     val settingsFile = File(SETTINGS_FILE)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
 
+    if (UIStateManager.isAppLoggingEnabled) {
+        IconButton(onClick = { isTabExpanded = !isTabExpanded }) {
+            Icon(
+                imageVector = if (isTabExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = "Toggle Tab",
+                tint = Color.White
+            )
+        }
+    }
+
     IconButton(onClick = { expanded = true }) {
         Icon(
             imageVector = Icons.Filled.Menu,
@@ -182,6 +217,7 @@ fun BarOptions (context: Context) {
             contentDescription = "Localized description"
         )
     }
+
     DropdownMenu(
         modifier = Modifier
             .background(color = transparentBlack)

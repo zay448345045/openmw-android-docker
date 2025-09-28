@@ -5,7 +5,6 @@ import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.view.InputDevice.SOURCE_GAMEPAD
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -22,8 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,27 +31,25 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openmw.modDownloader.ModDatabase
+import org.openmw.modDownloader.ModListManager
 import org.openmw.ui.controls.UIStateManager
-import org.openmw.ui.controls.UIStateManager.firstLaunch
 import org.openmw.ui.navigation.RootNav
+import org.openmw.ui.page.mod.readModValues
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.ui.view.MoeDialog
+import org.openmw.ui.view.currentDeviceRealSize
+import org.openmw.ui.view.updateResolutionInConfig
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ConfigFileObserver
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.ui.view.LogRepository
-import org.openmw.ui.view.LogsBox
 import org.openmw.utils.MultiPathFileObserver
 import org.openmw.utils.MyAlertDialog
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
 import org.openmw.utils.UserManageAssets
-import org.openmw.ui.view.currentDeviceRealSize
-import org.openmw.ui.page.mod.readModValues
-import org.openmw.ui.view.ProgressDialog
-import org.openmw.ui.view.updateResolutionInConfig
-import org.openmw.utils.stringRes
 
 @InternalCoroutinesApi
 @ExperimentalMaterial3Api
@@ -73,6 +68,9 @@ class MainActivity : ComponentActivity() {
 
         CaptureCrash.initialize(this)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
+
+        ModListManager.init(this)
+        ModDatabase.getDatabase(this)
 
         lifecycleScope.launch {
             val permissionGranted = getManageExternalStoragePermission(this@MainActivity)
@@ -99,16 +97,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Main) {
             GameFilesPreferences.initialize(this@MainActivity)
 
-            firstLaunch = true
             withContext(Dispatchers.Default) {
                 UserManageAssets(applicationContext).onFirstLaunch()
             }
-            firstLaunch = false
 
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
             val (width, height) = windowManager.currentDeviceRealSize()
-
-            // hideSystemBars(this@MainActivity)
 
             setContent {
                 OpenMWTheme(
@@ -116,14 +110,15 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
-                        var showInitingDialog by rememberSaveable { mutableStateOf(false) }
-                        if (showInitingDialog) {
-                            ProgressDialog(
-                                text = stringRes(R.string.loading)
-                            )
+                        val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = false)
+
+                        if (hideSystemBars) {
+                            hideSystemBars(this@MainActivity)
+                        } else {
+                            showSystemBars(this@MainActivity)
                         }
+
                         LaunchedEffect(Unit) {
-                            showInitingDialog = true
                             scope.launch(Dispatchers.IO) {
                                 startObservingCodeGroup(this@MainActivity, uiScope)
                                 val configFilePath = Constants.SETTINGS_FILE
@@ -139,7 +134,6 @@ class MainActivity : ComponentActivity() {
                                 )
 //                                fileObserver = MultiPathFileObserver(pathsToWatch)
 //                                fileObserver.startWatching()
-                                showInitingDialog = false
                             }
                         }
 
@@ -157,9 +151,6 @@ class MainActivity : ComponentActivity() {
                         }
                         RootNav()
                         MoeDialog()
-                        if (UIStateManager.isAppLoggingEnabled) {
-                            LogsBox(logs = LogRepository.logs, fontSize = 10f, boxWidth = 300f, boxHeight = 300f)
-                        }
                     }
                 }
             }

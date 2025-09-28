@@ -99,11 +99,20 @@ class CaptureCrash : Thread.UncaughtExceptionHandler {
                             printWriter.println("Code context: $line")
 
                             // Simple pattern to find potential null variable
-                            val nullVarPattern = ".*(?<var>[a-zA-Z_$][a-zA-Z0-9_$]*)\\..*".toRegex()
+                            val dotIndex = line.indexOf('.')
+                            if (dotIndex > 0) {
+                                val candidate = line.substring(0, dotIndex).trim()
+                                if (candidate.matches(Regex("[a-zA-Z_$][a-zA-Z0-9_$]*"))) {
+                                    printWriter.println("Potential null variable: $candidate")
+                                }
+                            }
+
+                            // not supported below sdk29
+                            /*val nullVarPattern = ".*(?<var>[a-zA-Z_$][a-zA-Z0-9_$]*)\\..*".toRegex()
                             val match = nullVarPattern.find(line)
                             match?.groups?.get("var")?.let {
                                 printWriter.println("Potential null variable: ${it.value}")
-                            }
+                            }*/
                         }
                     }
                 } catch (e: Exception) {

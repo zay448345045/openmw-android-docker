@@ -61,7 +61,5 @@ fun RootNavHost(
             BackgroundAnimation()
             MainScreen()
         }
-        // other screens
-        // ...
     }
 }

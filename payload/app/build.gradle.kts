@@ -1,3 +1,5 @@
+import org.gradle.kotlin.dsl.coreLibraryDesugaring
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,7 @@ plugins {
     kotlin("plugin.serialization") version "2.2.0"
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
+    id("kotlin-kapt")
 }
 
 android {
@@ -16,6 +19,7 @@ android {
     defaultConfig {
         applicationId = "com.alpha3.launcher"
         minSdk = 24
+
         targetSdk = 35
         versionCode = 2
         versionName = "2.7"
@@ -51,7 +55,8 @@ android {
                 cmake {
                     arguments(
                         "-DCMAKE_CXX_FLAGS=-fvisibility=hidden",
-                        "-fvisibility-inlines-hidden"
+                        "-fvisibility-inlines-hidden",
+                        "-DCMAKE_VERBOSE_MAKEFILE=ON"
                     )
                 }
             }
@@ -70,6 +75,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -111,6 +117,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.concurrent.futures)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2") // support some java8 features
 
     // compose
     implementation(libs.androidx.activity.compose)
@@ -167,6 +174,19 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("androidx.sqlite:sqlite-bundled:2.5.2")
+    implementation("com.google.accompanist:accompanist-pager:0.32.0")
+    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
+    implementation("com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.02")
+    implementation("com.github.junrar:junrar:v7.5.5")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("com.github.hzy3774:AndroidP7zip:v1.7.2")
+
+    // rooms
+    val room_version = "2.7.2"
+    implementation("androidx.room:room-runtime:$room_version")
+    kapt("androidx.room:room-compiler:$room_version")  // Changed to kapt
+    implementation("androidx.room:room-ktx:$room_version")
 
     // test
     testImplementation(libs.junit)

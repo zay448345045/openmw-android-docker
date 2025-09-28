@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
+import org.openmw.ui.controls.ButtonConfigManager
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -60,11 +61,14 @@ import org.openmw.ui.controls.UIStateManager.enableRightThumb
 import org.openmw.ui.controls.UIStateManager.gridAlpha
 import org.openmw.ui.controls.UIStateManager.gridVisible
 import org.openmw.ui.controls.UIStateManager.isCursorVisible
+import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
 import org.openmw.ui.controls.VirtualKeyboard
+import org.openmw.ui.overlay.ExpandableCircleButton
 import org.openmw.ui.overlay.GridOverlay
+import org.openmw.ui.overlay.HiddenMenu
 import org.openmw.ui.overlay.OverlayUI
 import org.openmw.ui.view.BackgroundAnimation
 import org.openmw.ui.view.NavmeshScreen
@@ -72,6 +76,7 @@ import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
+import org.openmw.utils.GameFilesPreferences.getQuickSlot
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import java.io.File
 import kotlin.math.roundToInt
@@ -213,12 +218,19 @@ class EngineActivity : SDLActivity() {
 
                 // Load button states into UIStateManager with container dimensions
                 UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
+                ButtonConfigManager.getOrCreateParentButton()
+                ButtonConfigManager.getUtilityButtons()
 
                 if (!UIStateManager.useNavmesh) {
-
                     // Adds Overlay menu for buttons and edit mode
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
+                        val quickSlot by getQuickSlot(this@EngineActivity).collectAsState(initial = true)
+
+                        BackHandler {
+                            // disable back exit
+                            Log.d(TAG, "onGlobalLayout: Back pressed")
+                        }
 
                         BackHandler {
                             // disable back exit
@@ -268,9 +280,20 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        //HiddenMenu()
+                        if (isCursorVisible == 0 && quickSlot) {
+                            HiddenMenu(
+                                containerWidth = containerWidth,
+                                containerHeight = containerHeight
+                            )
+                        }
 
-                        if (isCursorVisible == 1) {
+                        if (isRadialMenuExpanded){
+                            Box(modifier = Modifier.wrapContentSize()) {
+                                ExpandableCircleButton()
+                            }
+                        }
+
+                        if (isCursorVisible == 1 || configureControls) {
                             Box(modifier = Modifier.wrapContentSize()) {
                                 ScrollWheelIndicator(
                                     containerWidth = containerWidth,
@@ -514,6 +537,18 @@ fun Buttons(context: Context, containerWidth: Float, containerHeight: Float, sdl
             )
         }
 }
+
+fun showSystemBars(activity: Activity) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        activity.window.insetsController?.let {
+            it.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+        }
+    } else {
+        @Suppress("DEPRECATION")
+        activity.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+    }
+}
+
 
 fun hideSystemBars(activity: Activity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

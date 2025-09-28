@@ -67,7 +67,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -318,8 +317,8 @@ fun CustomIconPickerButton(
             }
         }
 
-        val buttonText = if (buttonState?.uri == null) "Choose Icon" else "Remove Icon"
-        val buttonTextColor = if (buttonState?.uri == null) White else Color.Red
+        val buttonText = if (buttonState?.uri == null) "Choose Icon (png, jpg, gif)" else "Remove Icon"
+        val buttonTextColor = if (buttonState?.uri == null) Color.White else Color.Red
 
         Button(
             onClick = {
@@ -327,9 +326,9 @@ fun CustomIconPickerButton(
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(202, 165, 96),
-                contentColor = White,
+                contentColor = Color.White,
                 disabledContainerColor = Color.Gray,
-                disabledContentColor = White.copy(alpha = 0.5f)
+                disabledContentColor = Color.White.copy(alpha = 0.5f)
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 4.dp,
@@ -354,7 +353,7 @@ fun CustomIconPickerButton(
                         .build()
                 )
             } else {
-                rememberImagePainter(uri)
+                rememberAsyncImagePainter(uri)
             }
 
             Image(
@@ -574,15 +573,10 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
     val lines = remember(textContent) { textContent.split("\n").toMutableStateList() }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
-    val customColor = Color(0xFF1f1e23)
 
-    Popup(onDismissRequest = { onDismiss() }) {
+    Dialog(onDismissRequest = { onDismiss() }) {
         Surface(
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .wrapContentHeight()
-                .padding(8.dp),
-            color = customColor
+            shape = MaterialTheme.shapes.medium
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -630,9 +624,7 @@ fun TextEditor(file: File, onDismiss: () -> Unit) {
                                     lines.forEachIndexed { index, _ ->
                                         Text(
                                             text = "${index + 1}",
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 14.sp
-                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = LocalContentColor.current
                                         )
                                     }

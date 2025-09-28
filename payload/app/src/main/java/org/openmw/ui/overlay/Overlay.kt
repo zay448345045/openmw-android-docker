@@ -178,9 +178,6 @@ fun OverlayUI(
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
     var showMouseMenu by remember { mutableStateOf(false) }
     var consoleOutput by remember { mutableStateOf("") }
-    val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
-    val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
-    val scope = rememberCoroutineScope()
     val sensitivityMouseFlow = getSensitivityMouse(context).collectAsState(initial = 900f)
     var sensitivityMouse by remember { mutableFloatStateOf(sensitivityMouseFlow.value ?: 900f) }
     val tutorial by GameFilesPreferences.getTutorial(context).collectAsState(initial = false)

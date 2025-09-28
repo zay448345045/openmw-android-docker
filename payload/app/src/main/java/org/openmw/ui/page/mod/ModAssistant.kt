@@ -1,20 +1,14 @@
 package org.openmw.ui.page.mod
 
-import android.content.Context
 import android.os.Build
-import android.os.Environment
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -33,9 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,7 +56,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,70 +69,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
-import androidx.documentfile.provider.DocumentFile
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.ThumbVisibility
 import com.composables.core.VerticalScrollbar
 import com.composables.core.rememberScrollAreaState
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
-import org.openmw.ui.page.setting.ControlsInsert
-import org.openmw.ui.page.setting.DevInsert
-import org.openmw.ui.page.setting.FeaturesSwitches
 import org.openmw.R
-import org.openmw.ui.view.BarOptions
+import org.openmw.modDownloader.SSOHome
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.navigation.LocalModAssistantViewModel
-import org.openmw.ui.view.addCustomLog
-import org.openmw.ui.view.hasInternetPermission
-import org.openmw.ui.view.vibrate
+import org.openmw.ui.page.setting.ControlsInsert
+import org.openmw.ui.page.setting.DevInsert
+import org.openmw.ui.page.setting.FeaturesSwitches
+import org.openmw.ui.view.BarOptions
 import org.openmw.utils.DeltaScreen
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.IniSettings
 import org.openmw.utils.MToast
-import org.openmw.utils.ModFilterAndDisplay
 import org.openmw.utils.S3LightFixes
 import org.openmw.utils.TranslateText
 import org.openmw.utils.UserManageAssets
-import org.openmw.utils.findFilesWithExtensions
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.stringRes
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
-import java.util.Locale
-import java.util.regex.Pattern
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 @Composable
 fun PathCorrectorDialog(
@@ -258,7 +229,7 @@ private fun ModTabRow(
                 onClick = { showFileBrowser = true },
                 text = { Text(stringResource(R.string.add_mod)) }
             )*/
-            if (newFeatureEnabledChecked) {
+            /*if (newFeatureEnabledChecked) {
                 Tab(
                     selected = selectedTabIndex == 3,
                     onClick = {
@@ -268,41 +239,41 @@ private fun ModTabRow(
                     },
                     text = { Text(stringResource(R.string.search_repair)) }
                 )
-                Tab(
-                    selected = selectedTabIndex == 4,
-                    onClick = {
-                        resetStates()
-                        downloader = true
-                        selectedTabIndex = 4
-                    },
-                    text = { Text(stringResource(R.string.mod_downloader)) }
-                )
-            }
+            }*/
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 5 else selectedTabIndex == 3,
+                selected = selectedTabIndex == 3,
+                onClick = {
+                    resetStates()
+                    downloader = true
+                    selectedTabIndex = 3
+                },
+                text = { Text(stringResource(R.string.mod_downloader)) }
+            )
+            Tab(
+                selected = selectedTabIndex == 4,
                 onClick = {
                     resetStates()
                     s3LightsDialog = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 5 else selectedTabIndex = 3
+                    selectedTabIndex = 4
                 },
                 text = { Text(stringResource(R.string.s3lightfixes)) }
             )
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 6 else selectedTabIndex == 4,
+                selected = selectedTabIndex == 5,
                 onClick = {
                     resetStates()
                     showDelta = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 6 else selectedTabIndex = 4
+                    selectedTabIndex = 5
                 },
 
                 text = { Text(stringResource(R.string.delta_plugin)) }
             )
             Tab(
-                selected = if (newFeatureEnabledChecked) selectedTabIndex == 7 else selectedTabIndex == 5,
+                selected = selectedTabIndex == 6,
                 onClick = {
                     resetStates()
                     showSearchDialog = true
-                    if (newFeatureEnabledChecked) selectedTabIndex = 7 else selectedTabIndex = 5
+                    selectedTabIndex = 6
                 },
                 icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
             )
@@ -538,7 +509,6 @@ fun ModValuesList(
                         )
                     }
                 }
-
             }
         }
         if (showNav) {
@@ -548,109 +518,11 @@ fun ModValuesList(
             S3LightFixes()
         }
         if (downloader) {
-            if (hasInternetPermission(context)) {
-                //DownloadAndRunApp()
-                //runPythonCode(context)
-
-                ModFilterAndDisplay()
-            } else {
-                Text(stringResource(R.string.enable_internet_for_the_options_here), color = Color.White)
-            }
+            SSOHome()
         }
         if (showDelta) {
             DeltaScreen()
         }
-        if (autoMods) {
-            Text(
-                text = stringResource(R.string.this_is_extremely_experimental),
-                fontWeight = FontWeight.Bold
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = {
-                        pathCorrectorInProgress = true
-                        foundFiles.clear() // Clear the list
-                        coroutineScope.launch {
-                            val newChanges = viewModel.pathCorrector()
-                            changes = newChanges
-                            showDialogPC = true
-                            pathCorrectorInProgress = false
-                        }
-                    },
-                    enabled = !pathCorrectorInProgress
-                ) {
-                    Text(
-                        text = stringResource(R.string.path_corrector),
-                        style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
-                    )
-                }
-                Button(
-                    onClick = {
-                        searchInProgress = true
-                        statusMessage = stringRes(R.string.searching)
-                        foundFiles.clear() // Clear the list
-                        coroutineScope.launch {
-                            val searchResult = viewModel.startSearch { path ->
-                                statusMessage = "${stringRes(R.string.found_)}$path"
-                                foundFiles.add(path)
-                            }
-                            viewModel.updateConfigFile(searchResult)
-                            searchInProgress = false
-                            statusMessage =
-                                String.format(stringRes(R.string.search_completed_found_s_files), searchResult.size)
-                        }
-                    },
-                    enabled = !searchInProgress
-                ) {
-                    Text(
-                        text = stringRes(R.string.search),
-                        style = TextStyle(fontSize = TextUnit.Unspecified) // Auto-sizing text
-                    )
-                }
-            }
-
-            // Display progress indicator if any task is in progress
-            if (searchInProgress || pathCorrectorInProgress) {
-                CircularProgressIndicator()
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "$statusMessage\n")
-
-            // PathCorrectorDialog inside the Dialog
-            if (showDialogPC) {
-                PathCorrectorDialog(
-                    changes = changes,
-                    onConfirm = {
-                        coroutineScope.launch {
-                            viewModel.applyChanges(changes)
-                            showDialogPC = false
-                            statusMessage = stringRes(R.string.paths_corrected_and_updated)
-                        }
-                    },
-                    onDismiss = { showDialogPC = false }
-                )
-            }
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
-                    .background(color = Color.Black), // = MaterialTheme.colorScheme.background
-
-            ) {
-                items(foundFiles) { file ->
-                    Text(text = file, fontSize = 12.sp)
-                }
-            }
-        }
-
         // Show dialog when showDialog is true
         if (showDialogSettings) {
             LandscapeSettings(newFeatureEnabledChecked)
@@ -686,7 +558,7 @@ fun ModValuesList(
                                     isHighlighted -> Color(0xFF4CAF50)
                                     isDragging -> Color(0xFF8BC34A) // Color during drag
                                     modValue.isChecked -> Color.DarkGray
-                                    else -> MaterialTheme.colorScheme.surface
+                                    else -> Color.DarkGray.copy(alpha = 0.5f)
                                 }, label = ""
                             )
                             val scaling by animateFloatAsState(if (isDragging) 1.05f else 1f)
@@ -694,14 +566,13 @@ fun ModValuesList(
                                 colors = CardDefaults.cardColors(
                                     containerColor = backgroundColor,
                                 ),
-
                                 modifier = Modifier
                                     .graphicsLayer {
                                         scaleX = scaling
                                         scaleY = scaling
                                     },
                                 elevation = CardDefaults.cardElevation(
-                                    if (isDragging) 8.dp else 4.dp
+                                    if (isDragging) 0.dp else 0.dp // fix transparent shadow bug
                                 ),
                                 onClick = { showPopup = true },
                             ) {
@@ -740,7 +611,14 @@ fun ModValuesList(
                                                 }
                                                 file.writeText(newLines.joinToString("\n"))
                                             }
-                                        }
+                                        },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = Color.Transparent,
+                                            uncheckedColor = Color.Red.copy(alpha = 0.5f),
+                                            checkmarkColor = Color.Green,
+                                            disabledCheckedColor = Color.Red,
+                                            disabledUncheckedColor = Color.Red
+                                        )
                                     )
                                     Column(modifier = Modifier
                                         .padding(4.dp)
@@ -749,10 +627,10 @@ fun ModValuesList(
                                         if (translationChecked) {
                                             TranslateText(
                                                 context = context,
-                                                inputText = modValue.value, // Pass modValue.value here
+                                                inputText = modValue.value,
                                                 onTranslationResult = { result ->
                                                     translatedText =
-                                                        result // Update the state with the translated text
+                                                        result
                                                 }
                                             )
                                         }
@@ -844,12 +722,10 @@ fun ModValuesList(
                                                 )
                                                 Spacer(modifier = Modifier.height(8.dp))
                                                 Text(
-
                                                     text = "${stringResource(R.string.name)}: ${modValue.value}",
                                                     style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                 )
                                                 Text(
-
                                                     text = "${stringResource(R.string.category)}: ${modValue.category}",
                                                     style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
                                                 )

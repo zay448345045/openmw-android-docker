@@ -28,6 +28,8 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ga
 object GameFilesPreferences {
     val GAME_FILES_URI_KEY = stringPreferencesKey("game_files_uri")
     val NEXUS_API_KEY = stringPreferencesKey("nexus_api_key")
+    val IS_NEXUS_PREMIUM = booleanPreferencesKey("nexus_is_premium")
+    val IS_NEXUS_VALIDATED = booleanPreferencesKey("nexus_is_validated")
     val UI_HIDDEN_STATE_KEY = stringPreferencesKey("ui_hidden_state")
     val VIBRATION_STATE_KEY = stringPreferencesKey("vibration_state")
     val MATCH_ICON_COLOR_KEY = stringPreferencesKey("match_icon_color")
@@ -55,6 +57,8 @@ object GameFilesPreferences {
     val SUPPORTED_LANGUAGES = stringPreferencesKey("supported_languages")
     val WHATS_NEW_KEY = booleanPreferencesKey("whats_new")
     val AUTO_RUN = booleanPreferencesKey("auto_run")
+    val QUICK_SLOT = booleanPreferencesKey("quick_slot")
+    val HIDE_SYSTEM_BARS = booleanPreferencesKey("hide_system_bars")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
     // Android 15 bug where game files not detected when launching
@@ -68,10 +72,6 @@ object GameFilesPreferences {
     val OFFSET_Y_MOUSE = floatPreferencesKey("offset_y_mouse")
     val SENSITIVITY_MOUSE = floatPreferencesKey("sensitivity_mouse")
 
-    // Mouse Scroll Settings
-    val OFFSET_X_SCROLL = floatPreferencesKey("offset_x_scroll")
-    val OFFSET_Y_SCROLL = floatPreferencesKey("offset_y_scroll")
-
     val SENSITIVITY_RT = floatPreferencesKey("sensitivity_right_thumb")
 
     val SELECTED_MOD_LIST_KEY = stringPreferencesKey("selected_mod_list")
@@ -82,6 +82,19 @@ object GameFilesPreferences {
     // Enable Virtual Left Thumbstick
     val VIRTUAL_LEFT_THUMBSTICK = booleanPreferencesKey("enable_virtual_left_thumbstick")
     val VIRTUAL_RIGHT_THUMBSTICK = booleanPreferencesKey("enable_virtual_right_thumbstick")
+
+    fun getNexusAPIFlow(context: Context): Flow<String?> {
+        return context.dataStore.data.map { settings ->
+            settings[NEXUS_API_KEY]
+        }
+    }
+
+    fun loadIsPremiumTier(context: Context): Flow<Boolean?> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[IS_NEXUS_PREMIUM]
+            }
+    }
 
     fun getVirtualRightThumbstick(context: Context): Flow<Boolean> {
         return context.dataStore.data
@@ -122,25 +135,6 @@ object GameFilesPreferences {
                         UIStateManager.languageSet = newLanguage
                     }
                 }
-        }
-    }
-
-    suspend fun saveScrollOffsets(context: Context, offsetX: Float, offsetY: Float) {
-        context.dataStore.edit { preferences ->
-            preferences[OFFSET_X_SCROLL] = offsetX
-            preferences[OFFSET_Y_SCROLL] = offsetY
-        }
-    }
-
-    fun getOffsetXScroll(context: Context): Flow<Float?> {
-        return context.dataStore.data.map { preferences ->
-            preferences[OFFSET_X_SCROLL]
-        }
-    }
-
-    fun getOffsetYScroll(context: Context): Flow<Float?> {
-        return context.dataStore.data.map { preferences ->
-            preferences[OFFSET_Y_SCROLL]
         }
     }
 
@@ -590,6 +584,30 @@ object GameFilesPreferences {
     fun getAutoRun(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[AUTO_RUN] != false
+        }
+    }
+
+    suspend fun setQuickSlot(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[QUICK_SLOT] = isEnabled
+        }
+    }
+
+    fun getQuickSlot(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[QUICK_SLOT] != false
+        }
+    }
+
+    suspend fun setSystemBars(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDE_SYSTEM_BARS] = isEnabled
+        }
+    }
+
+    fun getSystemBars(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[HIDE_SYSTEM_BARS] != true
         }
     }
 

@@ -130,7 +130,7 @@ object UIStateManager {
     // Odd bug where dragging either thumbstick and a button at the same time removes one from the UI so lets
     // just lock them for now.
     var isThumbDragging by mutableStateOf(false)
-    // Is the Right thumb visable?
+    // Is the Right thumb visible?
     var enableRightThumb by mutableStateOf(false)
     // isMouseShown() toggles this on and off at EngineActivity line 372.
     var isCursorVisible by mutableIntStateOf(0)
@@ -155,9 +155,12 @@ object UIStateManager {
     var isMemoryInfoEnabled by mutableStateOf(false)
     var isBatteryStatusEnabled by mutableStateOf(false)
     var isLoggingEnabled by mutableStateOf(false)
+    // this is for MainPage.kt
+    var showLogCat by mutableStateOf(false)
+    var isTabExpanded by mutableStateOf(false)
+
     var isLogcatEnabled by mutableStateOf(false)
     var editMode by mutableStateOf(false)
-    var firstLaunch by mutableStateOf(false)
     val gridSize = mutableIntStateOf(50)
     val gridVisible = mutableStateOf(false)
     val gridAlpha = mutableFloatStateOf(0.25f)
@@ -165,6 +168,8 @@ object UIStateManager {
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
     var launchedActivity by mutableStateOf(false)
+
+    var isRadialMenuExpanded by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
 

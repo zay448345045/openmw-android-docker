@@ -23,7 +23,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=b29850f4c6f5b32824e27a656eb117f8787aeb94
+ARG OPENMW_VERSION=92b7ed5964ec00011abd8c897e5d504c56fdf747
 ARG NDK_VERSION=27.2.12479018
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
@@ -410,7 +410,7 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
+    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/astc.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DOPENGL_PROFILE=GL2 \
@@ -423,6 +423,7 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
         -DBUILD_OSG_PLUGIN_BMP=ON \
         -DBUILD_OSG_PLUGIN_JPEG=ON \
         -DBUILD_OSG_PLUGIN_PNG=ON \
+        -DBUILD_OSG_PLUGIN_KTX=ON \
         -DBUILD_OSG_PLUGIN_FREETYPE=ON \
         -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
         -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
@@ -460,11 +461,12 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
@@ -538,7 +540,7 @@ RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN RANDOM_NUM=$RANDOM && \
     echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
-    sed -i "s/val RANDOM_NUM = ".*"/val RANDOM_NUM = "$APP_VERSION-$RANDOM_NUM"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
+    sed -i "s/val RANDOM_NUM = \".*\"/val RANDOM_NUM = \\\"$APP_VERSION-$RANDOM_NUM\\\"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
 RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
