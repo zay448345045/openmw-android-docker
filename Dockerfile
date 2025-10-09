@@ -406,7 +406,11 @@ RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delt
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
-RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && git checkout 585c420369efc54e0fca8ea3c1296865d18439c9 && cargo build --target ${NDK_TRIPLET} --release
+# RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && git checkout 585c420369efc54e0fca8ea3c1296865d18439c9 && cargo build --target ${NDK_TRIPLET} --release
+# RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
+RUN cd /root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && git checkout 585c420369efc54e0fca8ea3c1296865d18439c9
+# build seperately
+RUN cd /root/src/S3LightFixes && stdbuf -oL -eL cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
 
 # Install QT for android
@@ -415,44 +419,89 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 #RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
 # Setup OPENSCENEGRAPH_VERSION
-RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
+# RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+#     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
+#     cmake .. \
+#         ${COMMON_CMAKE_ARGS} \
+#         -DOPENGL_PROFILE=GL2 \
+#         -DDYNAMIC_OPENTHREADS=OFF \
+#         -DDYNAMIC_OPENSCENEGRAPH=OFF \
+#         -DBUILD_OSG_PLUGIN_OSG=ON \
+#         -DBUILD_OSG_PLUGIN_DAE=ON \
+#         -DBUILD_OSG_PLUGIN_DDS=ON \
+#         -DBUILD_OSG_PLUGIN_TGA=ON \
+#         -DBUILD_OSG_PLUGIN_BMP=ON \
+#         -DBUILD_OSG_PLUGIN_JPEG=ON \
+#         -DBUILD_OSG_PLUGIN_PNG=ON \
+#         -DBUILD_OSG_PLUGIN_FREETYPE=ON \
+#         -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
+#         -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
+#         -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
+#         -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
+#         -DOSG_GL1_AVAILABLE=ON \
+#         -DOSG_GL2_AVAILABLE=ON \
+#         -DOSG_GL3_AVAILABLE=OFF \
+#         -DOSG_GLES1_AVAILABLE=OFF \
+#         -DOSG_GLES2_AVAILABLE=OFF \
+#         -DOSG_GL_LIBRARY_STATIC=OFF \
+#         -DOSG_GL_DISPLAYLISTS_AVAILABLE=ON \
+#         -DOSG_GL_MATRICES_AVAILABLE=ON \
+#         -DOSG_GL_VERTEX_FUNCS_AVAILABLE=ON \
+#         -DOSG_GL_VERTEX_ARRAY_FUNCS_AVAILABLE=ON \
+#         -DOSG_GL_FIXED_FUNCTION_AVAILABLE=ON \
+#         -DBUILD_OSG_APPLICATIONS=OFF \
+#         -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
+#         -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
+#         -DOSG_FIND_3RD_PARTY_DEPS=OFF \
+#         -DOPENGL_INCLUDE_DIR=${PREFIX}/include/gl4es/ \
+#         -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
+#         -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
+#     make -j $(nproc) && make install
+RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+RUN mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd ${HOME}/src/osg-${OSG_VERSION}/build && \
     cmake .. \
-        ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_PROFILE=GL2 \
-        -DDYNAMIC_OPENTHREADS=OFF \
-        -DDYNAMIC_OPENSCENEGRAPH=OFF \
-        -DBUILD_OSG_PLUGIN_OSG=ON \
-        -DBUILD_OSG_PLUGIN_DAE=ON \
-        -DBUILD_OSG_PLUGIN_DDS=ON \
-        -DBUILD_OSG_PLUGIN_TGA=ON \
-        -DBUILD_OSG_PLUGIN_BMP=ON \
-        -DBUILD_OSG_PLUGIN_JPEG=ON \
-        -DBUILD_OSG_PLUGIN_PNG=ON \
-        -DBUILD_OSG_PLUGIN_FREETYPE=ON \
-        -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
-        -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
-        -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
-        -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
-        -DOSG_GL1_AVAILABLE=ON \
-        -DOSG_GL2_AVAILABLE=ON \
-        -DOSG_GL3_AVAILABLE=OFF \
-        -DOSG_GLES1_AVAILABLE=OFF \
-        -DOSG_GLES2_AVAILABLE=OFF \
-        -DOSG_GL_LIBRARY_STATIC=OFF \
-        -DOSG_GL_DISPLAYLISTS_AVAILABLE=ON \
-        -DOSG_GL_MATRICES_AVAILABLE=ON \
-        -DOSG_GL_VERTEX_FUNCS_AVAILABLE=ON \
-        -DOSG_GL_VERTEX_ARRAY_FUNCS_AVAILABLE=ON \
-        -DOSG_GL_FIXED_FUNCTION_AVAILABLE=ON \
-        -DBUILD_OSG_APPLICATIONS=OFF \
-        -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
-        -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
-        -DOSG_FIND_3RD_PARTY_DEPS=OFF \
-        -DOPENGL_INCLUDE_DIR=${PREFIX}/include/gl4es/ \
-        -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
-        -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}" && \
+    ${COMMON_CMAKE_ARGS} \
+    -DOPENGL_PROFILE=GL2 \
+    -DDYNAMIC_OPENTHREADS=OFF \
+    -DDYNAMIC_OPENSCENEGRAPH=OFF \
+    -DBUILD_OSG_PLUGIN_OSG=ON \
+    -DBUILD_OSG_PLUGIN_DAE=ON \
+    -DBUILD_OSG_PLUGIN_DDS=ON \
+    -DBUILD_OSG_PLUGIN_TGA=ON \
+    -DBUILD_OSG_PLUGIN_BMP=ON \
+    -DBUILD_OSG_PLUGIN_JPEG=ON \
+    -DBUILD_OSG_PLUGIN_PNG=ON \
+    -DBUILD_OSG_PLUGIN_FREETYPE=ON \
+    -DOSG_CPP_EXCEPTIONS_AVAILABLE=TRUE \
+    -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
+    -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
+    -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
+    -DOSG_GL1_AVAILABLE=ON \
+    -DOSG_GL2_AVAILABLE=ON \
+    -DOSG_GL3_AVAILABLE=OFF \
+    -DOSG_GLES1_AVAILABLE=OFF \
+    -DOSG_GLES2_AVAILABLE=OFF \
+    -DOSG_GL_LIBRARY_STATIC=OFF \
+    -DOSG_GL_DISPLAYLISTS_AVAILABLE=ON \
+    -DOSG_GL_MATRICES_AVAILABLE=ON \
+    -DOSG_GL_VERTEX_FUNCS_AVAILABLE=ON \
+    -DOSG_GL_VERTEX_ARRAY_FUNCS_AVAILABLE=ON \
+    -DOSG_GL_FIXED_FUNCTION_AVAILABLE=ON \
+    -DBUILD_OSG_APPLICATIONS=OFF \
+    -DBUILD_OSG_PLUGINS_BY_DEFAULT=OFF \
+    -DBUILD_OSG_DEPRECATED_SERIALIZERS=OFF \
+    -DOSG_FIND_3RD_PARTY_DEPS=OFF \
+    -DOPENGL_INCLUDE_DIR=${PREFIX}/include/gl4es/ \
+    -DOPENGL_gl_LIBRARY=${PREFIX}/lib/libng_gl4es.so \
+    -DCMAKE_CXX_FLAGS=-Dauto_ptr=unique_ptr\ -I${PREFIX}/include/freetype2/\ "${CXXFLAGS}"
+
+RUN dnf install -y ccache
+ENV PATH="/usr/lib/ccache:$PATH"
+RUN cd ${HOME}/src/osg-${OSG_VERSION}/build && \
     make -j $(nproc) && make install
+
+# install dos2unix
+RUN dnf install -y dos2unix
 
 # Create a zip of all the libraries
 #RUN cd /root/prefix && zip -r /openmw-android-deps.zip ./*
@@ -464,6 +513,9 @@ COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
 # RUN wget -c https://github.com/jeffcwj/openmw-cn-android/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
+
+# format src to LF (if you are using docker desktop)
+RUN find ${HOME}/src/openmw-${OPENMW_VERSION} -type f -exec dos2unix {} +
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
