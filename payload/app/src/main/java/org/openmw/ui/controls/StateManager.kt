@@ -369,7 +369,11 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         KeyEvent.KEYCODE_ESCAPE,
         KeyEvent.KEYCODE_ENTER,
         KeyEvent.KEYCODE_GRAVE,
-        KeyEvent.KEYCODE_TAB
+        KeyEvent.KEYCODE_TAB,
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_DPAD_RIGHT
     ).filter { keyCode -> keyCode !in allUsedKeys }
 
     var showDialog by remember { mutableStateOf(false) }
@@ -539,6 +543,10 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     KeyEvent.KEYCODE_ENTER -> "Enter"
                                     KeyEvent.KEYCODE_GRAVE -> "`"
                                     KeyEvent.KEYCODE_TAB -> "Tab"
+                                    KeyEvent.KEYCODE_DPAD_UP -> "\u2191"
+                                    KeyEvent.KEYCODE_DPAD_DOWN -> "\u2193"
+                                    KeyEvent.KEYCODE_DPAD_LEFT -> "\u2190"
+                                    KeyEvent.KEYCODE_DPAD_RIGHT -> "\u2192"
                                     else -> keyCode.toString()
                                 }
                                 Box(

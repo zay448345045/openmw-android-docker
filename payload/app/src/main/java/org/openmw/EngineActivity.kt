@@ -24,7 +24,11 @@ import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +39,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
@@ -237,7 +243,23 @@ class EngineActivity : SDLActivity() {
                             Log.d(TAG, "onGlobalLayout: Back pressed")
                         }
 
-                        AutoMouseModeComposable()
+                        if (UIStateManager.tempCodeGroup == "OpenMW") {
+                            AutoMouseModeComposable()
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        // Consumes all touch events, effectively disabling them
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                event.changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    }
+                            )
+                        }
                         val snapX = remember { mutableStateOf<Float?>(null) }
                         val snapY = remember { mutableStateOf<Float?>(null) }
 
@@ -254,7 +276,7 @@ class EngineActivity : SDLActivity() {
                             )
                         }
 
-                        if (isCursorVisible == 1) {
+                        if (isCursorVisible == 1 && UIStateManager.tempCodeGroup == "OpenMW") {
                             if (autoMouseMode != "None" || controllerConnected) {
                                 MouseIcon()
                             }
@@ -293,31 +315,35 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        if (isCursorVisible == 1 || configureControls) {
-                            Box(modifier = Modifier.wrapContentSize()) {
-                                ScrollWheelIndicator(
-                                    containerWidth = containerWidth,
-                                    containerHeight = containerHeight
-                                )
+                        if (UIStateManager.tempCodeGroup == "OpenMW") {
+                            if (isCursorVisible == 1 || configureControls) {
+                                Box(modifier = Modifier.wrapContentSize()) {
+                                    ScrollWheelIndicator(
+                                        containerWidth = containerWidth,
+                                        containerHeight = containerHeight
+                                    )
+                                }
                             }
                         }
                     }
 
-                    val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
-                    (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
+                    if (UIStateManager.tempCodeGroup == "OpenMW") {
+                        val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
+                        (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
 
-                    initializeOffsetsFromStateFlow()
+                        initializeOffsetsFromStateFlow()
 
-                    composeViewLeftThumb.setContent {
-                        ResizableDraggableThumbstick(
-                            context = this@EngineActivity,
-                            containerWidth = containerWidth,
-                            containerHeight = containerHeight
-                        )
+                        composeViewLeftThumb.setContent {
+                            ResizableDraggableThumbstick(
+                                context = this@EngineActivity,
+                                containerWidth = containerWidth,
+                                containerHeight = containerHeight
+                            )
+                        }
+
+                        sdlContainer.addView(composeViewLeftThumb)
+                        updateComposeViewPosition(composeViewLeftThumb)
                     }
-
-                    sdlContainer.addView(composeViewLeftThumb)
-                    updateComposeViewPosition(composeViewLeftThumb)
                 } else if (UIStateManager.useNavmesh) {
                     composeViewUI.setContent {
                         BackgroundAnimation()
@@ -472,14 +498,8 @@ class EngineActivity : SDLActivity() {
 
         return try {
             // Construct resource path
-            val resourcesPath = "--resources " + Constants.USER_FILE_STORAGE + "/resources"
-            val resourcesPathUQM = "-contentDir= " + Constants.USER_RESOURCES + "/libuqm"
-
-            val combinedArgs = if (UIStateManager.tempCodeGroup == "OpenMW") {
-                "$resourcesPath $commandLineArgs"
-            } else {
-                "$commandLineArgs $resourcesPathUQM"
-            }
+            val resourcesPath = "--resources " + Constants.USER_RESOURCES
+            val combinedArgs = "$resourcesPath $commandLineArgs"
 
             // Parse the combined arguments
             val args = arrayListOf<String>()

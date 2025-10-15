@@ -59,6 +59,8 @@ import java.util.Locale;
 
 import kotlin.Unit;
 
+import org.openmw.ui.controls.UIStateManager;
+
 /**
     SDL Activity
 */
@@ -1908,7 +1910,9 @@ class SDLMain implements Runnable {
     @Override
     public void run() {
         // Runs SDL_main()
-        SDLActivity.nativeInit();
+        if ("OpenMW".equals(UIStateManager.INSTANCE.getTempCodeGroup())) {
+            SDLActivity.nativeInit();
+        }
 
         String library = SDLActivity.mSingleton.getMainSharedObject();
         String function = SDLActivity.mSingleton.getMainFunction();

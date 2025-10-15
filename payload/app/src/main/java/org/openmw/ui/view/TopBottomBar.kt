@@ -134,13 +134,8 @@ fun MyFloatingActionButton() {
     FloatingActionButton(
         onClick = {
             coroutineScope.launch {
-                isCopyingResources = true // Start copying
-                withContext(Dispatchers.Default) {
-                    UserManageAssets(context).resourcePrepare()
-                }
-                isCopyingResources = false // Copying complete
-
                 UIStateManager.configureControls = false
+                launchedActivity = true
                 if (!bypassGameCheck) {
                     val uri = savedPath
                     if (uri != null) {
@@ -150,24 +145,26 @@ fun MyFloatingActionButton() {
                             if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
                                 editMode = false
                                 isAppLoggingEnabled = false
-                                launchedActivity = true
                                 context.startGame()
                             } else {
                                 MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                             }
                         } else if (codeGroupOption == "UQM") {
                             isAppLoggingEnabled = false
-                            launchedActivity = true
                             context.startGame()
                         }
                     }
                 } else {
                     if (codeGroupOption == "OpenMW") {
+                        isCopyingResources = true // Start copying
+                        withContext(Dispatchers.Default) {
+                            UserManageAssets(context).resourcePrepare()
+                        }
+                        isCopyingResources = false // Copying complete
+
                         isAppLoggingEnabled = false
-                        launchedActivity = true
                         context.startGame()
                     } else if (codeGroupOption == "UQM") {
-                        launchedActivity = true
                         context.startGame()
                     }
                 }

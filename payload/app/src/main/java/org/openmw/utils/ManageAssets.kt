@@ -90,16 +90,10 @@ class UserManageAssets(val context: Context) {
     }
 
     fun onFirstLaunch() {
-        val versionFile = File("${Constants.USER_RESOURCES}/version")
-        val versionContent = if (versionFile.exists()) {
-            versionFile.readLines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
-        } else {
-            ""
-        }
 
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
         // Setup storage directories
-        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config").forEach { dir ->
+        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config", "uqm", "uqm/content").forEach { dir ->
             ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
         }
         if (!File("${Constants.USER_FILE_STORAGE}/.nomedia").exists()) {
@@ -109,9 +103,7 @@ class UserManageAssets(val context: Context) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
         assetCopier.copy("libopenmw/ui", Constants.USER_UI)
-        //assetCopier.copy("libopenmw/libuqm", Constants.USER_RESOURCES + "/libuqm")
         copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
-        copyIfNotExists("libopenmw/openmw/UMOhelper.sh", Constants.USER_CONFIG + "/UMOhelper.sh")
         copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
     }
 

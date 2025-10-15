@@ -434,13 +434,16 @@ fun ResizableDraggableButton(
                                             val sdlWidth = EngineActivity.resolutionX.toFloat()
                                             val sdlHeight = EngineActivity.resolutionY.toFloat()
 
-                                            val startX = SDLActivity.getMouseX()
-                                                .toFloat() * (screenWidth / sdlWidth)
-                                            val startY = SDLActivity.getMouseY()
-                                                .toFloat() * (screenHeight / sdlHeight)
+                                            var curX: Float = 0f
+                                            var curY: Float = 0f
 
-                                            var curX = startX
-                                            var curY = startY
+                                            if (UIStateManager.tempCodeGroup == "OpenMW") {
+                                                val startX = SDLActivity.getMouseX().toFloat() * (screenWidth / sdlWidth)
+                                                val startY = SDLActivity.getMouseY().toFloat() * (screenHeight / sdlHeight)
+                                                curX = startX
+                                                curY = startY
+                                            }
+
                                             var draggingStarted = false
                                             var downFrom = 0L
 
@@ -464,7 +467,7 @@ fun ResizableDraggableButton(
                                                     } else {
                                                         when (keyCode) {
                                                             KeyEvent.KEYCODE_Z -> {
-                                                                if (isCursorVisible == 1) {
+                                                                if (isCursorVisible == 1 && UIStateManager.tempCodeGroup == "OpenMW") {
                                                                     SDLActivity.sendMouseButton(
                                                                         1,
                                                                         1
@@ -522,10 +525,12 @@ fun ResizableDraggableButton(
                                                                     }
 
                                                                 // Call the native function with updated coordinates
-                                                                SDLActivity.sendRelativeMouseMotion(
-                                                                    movementX.roundToInt(),
-                                                                    movementY.roundToInt()
-                                                                )
+                                                                if (UIStateManager.tempCodeGroup == "OpenMW") {
+                                                                    SDLActivity.sendRelativeMouseMotion(
+                                                                        movementX.roundToInt(),
+                                                                        movementY.roundToInt()
+                                                                    )
+                                                                }
 
                                                                 // Update current positions
                                                                 curX = newX
@@ -545,9 +550,11 @@ fun ResizableDraggableButton(
                                                     // Do nothing for SHIFT or ALT keys as they toggle
                                                 } else {
                                                     onNativeKeyUp(keyCode)
-                                                    if (isMouseShown() == 1) {
-                                                        SDLActivity.sendMouseButton(0, 1)
-                                                        SDLActivity.sendMouseButton(0, 2)
+                                                    if (UIStateManager.tempCodeGroup == "OpenMW") {
+                                                        if (isMouseShown() == 1) {
+                                                            SDLActivity.sendMouseButton(0, 1)
+                                                            SDLActivity.sendMouseButton(0, 2)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1032,6 +1039,10 @@ fun keyCodeToChar(keyCode: Int): String {
         KeyEvent.KEYCODE_ENTER -> "Enter"
         KeyEvent.KEYCODE_GRAVE -> "Grave"
         KeyEvent.KEYCODE_TAB -> "Tab"
+        KeyEvent.KEYCODE_DPAD_UP -> "\u2191"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "\u2193"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "\u2190"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "\u2192"
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "${keyCode - KeyEvent.KEYCODE_0}"
         else -> (keyCode - KeyEvent.KEYCODE_A + 'A'.code).toChar().toString()
     }
