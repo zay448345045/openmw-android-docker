@@ -425,11 +425,6 @@ fun ModValuesList(
                 onFolderSelected = { folder ->
                     viewModel.modPathSelection(context, folder) { modPath ->
                         selectedModPath = modPath
-
-                        // Reload the mod values
-                        categorizedModValues = categories.map { category ->
-                            readModValues().filter { it.category == category.key }
-                        }
                     }
                     showFileBrowser = false
                 },
