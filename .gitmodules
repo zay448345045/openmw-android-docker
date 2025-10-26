@@ -35,3 +35,6 @@
 [submodule "third_party/mygui"]
 	path = third_party/mygui
 	url = https://github.com/MyGUI/mygui.git
+[submodule "third_party/collada-dom"]
+	path = third_party/collada-dom
+	url = https://github.com/rdiankov/collada-dom.git
