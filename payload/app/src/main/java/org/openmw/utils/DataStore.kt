@@ -369,9 +369,9 @@ object GameFilesPreferences {
         }
     }
 
-    suspend fun saveBypassGameCheck(context: Context, bypassGameCheck: Boolean) {
+    suspend fun saveBypassGameCheck(context: Context, byPass: Boolean) {
         context.dataStore.edit { preferences ->
-            preferences[BYPASS_GAME_FILES_KEY] = false
+            preferences[BYPASS_GAME_FILES_KEY] = byPass
         }
     }
 

@@ -3,10 +3,12 @@ package org.openmw
 import android.app.Application
 import android.os.Environment
 import dagger.hilt.android.HiltAndroidApp
+import org.openmw.ui.controls.UIStateManager
 import java.io.File
 
 const val OPENMW_MAIN_LIB = "libopenmw.so"
 const val UQM_MAIN_LIB = "libuqm.so"
+const val DETHRACE_MAIN_LIB = "libdethrace.so"
 
 // Openmw Path Variables
 object Constants {
@@ -22,7 +24,6 @@ object Constants {
     var OPENMW_LOG = ""
     var GLOBAL_CONFIG = ""
     var USER_CONFIG = ""
-    var USER_UI = ""
     var USER_RESOURCES = ""
     var USER_SAVES = ""
     var USER_DELTA = ""
@@ -44,7 +45,6 @@ class MyApp : Application() {
         Constants.USER_FILE_STORAGE = Environment.getExternalStorageDirectory().toString() + "/Alpha3"
         Constants.SECOND_USER_FILE_STORAGE = applicationContext.getExternalFilesDir(null)?.absolutePath ?: ""
         Constants.USER_CONFIG = "${Constants.USER_FILE_STORAGE}/config"
-        Constants.USER_UI = "${Constants.USER_FILE_STORAGE}/ui"
         Constants.USER_RESOURCES = "${Constants.USER_FILE_STORAGE}/resources"
         Constants.USER_SAVES = "${Constants.USER_FILE_STORAGE}/saves"
         Constants.USER_DELTA = "${Constants.USER_FILE_STORAGE}/delta"
@@ -57,7 +57,7 @@ class MyApp : Application() {
         Constants.DEFAULTS_BIN = File(filesDir, "config/defaults.bin").toString()
         Constants.INTERNAL_CRASH_FILE = File(filesDir, "config/crash.log").absolutePath
         Constants.OPENMW_CFG = File(filesDir, "config/openmw.cfg").absolutePath
-	Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
+	    Constants.GLOBAL_CONFIG = File(filesDir, "config").absolutePath
         Constants.VERSION_STAMP = File(filesDir, "stamp").absolutePath
     }
 

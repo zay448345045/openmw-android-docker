@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.compose.ui.graphics.Color
 import org.openmw.Constants
 import org.openmw.Constants.RANDOM_NUM
+import org.openmw.ui.controls.UIStateManager.gameList
+import org.openmw.ui.controls.UIStateManager.userUI
 import org.openmw.ui.view.addCustomLog
 import java.io.File
 import java.io.FileOutputStream
@@ -93,7 +95,7 @@ class UserManageAssets(val context: Context) {
 
         assetCopier.copy("libopenmw/openmw", Constants.GLOBAL_CONFIG)
         // Setup storage directories
-        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods","ui", "delta", "config", "uqm", "uqm/content").forEach { dir ->
+        listOf("OpenMW/Override", "OpenMW/CACHE", "OpenMW/Mods", "delta", "config", "dethrace", "uqm", "uqm/content").forEach { dir ->
             ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/$dir")
         }
         if (!File("${Constants.USER_FILE_STORAGE}/.nomedia").exists()) {
@@ -102,7 +104,14 @@ class UserManageAssets(val context: Context) {
         if (!File(Constants.USER_OPENMW_CFG).exists()) {
             File(Constants.USER_OPENMW_CFG).writeText("# This is the user openmw.cfg. Feel free to modify it as you wish.\n")
         }
-        assetCopier.copy("libopenmw/ui", Constants.USER_UI)
+        gameList.forEach { game ->
+            val uiDir = "${Constants.USER_FILE_STORAGE}/$game/ui"
+            val uiCfgFile = File("$uiDir/ui.cfg")
+
+            if (!uiCfgFile.exists()) {
+                assetCopier.copy("libopenmw/ui", uiDir)
+            }
+        }
         copyIfNotExists("libopenmw/openmw/settings.fallback.cfg", Constants.SETTINGS_FILE)
         copyIfNotExists("libopenmw/ui/input_v3.xml", Constants.USER_CONFIG + "/input_v3.xml")
     }
@@ -114,7 +123,7 @@ class UserManageAssets(val context: Context) {
         } else {
             ""
         }
-        val RANDOM_NUM = ""
+        val RANDOM_NUM = "Alpha-3029"
         if (versionContent != RANDOM_NUM) {
             Log.d("onFirstLaunch", "Version mismatch: versionContent='$versionContent', expected='$RANDOM_NUM'")
             // Delete the USER_RESOURCES folder if it exists
@@ -135,13 +144,13 @@ class UserManageAssets(val context: Context) {
     }
 
     fun resetUI() {
-        val uiDir = File(Constants.USER_UI)
+        val uiDir = File(userUI)
         uiDir.deleteRecursively()
         if (uiDir.exists()) {
             uiDir.delete()
         }
-        ensureDirectoryExists("${Constants.USER_FILE_STORAGE}/ui")
-        assetCopier.copy("libopenmw/ui", Constants.USER_UI)
+        ensureDirectoryExists(userUI)
+        assetCopier.copy("libopenmw/ui", userUI)
     }
 
     fun installUQMResourceFiles() {

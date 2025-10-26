@@ -41,6 +41,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,6 +113,11 @@ object UIStateManager {
 
     // This is needed for now in Activities
     var tempCodeGroup by mutableStateOf("OpenMW")
+    val gameList = arrayOf("OpenMW", "Dethrace", "UQM")
+    var uqmVersion by mutableStateOf("8.3.0")
+    val userUI by derivedStateOf {
+        "${Constants.USER_FILE_STORAGE}/${tempCodeGroup}/ui"
+    }
 
     val memoryInfoFlow = MutableStateFlow("")
     val cpuUsageFlow = MutableStateFlow(0)
@@ -206,12 +212,15 @@ object UIStateManager {
         // Delete the associated image file
         val imageExtensions = listOf("png", "gif")
         imageExtensions.forEach { extension ->
-            val imageFile = File(Constants.USER_UI, "$buttonId.$extension")
+            val imageFile = File(userUI, "$buttonId.$extension")
             if (imageFile.exists()) {
                 if (imageFile.delete()) {
                     addCustomLog("Image file deleted: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Cyan)
+                    println("Image file deleted: ${imageFile.absolutePath} from $tempCodeGroup")
+
                 } else {
                     addCustomLog("Failed to delete image file: ${imageFile.absolutePath}", textSize = 10, textColor = Color.Red)
+                    println("Failed to delete image file: ${imageFile.absolutePath} from $tempCodeGroup")
                 }
             }
         }
@@ -228,7 +237,7 @@ object UIStateManager {
 
     fun saveButtonState(containerWidth: Float, containerHeight: Float) {
         CoroutineScope(Dispatchers.IO).launch {
-            val file = File("${Constants.USER_UI}/UI.cfg")
+            val file = File("${userUI}/UI.cfg")
             if (!file.exists()) {
                 file.createNewFile()
             }
@@ -250,7 +259,7 @@ object UIStateManager {
                             // Properly format the URI string
                             val uriPath = uri.path
                             val extension = uriPath?.substringAfterLast(".")
-                            "${Constants.USER_UI}/${button.id}.$extension"
+                            "${userUI}/${button.id}.$extension"
                         } ?: "null"
                         out.println("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
                         addCustomLog("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
@@ -260,7 +269,7 @@ object UIStateManager {
     }
 
     fun loadButtonState(context: Context, containerWidth: Float, containerHeight: Float) {
-        val file = File("${Constants.USER_UI}/UI.cfg")
+        val file = File("${userUI}/UI.cfg")
         if (!file.exists()) {
             println("File does not exist: ${file.absolutePath}")
             return
@@ -288,7 +297,7 @@ object UIStateManager {
 
             val buttonId = matchResult.groupValues[1].toInt()
             val uriString = matchResult.groupValues[9]
-            val uri = if (uriString == "null") null else Uri.parse("file://${Constants.USER_UI}/${buttonId}.${uriString.substringAfterLast(".")}")
+            val uri = if (uriString == "null") null else Uri.parse("file://${userUI}/${buttonId}.${uriString.substringAfterLast(".")}")
             val group = matchResult.groupValues.getOrNull(10)?.toInt() ?: 1 // Default group to 1 if not specified
 
             if (buttonId == 98) {

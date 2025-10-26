@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:labs
-FROM rockylinux:9
+FROM fedora:43 as build
 
 #Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
@@ -24,16 +24,17 @@ ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
 ARG OPENMW_VERSION=98973426a4d2ee16abcf20c320a06c3119cbd679
-ARG NDK_VERSION=27.2.12479018
+ARG NDK_VERSION=r29
+ARG NDK_FULL_VERSION=29.0.14206865
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 # NDK 29 29.0.13113456
 # Version of Release
 ARG APP_VERSION=Alpha
 
-RUN dnf install -y dnf-plugins-core && dnf config-manager --set-enabled crb && dnf install -y epel-release
-RUN dnf install -y https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-9.noarch.rpm \
-    && dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch
+RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which libvorbis-devel.x86_64 openal-soft-devel.x86_64 \
+    libogg-devel.x86_64 libpng-devel.x86_64 zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch SDL2 SDL2-devel \
+    mingw32-gcc mingw32-gcc-c++ mingw32-binutils mingw32-crt mingw32-winpthreads mingw32-openal mingw32-SDL2 mingw32-zlib mingw32-libpng jq
 
 RUN mkdir -p ${HOME}/prefix
 RUN mkdir -p ${HOME}/src
@@ -41,13 +42,12 @@ RUN mkdir -p ${HOME}/src
 # Set the installation Dir
 ENV PREFIX=/root/prefix
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
-RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
-
+RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
 
 # Setup sdkmanager and all tools
 ENV ANDROID_HOME=/root/Android
-RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-RUN ~/Android/cmdline-tools/latest/bin/sdkmanager --install "ndk;${NDK_VERSION}" "platforms;android-34" "platform-tools" "build-tools;34.0.0" --channel=0
+RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
 RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 #Setup ICU for the Host
@@ -345,8 +345,6 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
 
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
-# Begin Star Control 2 Port
-
 # Setup Libogg
 RUN wget -c https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/libogg-1.3.5 && \
     mkdir -p ${HOME}/src/libogg-1.3.5/build && cd $_ && \
@@ -361,22 +359,36 @@ RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && make install
 
-# Setup SDL_image
-RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.4/SDL2_image-2.8.4.tar.gz -O - | tar -xz -C ${HOME}/src/ && cd ${HOME}/src/SDL2_image-2.8.4 && \
-    mkdir -p ${HOME}/src/SDL2_image-2.8.4/build && cd $_ && \
+RUN cd /root/src && git clone --branch ReAndroid --single-branch https://github.com/JHGuitarFreak/UQM-MegaMod.git
+#RUN mkdir -p /root/src/UQM-MegaMod/Linux && cd $_ && \
+#    CFLAGS="" CXXFLAGS="" LDFLAGS="" \
+#    CC="gcc" CXX="g++" LD="/usr/bin/ld" \
+#    PKG_CONFIG_LIBDIR="" \
+#    cmake .. \
+#        -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
+#        -DCMAKE_INSTALL_PREFIX=/usr/local \
+#        -DCMAKE_PREFIX_PATH="" \
+#        -DCMAKE_LIBRARY_PATH="/usr/lib64" \
+#        -DCMAKE_INCLUDE_PATH="" && \
+#    make -j $(nproc)
+#RUN cp /root/src/UQM-MegaMod/Linux/uqm /
+
+RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && make install
-
-RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
-    mkdir sc2-uqm/build && cd $_ && \
-    cmake ../ \
-        ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_opengl_LIBRARY=${PREFIX}/include/gl4es/ \
-        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so && \
     make -j $(nproc)
+RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /
 
-# End Port
+RUN cd /root/src && git clone --branch Android --single-branch https://github.com/Duron27/dethrace.git
+RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} \
+        -DDETHRACE_ANDROID=ON \
+        -DDETHRACE_PLATFORM_SDL2=ON \
+        -DSDL2_INCLUDE_DIR=/root/prefix/include \
+        -DSDL2_LIBRARY=/root/prefix/lib/libSDL2.so && \
+        make -j$(nproc)
+RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /
 
 # Setup LIBCOLLADA_VERSION
 # The 3 sed commands are required for boost 1.85.0
@@ -511,8 +523,9 @@ RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libuqm.so is a special cases
-RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
+# uqm and dethrace libraries are a special cases
+RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
 RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
@@ -541,7 +554,7 @@ RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN RANDOM_NUM=$RANDOM && \
     echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
     sed -i "s/val RANDOM_NUM = \".*\"/val RANDOM_NUM = \\\"$APP_VERSION-$RANDOM_NUM\\\"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
-RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/payload/app/build.gradle.kts
+RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_FULL_VERSION}\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
@@ -557,3 +570,8 @@ RUN cd /root/payload/ && ./gradlew assembleDebug
 
 RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
+#FROM scratch
+#COPY --from=build /libdethrace.so /exports/
+#COPY --from=build /New_Launcher.zip /exports/
+#COPY --from=build /libuqm.so /exports/
+#COPY --from=build /uqm /exports/

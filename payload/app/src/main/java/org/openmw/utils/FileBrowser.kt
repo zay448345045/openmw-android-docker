@@ -96,6 +96,7 @@ import org.openmw.EngineActivity
 import org.openmw.R
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.updateButtonState
+import org.openmw.ui.controls.UIStateManager.userUI
 import org.openmw.ui.view.addCustomLog
 import org.openmw.utils.GameFilesPreferences.getExtensionAllowedToEdit
 import java.io.File
@@ -372,7 +373,7 @@ fun CustomIconPickerButton(
         FileBrowserPopup(
             onDismiss = { showFileBrowser = false },
             onFileSelected = { file ->
-                val destinationDir = File(Constants.USER_UI)
+                val destinationDir = File(userUI)
                 if (!destinationDir.exists()) {
                     destinationDir.mkdirs()
                 }

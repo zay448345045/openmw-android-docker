@@ -63,6 +63,7 @@ import org.openmw.ui.controls.UIStateManager.isAppLoggingEnabled
 import org.openmw.ui.controls.UIStateManager.isTabExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.page.setting.CodeGroupOptionSelector
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.MToast
@@ -88,6 +89,7 @@ fun MyTopBar(context: Context) {
                 color = Color.White,
                 overflow = TextOverflow.Ellipsis
             )
+            //CodeGroupOptionSelector()
         },
         actions = {
             if (controllerConnected) {
@@ -136,10 +138,10 @@ fun MyFloatingActionButton() {
             coroutineScope.launch {
                 UIStateManager.configureControls = false
                 launchedActivity = true
-                if (!bypassGameCheck) {
-                    val uri = savedPath
-                    if (uri != null) {
-                        if (codeGroupOption == "OpenMW") {
+                if (codeGroupOption == "OpenMW") {
+                    if (!bypassGameCheck) {
+                        val uri = savedPath
+                        if (uri != null) {
                             val morrowindEsm = File(uri, "Morrowind.esm")
                             val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
                             if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
@@ -149,13 +151,8 @@ fun MyFloatingActionButton() {
                             } else {
                                 MToast(stringRes(R.string.morrowind_folder_not_found_tip))
                             }
-                        } else if (codeGroupOption == "UQM") {
-                            isAppLoggingEnabled = false
-                            context.startGame()
                         }
-                    }
-                } else {
-                    if (codeGroupOption == "OpenMW") {
+                    } else {
                         isCopyingResources = true // Start copying
                         withContext(Dispatchers.Default) {
                             UserManageAssets(context).resourcePrepare()
@@ -164,9 +161,11 @@ fun MyFloatingActionButton() {
 
                         isAppLoggingEnabled = false
                         context.startGame()
-                    } else if (codeGroupOption == "UQM") {
-                        context.startGame()
+
                     }
+                } else  {
+                    isAppLoggingEnabled = false
+                    context.startGame()
                 }
             }
         },
@@ -287,6 +286,7 @@ fun BarOptions (context: Context) {
             },
             onClick = { /* Handle click if necessary */ }
         )
+        CodeGroupOptionSelector()
         if (showDialog) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },

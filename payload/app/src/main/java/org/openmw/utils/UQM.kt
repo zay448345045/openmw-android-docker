@@ -1,3 +1,4 @@
+@file:Suppress("unused")   // silence warnings for the JNI stubs
 package org.openmw.utils
 
 import android.app.DownloadManager
@@ -36,6 +37,165 @@ import okhttp3.Request
 import org.openmw.Constants
 import org.openmw.R
 import java.io.File
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.openmw.ui.controls.UIStateManager.uqmVersion
+
+// ---------------------------------------------------------------------
+// JNI stubs (keep them exactly as you posted – they will be linked by
+// the native library that implements the real functions)
+// ---------------------------------------------------------------------
+private external fun getActivity(): Int
+private external fun isInBattle(): Boolean
+private external fun getShipScreenX(): Int
+private external fun getShipScreenY(): Int
+private external fun getLogX(): Int
+private external fun getLogY(): Int
+private external fun getAutopilotX(): Int
+private external fun getAutopilotY(): Int
+private external fun getIPLocationX(): Int
+private external fun getIPLocationY(): Int
+private external fun getCrew(): Int
+private external fun getFuel(): Int
+private external fun getRU(): Int
+private external fun getMinerals(out: IntArray)
+private external fun getModules(out: ByteArray)
+private external fun getShipName(): String
+private external fun getCommanderName(): String
+
+// ---------------------------------------------------------------------
+// Helper data class – one snapshot of the whole game state
+// ---------------------------------------------------------------------
+private data class GameState(
+    val activity: Int,
+    val inBattle: Boolean,
+    val shipScreen: Pair<Int, Int>,
+    val universe: Pair<Int, Int>,
+    val autopilot: Pair<Int, Int>,
+    val ipCursor: Pair<Int, Int>,
+    val crew: Int,
+    val fuel: Int,
+    val ru: Int,
+    val minerals: IntArray,
+    val modules: ByteArray,
+    val shipName: String,
+    val commanderName: String
+)
+
+// ---------------------------------------------------------------------
+// Native wrapper – collects everything in one call (avoids many JNI
+// crossings per frame).
+// ---------------------------------------------------------------------
+private fun fetchGameState(): GameState {
+    val minerals = IntArray(8)
+    val modules = ByteArray(16)
+    val act = getActivity()
+
+    return GameState(
+        activity = act,
+        inBattle = isInBattle(),
+        shipScreen = getShipScreenX() to getShipScreenY(),
+        universe = getLogX() to getLogY(),
+        autopilot = getAutopilotX() to getAutopilotY(),
+        ipCursor = getIPLocationX() to getIPLocationY(),
+        crew = getCrew(),
+        fuel = getFuel(),
+        ru = getRU(),
+        minerals = minerals,
+        modules = modules,
+        shipName = getShipName(),
+        commanderName = getCommanderName()
+    )
+}
+
+// ---------------------------------------------------------------------
+// Compose UI – a box that refreshes every second
+// ---------------------------------------------------------------------
+@Composable
+fun DebugOverlayBox() {
+    var state by remember { mutableStateOf<GameState?>(null) }
+
+    // -----------------------------------------------------------------
+    // Coroutine that polls the native side once per second
+    // -----------------------------------------------------------------
+    LaunchedEffect(Unit) {
+        while (true) {
+            state = fetchGameState()
+            delay(1_000L)               // 1 second
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // If we don't have data yet, show a placeholder
+    // -----------------------------------------------------------------
+    if (state == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .wrapContentSize()
+                .background(Color.Black.copy(alpha = 0.7f))
+                .padding(8.dp)
+        ) {
+            Text(
+                text = "Loading…",
+                color = Color.White,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp
+            )
+        }
+        return
+    }
+
+    // -----------------------------------------------------------------
+    // Real UI – white monospace text on a semi-transparent black box
+    // -----------------------------------------------------------------
+    Box(
+        modifier = Modifier
+            .width(300.dp)
+            .wrapContentHeight()
+            //.background(Color.Black.copy(alpha = 0.75f))
+            .padding(12.dp)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            val s = state!!
+
+            DebugLine("Activity", "${s.activity}")
+            DebugLine("InBattle", if (s.inBattle) "YES" else "NO")
+
+            DebugLine("Ship (screen)", "${s.shipScreen}")
+            DebugLine("Universe pos", "${s.universe}")
+            DebugLine("Autopilot", "${s.autopilot}")
+            DebugLine("IP cursor", "${s.ipCursor}")
+
+            DebugLine("Crew", "${s.crew}")
+            DebugLine("Fuel", "${s.fuel}")
+            DebugLine("RU", "${s.ru}")
+
+            DebugLine("Minerals", s.minerals.contentToString())
+            DebugLine("Modules", s.modules.contentToString())
+
+            DebugLine("Ship name", s.shipName)
+            DebugLine("Commander", s.commanderName)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// Tiny helper to keep the layout tidy
+// ---------------------------------------------------------------------
+@Composable
+private fun DebugLine(label: String, value: String) {
+    Text(
+        text = "$label: $value",
+        color = Color.White,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 13.sp
+    )
+}
 
 data class DownloadItem(
     val title: String,
@@ -53,25 +213,25 @@ fun UqmDownloads() {
     val context = LocalContext.current
     val downloadManagerHelper = remember { DownloadManagerHelper(context) }
     val files = listOf(
-        "mm-0.8.2-hd.uqm",
+        "mm-${uqmVersion}-content.uqm",
         "uqm-0.8.0-3DOMusicRemastered.uqm",
-        "mm-0.8.2-3dovoice.uqm",
         "uqm-0.8.0-3dovideo.uqm",
-        "mm-vols-remix.uqm",
         "mm-vols-space.uqm",
         "mm-rmx-utwig.uqm",
-        "uqm-remix-disc1.uqm",
-        "uqm-remix-disc2.uqm",
-        "uqm-remix-disc3.uqm",
-        "uqm-remix-disc4-1.uqm",
-        "mm-remix-timing.uqm"
+        "mm-${uqmVersion}-3dovoice.uqm",
+        "mm-remix-timing.uqm",
+        "mm-${uqmVersion}-3domode.uqm",
+        "mm-${uqmVersion}-volasaurus-remix-pack.uqm",
+        "mm-${uqmVersion}-hd-content.uqm",
+        "mm-${uqmVersion}-hd-classic-pack.uqm",
+        "mm-${uqmVersion}-dosmode.uqm"
     )
 
     LazyColumn {
         files.forEach { file ->
             item {
                 Row {
-                    val url = "https://sourceforge.net/projects/uqm-mods/files/MegaMod/0.8.2/Content/$file/download"
+                    val url = "https://sourceforge.net/projects/uqm-mods/files/MegaMod/${uqmVersion}/Content/$file/download"
                     val downloadItem = remember {
                         DownloadItem(
                             title = "File",

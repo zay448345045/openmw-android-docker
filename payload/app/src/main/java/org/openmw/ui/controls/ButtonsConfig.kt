@@ -13,6 +13,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import org.openmw.Constants
+import org.openmw.ui.controls.UIStateManager.userUI
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -133,7 +134,7 @@ object ButtonConfigManager {
     fun saveButtons(allConfigs: List<ButtonConfig>) {
         try {
             val json = Json { encodeDefaults = true }.encodeToString(allConfigs)
-            val file = File("${Constants.USER_UI}/button_configs.json")
+            val file = File("${userUI}/button_configs.json")
             FileOutputStream(file).use { output ->
                 output.write(json.toByteArray())
             }
@@ -145,7 +146,7 @@ object ButtonConfigManager {
 
     fun loadAllButtons(): List<ButtonConfig> {
         return try {
-            val file = File("${Constants.USER_UI}/button_configs.json")
+            val file = File("${userUI}/button_configs.json")
             if (file.exists()) {
                 val json = FileInputStream(file).use { input ->
                     input.bufferedReader().use { it.readText() }

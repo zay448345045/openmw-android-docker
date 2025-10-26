@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
@@ -79,6 +81,7 @@ import org.openmw.ui.overlay.OverlayUI
 import org.openmw.ui.view.BackgroundAnimation
 import org.openmw.ui.view.NavmeshScreen
 import org.openmw.ui.view.enableLogcat
+import org.openmw.utils.DebugOverlayBox
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
@@ -91,7 +94,6 @@ import kotlin.math.roundToInt
 @InternalCoroutinesApi
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
-
     external fun initAlpha3()
 
     init {
@@ -104,12 +106,11 @@ class EngineActivity : SDLActivity() {
         val customGlDriverPath = getCustomGlDriverPathSync(this)
         val libsPath = "${Constants.USER_FILE_STORAGE}/libs/"
 
-        val jniLibsArray = if (UIStateManager.tempCodeGroup == "OpenMW") {
-            arrayOf("SDL2", "c++_shared", "openal", "openmw")
-        } else if (UIStateManager.tempCodeGroup == "UQM") {
-            arrayOf("SDL2", "c++_shared", "openal", "uqm")
-        } else {
-            emptyArray()
+        val jniLibsArray = when (UIStateManager.tempCodeGroup) {
+            "OpenMW" -> arrayOf("SDL2", "c++_shared", "openal", "openmw")
+            "UQM" -> arrayOf("SDL2", "c++_shared", "openal", "uqm")
+            "Dethrace" -> arrayOf("SDL2", "c++_shared", "openal", "dethrace")
+            else -> emptyArray()
         }
 
         jniLibsArray.forEach { libName ->
@@ -141,6 +142,7 @@ class EngineActivity : SDLActivity() {
         val sharedObjectName = when (UIStateManager.tempCodeGroup) {
             "OpenMW" -> OPENMW_MAIN_LIB
             "UQM" -> UQM_MAIN_LIB
+            "Dethrace" -> DETHRACE_MAIN_LIB
             else -> ""
         }
 
@@ -325,9 +327,15 @@ class EngineActivity : SDLActivity() {
                                 }
                             }
                         }
+                        /*
+                        if (UIStateManager.tempCodeGroup == "UQM") {
+                            DebugOverlayBox()
+                        }
+
+                         */
                     }
 
-                    if (UIStateManager.tempCodeGroup == "OpenMW") {
+                    //if (UIStateManager.tempCodeGroup == "OpenMW") {
                         val composeViewLeftThumb = findViewById<ComposeView>(R.id.compose_leftThumb)
                         (composeViewLeftThumb.parent as? ViewGroup)?.removeView(composeViewLeftThumb)
 
@@ -343,7 +351,7 @@ class EngineActivity : SDLActivity() {
 
                         sdlContainer.addView(composeViewLeftThumb)
                         updateComposeViewPosition(composeViewLeftThumb)
-                    }
+                    //}
                 } else if (UIStateManager.useNavmesh) {
                     composeViewUI.setContent {
                         BackgroundAnimation()
@@ -400,71 +408,62 @@ class EngineActivity : SDLActivity() {
     }
 
     private fun setEnvironmentVariables(context: Context) {
-        if (UIStateManager.tempCodeGroup == "OpenMW") {
-            try {
-                Os.setenv("OSG_TEXT_SHADER_TECHNIQUE", "ALL", true)
-                Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
-                Os.setenv("OSG_GL_TEXTURE_STORAGE", "OFF", true)
-                Os.setenv("LIBGL_SIMPLE_SHADERCONV", "1", true)
-                Os.setenv("LIBGL_INSTANCING", "1", true)
-                Os.setenv("LIBGL_DXTMIPMAP", "1", true)
+        try {
+        Os.setenv("OSG_TEXT_SHADER_TECHNIQUE", "ALL", true)
+        Os.setenv("OSG_VERTEX_BUFFER_HINT", "VBO", true)
+        Os.setenv("OSG_GL_TEXTURE_STORAGE", "OFF", true)
+        Os.setenv("LIBGL_SIMPLE_SHADERCONV", "1", true)
+        Os.setenv("LIBGL_INSTANCING", "1", true)
+        Os.setenv("LIBGL_DXTMIPMAP", "1", true)
+        Os.setenv("OPENMW_GLES_VERSION", "3", true)
+        Os.setenv("LIBGL_ES", "3", true)
 
-                Os.setenv("OPENMW_GLES_VERSION", "3", true)
-                Os.setenv("LIBGL_ES", "3", true)
+        Os.setenv("SDL_VIDEO_GL_DRIVER", "libng_gl4es.so", true)
+        Os.setenv("DETHRACE_ROOT_DIR", "${Constants.USER_FILE_STORAGE}/dethrace/", true);
+        Os.setenv("LIBGL_ES", "3", true)
 
-                // Get the command line string from DataStore
-                val envLine = getENVLine(context)
+        Os.setenv("HARNESS_OPENGL", "1", true)
 
-                envLine?.let {
-                    if (it.isNotEmpty()) {
-                        // Split the command line string by commas to get individual key-value pairs
-                        envLine.split(" ").forEach { pair ->
-                            // Split each pair by '=' to separate key and value
-                            val keyValue = pair.trim().split("=")
-                            if (keyValue.size == 2) {
-                                val key = keyValue[0].trim()
-                                val value = keyValue[1].trim()
-                                if (key.isNotEmpty() && value.isNotEmpty()) {
-                                    Os.setenv(key, value, true)
-                                }
-                            }
+        CoroutineScope(Dispatchers.IO).launch {
+            GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
+                if (avoid16bits) {
+                    Os.setenv("LIBGL_AVOID16BITS", "1", true)
+                } else {
+                    Os.setenv("LIBGL_AVOID16BITS", "0", true)
+                }
+            }
+            // Set LIBGL_SHRINK based on preference
+            GameFilesPreferences.readTextureShrinkingOption(context)
+                .collect { textureShrinkingOption ->
+                    when (textureShrinkingOption) {
+                        "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
+                        "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
+                        "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
+                        else -> Os.setenv("LIBGL_SHRINK", "0", true)
+                    }
+                }
+        }
+
+        val envLine = getENVLine(context)
+        envLine?.let {
+            if (it.isNotEmpty()) {
+                // Split the command line string by commas to get individual key-value pairs
+                envLine.split(" ").forEach { pair ->
+                    // Split each pair by '=' to separate key and value
+                    val keyValue = pair.trim().split("=")
+                    if (keyValue.size == 2) {
+                        val key = keyValue[0].trim()
+                        val value = keyValue[1].trim()
+                        if (key.isNotEmpty() && value.isNotEmpty()) {
+                            Os.setenv(key, value, true)
                         }
                     }
                 }
-
-            } catch (e: ErrnoException) {
-                Log.e("OpenMW", "Failed setting environment variables.")
-                e.printStackTrace()
             }
-
-            //Os.setenv("OPENMW_USER_FILE_STORAGE", Constants.USER_FILE_STORAGE + "/", true)
-
-            CoroutineScope(Dispatchers.IO).launch {
-                GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
-                    if (avoid16bits) {
-                        Os.setenv("LIBGL_AVOID16BITS", "1", true)
-                    } else {
-                        Os.setenv("LIBGL_AVOID16BITS", "0", true)
-                    }
-                }
-                // Set LIBGL_SHRINK based on preference
-                GameFilesPreferences.readTextureShrinkingOption(context)
-                    .collect { textureShrinkingOption ->
-                        when (textureShrinkingOption) {
-                            "low" -> Os.setenv("LIBGL_SHRINK", "2", true)
-                            "medium" -> Os.setenv("LIBGL_SHRINK", "7", true)
-                            "high" -> Os.setenv("LIBGL_SHRINK", "6", true)
-                            else -> Os.setenv("LIBGL_SHRINK", "0", true)
-                        }
-                    }
-            }
-        } else {
-            try {
-                Os.setenv("LIBGL_ES", "2", true)
-            } catch (e: ErrnoException) {
-                Log.e("UQM", "Failed setting environment variables.")
-                e.printStackTrace()
-            }
+        }
+        } catch (e: ErrnoException) {
+            Log.e("Alpha3", "Failed setting environment variables.")
+            e.printStackTrace()
         }
 
         Log.d("EngineActivity", "Environment variables set")

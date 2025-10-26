@@ -106,6 +106,7 @@ import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.editMode
 import org.openmw.ui.controls.UIStateManager.globalColorChange
 import org.openmw.ui.controls.UIStateManager.gold
+import org.openmw.ui.controls.UIStateManager.userUI
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
@@ -139,7 +140,7 @@ fun MouseIcon() {
 
     Box {
         Image(
-            painter = rememberAsyncImagePainter(model = "file:${Constants.USER_UI}/pointer_arrow.png"),
+            painter = rememberAsyncImagePainter(model = "file:${userUI}/pointer_arrow.png"),
             contentDescription = "Pointer Icon",
             contentScale = ContentScale.Fit,
             modifier = Modifier

@@ -76,7 +76,9 @@ import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.controls.UIStateManager.gameList
 import org.openmw.ui.controls.UIStateManager.launchedActivity
+import org.openmw.ui.controls.UIStateManager.tempCodeGroup
 import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.page.main.OpenMW
@@ -154,6 +156,13 @@ fun SettingPage(navigateToHome: () -> Unit) {
                     }
                     else if (codeGroupOption == "UQM") {
                         UQM()
+                        ToggleFeatureSwitch(context)
+                        ControlsMenu()
+                        if (newFeatureEnabledChecked) {
+                            DeveloperMenu()
+                        }
+                    }
+                    else if (codeGroupOption == "Dethrace") {
                         ToggleFeatureSwitch(context)
                         ControlsMenu()
                         if (newFeatureEnabledChecked) {
@@ -910,9 +919,7 @@ fun FeaturesSwitches() {
                 )
             }
             HorizontalDivider(color = White, thickness = 1.dp)
-            if (newFeatureEnabledChecked) {
-                CodeGroupOptionSelector()
-            }
+            CodeGroupOptionSelector()
             HorizontalDivider(color = White, thickness = 1.dp)
             // Add the new feature enabled switch
             Row(
@@ -1361,7 +1368,7 @@ fun CodeGroupOptionSelector() {
             Text(stringResource(R.string.select_game), color = White)
             Box(
                 modifier = Modifier
-                .clickable { expanded = true }
+                    .clickable { expanded = true }
             ) {
                 Text(codeGroupOption, modifier = Modifier.padding(8.dp), color = White)
                 DropdownMenu(
@@ -1370,30 +1377,22 @@ fun CodeGroupOptionSelector() {
                     modifier = Modifier
                         .border(1.dp, Color.Black)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("OpenMW", color = White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setCodeGroup(context, "OpenMW")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
+                    gameList.forEach { game ->
+                        DropdownMenuItem(
+                            text = { Text(game, color = White) },
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        GameFilesPreferences.setCodeGroup(context, game)
+                                        tempCodeGroup = game
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                    }
                                 }
+                                expanded = false
                             }
-                        expanded = false
-                        })
-                    DropdownMenuItem(
-                        text = { Text("UQM", color = White) },
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    GameFilesPreferences.setCodeGroup(context, "UQM")
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                            expanded = false
-                        })
+                        )
+                    }
                 }
             }
         }
@@ -1754,12 +1753,15 @@ fun UQM() {
     ) {
         HorizontalDivider(color = White, thickness = 1.dp)
         CodeGroupOptionSelector()
+        /*
         HorizontalDivider(color = White, thickness = 1.dp)
         Button(onClick = {
             UserManageAssets(context).installUQMResourceFiles()
         }, colors = ButtonDefaults.buttonColors(Color.Transparent)) {
             Text(stringResource(R.string.install_uqm_base_files), color = White)
         }
+
+         */
     }
 }
 

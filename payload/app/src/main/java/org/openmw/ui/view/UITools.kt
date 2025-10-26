@@ -89,6 +89,7 @@ import org.openmw.ui.controls.UIStateManager.cpuUsageFlow
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.memoryInfoFlow
+import org.openmw.ui.controls.UIStateManager.userUI
 import org.openmw.ui.overlay.MemoryInfo
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
@@ -528,8 +529,8 @@ fun NoneBackground() {
     val context = LocalContext.current
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
-        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        "OpenMW" -> rememberImagePainter(data = "file:${userUI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${userUI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
     }
 
@@ -550,8 +551,8 @@ fun RotatingImageBackground() {
     val context = LocalContext.current
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
-        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        "OpenMW" -> rememberImagePainter(data = "file:${userUI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${userUI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
     }
 
@@ -591,8 +592,8 @@ fun BouncingBackground() {
     val context = LocalContext.current
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
-        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        "OpenMW" -> rememberImagePainter(data = "file:${userUI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${userUI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
     }
 
@@ -639,8 +640,8 @@ fun CircularBackground() {
     val context = LocalContext.current
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> rememberImagePainter(data = "file:${Constants.USER_UI}/backgroundbouncebw.jpg")
-        "UQM" -> rememberImagePainter(data = "file:${Constants.USER_UI}/starmap.jpg")
+        "OpenMW" -> rememberImagePainter(data = "file:${userUI}/backgroundbouncebw.jpg")
+        "UQM" -> rememberImagePainter(data = "file:${userUI}/starmap.jpg")
         else -> painterResource(id = R.drawable.backgroundbouncebw)
     }
 
