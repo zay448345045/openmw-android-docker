@@ -38,3 +38,6 @@
 [submodule "third_party/collada-dom"]
 	path = third_party/collada-dom
 	url = https://github.com/rdiankov/collada-dom.git
+[submodule "third_party/osg"]
+	path = third_party/osg
+	url = https://github.com/openscenegraph/OpenSceneGraph.git
