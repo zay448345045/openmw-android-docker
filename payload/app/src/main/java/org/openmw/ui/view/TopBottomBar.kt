@@ -145,6 +145,11 @@ fun MyFloatingActionButton() {
                             val morrowindEsm = File(uri, "Morrowind.esm")
                             val morrowindEsmFallback = File(uri, "/Data Files/Morrowind.esm")
                             if (morrowindEsm.exists() || morrowindEsmFallback.exists()) {
+                                isCopyingResources = true // Start copying
+                                withContext(Dispatchers.Default) {
+                                    UserManageAssets(context).resourcePrepare()
+                                }
+                                isCopyingResources = false // Copying complete
                                 editMode = false
                                 isAppLoggingEnabled = false
                                 context.startGame()
