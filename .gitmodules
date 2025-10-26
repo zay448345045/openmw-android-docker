@@ -2,3 +2,6 @@
     path = third_party/SDL2
     url = https://github.com/libsdl-org/SDL.git
     branch = release-2.32.4
+[submodule "third_party/Bzip2"]
+	path = third_party/Bzip2
+	url = https://github.com/libarchive/bzip2.git
