@@ -53,3 +53,6 @@
 [submodule "third_party/gl4es"]
 	path = third_party/gl4es
 	url = https://github.com/Duron27/NG-GL4ES.git
+[submodule "third_party/icu"]
+	path = third_party/icu
+	url = https://github.com/unicode-org/icu.git
