@@ -383,6 +383,20 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         KeyEvent.KEYCODE_TAB
     ).filter { keyCode -> keyCode !in allUsedKeys }
 
+    val numpadKeys = listOf(
+        // ----- Numpad list -----
+        KeyEvent.KEYCODE_NUMPAD_0,
+        KeyEvent.KEYCODE_NUMPAD_1,
+        KeyEvent.KEYCODE_NUMPAD_2,
+        KeyEvent.KEYCODE_NUMPAD_3,
+        KeyEvent.KEYCODE_NUMPAD_4,
+        KeyEvent.KEYCODE_NUMPAD_5,
+        KeyEvent.KEYCODE_NUMPAD_6,
+        KeyEvent.KEYCODE_NUMPAD_7,
+        KeyEvent.KEYCODE_NUMPAD_8,
+        KeyEvent.KEYCODE_NUMPAD_9
+    ).filter { keyCode -> keyCode !in allUsedKeys }
+
     val virtualController = listOf(
         KeyEvent.KEYCODE_DPAD_UP,
         KeyEvent.KEYCODE_DPAD_DOWN,
@@ -600,6 +614,53 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     KeyEvent.KEYCODE_ENTER -> "Enter"
                                     KeyEvent.KEYCODE_GRAVE -> "`"
                                     KeyEvent.KEYCODE_TAB -> "Tab"
+                                    else -> keyCode.toString()
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(Color.LightGray, shape = CircleShape)
+                                        .clickable {
+                                            onKeySelected(keyCode)
+                                            showDialog = false
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = key,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
+                    Text(
+                        text = stringResource(R.string.select_a_numpad_button),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                    numpadKeys.chunked(5).forEach { rowKeys ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowKeys.forEach { keyCode ->
+                                val key = when (keyCode) {
+                                    KeyEvent.KEYCODE_NUMPAD_0 -> "n0"
+                                    KeyEvent.KEYCODE_NUMPAD_1 -> "n1"
+                                    KeyEvent.KEYCODE_NUMPAD_2 -> "n2"
+                                    KeyEvent.KEYCODE_NUMPAD_3 -> "n3"
+                                    KeyEvent.KEYCODE_NUMPAD_4 -> "n4"
+                                    KeyEvent.KEYCODE_NUMPAD_5 -> "n5"
+                                    KeyEvent.KEYCODE_NUMPAD_6 -> "n6"
+                                    KeyEvent.KEYCODE_NUMPAD_7 -> "n7"
+                                    KeyEvent.KEYCODE_NUMPAD_8 -> "n8"
+                                    KeyEvent.KEYCODE_NUMPAD_9 -> "n9"
                                     else -> keyCode.toString()
                                 }
                                 Box(

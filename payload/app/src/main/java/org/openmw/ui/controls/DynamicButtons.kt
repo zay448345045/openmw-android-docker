@@ -1097,6 +1097,18 @@ fun keyCodeToChar(keyCode: Int): String {
         KeyEvent.KEYCODE_BUTTON_16 -> "Btn16"
 
         // ────── Numeric keypad (0-9) ──────
+        KeyEvent.KEYCODE_NUMPAD_0 -> "n0"
+        KeyEvent.KEYCODE_NUMPAD_1 -> "n1"
+        KeyEvent.KEYCODE_NUMPAD_2 -> "n2"
+        KeyEvent.KEYCODE_NUMPAD_3 -> "n3"
+        KeyEvent.KEYCODE_NUMPAD_4 -> "n4"
+        KeyEvent.KEYCODE_NUMPAD_5 -> "n5"
+        KeyEvent.KEYCODE_NUMPAD_6 -> "n6"
+        KeyEvent.KEYCODE_NUMPAD_7 -> "n7"
+        KeyEvent.KEYCODE_NUMPAD_8 -> "n8"
+        KeyEvent.KEYCODE_NUMPAD_9 -> "n9"
+
+        // ────── Numeric keypad (0-9) ──────
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
             "${keyCode - KeyEvent.KEYCODE_0}"
 
