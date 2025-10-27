@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.openmw.ui.controls.UIStateManager.uqmVersion
 
+private const val NUM_DRIVE_SLOTS = 11   // same value as in uqm/units.h
+private const val NUM_JET_SLOTS   = 8   // same value as in uqm/units.h
+
 // ---------------------------------------------------------------------
 // JNI stubs (keep them exactly as you posted – they will be linked by
 // the native library that implements the real functions)
@@ -62,6 +65,8 @@ private external fun getFuel(): Int
 private external fun getRU(): Int
 private external fun getMinerals(out: IntArray)
 private external fun getModules(out: ByteArray)
+private external fun getDriveSlots(out: ByteArray)
+private external fun getJetSlots(out: ByteArray)
 private external fun getShipName(): String
 private external fun getCommanderName(): String
 
@@ -80,6 +85,8 @@ private data class GameState(
     val ru: Int,
     val minerals: IntArray,
     val modules: ByteArray,
+    val driveSlots: ByteArray,
+    val jetSlots: ByteArray,
     val shipName: String,
     val commanderName: String
 )
@@ -91,7 +98,12 @@ private data class GameState(
 private fun fetchGameState(): GameState {
     val minerals = IntArray(8)
     val modules = ByteArray(16)
+    val driveSlots = ByteArray(NUM_DRIVE_SLOTS)
+    val jetSlots   = ByteArray(NUM_JET_SLOTS)
     val act = getActivity()
+
+    getDriveSlots(driveSlots)
+    getJetSlots(jetSlots)
 
     return GameState(
         activity = act,
@@ -105,6 +117,8 @@ private fun fetchGameState(): GameState {
         ru = getRU(),
         minerals = minerals,
         modules = modules,
+        driveSlots = driveSlots,
+        jetSlots = jetSlots,
         shipName = getShipName(),
         commanderName = getCommanderName()
     )
@@ -177,6 +191,8 @@ fun DebugOverlayBox() {
 
             DebugLine("Minerals", s.minerals.contentToString())
             DebugLine("Modules", s.modules.contentToString())
+            DebugLine("DriveSlots", s.driveSlots.contentToString())
+            DebugLine("JetSlots",   s.jetSlots.contentToString())
 
             DebugLine("Ship name", s.shipName)
             DebugLine("Commander", s.commanderName)
@@ -214,8 +230,8 @@ fun UqmDownloads() {
     val downloadManagerHelper = remember { DownloadManagerHelper(context) }
     val files = listOf(
         "mm-${uqmVersion}-content.uqm",
-        "uqm-0.8.0-3DOMusicRemastered.uqm",
-        "uqm-0.8.0-3dovideo.uqm",
+        "uqm-${uqmVersion}-3DOMusicRemastered.uqm",
+        "uqm-${uqmVersion}-3dovideo.uqm",
         "mm-vols-space.uqm",
         "mm-rmx-utwig.uqm",
         "mm-${uqmVersion}-3dovoice.uqm",
@@ -340,7 +356,7 @@ fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadI
 
     Row(modifier = Modifier
         .fillMaxSize()
-        .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (isDownloadComplete) {
             val totalMB = fileSize?.let { it / (1024 * 1024) } ?: stringResource(R.string.unknown)
 
@@ -364,12 +380,15 @@ fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadI
         } else {
             val downloadedMB = bytesDownloaded / (1024 * 1024)
             val totalMB = totalBytes / (1024 * 1024)
-            Column(modifier = Modifier.weight(1f)) {
+            Column {
                 Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
 
-                    Text(text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.downloaded)}: $downloadedMB MB / ${if (totalMB > 0) "$totalMB MB" else fileSize?.let { "${it / (1024 * 1024)} MB" } ?: stringResource(
+                    Text(
+                        text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.downloaded)}: $downloadedMB MB / ${if (totalMB > 0) "$totalMB MB" else fileSize?.let { "${it / (1024 * 1024)} MB" } ?: stringResource(
                         R.string.unknown
-                    )}")
+                    )}",
+                        fontSize = 14.sp,
+                    )
                     Spacer(modifier = Modifier.weight(1f))
                     Button(onClick = {
                         downloadManagerHelper.startDownload(item)

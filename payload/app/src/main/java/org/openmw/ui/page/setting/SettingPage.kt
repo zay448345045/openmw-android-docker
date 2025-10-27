@@ -79,6 +79,7 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gameList
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.tempCodeGroup
+import org.openmw.ui.controls.UIStateManager.uqmJNI
 import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.page.main.OpenMW
@@ -624,6 +625,43 @@ fun FeaturesSwitches() {
                         UIStateManager.isMemoryInfoEnabled = checked
                     }
                 )
+            }
+            if (tempCodeGroup == "UQM") {
+                HorizontalDivider(color = White, thickness = 1.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Uqm Jni",
+                            color = White
+                        )
+                        Text(
+                            text = "Display jni info on screen",
+                            color = White,
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Serif
+                            )
+                        )
+                    }
+
+                    Switch(
+                        checked = uqmJNI,
+                        onCheckedChange = { checked ->
+                            uqmJNI = checked
+                        }
+                    )
+                }
             }
             HorizontalDivider(color = White, thickness = 1.dp)
             Row(

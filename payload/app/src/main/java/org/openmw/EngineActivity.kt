@@ -73,6 +73,7 @@ import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.offsetXFlow
 import org.openmw.ui.controls.UIStateManager.offsetYFlow
+import org.openmw.ui.controls.UIStateManager.uqmJNI
 import org.openmw.ui.controls.VirtualKeyboard
 import org.openmw.ui.overlay.ExpandableCircleButton
 import org.openmw.ui.overlay.GridOverlay
@@ -94,6 +95,7 @@ import kotlin.math.roundToInt
 @InternalCoroutinesApi
 class EngineActivity : SDLActivity() {
     private lateinit var sdlView: View
+    private external fun getPathToJni(path_global: String, path_user: String)
     external fun initAlpha3()
 
     init {
@@ -291,7 +293,7 @@ class EngineActivity : SDLActivity() {
 
                         Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
 
-                        if (enableRightThumb) {
+                        if (enableRightThumb && UIStateManager.tempCodeGroup == "OpenMW") {
                             ResizableDraggableRightThumbstick(
                                 context = this@EngineActivity,
                                 containerWidth = containerWidth,
@@ -318,21 +320,17 @@ class EngineActivity : SDLActivity() {
                         }
 
                         if (UIStateManager.tempCodeGroup == "OpenMW") {
-                            if (isCursorVisible == 1 || configureControls) {
-                                Box(modifier = Modifier.wrapContentSize()) {
-                                    ScrollWheelIndicator(
-                                        containerWidth = containerWidth,
-                                        containerHeight = containerHeight
-                                    )
-                                }
+                            Box(modifier = Modifier.wrapContentSize()) {
+                                ScrollWheelIndicator(
+                                    containerWidth = containerWidth,
+                                    containerHeight = containerHeight
+                                )
                             }
                         }
-                        /*
-                        if (UIStateManager.tempCodeGroup == "UQM") {
+
+                        if (UIStateManager.tempCodeGroup == "UQM" && uqmJNI) {
                             DebugOverlayBox()
                         }
-
-                         */
                     }
 
                     //if (UIStateManager.tempCodeGroup == "OpenMW") {
@@ -468,7 +466,6 @@ class EngineActivity : SDLActivity() {
 
         Log.d("EngineActivity", "Environment variables set")
     }
-    private external fun getPathToJni(path_global: String, path_user: String)
 
     private fun handleKeyEvent(keyCode: Int) {
         val keyEventDown = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)

@@ -1027,23 +1027,88 @@ fun ResizableDraggableButton(
 
 fun keyCodeToChar(keyCode: Int): String {
     return when (keyCode) {
-        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
-        KeyEvent.KEYCODE_SHIFT_LEFT -> "Shift-L"
+        // ────── Function keys ──────
+        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 ->
+            "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
+
+        // ────── Modifier keys (your original list) ──────
+        KeyEvent.KEYCODE_SHIFT_LEFT  -> "Shift-L"
         KeyEvent.KEYCODE_SHIFT_RIGHT -> "Shift-R"
-        KeyEvent.KEYCODE_CTRL_LEFT -> "Ctrl-L"
-        KeyEvent.KEYCODE_CTRL_RIGHT -> "Ctrl-R"
-        KeyEvent.KEYCODE_ALT_LEFT -> "Alt-L"
-        KeyEvent.KEYCODE_ALT_RIGHT -> "Alt-R"
-        KeyEvent.KEYCODE_SPACE -> "Space"
-        KeyEvent.KEYCODE_ESCAPE -> "Escape"
-        KeyEvent.KEYCODE_ENTER -> "Enter"
-        KeyEvent.KEYCODE_GRAVE -> "Grave"
-        KeyEvent.KEYCODE_TAB -> "Tab"
+        KeyEvent.KEYCODE_CTRL_LEFT   -> "Ctrl-L"
+        KeyEvent.KEYCODE_CTRL_RIGHT  -> "Ctrl-R"
+        KeyEvent.KEYCODE_ALT_LEFT    -> "Alt-L"
+        KeyEvent.KEYCODE_ALT_RIGHT   -> "Alt-R"
+
+        // ────── Common editing keys ──────
+        KeyEvent.KEYCODE_SPACE   -> "Space"
+        KeyEvent.KEYCODE_ESCAPE  -> "Escape"
+        KeyEvent.KEYCODE_ENTER   -> "Enter"
+        KeyEvent.KEYCODE_GRAVE   -> "Grave"
+        KeyEvent.KEYCODE_TAB     -> "Tab"
+
+        // ────── D-Pad ──────
         KeyEvent.KEYCODE_DPAD_UP -> "\u2191"
         KeyEvent.KEYCODE_DPAD_DOWN -> "\u2193"
         KeyEvent.KEYCODE_DPAD_LEFT -> "\u2190"
         KeyEvent.KEYCODE_DPAD_RIGHT -> "\u2192"
-        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "${keyCode - KeyEvent.KEYCODE_0}"
-        else -> (keyCode - KeyEvent.KEYCODE_A + 'A'.code).toChar().toString()
+
+        // ────── Gamepad face buttons ──────
+        KeyEvent.KEYCODE_BUTTON_A -> "A"
+        KeyEvent.KEYCODE_BUTTON_B -> "B"
+        KeyEvent.KEYCODE_BUTTON_X -> "X"
+        KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+
+        // ────── Bumpers ──────
+        KeyEvent.KEYCODE_BUTTON_L1 -> "LB"
+        KeyEvent.KEYCODE_BUTTON_R1 -> "RB"
+
+        // ────── Triggers (digital press) ──────
+        KeyEvent.KEYCODE_BUTTON_L2 -> "LT"
+        KeyEvent.KEYCODE_BUTTON_R2 -> "RT"
+
+        // ────── System / menu ──────
+        KeyEvent.KEYCODE_BUTTON_START  -> "Start"
+        KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+        KeyEvent.KEYCODE_BUTTON_MODE   -> "Guide"
+
+        // ────── Thumb-stick clicks ──────
+        KeyEvent.KEYCODE_BUTTON_THUMBL -> "LS"
+        KeyEvent.KEYCODE_BUTTON_THUMBR -> "RS"
+
+        // ────── Extra generic buttons (C, Z, numeric) ──────
+        KeyEvent.KEYCODE_BUTTON_C -> "C"
+        KeyEvent.KEYCODE_BUTTON_Z -> "Z"
+
+        KeyEvent.KEYCODE_BUTTON_1  -> "Btn1"
+        KeyEvent.KEYCODE_BUTTON_2  -> "Btn2"
+        KeyEvent.KEYCODE_BUTTON_3  -> "Btn3"
+        KeyEvent.KEYCODE_BUTTON_4  -> "Btn4"
+        KeyEvent.KEYCODE_BUTTON_5  -> "Btn5"
+        KeyEvent.KEYCODE_BUTTON_6  -> "Btn6"
+        KeyEvent.KEYCODE_BUTTON_7  -> "Btn7"
+        KeyEvent.KEYCODE_BUTTON_8  -> "Btn8"
+        KeyEvent.KEYCODE_BUTTON_9  -> "Btn9"
+        KeyEvent.KEYCODE_BUTTON_10 -> "Btn10"
+        KeyEvent.KEYCODE_BUTTON_11 -> "Btn11"
+        KeyEvent.KEYCODE_BUTTON_12 -> "Btn12"
+        KeyEvent.KEYCODE_BUTTON_13 -> "Btn13"
+        KeyEvent.KEYCODE_BUTTON_14 -> "Btn14"
+        KeyEvent.KEYCODE_BUTTON_15 -> "Btn15"
+        KeyEvent.KEYCODE_BUTTON_16 -> "Btn16"
+
+        // ────── Numeric keypad (0-9) ──────
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
+            "${keyCode - KeyEvent.KEYCODE_0}"
+
+        // ────── Letters A-Z (fallback) ──────
+        else -> {
+            // Handles KEYCODE_A .. KEYCODE_Z automatically
+            if (keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
+                (keyCode - KeyEvent.KEYCODE_A + 'A'.code).toChar().toString()
+            } else {
+                // Unknown key → show its raw code (helps debugging)
+                "Key$keyCode"
+            }
+        }
     }
 }

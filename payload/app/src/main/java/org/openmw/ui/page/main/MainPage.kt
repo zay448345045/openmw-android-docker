@@ -98,6 +98,7 @@ import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
 import org.openmw.ui.page.mod.readModValues
 import org.openmw.utils.MToast
+import org.openmw.utils.UqmDownloads
 import org.openmw.utils.stringRes
 import org.openmw.utils.updateConsoleOutput
 import java.io.File
@@ -208,6 +209,9 @@ fun MainPage(
                                 OpenMW()
                             }
                             ModValuesList(modValues)
+                        }
+                        "UQM" -> {
+                            UqmDownloads()
                         }
                     }
                 }

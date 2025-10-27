@@ -201,7 +201,7 @@ fun BarOptions (context: Context) {
     val settingsFile = File(SETTINGS_FILE)
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
 
-    if (UIStateManager.isAppLoggingEnabled) {
+    if (isAppLoggingEnabled) {
         IconButton(onClick = { isTabExpanded = !isTabExpanded }) {
             Icon(
                 imageVector = if (isTabExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -228,20 +228,20 @@ fun BarOptions (context: Context) {
         expanded = expanded,
         onDismissRequest = { expanded = false },
     ) {
+        DropdownMenuItem(
+            text = { Text(stringRes(R.string.env_args), color = Color.White) },
+            onClick = {
+                "".moeDialog(
+                    title = stringRes(R.string.env_args),
+                    content = {
+                        CommandLineInputScreen(context)
+                    },
+                    confirmLabel = stringRes(R.string.close),
+                    onConfirm = {}
+                )
+            }
+        )
         if (codeGroupOption == "OpenMW") {
-            DropdownMenuItem(
-                text = { Text(stringRes(R.string.env_args), color = Color.White) },
-                onClick = {
-                    "".moeDialog(
-                        title = stringRes(R.string.env_args),
-                        content = {
-                            CommandLineInputScreen(context)
-                        },
-                        confirmLabel = stringRes(R.string.close),
-                        onConfirm = {}
-                    )
-                }
-            )
             DropdownMenuItem(
                 text = {
                     val navmeshFile = File("${Constants.USER_FILE_STORAGE}/navmesh.db")

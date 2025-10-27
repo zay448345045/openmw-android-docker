@@ -115,6 +115,7 @@ object UIStateManager {
     var tempCodeGroup by mutableStateOf("OpenMW")
     val gameList = arrayOf("OpenMW", "Dethrace", "UQM")
     var uqmVersion by mutableStateOf("8.3.0")
+    var uqmJNI by mutableStateOf(false)
     val userUI by derivedStateOf {
         "${Constants.USER_FILE_STORAGE}/${tempCodeGroup}/ui"
     }
@@ -368,6 +369,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
     }
 
     val additionalKeys = listOf(
+        // ----- Original list -----
         KeyEvent.KEYCODE_SHIFT_LEFT,
         KeyEvent.KEYCODE_SHIFT_RIGHT,
         KeyEvent.KEYCODE_CTRL_LEFT,
@@ -378,11 +380,57 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
         KeyEvent.KEYCODE_ESCAPE,
         KeyEvent.KEYCODE_ENTER,
         KeyEvent.KEYCODE_GRAVE,
-        KeyEvent.KEYCODE_TAB,
+        KeyEvent.KEYCODE_TAB
+    ).filter { keyCode -> keyCode !in allUsedKeys }
+
+    val virtualController = listOf(
         KeyEvent.KEYCODE_DPAD_UP,
         KeyEvent.KEYCODE_DPAD_DOWN,
         KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+
+        // ----- Game-controller face buttons -----
+        KeyEvent.KEYCODE_BUTTON_A,      // A (bottom)
+        KeyEvent.KEYCODE_BUTTON_B,      // B (right)
+        KeyEvent.KEYCODE_BUTTON_X,      // X (left)
+        KeyEvent.KEYCODE_BUTTON_Y,      // Y (top)
+
+        // ----- Bumpers & Triggers -----
+        KeyEvent.KEYCODE_BUTTON_L1,     // Left bumper
+        KeyEvent.KEYCODE_BUTTON_R1,     // Right bumper
+        KeyEvent.KEYCODE_BUTTON_L2,     // Left trigger (analog)
+        KeyEvent.KEYCODE_BUTTON_R2,     // Right trigger (analog)
+
+        // ----- System / menu buttons -----
+        KeyEvent.KEYCODE_BUTTON_START,  // Start / Menu
+        KeyEvent.KEYCODE_BUTTON_SELECT, // Select / Back
+        KeyEvent.KEYCODE_BUTTON_MODE,   // “Home” / “Guide” on some controllers
+
+        // ----- Thumb-stick buttons (press) -----
+        KeyEvent.KEYCODE_BUTTON_THUMBL, // Left stick press
+        KeyEvent.KEYCODE_BUTTON_THUMBR, // Right stick press
+
+        // ----- Extra generic gamepad buttons (often used for “C”, “Z”, etc.) -----
+        KeyEvent.KEYCODE_BUTTON_C,
+        KeyEvent.KEYCODE_BUTTON_Z,
+
+        // ----- Numeric gamepad buttons (rarely used but part of the API) -----
+        KeyEvent.KEYCODE_BUTTON_1,
+        KeyEvent.KEYCODE_BUTTON_2,
+        KeyEvent.KEYCODE_BUTTON_3,
+        KeyEvent.KEYCODE_BUTTON_4,
+        KeyEvent.KEYCODE_BUTTON_5,
+        KeyEvent.KEYCODE_BUTTON_6,
+        KeyEvent.KEYCODE_BUTTON_7,
+        KeyEvent.KEYCODE_BUTTON_8,
+        KeyEvent.KEYCODE_BUTTON_9,
+        KeyEvent.KEYCODE_BUTTON_10,
+        KeyEvent.KEYCODE_BUTTON_11,
+        KeyEvent.KEYCODE_BUTTON_12,
+        KeyEvent.KEYCODE_BUTTON_13,
+        KeyEvent.KEYCODE_BUTTON_14,
+        KeyEvent.KEYCODE_BUTTON_15,
+        KeyEvent.KEYCODE_BUTTON_16
     ).filter { keyCode -> keyCode !in allUsedKeys }
 
     var showDialog by remember { mutableStateOf(false) }
@@ -552,10 +600,90 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     KeyEvent.KEYCODE_ENTER -> "Enter"
                                     KeyEvent.KEYCODE_GRAVE -> "`"
                                     KeyEvent.KEYCODE_TAB -> "Tab"
+                                    else -> keyCode.toString()
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(Color.LightGray, shape = CircleShape)
+                                        .clickable {
+                                            onKeySelected(keyCode)
+                                            showDialog = false
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = key,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color.White, thickness = 1.dp, modifier = Modifier.padding(vertical = 16.dp))
+                    Text(
+                        text = stringResource(R.string.select_a_controller_button),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                    virtualController.chunked(5).forEach { rowKeys ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowKeys.forEach { keyCode ->
+                                val key = when (keyCode) {
                                     KeyEvent.KEYCODE_DPAD_UP -> "\u2191"
                                     KeyEvent.KEYCODE_DPAD_DOWN -> "\u2193"
                                     KeyEvent.KEYCODE_DPAD_LEFT -> "\u2190"
                                     KeyEvent.KEYCODE_DPAD_RIGHT -> "\u2192"
+                                    // ────── Gamepad face buttons ──────
+                                    KeyEvent.KEYCODE_BUTTON_A -> "A"
+                                    KeyEvent.KEYCODE_BUTTON_B -> "B"
+                                    KeyEvent.KEYCODE_BUTTON_X -> "X"
+                                    KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+
+                                    // ────── Bumpers ──────
+                                    KeyEvent.KEYCODE_BUTTON_L1 -> "LB"
+                                    KeyEvent.KEYCODE_BUTTON_R1 -> "RB"
+
+                                    // ────── Triggers (digital press) ──────
+                                    KeyEvent.KEYCODE_BUTTON_L2 -> "LT"
+                                    KeyEvent.KEYCODE_BUTTON_R2 -> "RT"
+
+                                    // ────── System / menu ──────
+                                    KeyEvent.KEYCODE_BUTTON_START  -> "Start"
+                                    KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+                                    KeyEvent.KEYCODE_BUTTON_MODE   -> "Guide"
+
+                                    // ────── Thumb-stick clicks ──────
+                                    KeyEvent.KEYCODE_BUTTON_THUMBL -> "LS"
+                                    KeyEvent.KEYCODE_BUTTON_THUMBR -> "RS"
+
+                                    // ────── Extra generic buttons (C, Z, numeric) ──────
+                                    KeyEvent.KEYCODE_BUTTON_C -> "C"
+                                    KeyEvent.KEYCODE_BUTTON_Z -> "Z"
+
+                                    KeyEvent.KEYCODE_BUTTON_1  -> "Btn1"
+                                    KeyEvent.KEYCODE_BUTTON_2  -> "Btn2"
+                                    KeyEvent.KEYCODE_BUTTON_3  -> "Btn3"
+                                    KeyEvent.KEYCODE_BUTTON_4  -> "Btn4"
+                                    KeyEvent.KEYCODE_BUTTON_5  -> "Btn5"
+                                    KeyEvent.KEYCODE_BUTTON_6  -> "Btn6"
+                                    KeyEvent.KEYCODE_BUTTON_7  -> "Btn7"
+                                    KeyEvent.KEYCODE_BUTTON_8  -> "Btn8"
+                                    KeyEvent.KEYCODE_BUTTON_9  -> "Btn9"
+                                    KeyEvent.KEYCODE_BUTTON_10 -> "Btn10"
+                                    KeyEvent.KEYCODE_BUTTON_11 -> "Btn11"
+                                    KeyEvent.KEYCODE_BUTTON_12 -> "Btn12"
+                                    KeyEvent.KEYCODE_BUTTON_13 -> "Btn13"
+                                    KeyEvent.KEYCODE_BUTTON_14 -> "Btn14"
+                                    KeyEvent.KEYCODE_BUTTON_15 -> "Btn15"
+                                    KeyEvent.KEYCODE_BUTTON_16 -> "Btn16"
                                     else -> keyCode.toString()
                                 }
                                 Box(

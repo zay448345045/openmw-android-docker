@@ -114,57 +114,6 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
-@Composable
-fun PathCorrectorDialog(
-    changes: Map<String, String>,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(text = stringResource(R.string.confirm_changes))
-            }
-        },
-        text = {
-            if (changes.isNotEmpty()) {
-                Column {
-                    Text(text = stringResource(R.string.the_following_changes_will_be_made))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyColumn {
-                        items(changes.entries.toList()) { (oldLine, newLine) ->
-                            Text(text = "$oldLine -> $newLine")
-                        }
-                    }
-                }
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Text(text = stringResource(R.string.no_changes_required), color = Color.Green, fontSize = 20.sp)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Icon(Icons.Default.CheckCircle, contentDescription = "Checkmark", tint = Color.Green, modifier = Modifier.size(48.dp))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = changes.isNotEmpty()) {
-                Text(stringRes(R.string.btn_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringRes(R.string.btn_cancel))
-            }
-        }
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, InternalCoroutinesApi::class)
 @Composable
 private fun ModTabRow(
@@ -334,18 +283,6 @@ fun ModValuesList(
 
     var showSearchDialog by viewModel.showSearchDialog
 
-    // Launch the app
-    // var launchFloatingActionButton by viewModel.launchFloatingActionButton
-
-    // val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
-
-    /*val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
-    val image: Painter = when (codeGroupOption) {
-        "OpenMW" -> painterResource(id = R.drawable.ic_launcher_foreground)
-        "UQM" -> painterResource(id = R.drawable.dreadnought_big_004)
-        else -> painterResource(id = R.drawable.ic_launcher_foreground)
-    }*/
-
     val coroutineScope = rememberCoroutineScope()
     var highlightedCardId by remember { mutableStateOf<Int?>(null) }
     val translationChecked by GameFilesPreferences.loadTranslationState(context).collectAsState(initial = false)
@@ -363,18 +300,6 @@ fun ModValuesList(
 
     // Reload the mod values and update the UI
     categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
-
-    val infiniteTransition = rememberInfiniteTransition(label = "")
-    /*val pulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.01f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 500
-            ),
-            repeatMode = RepeatMode.Reverse
-        ), label = ""
-    )*/
 
     Column {
         Row(
