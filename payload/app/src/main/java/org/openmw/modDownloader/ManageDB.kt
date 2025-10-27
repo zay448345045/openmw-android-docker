@@ -165,6 +165,29 @@ interface ModDao {
         _insertAll(mods)
     }
 
+    @Query("SELECT * FROM mods WHERE slug IN (:slugs)")
+    suspend fun getModsBySlugs(slugs: List<String>): List<ModDesc>
+
+
+    @Transaction
+    suspend fun insertOrAppendMods(mods: List<ModDesc>) {
+        val existingMods = getModsBySlugs(mods.map { it.slug }).associateBy { it.slug }
+
+        val mergedMods = mods.map { newMod ->
+            val existing = existingMods[newMod.slug]
+            if (existing != null) {
+                newMod.copy(
+                    onLists = (existing.onLists + newMod.onLists).distinct()
+                )
+            } else {
+                newMod
+            }
+        }
+
+        insertOrReplace(mergedMods)
+    }
+
+
     @Transaction
     suspend fun insertOnlyNewMods(mods: List<ModDesc>): InsertResult {
         val existingSlugs = getAllModSlugs().toSet()
@@ -177,6 +200,9 @@ interface ModDao {
             duplicateCount = duplicates.size
         )
     }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrReplace(mods: List<ModDesc>)
 
     @Query("SELECT slug FROM mods")
     suspend fun getAllModSlugs(): List<String>

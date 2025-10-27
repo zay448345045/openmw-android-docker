@@ -508,6 +508,12 @@ fun SSOHome() {
 fun availableModLists(modDao: ModDao) {
     var expanded by remember { mutableStateOf(false) }
 
+    // Get all available lists (hardcoded + JSON)
+    val allAvailableLists = getAllAvailableLists(modDao)
+
+    // Filter out lists with "-wip" in their name
+    val filteredLists = allAvailableLists.filter { !it.contains("-wip") }
+
     // Collect all mods as state
     val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
 
@@ -544,8 +550,8 @@ fun availableModLists(modDao: ModDao) {
                     disabledContainerColor = Color.Gray,
                     disabledContentColor = Color.DarkGray
                 ),
-                shape = RoundedCornerShape(12.dp), // Rounded corners with 12dp radius
-                border = BorderStroke(1.dp, gold) // Optional border
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, gold)
             ) {
                 Text(modList)
             }
@@ -558,7 +564,7 @@ fun availableModLists(modDao: ModDao) {
                 .background(customColor)
                 .border(1.dp, Color.White)
         ) {
-            availableLists.forEach { option ->
+            filteredLists.forEach { option ->
                 val count = modCounts[option] ?: 0
                 val sizeForThisListKb = mods
                     .filter { it.onLists.contains(option) }
@@ -575,7 +581,13 @@ fun availableModLists(modDao: ModDao) {
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text("$option (Mods: $count)")
+                            // Highlight custom lists from JSON files
+                            val isCustomList = option !in availableLists
+
+                            Text(
+                                text = if (isCustomList) "📁 $option (Mods: $count)" else "$option (Mods: $count)",
+                                color = if (isCustomList) Color(0xFF4CAF50) else Color.White
+                            )
                             Text(
                                 "Download Size: ${formatSize(sizeForThisListKb)}",
                                 style = MaterialTheme.typography.labelSmall
@@ -594,6 +606,24 @@ fun availableModLists(modDao: ModDao) {
                 )
             }
         }
+    }
+}
+
+// Add this function to get all available lists (hardcoded + JSON)
+@Composable
+fun getAllAvailableLists(modDao: ModDao): List<String> {
+
+    // Collect all mods to extract lists from JSON files
+    val mods by modDao.getAllModsFlow().collectAsState(initial = emptyList())
+
+    // Extract unique list names from all mods
+    val jsonLists = remember(mods) {
+        mods.flatMap { it.onLists }.distinct()
+    }
+
+    // Combine and remove duplicates
+    return remember(mods) {
+        (availableLists + jsonLists).distinct().sorted()
     }
 }
 

@@ -511,6 +511,7 @@ object ModListManager {
 
         val modDao = ModDatabase.getDatabase(applicationContext).modDao()
 
+        // Process online mod lists
         for (modList in availableLists) {
             try {
                 val url = URL("https://modding-openmw.com/lists/$modList/json")
@@ -534,17 +535,65 @@ object ModListManager {
 
                 try {
                     modDao.insertOnlyNewMods(filteredModList)
-
-                    //addCustomLog("${filteredModList}}", textSize = 10, textColor = Color.Green)
-
+                    allFilteredMods.addAll(filteredModList) // This was missing!
                 } catch (e: Exception) {
                     Log.w("ModListManager", "Partial failure processing Nexus data for $modList: ${e.message}")
                     addCustomLog("Partial failure processing Nexus data for $modList: ${e.message}", textSize = 10, textColor = Color.Yellow)
                 }
-                allFilteredMods
             } catch (e: Exception) {
                 Log.e("ModListManager", "Critical error loading mod list $modList: ${e.message}")
             }
+        }
+
+        // Process local JSON files - FIXED PATH
+        val directory = File("${Constants.USER_FILE_STORAGE}/OpenMW")
+
+        // Debug logging
+        Log.d("ModListManager", "Looking for custom lists in: ${directory.absolutePath}")
+        Log.d("ModListManager", "Directory exists: ${directory.exists()}")
+        Log.d("ModListManager", "Is directory: ${directory.isDirectory}")
+
+        if (directory.exists() && directory.isDirectory) {
+            val jsonFiles = directory.listFiles { _, name -> name.endsWith(".json") }
+            Log.d("ModListManager", "Found ${jsonFiles?.size ?: 0} JSON files")
+
+            jsonFiles?.forEach { file ->
+                Log.d("ModListManager", "Processing file: ${file.name}")
+                try {
+                    val jsonText = file.readText()
+                    Log.d("ModListManager", "File content length: ${jsonText.length}")
+
+                    val modListData = json.decodeFromString<List<ModDesc>>(jsonText)
+                    Log.d("ModListManager", "Parsed ${modListData.size} mods from ${file.name}")
+
+                    val filteredModList = modListData
+                        .filter { it.name !in blockedModNames }
+                        .map { modDesc ->
+                            val finalModId = when {
+                                modDesc.url.contains("nexusmods.com/morrowind/mods/") -> {
+                                    modDesc.url
+                                        .substringAfter("mods/")
+                                        .substringBefore("?")
+                                        .trim()
+                                        .toIntOrNull()
+                                }
+                                else -> (100000..999999).random()
+                            }
+                            modDesc.copy(modId = finalModId.toString())
+                        }
+
+                    Log.d("ModListManager", "Filtered to ${filteredModList.size} mods")
+                    modDao.insertOrAppendMods(filteredModList)
+                    allFilteredMods.addAll(filteredModList)
+                    Log.d("ModListManager", "Successfully processed ${file.name}")
+
+                } catch (e: Exception) {
+                    Log.e("ModListManager", "Error processing local file ${file.name}: ${e.message}")
+                    e.printStackTrace()
+                }
+            }
+        } else {
+            Log.w("ModListManager", "Directory does not exist or is not a directory: ${directory.absolutePath}")
         }
 
         return@withContext allFilteredMods
