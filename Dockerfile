@@ -87,7 +87,7 @@ ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions -flto=thin"
 ENV LDFLAGS="-fPIC -Wl,--undefined-version -flto=thin -fuse-ld=lld"
 
 ENV COMMON_CMAKE_ARGS \
-  "-DCMAKE_TOOLCHAIN_FILE=/root/Android/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
+  "-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
   "-DANDROID_ABI=${ABI}" \
   "-DANDROID_PLATFORM=${API}" \
   "-DANDROID_STL=c++_shared" \
