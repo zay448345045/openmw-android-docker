@@ -233,15 +233,15 @@ RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VE
     make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
 
 # Setup FFMPEG_VERSION
-RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | tar -xjf - -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/ffmpeg-${FFMPEG_VERSION} && cd $_ && \
+RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | tar -xjf - -C ${HOME}/src/
+RUN mkdir -p ${HOME}/src/ffmpeg-${FFMPEG_VERSION} && cd $_ && \
     ${HOME}/src/ffmpeg-${FFMPEG_VERSION}/configure \
         --disable-asm \
         --disable-optimizations \
         --target-os=android \
         --enable-cross-compile \
         --cross-prefix=${TOOLCHAIN}/bin/llvm- \
-        --cc=${NDK_TRIPLET}${API}-clang \
+        --cc=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
         --arch=arm64 \
         --cpu=armv8-a \
         --prefix=${PREFIX} \
