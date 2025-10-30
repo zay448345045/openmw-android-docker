@@ -43,7 +43,9 @@ RUN mkdir -p ${HOME}/src
 ENV PREFIX=/root/prefix
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+
+# Set global path
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
 
 # Setup sdkmanager and all tools
 ENV ANDROID_HOME=/root/Android
@@ -52,7 +54,6 @@ RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 #Setup ICU for the Host
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/ndk/${NDK_VERSION}/:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
 
 #Setup Python for the Host
 RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.4.tar.xz && \
@@ -98,8 +99,6 @@ ENV COMMON_CMAKE_ARGS \
   "-DCMAKE_DEBUG_POSTFIX=" \
   "-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
   "-DCMAKE_FIND_ROOT_PATH=${PREFIX}" \
-  "-DCMAKE_CXX_COMPILER=${NDK_TRIPLET}${API}-clang++" \
-  "-DCMAKE_CC_COMPILER=${NDK_TRIPLET}${API}-clang" \
   "-DHAVE_LD_VERSION_SCRIPT=OFF"
 
 ENV COMMON_AUTOCONF_FLAGS="--enable-static --disable-shared --prefix=${PREFIX} --host=${NDK_TRIPLET}${API}"
@@ -301,6 +300,9 @@ RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
 
 # Setup MYGUI
 RUN wget -c https://github.com/MyGUI/mygui/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
+    cd ${HOME}/src/mygui-MyGUI${MYGUI_VERSION} && \
+    sed -i 's/using unicode_char = uint32;/using unicode_char = char32_t;/g' MyGUIEngine/include/MyGUI_UString.h && \
+    sed -i 's/using code_point = uint16;/using code_point = char16_t;/g' MyGUIEngine/include/MyGUI_UString.h && \
     mkdir -p ${HOME}/src/mygui-MyGUI${MYGUI_VERSION}/build && cd $_ && \
     cmake ../ \
         ${COMMON_CMAKE_ARGS} \
@@ -330,18 +332,18 @@ RUN wget -c https://github.com/luaJit/LuaJIT/archive/v${LUAJIT_VERSION}.tar.gz -
     TARGET_CFLAGS="${CFLAGS}" \
     PREFIX=${PREFIX} \
     CROSS=${TOOLCHAIN}/bin/llvm- \
-    STATIC_CC=${NDK_TRIPLET}${API}-clang \
-    DYNAMIC_CC="${NDK_TRIPLET}${API}-clang -fPIC" \
-    TARGET_LD=${NDK_TRIPLET}${API}-clang && \
+    STATIC_CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
+    DYNAMIC_CC="${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang -fPIC" \
+    TARGET_LD=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang && \
     make install \
     HOST_CC='gcc -m64' \
     CFLAGS= \
     TARGET_CFLAGS="${CFLAGS}" \
     PREFIX=${PREFIX} \
     CROSS=${TOOLCHAIN}/bin/llvm- \
-    STATIC_CC=${NDK_TRIPLET}${API}-clang \
-    DYNAMIC_CC="${NDK_TRIPLET}${API}-clang -fPIC" \
-    TARGET_LD=${NDK_TRIPLET}${API}-clang
+    STATIC_CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
+    DYNAMIC_CC="${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang -fPIC" \
+    TARGET_LD=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
 
 RUN rm ${PREFIX}/lib/libluajit*.so*
 
@@ -379,7 +381,7 @@ RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     make -j $(nproc)
 RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /
 
-RUN cd /root/src && git clone --branch Android --single-branch https://github.com/Duron27/dethrace.git
+RUN cd /root/src && git clone --branch Android --single-branch --recurse-submodules https://github.com/Duron27/dethrace.git
 RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
@@ -387,7 +389,7 @@ RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
         -DDETHRACE_PLATFORM_SDL2=ON \
         -DSDL2_INCLUDE_DIR=/root/prefix/include \
         -DSDL2_LIBRARY=/root/prefix/lib/libSDL2.so && \
-        make -j$(nproc)
+    make -j$(nproc)
 RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /
 
 # Setup LIBCOLLADA_VERSION
@@ -408,7 +410,11 @@ RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSI
     make -j $(nproc) && make install
 
 # Setup Delta Plugin
-RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
+RUN cd root/src && \
+    git clone https://gitlab.com/bmwinger/delta-plugin && \
+    cd delta-plugin && \
+    git checkout 9c40703c7481635ebfc0933941e88c36a8c8b282 && \
+    cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
@@ -479,7 +485,7 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
-RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
+#RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
 # change post processing window size for android
@@ -554,7 +560,7 @@ RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN RANDOM_NUM=$RANDOM && \
     echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
     sed -i "s/val RANDOM_NUM = \".*\"/val RANDOM_NUM = \\\"$APP_VERSION-$RANDOM_NUM\\\"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
-RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_FULL_VERSION}\"/g" /root/payload/app/build.gradle.kts
+RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"$(grep 'Pkg.Revision' ${ANDROID_NDK}/source.properties | cut -d'=' -f2)\"/g" /root/payload/app/build.gradle.kts
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
@@ -563,7 +569,7 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r New_Launcher.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
 RUN cd /root/payload/ && ./gradlew assembleDebug
