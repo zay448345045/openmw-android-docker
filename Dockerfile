@@ -1,8 +1,13 @@
 # syntax=docker/dockerfile:labs
-FROM fedora:43 as build
+FROM fedora:43 AS build
 
 #Set build type : release, RelWithDebInfo, debug
 ENV BUILD_TYPE=release
+ARG APP_VERSION=Alpha
+ARG NDK_VERSION=r29
+ENV API=24
+ENV ABI=arm64-v8a
+ENV ARCH=aarch64
 
 # App versions - change settings here
 ARG LIBJPEG_TURBO_VERSION=3.1.0
@@ -24,34 +29,36 @@ ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
 ARG OPENMW_VERSION=98973426a4d2ee16abcf20c320a06c3119cbd679
-ARG NDK_VERSION=r29
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
-# NDK 29 29.0.13113456
-# Version of Release
-ARG APP_VERSION=Alpha
+
+# NDK Settings
+ENV NDK_TRIPLET=${ARCH}-linux-android
+ENV TOOLCHAIN=/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64
+ENV NDK_SYSROOT=${TOOLCHAIN}/sysroot/
+ENV ANDROID_SYSROOT=${TOOLCHAIN}/sysroot/
+ENV ANDROID_NDK=/root/Android/ndk/${NDK_VERSION}/
+ENV ANDROID_HOME=/root/Android
+ENV PREFIX=/root/prefix
+
+RUN mkdir -p ${HOME}/{prefix,src}
 
 RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which libvorbis-devel.x86_64 openal-soft-devel.x86_64 \
     libogg-devel.x86_64 libpng-devel.x86_64 zlib-devel wget python-devel doxygen nano gcc-c++ libxcb-devel git java-${JAVA_VERSION}-openjdk-devel cmake patch SDL2 SDL2-devel \
     mingw32-gcc mingw32-gcc-c++ mingw32-binutils mingw32-crt mingw32-winpthreads mingw32-openal mingw32-SDL2 mingw32-zlib mingw32-libpng jq
 
-RUN mkdir -p ${HOME}/prefix
-RUN mkdir -p ${HOME}/src
-
-# Set the installation Dir
-ENV PREFIX=/root/prefix
-RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
+# Setup the NDK
 RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android
 
 # Set global path
 ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
 
 # Setup sdkmanager and all tools
-ENV ANDROID_HOME=/root/Android
 RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
 RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 
 #Setup ICU for the Host
+RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
 
 #Setup Python for the Host
@@ -61,24 +68,6 @@ RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.
     ./configure --prefix=${HOME}/src/python-host-install && \
     make -j$(nproc) && make install
 
-# NDK Settings
-ENV API=24
-ENV ABI=arm64-v8a
-ENV ARCH=aarch64
-ENV NDK_TRIPLET=${ARCH}-linux-android
-ENV TOOLCHAIN=/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64
-ENV NDK_SYSROOT=${TOOLCHAIN}/sysroot/
-ENV ANDROID_SYSROOT=${TOOLCHAIN}/sysroot/
- # ANDROID_NDK is needed for SDL2 cmake
-ENV ANDROID_NDK=/root/Android/ndk/${NDK_VERSION}/
-ENV AR=${TOOLCHAIN}/bin/llvm-ar
-ENV LD=${TOOLCHAIN}/bin/ld
-ENV RANLIB=${TOOLCHAIN}/bin/llvm-ranlib
-ENV STRIP=${TOOLCHAIN}/bin/llvm-strip
-ENV CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
-ENV CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++
-ENV clang=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang
-ENV clang++=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++
 ENV PKG_CONFIG_LIBDIR=${PREFIX}/lib/pkgconfig
 
 # Global C, CXX and LDFLAGS
@@ -86,41 +75,46 @@ ENV CFLAGS="-fPIC -O3 -flto=thin"
 ENV CXXFLAGS="-fPIC -O3 -frtti -fexceptions -flto=thin"
 ENV LDFLAGS="-fPIC -Wl,--undefined-version -flto=thin -fuse-ld=lld"
 
-ENV COMMON_CMAKE_ARGS \
-  "-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
-  "-DANDROID_ABI=${ABI}" \
-  "-DANDROID_PLATFORM=${API}" \
-  "-DANDROID_STL=c++_shared" \
-  "-DANDROID_CPP_FEATURES=" \
-  "-DANDROID_ALLOW_UNDEFINED_VERSION_SCRIPT_SYMBOLS=ON" \
-  "-DCMAKE_BUILD_TYPE=$BUILD_TYPE" \
-  "-DCMAKE_C_FLAGS=-I${PREFIX}" \
-  "-DCMAKE_DEBUG_POSTFIX=" \
-  "-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
-  "-DCMAKE_FIND_ROOT_PATH=${PREFIX}" \
-  "-DHAVE_LD_VERSION_SCRIPT=OFF"
+ENV COMMON_AUTOCONF_FLAGS="--enable-static \
+  --disable-shared \
+  --prefix=${PREFIX} \
+  --host=${NDK_TRIPLET}${API} \
+  CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
+  CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++"
 
-ENV COMMON_AUTOCONF_FLAGS="--enable-static --disable-shared --prefix=${PREFIX} --host=${NDK_TRIPLET}${API}"
+ENV NDK_BUILD_FLAGS]="NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_PLATFORM=${API} APP_ABI=${ABI}"
 
-ENV NDK_BUILD_FLAGS \
-    "NDK_PROJECT_PATH=." \
-    "APP_BUILD_SCRIPT=./Android.mk" \
-    "APP_PLATFORM=${API}" \
-    "APP_ABI=${ABI}"
+ENV COMMON_CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VERSION}/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=${ABI} \
+  -DANDROID_PLATFORM=${API} \
+  -DANDROID_STL=c++_shared \
+  -DANDROID_CPP_FEATURES= \
+  -DANDROID_ALLOW_UNDEFINED_VERSION_SCRIPT_SYMBOLS=ON \
+  -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
+  -DCMAKE_C_FLAGS=-I${PREFIX} \
+  -DCMAKE_DEBUG_POSTFIX= \
+  -DCMAKE_INSTALL_PREFIX=${PREFIX} \
+  -DCMAKE_FIND_ROOT_PATH=${PREFIX} \
+  -DHAVE_LD_VERSION_SCRIPT=OFF"
 
 # Setup Python for Android
 RUN cd ${HOME}/src/Python-3.13.4 && make clean && rm -rf Modules/_hacl/*.o Modules/_hacl/*.a
 RUN cd ${HOME}/src/Python-3.13.4 && \
+    CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
+    CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++ \
     ./configure \
-  --host=aarch64-linux-android \
-  --build=x86_64-linux-gnu \
-  --prefix=/src/python-install \
-  --enable-shared \
-  --disable-ipv6 \
-  --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
-  ac_cv_file__dev_ptmx=no \
-  ac_cv_file__dev_ptc=no && \
-  make -j$(nproc)
+        --host=${NDK_TRIPLET} \
+        --build=x86_64-linux-gnu \
+        --prefix=${PREFIX}/android \
+        --enable-shared \
+        --disable-ipv6 \
+        --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
+        --with-sysroot=${NDK_SYSROOT} \
+        ac_cv_file__dev_ptmx=no \
+        ac_cv_file__dev_ptc=no \
+        ac_cv_func_posix_fallocate=no && \
+    make -j$(nproc) && \
+    make install
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
@@ -218,17 +212,15 @@ RUN wget -c https://github.com/kcat/openal-soft/archive/${OPENAL_VERSION}.tar.gz
         -DALSOFT_BACKEND_WAVE=OFF && \
     make -j $(nproc) && make install
 
-COPY --chmod=0755 patches /root/patches
-
 # Setup BOOST
 RUN wget -c https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.gz -O - | tar -xz -C $HOME/src/ && \
-    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/system/ -p1 -t -N < /root/patches/openmw/system.diff && \
-    patch -d ${HOME}/src/boost-${BOOST_VERSION}/libs/regex/ -p1 -t -N < /root/patches/openmw/regex.diff && \
     mkdir -p ${HOME}/src/boost-${BOOST_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
-        -DCMAKE_CXX_FLAGS=-I${HOME}/src/boost-${BOOST_VERSION}/libs/core/include/\ "${CXXFLAGS}" \
-        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry;system;regex" && \
-    make -j $(nproc) && make install && $RANLIB ${PREFIX}/lib/libboost_*.a
+        -DBOOST_INCLUDE_LIBRARIES="filesystem;program_options;iostreams;geometry" && \
+    make -j $(nproc) && make install
+RUN ${TOOLCHAIN}/bin/llvm-ar rc ${PREFIX}/lib/libboost_system.a $(find / -name "error_code.o" 2>/dev/null)
+RUN ${TOOLCHAIN}/bin/llvm-ar rc ${PREFIX}/lib/libboost_regex.a $(find / \( -name "posix_api.o" -o -name "regex.o" -o -name "regex_debug.o" -o -name "static_mutex.o" -o -name "wide_posix_api.o" \) 2>/dev/null)
+RUN ${TOOLCHAIN}/bin/llvm-ranlib ${PREFIX}/lib/libboost_{system,filesystem,program_options,iostreams,regex}.a
 
 # Setup FFMPEG_VERSION
 RUN wget -c http://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.bz2 -O - | tar -xjf - -C ${HOME}/src/
@@ -362,13 +354,14 @@ RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.
 
 RUN cd /root/src && git clone --branch ReAndroid --single-branch https://github.com/JHGuitarFreak/UQM-MegaMod.git
 #RUN mkdir -p /root/src/UQM-MegaMod/Linux && cd $_ && \
-#    CFLAGS="" CXXFLAGS="" LDFLAGS="" \
-#    CC="gcc" CXX="g++" LD="/usr/bin/ld" \
-#    PKG_CONFIG_LIBDIR="" \
 #    cmake .. \
 #        -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
 #        -DCMAKE_INSTALL_PREFIX=/usr/local \
 #        -DCMAKE_PREFIX_PATH="" \
+#        -DCMAKE_C_COMPILER=gcc \
+#        -DCMAKE_CXX_COMPILER=g++ \
+#        -DCMAKE_C_FLAGS="" \
+#        -DCMAKE_CXX_FLAGS="" \
 #        -DCMAKE_LIBRARY_PATH="/usr/lib64" \
 #        -DCMAKE_INCLUDE_PATH="" && \
 #    make -j $(nproc)
@@ -425,6 +418,8 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 #RUN aqt install-qt linux android 5.15.2 android --autodesktop
 #RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
+COPY --chmod=0755 patches/osg /root/patches/osg
+
 # Setup OPENSCENEGRAPH_VERSION
 RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
     mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/astc.patch && \
@@ -471,12 +466,12 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 
 # Setup OPENMW_VERSION (pick one, COPY or RUN wget)
 # For testing changes to openmw itself just clone openmw into the same folder dockerfile is in.
-#COPY --chmod=0755 openmw /root/src/openmw
 #COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 
 # Or you can enable this
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
+COPY --chmod=0755 patches/openmw /root/patches/openmw
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
@@ -484,7 +479,7 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
-#RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
+RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
 # change post processing window size for android
@@ -555,11 +550,11 @@ RUN cp "${SRC}/defaults.bin" "${DST}/openmw/"
 RUN cp "${SRC}/gamecontrollerdb.txt" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/settings.fallback.cfg" "${DST}/openmw/"
 RUN cp "${HOME}/payload/app/openmw.cfg" "${DST}/openmw/"
-RUN cp "${HOME}/payload/app/UMOhelper.sh" "${DST}/openmw/"
 RUN RANDOM_NUM=$RANDOM && \
     echo "${APP_VERSION}-${RANDOM_NUM}" >> ${DST}/resources/version && \
     sed -i "s/val RANDOM_NUM = \".*\"/val RANDOM_NUM = \\\"$APP_VERSION-$RANDOM_NUM\\\"/" /root/payload/app/src/main/java/org/openmw/utils/ManageAssets.kt
-RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"$(grep 'Pkg.Revision' ${ANDROID_NDK}/source.properties | cut -d'=' -f2)\"/g" /root/payload/app/build.gradle.kts
+RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"$(grep 'Pkg.Revision' /root/Android/android-ndk-${NDK_VERSION}/source.properties | cut -d'=' -f2 | tr -d '[:space:]')\"/g" /root/payload/app/build.gradle.kts && \
+    echo "NDK Version set to: $(grep 'Pkg.Revision' /root/Android/android-ndk-${NDK_VERSION}/source.properties | cut -d'=' -f2 | tr -d '[:space:]')"
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
