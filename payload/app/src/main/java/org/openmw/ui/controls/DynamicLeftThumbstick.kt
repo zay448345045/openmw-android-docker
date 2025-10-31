@@ -6,12 +6,14 @@ import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,12 +65,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +82,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import coil.compose.rememberAsyncImagePainter
+import coil.decode.GifDecoder
+import coil.request.ImageRequest
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
@@ -101,6 +110,7 @@ import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.controls.UIStateManager.updateButtonState
 import org.openmw.ui.overlay.getAnimations
 import org.openmw.utils.ColorPickerWheel
+import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getAutoRun
 import org.openmw.utils.GameFilesPreferences.getSelectedAnimation
@@ -129,15 +139,25 @@ fun ResizableDraggableThumbstick(
             repeatMode = RepeatMode.Restart
         ), label = ""
     )
+    val rotationThumb by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
     buttonState?.let { state ->
         var buttonSize by remember { mutableStateOf(state.size.dp) }
         var hexCode by remember { mutableStateOf(state.color) } // Set initial hex code directly from state
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = false)
         val offsetX by offsetXFlow.collectAsState()
         val offsetY by offsetYFlow.collectAsState()
         val scrollState = rememberScrollState()
         val stateSB = rememberScrollAreaState(scrollState)
+        val buttonUri = remember { mutableStateOf(state.uri) }
         val selectedAnimation by getSelectedAnimation(context).collectAsState(initial = "None")
         val autoMouseMode by loadAutoMouseMode(context).collectAsState(initial = "Hybrid")
         val autoRUN by getAutoRun(context).collectAsState(initial = true)
@@ -152,6 +172,20 @@ fun ResizableDraggableThumbstick(
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
         val controllerConnected = isControllerConnected(context)
         var isShiftPressed by remember { mutableStateOf(false) }
+        val painter: Painter? = state.uri?.let { uri ->
+            if (uri.toString().endsWith(".gif", ignoreCase = true)) {
+                // Use Coil's GIF decoder for animated GIFs
+                rememberAsyncImagePainter(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .decoderFactory(GifDecoder.Factory())
+                        .build()
+                )
+            } else {
+                // Regular image handling
+                rememberAsyncImagePainter(uri)
+            }
+        }
 
         // Update hexCode, buttonColor, and buttonAlpha to use the global color and alpha if globalColorChange is enabled
         LaunchedEffect(globalColorChange) {
@@ -190,6 +224,7 @@ fun ResizableDraggableThumbstick(
                 offsetY = offsetY,
                 color = hexCode,
                 alpha = buttonAlpha,
+                uri = buttonUri.value,
                 group = 1
             )
             updateButtonState(buttonState.id, updatedState)
@@ -254,14 +289,13 @@ fun ResizableDraggableThumbstick(
                     modifier = Modifier
                         .size(buttonSize)
                         .background(Color.Transparent)
-                        .border(2.dp, thumbColor, CircleShape)
+                        .border(2.dp, if (painter == null) thumbColor else Color.Transparent, CircleShape)
                         .align(Alignment.Center)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxSize()
-                            .border(2.dp, thumbColor, CircleShape)
                             .then(
                                 Modifier.pointerInput(Unit) {
                                     if (!configureControls) {
@@ -352,9 +386,25 @@ fun ResizableDraggableThumbstick(
                                         }
                                     }
                                 }
-
                             )
                     ) {
+                        if (painter != null) {
+                            Image(
+                                painter = painter,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .alpha(buttonAlpha)
+                                    .graphicsLayer(
+                                        rotationZ = if (editMode) rotationThumb else 0f
+                                    ),
+                                colorFilter = if (buttonTint) {
+                                    ColorFilter.tint(thumbColor)
+                                } else {
+                                    null
+                                }
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .size(25.dp)
@@ -373,7 +423,7 @@ fun ResizableDraggableThumbstick(
                                     thumbColor,
                                     shape = CircleShape
                                 )
-                                .border(2.dp, thumbColor, CircleShape)
+                                .border(if (painter == null) 2.dp else 0.dp, thumbColor, CircleShape)
                         )
                     }
                     // Small button at the top right outside the border, relative to buttonSize
@@ -620,6 +670,15 @@ fun ResizableDraggableThumbstick(
                                                         }
                                                         HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
                                                         Spacer(modifier = Modifier.height(16.dp))
+                                                        HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+
+                                                        CustomIconPickerButton(
+                                                            context = context,
+                                                            buttonId = 99,
+                                                            buttonUri = buttonUri,
+                                                            containerWidth = containerWidth,
+                                                            containerHeight = containerHeight
+                                                        )
 
                                                         Column(
                                                             horizontalAlignment = Alignment.CenterHorizontally,

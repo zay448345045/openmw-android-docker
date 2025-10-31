@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,11 +64,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +81,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import coil.compose.rememberAsyncImagePainter
+import coil.decode.GifDecoder
+import coil.request.ImageRequest
 import com.composables.core.ScrollArea
 import com.composables.core.Thumb
 import com.composables.core.VerticalScrollbar
@@ -104,6 +112,7 @@ import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.setSensitivityRT
 import org.openmw.utils.GameFilesPreferences.writeVirtualRightThumbstick
 import org.openmw.ui.view.currentDeviceRealSize
+import org.openmw.utils.CustomIconPickerButton
 import org.openmw.utils.fromHex
 import kotlin.math.roundToInt
 
@@ -125,16 +134,26 @@ fun ResizableDraggableRightThumbstick(
             repeatMode = RepeatMode.Restart
         ), label = ""
     )
+    val rotationThumb by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = ""
+    )
 
     buttonState?.let { state ->
         var buttonSize by remember { mutableStateOf(state.size.dp) }
         var hexCode by remember { mutableStateOf(state.color) }
         var buttonColor by remember { mutableStateOf(Color.fromHex(hexCode)) }
         var buttonAlpha by remember { mutableFloatStateOf(state.alpha) }
+        val buttonTint by GameFilesPreferences.loadButtonTint(context).collectAsState(initial = false)
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         var offset by remember { mutableStateOf(IntOffset.Zero) }
+        val buttonUri = remember { mutableStateOf(state.uri) }
         val density = LocalDensity.current
         val radiusPx = with(density) { (buttonSize / 2).toPx() }
         val isDragging = remember { mutableStateOf(false) }
@@ -152,6 +171,21 @@ fun ResizableDraggableRightThumbstick(
         var touchOffset by remember { mutableStateOf(initialOffset) }
         var showControlsPopup by remember { mutableStateOf(false) }
         val controllerConnected = isControllerConnected(context)
+        val painter: Painter? = state.uri?.let { uri ->
+            if (uri.toString().endsWith(".gif", ignoreCase = true)) {
+                // Use Coil's GIF decoder for animated GIFs
+                rememberAsyncImagePainter(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .decoderFactory(GifDecoder.Factory())
+                        .build()
+                )
+            } else {
+                // Regular image handling
+                rememberAsyncImagePainter(uri)
+            }
+        }
+
         val rightThumbColor =
             if (isDragging.value) Color.Red.copy(alpha = buttonAlpha) else buttonColor.copy(
                 alpha = buttonAlpha
@@ -164,6 +198,7 @@ fun ResizableDraggableRightThumbstick(
                 offsetY = offsetY.floatValue,
                 color = hexCode,
                 alpha = buttonAlpha,
+                uri = buttonUri.value,
                 group = 1
             )
             updateButtonState(98, updatedState)
@@ -222,7 +257,6 @@ fun ResizableDraggableRightThumbstick(
                 modifier = Modifier
                     .size(buttonSize)
                     .background(Color.Transparent)
-                    //.border(2.dp, Color.Red)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -254,17 +288,12 @@ fun ResizableDraggableRightThumbstick(
                                 }
                             } else Modifier
                         )
-                        .border(
-                            2.dp,
-                            if (isDragging.value) Color.Red else rightThumbColor,
-                            shape = CircleShape
-                        )
+                        .border(2.dp, if (painter == null) rightThumbColor else Color.Transparent, CircleShape)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxSize()
-                            .border(2.dp, rightThumbColor, CircleShape)
                             .then(
                                 if (!configureControls && !editMode) {
                                     Modifier.pointerInput(Unit) {
@@ -364,6 +393,23 @@ fun ResizableDraggableRightThumbstick(
                                 }
                             ),
                     ) {
+                        if (painter != null) {
+                            Image(
+                                painter = painter,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .alpha(buttonAlpha)
+                                    .graphicsLayer(
+                                        rotationZ = if (editMode) rotationThumb else 0f
+                                    ),
+                                colorFilter = if (buttonTint) {
+                                    ColorFilter.tint(rightThumbColor)
+                                } else {
+                                    null
+                                }
+                            )
+                        }
                         val density = LocalDensity.current.density
                         Box(
                             modifier = Modifier
@@ -385,11 +431,7 @@ fun ResizableDraggableRightThumbstick(
                                     rightThumbColor,
                                     shape = CircleShape
                                 )
-                                .border(
-                                    2.dp,
-                                    if (isDragging.value) Color.Red else rightThumbColor,
-                                    CircleShape
-                                )
+                                .border(2.dp, if (painter == null) rightThumbColor else Color.Transparent, CircleShape)
                         )
                     }
                     if (editMode) {
@@ -531,7 +573,7 @@ fun ResizableDraggableRightThumbstick(
                                                                             keyCode = 98,
                                                                             color = "aafdfffe",
                                                                             alpha = 0.25f,
-                                                                            uri = null,
+                                                                            uri = buttonUri.value,
                                                                             group = state.group
                                                                         )
 
@@ -647,6 +689,15 @@ fun ResizableDraggableRightThumbstick(
                                                         }
                                                         HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
                                                         Spacer(modifier = Modifier.height(16.dp))
+                                                        HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+
+                                                        CustomIconPickerButton(
+                                                            context = context,
+                                                            buttonId = 98,
+                                                            buttonUri = buttonUri,
+                                                            containerWidth = containerWidth,
+                                                            containerHeight = containerHeight
+                                                        )
 
                                                         Column(
                                                             horizontalAlignment = Alignment.CenterHorizontally,

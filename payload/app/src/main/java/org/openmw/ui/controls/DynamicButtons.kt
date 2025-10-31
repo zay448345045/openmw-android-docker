@@ -193,7 +193,7 @@ fun ResizableDraggableButton(
                 )
             } else {
                 // Regular image handling
-                rememberImagePainter(uri)
+                rememberAsyncImagePainter(uri)
             }
         }
         val buttonUri = remember { mutableStateOf(state.uri) } // Handling URI state
