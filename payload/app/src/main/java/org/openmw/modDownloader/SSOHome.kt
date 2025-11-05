@@ -99,7 +99,7 @@ import org.openmw.utils.stringRes
 
 object StatusInfo {
     var processing by mutableStateOf(false)
-    var activeMods by mutableStateOf(0)
+    var activeMods by mutableIntStateOf(0)
 }
 
 @Composable

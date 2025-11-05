@@ -559,7 +559,7 @@ fun FeaturesSwitches() {
     val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
     val isVibrationOn by GameFilesPreferences.loadVibrationState(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
-    val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = false)
+    val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = true)
     val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     var showDialog by remember { mutableStateOf(false) }

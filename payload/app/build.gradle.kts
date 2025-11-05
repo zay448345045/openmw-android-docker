@@ -12,7 +12,7 @@ plugins {
 
 android {
     namespace = "org.openmw"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.2.12479018"
     buildToolsVersion = "35.0.0"
 
@@ -20,9 +20,9 @@ android {
         applicationId = "com.alpha3.launcher"
         minSdk = 24
 
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
-        versionName = "2.7"
+        versionName = "2.7.1"
 
         ndk {
             //noinspection ChromeOsAbiSupport
@@ -54,6 +54,7 @@ android {
             externalNativeBuild {
                 cmake {
                     arguments(
+                        "-DANDROID_STL=c++_shared",
                         "-DCMAKE_CXX_FLAGS=-fvisibility=hidden",
                         "-fvisibility-inlines-hidden",
                         "-DCMAKE_VERBOSE_MAKEFILE=ON"
@@ -117,7 +118,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.concurrent.futures)
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2") // support some java8 features
+    coreLibraryDesugaring(libs.desugar.jdk.libs) // support some java8 features
 
     // compose
     implementation(libs.androidx.activity.compose)
@@ -130,30 +131,29 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
-    implementation("io.coil-kt:coil-gif:2.6.0")
+    implementation(libs.coil.gif)
     implementation(libs.reorderable)
     implementation(libs.colorpicker.compose)
 
     // compose adaptive
-    implementation("androidx.compose.material3.adaptive:adaptive:1.1.0")
-    implementation("androidx.compose.material3:material3-adaptive-navigation-suite:1.3.1")
-    implementation("androidx.compose.material3.adaptive:adaptive-layout:1.1.0")
-    implementation("androidx.compose.material3.adaptive:adaptive-navigation:1.1.0")
+    implementation(libs.androidx.compose.adaptive)
+    implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    implementation(libs.androidx.compose.adaptive.layout)
+    implementation(libs.androidx.compose.adaptive.navigation)
 
     // Hilt injector
-    implementation("com.google.dagger:hilt-android:2.56.2")
-    ksp("com.google.dagger:hilt-android-compiler:2.56.2")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.android.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     // data store
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore)
-    val okkvVersion = "1.3.5" // key-value storage framework (can use sharedprefs, mmkv or datastore)
-    implementation("com.github.heyanLE.okkv2:okkv2-core:$okkvVersion")
-    implementation("com.github.heyanLE.okkv2:okkv2-mmkv:$okkvVersion")
-    implementation("com.github.heyanLE.okkv2:okkv2-compose:$okkvVersion")
-    implementation("com.github.heyanLE.okkv2:okkv2-serialization:$okkvVersion")
+    implementation(libs.okkv2.core)
+    implementation(libs.okkv2.mmkv)
+    implementation(libs.okkv2.compose)
+    implementation(libs.okkv2.serialization)
 
     // web/parse
     implementation(libs.androidx.webkit)
@@ -167,26 +167,25 @@ dependencies {
     implementation(libs.relinker)
     implementation(libs.androidx.window)
     implementation(libs.apache.commons.compress)
-    implementation("com.nomanr:animate-compose:0.0.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
+    implementation(libs.animate.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     //implementation(libs.mosaic.runtime)
     implementation(libs.core)
     implementation(libs.xz)
     implementation(libs.org.eclipse.jgit)
-    implementation("com.google.mlkit:translate:17.0.3")
-    implementation("androidx.sqlite:sqlite-bundled:2.5.2")
-    implementation("com.google.accompanist:accompanist-pager:0.32.0")
-    implementation("com.google.accompanist:accompanist-pager-indicators:0.32.0")
-    implementation("com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.02")
-    implementation("com.github.junrar:junrar:v7.5.5")
-    implementation("net.lingala.zip4j:zip4j:2.11.5")
-    implementation("com.github.hzy3774:AndroidP7zip:v1.7.2")
+    implementation(libs.translate)
+    implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.accompanist.pager)
+    implementation(libs.accompanist.pager.indicators)
+    implementation(libs.x.zip.jbinding.xandroid)
+    implementation(libs.junrar)
+    implementation(libs.zip4j)
+    implementation(libs.androidp7zip)
 
     // rooms
-    val room_version = "2.7.2"
-    implementation("androidx.room:room-runtime:$room_version")
-    kapt("androidx.room:room-compiler:$room_version")  // Changed to kapt
-    implementation("androidx.room:room-ktx:$room_version")
+    implementation(libs.androidx.room.runtime)
+    kapt(libs.androidx.room.compiler)
+    implementation(libs.androidx.room.ktx.v272)
 
     // test
     testImplementation(libs.junit)

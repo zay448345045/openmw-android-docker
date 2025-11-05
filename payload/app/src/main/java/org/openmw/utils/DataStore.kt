@@ -430,7 +430,7 @@ object GameFilesPreferences {
     fun readAvoid16Bits(context: Context): Flow<Boolean> {
         return context.dataStore.data
             .map { preferences ->
-                preferences[AVOID_16_BITS_KEY] ?: false
+                preferences[AVOID_16_BITS_KEY] ?: true
             }
     }
 
