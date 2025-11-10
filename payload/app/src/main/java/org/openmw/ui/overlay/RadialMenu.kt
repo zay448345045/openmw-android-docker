@@ -184,6 +184,11 @@ fun ExpandableCircleButton() {
         }
     }
 
+    LaunchedEffect(isRadialMenuExpanded) {
+        Log.d("PieChart", "🔍 Global state changed: $isRadialMenuExpanded")
+        //Thread.dumpStack()
+    }
+
     LaunchedEffect(Unit) {
         val loadedButtons = loadAllButtons()
         allButtons.addAll(loadedButtons)
@@ -208,7 +213,11 @@ fun ExpandableCircleButton() {
             .size(size)
             .clip(CircleShape)
             .background(Color.Transparent)
-            .clickable { isRadialMenuExpanded = false },
+            .clickable {
+                Log.d("PieChart", "🔥 Line:212 isRadialMenuExpanded: $isRadialMenuExpanded")
+                isRadialMenuExpanded = false
+                Log.d("PieChart", "🔥 Line:214 isRadialMenuExpanded: $isRadialMenuExpanded")
+            },
         contentAlignment = Alignment.Center
     ) {
         if (isRadialMenuExpanded && !editMode) {
@@ -218,15 +227,21 @@ fun ExpandableCircleButton() {
                     sections = sections,
                     radius = radius,
                     onSectionClick = { index ->
-                        Log.d("PieChart", "Section clicked: $index")
+                        Log.d("PieChart", "🔥 onSectionClick: $index isRadialMenuExpanded: $isRadialMenuExpanded")
                         if (index == sections.size) {
+                            Log.d("PieChart", "Line 223")
                             showKeyDialog = true
                         } else {
+                            Log.d("PieChart", "📤 Invoking key")
                             sections[index].second.invoke()
                             isRadialMenuExpanded = false
+                            Log.d("PieChart", "🔒 isRadialMenuExpanded: ($isRadialMenuExpanded) Expected (false) Line: 228")
                         }
                     },
-                    onAddButtonClick = { showKeyDialog = true },
+                    onAddButtonClick = {
+                        Log.d("PieChart", "🔥 Line:232 isRadialMenuExpanded: $isRadialMenuExpanded")
+                        showKeyDialog = true
+                    },
                     onDeleteSection = ::deleteRadialButton
                 )
             } else {
@@ -249,7 +264,10 @@ fun ExpandableCircleButton() {
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
                         Button(
-                            onClick = { showKeyDialog = true },
+                            onClick = {
+                                Log.d("PieChart", "🔥 Line:258 isRadialMenuExpanded: $isRadialMenuExpanded")
+                                showKeyDialog = true
+                            },
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             modifier = Modifier.size(60.dp)
@@ -331,7 +349,10 @@ fun PieChart(
             SectionButton(
                 x, y, radius, label,
                 onDelete = { onDeleteSection(index) },
-                onClick = { onSectionClick(index) }
+                onClick = {
+                    onSectionClick(index)
+                    Log.d("PieChart", "🔥 Line:344 isRadialMenuExpanded: $isRadialMenuExpanded")
+                }
             )
         }
     }
@@ -356,6 +377,7 @@ private fun SectionButton(
                 .clickable {
                     onDelete()
                     showDelete = false
+                    Log.d("PieChart", "🔥 Line:370 isRadialMenuExpanded: $isRadialMenuExpanded")
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -374,7 +396,10 @@ private fun SectionButton(
             .background(Color.DarkGray.copy(alpha = 0.9f), CircleShape)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onClick() },
+                    onTap = {
+                        Log.d("PieChart", "🔥 Line:386 isRadialMenuExpanded: $isRadialMenuExpanded")
+                        onClick()
+                    },
                     onLongPress = { showDelete = true }
                 )
             },
@@ -423,7 +448,10 @@ fun SimpleKeySelectionDialog(
                     tabTitles.forEachIndexed { index, title ->
                         Tab(
                             selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
+                            onClick = {
+                                Log.d("PieChart", "🔥 Line:442 isRadialMenuExpanded: $isRadialMenuExpanded")
+                                selectedTabIndex = index
+                             },
                             text = { Text(title) }
                         )
                     }
@@ -447,7 +475,10 @@ fun SimpleKeySelectionDialog(
                                 item {
                                     KeyButton(
                                         label = "F$fNumber",
-                                        onClick = { onKeySelected(keyCode) }
+                                        onClick = {
+                                            Log.d("PieChart", "🔥 Line:464 isRadialMenuExpanded: $isRadialMenuExpanded")
+                                            onKeySelected(keyCode)
+                                        }
                                     )
                                 }
                             }
@@ -704,7 +735,9 @@ fun HiddenMenu(
                             shape = CircleShape
                         )
                         .clickable(enabled = !editMode) {
+                            Log.d("PieChart", "Before toggle Line 729 - isRadialMenuExpanded: $isRadialMenuExpanded")
                             isRadialMenuExpanded = !isRadialMenuExpanded
+                            Log.d("PieChart", "After toggle - isRadialMenuExpanded: $isRadialMenuExpanded")
                         },
                     contentAlignment = Alignment.Center
                 ) {

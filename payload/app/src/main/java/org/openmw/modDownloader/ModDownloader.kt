@@ -40,6 +40,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.json.JSONObject
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.brokenMods
@@ -57,6 +58,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.dataStore
 import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -215,8 +217,16 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                         )
                         addCustomLog("Processing local file for ${mod.slug}: ${mod.url}", textSize = 10, textColor = Color.White)
                         try {
-                            val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
-                            val fileName = "${mod.slug.replace("-", "_")}.zip"
+                            // Extract the filename from the URL fragment (part after #)
+                            val fragment = mod.url.substringAfterLast("#")
+                            val fileName = if (fragment.isNotBlank() && fragment != mod.url) {
+                                "${fragment.replace("-", "_")}.zip"
+                            } else {
+                                // Fallback to slug if no fragment found
+                                "${mod.slug.replace("-", "_")}.zip"
+                            }
+
+                            val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/$fileName"
 
                             val updatedDownloadInfo = mod.downloadInfo.map { info ->
                                 info.copy(
@@ -264,14 +274,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                                     NexusInfo.downloadProgressPercentMap[mod.slug] = 100
                                     NexusInfo.downloadSpeedMap.remove(mod.slug)
 
-                                    if (info.extractedSizeBytes == null) {
-                                        calculateAndUpdateSizeOnDisk(mod, info)
-                                    }
-
-                                    val extractToFolder = File("${info.extractTo}") // Assuming info.extractTo is a path string
-                                    val folderSize = getFolderSize(extractToFolder)
-
-                                    if (allowExtract && info.extractedSizeBytes != folderSize) {
+                                    if (allowExtract) {
                                         extractModFile(mod, info)
                                     }
                                 } else {
@@ -658,7 +661,30 @@ object ModListManager {
 
                 } else {
                     Log.d("GITLAB_JSON", "No projects found or empty array")
-                    val fullUrl = "https://gitlab.com/modding-openmw/${mod.slug}/-/archive/master/${mod.slug}-master.zip"
+                    Log.d("GITLAB Base", "Actual URL: ${mod.url}")
+
+                    // Extract the project slug from the GitLab Pages URL
+                    val uri = URI(mod.url)
+                    val pathSegments = uri.path.split("/").filter { it.isNotBlank() }
+                    val allSegments = pathSegments
+                    val slug = if (pathSegments.size >= 2) {
+                        pathSegments.last() // This gets "openmw-third-person-alt-attacks"
+                    } else {
+                        pathSegments.firstOrNull() ?: ""
+                    }
+                    Log.d("GITLAB Base", "Extracted Segments: $allSegments")
+                    Log.d("GITLAB Base", "Extracted Slug: $slug")
+
+                    // Construct the archive URL
+                    val fullUrl = when {
+                        mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
+                            "https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip"
+                        }
+                        else -> {
+                            "${mod.url}/-/archive/master/$slug-master.zip"
+                        }
+                    }
+
                     val fileName = fullUrl.substringAfterLast("/")
                     Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
 
@@ -684,6 +710,92 @@ object ModListManager {
             Log.e("FETCH_ERROR", "Failed to fetch project ID: ${e.message}", e)
             null
         }
+    }
+
+    suspend fun importPotiModlistStructured(filePath: String): Int = withContext(Dispatchers.IO) {
+        val modDao = ModDatabase.getDatabase(applicationContext).modDao()
+        var importedCount = 0
+
+        val file = File(filePath)
+        if (!file.exists()) {
+            Log.w("POTI_IMPORT", "File not found: $filePath")
+            return@withContext 0
+        }
+
+        Log.i("POTI_IMPORT", "Starting import of ${file.length() / 1_048_576.0} MB: $filePath")
+
+        try {
+            val jsonString = file.readText()
+            val json = JSONObject(jsonString)
+            val archivesArray = json.getJSONArray("Archives")
+
+            for (i in 0 until archivesArray.length()) {
+                val archive = archivesArray.getJSONObject(i)
+                val meta = archive.optString("Meta", "")
+
+                if (meta.contains("gameName=morrowind")) {
+                    val modIdMatch = Regex("modID=(\\d+)").find(meta)
+                    val fileIdMatch = Regex("fileID=(\\d+)").find(meta)
+
+                    if (modIdMatch != null && fileIdMatch != null) {
+                        val modId = modIdMatch.groupValues[1]
+                        val fileId = fileIdMatch.groupValues[1]
+
+                        val fullName = archive.optString("Name", "").let { fileName ->
+                            fileName.ifBlank {
+                                "POTI Mod #$modId"
+                            }
+                        }
+
+                        val name = archive.optString("Name", "").let { fileName ->
+                            if (fileName.endsWith(".7z") || fileName.endsWith(".rar") || fileName.endsWith(".zip")) {
+                                fileName.substringBeforeLast('.')
+                            } else {
+                                "POTI Mod #$modId"
+                            }
+                        }
+
+                        // Get additional info from State object if available
+                        val state = archive.optJSONObject("State")
+                        val author = state?.optString("Author") ?: ""
+                        val stateName = state?.optString("Name") ?: ""
+                        val description = state?.optString("Description") ?: ""
+                        val fileSize = archive.optLong("Size", 0L)
+
+                        Log.d("POTI_IMPORT", "Detected modID=$modId, fileID=$fileId, Name=$stateName, Filename=$fullName, FileSize=$fileSize")
+
+                        val modDesc = ModDesc(
+                            modId = "poti_$modId",
+                            slug = "poti_$modId",
+                            name = name,
+                            author = author,
+                            description = description,
+                            url = "https://www.nexusmods.com/morrowind/mods/$modId",
+                            dlUrl = "https://www.nexusmods.com/morrowind/mods/$modId?tab=files&file_id=$fileId",
+                            downloadInfo = emptyList(),
+                            gitlabProjectId = null,
+                            gitlabPackageId = null,
+                            onLists = listOf("poti") // Add "poti" to onLists
+                        )
+
+                        try {
+                            //modDao.insertOrAppendMods(listOf(modDesc))
+                            importedCount++
+                            if (importedCount % 50 == 0) {
+                                Log.d("POTI_IMPORT", "Imported $importedCount mods...")
+                            }
+                        } catch (e: Exception) {
+                            Log.w("POTI_IMPORT", "Failed to insert mod $modId: ${e.message}")
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("POTI_IMPORT", "Error parsing JSON: ${e.message}")
+        }
+
+        Log.i("POTI_IMPORT", "Import finished – $importedCount Morrowind mods added.")
+        importedCount
     }
 
     private fun getFileInfoWithOkHttp(url: String): DownloadInfo {

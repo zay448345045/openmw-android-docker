@@ -221,6 +221,9 @@ interface ModDao {
     @Query("SELECT DISTINCT category FROM mods ORDER BY category COLLATE NOCASE ASC")
     suspend fun getAllCategories(): List<String>
 
+    @Update
+    suspend fun update(mod: ModDesc)
+
     @Query("SELECT * FROM mods WHERE on_lists LIKE '%' || :modList || '%' ORDER BY name COLLATE NOCASE ASC")
     suspend fun getModsByModList(modList: String): List<ModDesc>
 
@@ -553,6 +556,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     val allNexusFileIdsPresent = mod.downloadInfo.all { !it.nexusFileId.isNullOrEmpty() }
 
                     val updatedInfoList = if (!allNexusFileIdsPresent) {
+                        Log.i("GetFileID_Debug", "Started for ${mod.modId}")
                         try {
                             getFileIds(context, mod)
                         } catch (e: Exception) {
@@ -609,8 +613,15 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         "Processing local file for ${mod.slug}: ${mod.url}"
                     )
                     try {
-                        val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/${mod.slug.replace("-", "_")}.zip"
-                        val fileName = "${mod.slug.replace("-", "_")}.zip"
+                        val fragment = mod.url.substringAfterLast("#")
+                        val fileName = if (fragment.isNotBlank() && fragment != mod.url) {
+                            "${fragment.replace("-", "_")}.zip"
+                        } else {
+                            // Fallback to slug if no fragment found
+                            "${mod.slug.replace("-", "_")}.zip"
+                        }
+
+                        val directDownloadUrl = "https://baturin.org/misc/morrowind-mods/$fileName"
 
                         val updatedDownloadInfo = mod.downloadInfo.map { info ->
                             info.copy(
@@ -751,7 +762,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    if (mod == null || mod.downloadInfo.isEmpty()) {
+                    if (mod.downloadInfo.isEmpty()) {
                         Text(
                             text = "None",
                             style = MaterialTheme.typography.bodyMedium,

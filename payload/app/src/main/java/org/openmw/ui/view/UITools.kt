@@ -17,6 +17,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
 import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -289,20 +290,15 @@ fun getFolderSize(folder: File): Long {
 }
 
 fun getMessages(): List<String> {
-    val logMessages = mutableListOf<String>()
-    try {
-        val process = Runtime.getRuntime().exec("logcat -d *:E") // Only show errors
-        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+    return try {
+        val log = ProcessBuilder("logcat", "-d", "-T", "100", "--pid=${Process.myPid()}")
+            .redirectErrorStream(true)
+            .start()
 
-        var line: String?
-        while (bufferedReader.readLine().also { line = it } != null) {
-            logMessages.add(line!!)
-        }
-        process.waitFor()
+        log.inputStream.bufferedReader().use { it.readLines() }
     } catch (e: Exception) {
-        e.printStackTrace()
+        emptyList()
     }
-    return logMessages
 }
 
 fun enableLogcat() {

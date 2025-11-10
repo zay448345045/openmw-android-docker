@@ -49,7 +49,6 @@ object SevenZip {
 
 suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {
-        //isInitialized()
         try {
             getSevenZipVersion()
             val extractTo = File(
@@ -69,29 +68,6 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
             Log.i("ArchiveDetect", "Detected format: ${detectedFormat.methodName}")
             inArchive.close()
             inStream.close()
-
-            val archiveFormat = when {
-                info.fileName!!.endsWith(".zip") -> ArchiveFormat.ZIP
-                info.fileName.endsWith(".7z") -> ArchiveFormat.SEVEN_ZIP
-                info.fileName.endsWith(".rar") -> ArchiveFormat.RAR5
-                info.fileName.endsWith(".gz") -> ArchiveFormat.GZIP
-                info.fileName.endsWith(".bz2") -> ArchiveFormat.BZIP2
-                info.fileName.endsWith(".tar") -> ArchiveFormat.TAR
-                info.fileName.endsWith(".xz") -> {
-                    Log.w(
-                        "ProcessModList",
-                        "tar.xz format not supported by SevenZipJBinding for ${mod.slug}, defaulting to ZIP"
-                    )
-                    ArchiveFormat.ZIP
-                }
-                else -> {
-                    Log.w(
-                        "ProcessModList",
-                        "Unknown archive format for ${mod.slug}, defaulting to ZIP"
-                    )
-                    ArchiveFormat.ZIP
-                }
-            }
 
             var totalFiles = 0
             var processedFiles = 0
@@ -147,6 +123,34 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
 object ZipUtils {
 
     private const val TAG = "ZipUtils"
+
+    fun isArchiveFullyExtracted(
+        inArchive: IInArchive,
+        outputDir: File,
+        pathFrom: String
+    ): Boolean {
+        for (i in 0 until inArchive.numberOfItems) {
+            val itemPath = inArchive.getProperty(i, PropID.PATH) as String
+            val fileSize = inArchive.getProperty(i, PropID.SIZE) as? Long ?: continue
+            val isDirectory = inArchive.getProperty(i, PropID.IS_FOLDER) as Boolean
+
+            val outputPath = if (pathFrom.contains("-master", ignoreCase = true)) {
+                itemPath.split("/").drop(1).joinToString("/")
+            } else {
+                itemPath
+            }
+
+            val outputFile = File(outputDir, outputPath)
+
+            if (isDirectory) {
+                if (!outputFile.exists() || !outputFile.isDirectory) return false
+            } else {
+                if (!outputFile.exists() || outputFile.length() != fileSize) return false
+            }
+        }
+        return true
+    }
+
 
 
     interface ProgressListener {
@@ -409,17 +413,15 @@ object ZipUtils {
         listener.onStart()
         try {
             val inStream = RandomAccessFileInStream(RandomAccessFile(fileFrom, "r"))
-            val callback = object : IArchiveOpenCallback {
-                override fun setTotal(files: Long, bytes: Long) {
-                    Log.i(TAG, "Archive contains: $files files, total size: $bytes bytes")
-                }
-
-                override fun setCompleted(files: Long, bytes: Long) {
-                    Log.i(TAG, "Archive reading completed: $files files, $bytes bytes")
-                }
+            val inArchive = SevenZip.openInArchive(archiveFormat, inStream)
+            if (isArchiveFullyExtracted(inArchive, outputDir, pathFrom)) {
+                Log.i(TAG, "Archive already fully extracted. Skipping.")
+                listener.onCompleted()
+                inArchive.close()
+                inStream.close()
+                return
             }
 
-            val inArchive = SevenZip.openInArchive(archiveFormat, inStream/*, callback*/)
             listener.onGetFileNum(inArchive.numberOfItems)
 
             val extractCallback = object : IArchiveExtractCallback {

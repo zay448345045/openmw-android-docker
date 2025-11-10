@@ -73,11 +73,13 @@ import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.openmw.Constants
 import org.openmw.R
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKey
 import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.brokenMods
+import org.openmw.modDownloader.ModListManager.importPotiModlistStructured
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.selectedThreadCount
@@ -203,6 +205,13 @@ fun SSOHome() {
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
             _mods.value = ModListManager.downloadAndParseModList()
+            val potiFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/POTI.modlist")
+            if (potiFile.exists()) {
+                val count = importPotiModlistStructured(potiFile.path)
+                Log.d("MAIN", "Imported $count POTI mods")
+            } else {
+                Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
+            }
         }
 
         println("Entry nexusAPI: $fetchNexusAPI")
