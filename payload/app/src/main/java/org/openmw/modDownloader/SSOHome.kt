@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +99,7 @@ import org.openmw.utils.GameFilesPreferences.getNexusAPIFlow
 import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import org.openmw.utils.dataStore
 import org.openmw.utils.stringRes
+import java.io.File
 
 object StatusInfo {
     var processing by mutableStateOf(false)
@@ -198,13 +200,15 @@ fun SSOHome() {
     val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
     val fetchNexusAPI by getNexusAPIFlow(context).collectAsState(initial = "")
     val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
+    var showLogs by remember { mutableStateOf(false) }
     val isValidated by remember {
         derivedStateOf { isPremium != null }
     }
 
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
-            _mods.value = ModListManager.downloadAndParseModList()
+            _mods.value = ModListManager.downloadAndParseModList(context)
+            /*
             val potiFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/POTI.modlist")
             if (potiFile.exists()) {
                 val count = importPotiModlistStructured(potiFile.path)
@@ -212,6 +216,7 @@ fun SSOHome() {
             } else {
                 Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
             }
+             */
         }
 
         println("Entry nexusAPI: $fetchNexusAPI")
@@ -242,6 +247,10 @@ fun SSOHome() {
         ProgressDialog(
             text = stringRes(R.string.loading)
         )
+    }
+
+    if (showLogs) {
+        LogViewerDialog(onDismiss = { showLogs = false })
     }
 
     if (
@@ -432,6 +441,7 @@ fun SSOHome() {
                 .fillMaxSize()
                 .background(Color.Black)
                 .padding(10.dp)
+                .keepScreenOn()
         ) {
             Row(
                 modifier = Modifier
@@ -447,7 +457,7 @@ fun SSOHome() {
                         }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                availableModLists(modDao = modDao)
+                AvailableModLists(modDao = modDao)
                 Spacer(modifier = Modifier.weight(1f))
                 Box(
                     contentAlignment = Alignment.Center,
@@ -514,7 +524,7 @@ fun SSOHome() {
 }
 
 @Composable
-fun availableModLists(modDao: ModDao) {
+fun AvailableModLists(modDao: ModDao) {
     var expanded by remember { mutableStateOf(false) }
 
     // Get all available lists (hardcoded + JSON)
@@ -546,9 +556,6 @@ fun availableModLists(modDao: ModDao) {
                 .wrapContentSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Modlist:    "
-            )
             Button(
                 onClick = { expanded = true },
                 modifier = Modifier

@@ -143,7 +143,6 @@ class EngineActivity : SDLActivity() {
         return jniLibsArray
     }
 
-
     override fun getMainSharedObject(): String {
         val libsPath = Constants.USER_FILE_STORAGE + "/libs"
         val sharedObjectName = when (UIStateManager.tempCodeGroup) {
@@ -228,8 +227,8 @@ class EngineActivity : SDLActivity() {
                 val containerWidth = sdlContainer.width.toFloat()
                 val containerHeight = sdlContainer.height.toFloat()
 
-                containerGlobalHeight.value = sdlContainer.height.toFloat()
-                containerGlobalWidth.value = sdlContainer.width.toFloat()
+                containerGlobalHeight.floatValue = sdlContainer.height.toFloat()
+                containerGlobalWidth.floatValue = sdlContainer.width.toFloat()
 
                 // Load button states into UIStateManager with container dimensions
                 UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
@@ -497,7 +496,7 @@ class EngineActivity : SDLActivity() {
         }
 
         // Check if command-line arguments are valid
-        if (commandLineArgs.isNullOrEmpty() || !commandLineArgs.contains("-")) {
+        if (commandLineArgs.isEmpty() || !commandLineArgs.contains("-")) {
             return super.getArguments()
         }
 
@@ -514,7 +513,7 @@ class EngineActivity : SDLActivity() {
                 }
             }
             args.toTypedArray()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             super.getArguments()
         }
     }
@@ -565,9 +564,7 @@ fun Buttons(context: Context, containerWidth: Float, containerHeight: Float, sdl
 
 fun showSystemBars(activity: Activity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        activity.window.insetsController?.let {
-            it.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-        }
+        activity.window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
     } else {
         @Suppress("DEPRECATION")
         activity.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE

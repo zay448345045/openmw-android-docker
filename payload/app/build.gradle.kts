@@ -184,7 +184,7 @@ dependencies {
 
     // rooms
     implementation(libs.androidx.room.runtime)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.ktx.v272)
 
     // test

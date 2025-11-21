@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
@@ -62,9 +63,11 @@ import java.net.URI
 import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import kotlin.math.absoluteValue
+import androidx.core.net.toUri
 
 fun extractExpiresValue(url: String): Long? {
-    val uri = Uri.parse(url)
+    val uri = url.toUri()
     val expiresValue = uri.getQueryParameter("expires")
     return expiresValue?.toLongOrNull()
 }
@@ -83,7 +86,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
 
     // Filter the DB mods by the selected mod list
     val mods = allMods.filter { mod ->
-        mod.onLists?.contains(modList) == true
+        mod.onLists.contains(modList)
     }
 
     coroutineScope {
@@ -255,7 +258,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                 }
                 brokenMods = "Total Broken mods: $brokenModCount"
 
-                for (info in mod.downloadInfo) {
+                for (info in mod.downloadInfo.filter { it.sourceLists.contains(modList) }) {
                     runSemaphore.withPermit {
                         if (!onlySync) {
                             try {
@@ -408,7 +411,7 @@ object ModListManager {
     var brokenMods by mutableStateOf("")
 
     val cpuThreadCount = Runtime.getRuntime().availableProcessors()
-    var selectedThreadCount by mutableStateOf(cpuThreadCount)
+    var selectedThreadCount by mutableIntStateOf(cpuThreadCount)
     val runSemaphore = Semaphore(selectedThreadCount)
     private var _applicationContext: Context? = null
     val applicationContext: Context
@@ -421,14 +424,25 @@ object ModListManager {
 
     val availableLists = listOf(
         "i-heart-vanilla",
+        "starwind-modded",
+        "i-heart-vanilla-directors-cut",
+        "just-good-morrowind",
+        "graphics-overhaul",
+        "expanded-vanilla",
+        "total-overhaul",
+        "just-beautiful-morrowind"
+    )
+    /*
+        "poti"
+          "i-heart-vanilla",
+          "starwind-modded"
         "i-heart-vanilla-directors-cut",
         "just-good-morrowind",
         "graphics-overhaul",
         "expanded-vanilla",
         "total-overhaul",
         "just-beautiful-morrowind",
-        "starwind-modded"
-    )
+     */
 
     val json = Json {
         prettyPrint = true
@@ -500,7 +514,7 @@ object ModListManager {
         }
     }
 
-    suspend fun downloadAndParseModList(): List<ModDesc> = withContext(Dispatchers.Default) {
+    suspend fun downloadAndParseModList(context: Context): List<ModDesc> = withContext(Dispatchers.Default) {
         val allFilteredMods = mutableListOf<ModDesc>()
         val blockedModNames = listOf(
             "Buy and Install Morrowind",
@@ -531,13 +545,26 @@ object ModListManager {
                                     .trim()
                                     .toIntOrNull()
                             }
-                            else -> (100000..999999).random()
+                            else -> modDesc.slug.hashCode()
+                                .absoluteValue
+                                .toString()
+                                .padStart(6, '0')
+                                .takeLast(6)
                         }
-                        modDesc.copy(modId = finalModId.toString())
+
+                        val downloadInfoWithSources = modDesc.downloadInfo.map { info ->
+                            info.copy(sourceLists = listOf(modList))
+                        }
+
+                        modDesc.copy(
+                            modId = finalModId.toString(),
+                            downloadInfo = downloadInfoWithSources,
+                            onLists = listOf(modList)
+                        )
                     }
 
                 try {
-                    modDao.insertOnlyNewMods(filteredModList)
+                    modDao.insertOrAppendMods(filteredModList, modList, context)
                     allFilteredMods.addAll(filteredModList) // This was missing!
                 } catch (e: Exception) {
                     Log.w("ModListManager", "Partial failure processing Nexus data for $modList: ${e.message}")
@@ -586,7 +613,7 @@ object ModListManager {
                         }
 
                     Log.d("ModListManager", "Filtered to ${filteredModList.size} mods")
-                    modDao.insertOrAppendMods(filteredModList)
+                    modDao.insertOrAppendMods(filteredModList, modList, context)
                     allFilteredMods.addAll(filteredModList)
                     Log.d("ModListManager", "Successfully processed ${file.name}")
 
@@ -677,15 +704,18 @@ object ModListManager {
 
                     // Construct the archive URL
                     val fullUrl = when {
-                        mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
+                        mod.url.startsWith("https://gitlab.com/${mod.author}/${mod.slug}")  -> {
+                            "${mod.url}/-/archive/master/$slug-master.zip"
+                        }
+                        mod.url.startsWith("https://modding-openmw.gitlab.io/${mod.slug}")  -> {
                             "https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip"
                         }
                         else -> {
-                            "${mod.url}/-/archive/master/$slug-master.zip"
+                            "https://gitlab.com/api/v4/projects/modding-openmw%2F$slug/jobs/artifacts/master/raw/$slug.zip?job=make"
                         }
                     }
 
-                    val fileName = fullUrl.substringAfterLast("/")
+                    val fileName = "$slug.zip"
                     Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
 
                     val updatedDownloadInfo = mod.downloadInfo.map { info ->
@@ -713,7 +743,7 @@ object ModListManager {
     }
 
     suspend fun importPotiModlistStructured(filePath: String): Int = withContext(Dispatchers.IO) {
-        val modDao = ModDatabase.getDatabase(applicationContext).modDao()
+        //val modDao = ModDatabase.getDatabase(applicationContext).modDao()
         var importedCount = 0
 
         val file = File(filePath)
@@ -974,11 +1004,11 @@ object ModListManager {
                 throw IOException("Failed to fetch: ${response.code} ${response.message}")
             }
 
-            return response.body?.use { body ->
+            return response.body.use { body ->
                 val contentLength = body.contentLength()
                 Log.d("HTTP_DEBUG", "Received $contentLength bytes")
                 body.string()
-            } ?: throw IOException("Response body is null")
+            }
         } catch (e: TimeoutCancellationException) {
             throw IOException("Request timed out after 90 seconds", e)
         } catch (e: Exception) {

@@ -96,18 +96,46 @@ fun formatOpenMWConfig(context: Context, config: OpenMWConfig): String {
 
     // Plugins
     builder.append("## Plugins\n")
+
+    // These are mod files from tes3cmd that I haven't added in yet.
+    val linesToCommentOut = listOf(
+        // Extended Vanilla
+        "content=Shal Overhaul Skeleton Fix.esp",
+        "content=Clean_Vennin's Lleran Overhaul.ESP",
+        "content=Clean_Vennin's Punabi.ESP",
+        "content=Clean_Vennin's Hlaalu Tomb.ESP",
+        "content=Clean_Vennin's Shal Overhaul.ESP",
+        "content=Clean_sm_golden_mask.ESP",
+        "content=Clean_Daedric_Maul.ESP",
+        "content=Clean_Mines and Caverns.esp",
+        "content=Clean_Vennin's Pulk Overhaul.ESP",
+        "content=Clean_Andrethi.esp",
+        "content=Clean_Vennin's Ulummusa Overhaul.ESP",
+        "content=Clean_Vennin's Hlervi Tomb.ESP",
+        "content=Clean_Addamasartus Overhaul.ESP",
+        "content=Clean_imperial_skirt.esp"
+    )
+
     config.contentFiles
         .filter {
-            // Make sure to filter out the exact string you want to exclude
-            it != "S3LightFixes.omwaddon" &&
-                    !it.startsWith("content=S3LightFixes.omwaddon")
+            it !in listOf(
+                "content=S3LightFixes.omwaddon",
+                "content=delta-merged.omwaddon",
+                "content=deleted_groundcover.omwaddon"
+            )
         }
         .forEach { content ->
-            // Make sure we only add "content=" prefix if it's not already there
-            if (content.startsWith("content=")) {
-                builder.append("$content\n")
+            val contentLine = if (content.startsWith("content=")) {
+                content
             } else {
-                builder.append("content=$content\n")
+                "content=$content"
+            }
+
+            // Comment out specific lines, keep others as-is
+            if (contentLine in linesToCommentOut) {
+                builder.append(";$contentLine\n")
+            } else {
+                builder.append("$contentLine\n")
             }
         }
 
