@@ -389,7 +389,6 @@ class Converters {
     fun toDownloadInfoVersionList(value: String): List<DownloadInfo.Version> {
         return Json.decodeFromString(value)
     }
-
 }
 
 @Serializable
@@ -715,7 +714,22 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         println("Mod not found or error occurred")
                     }
                 }
+                if (currentMod.url.contains("https://mega")) {
+                    Log.d(
+                        "ProcessModList",
+                        "Processing mega link: ${mod.url}"
+                    )
+                    val fileName = mod.url.substringAfterLast('/')
+                        .takeIf { it.isNotBlank() }
+                        ?: "${mod.slug}.zip"
+                    scope.launch(Dispatchers.IO) {
 
+                        val downloader = MegaDownloader()
+                        downloader.download(mod.url, File("${Constants.USER_FILE_STORAGE}/OpenMW/", fileName))
+                    }
+
+
+                }
                 if (currentMod.url.contains("https://baturin.org")) {
                     Log.d(
                         "ProcessModList",
@@ -853,6 +867,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         )
                     )
                     InfoRow(label = "URL", value = mod.url, isLink = true)
+                    //Log.d("URL_Debug", mod.url)
                     Text(
                         text = mod.description.ifEmpty { "No description available" },
                         style = MaterialTheme.typography.bodyMedium,

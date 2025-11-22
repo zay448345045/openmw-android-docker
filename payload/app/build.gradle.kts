@@ -181,6 +181,7 @@ dependencies {
     implementation(libs.junrar)
     implementation(libs.zip4j)
     implementation(libs.androidp7zip)
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
 
     // rooms
     implementation(libs.androidx.room.runtime)
@@ -195,6 +196,5 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
-
 
 }

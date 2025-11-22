@@ -208,15 +208,19 @@ fun SSOHome() {
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
             _mods.value = ModListManager.downloadAndParseModList(context)
-            /*
+
             val potiFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/POTI.modlist")
             if (potiFile.exists()) {
-                val count = importPotiModlistStructured(potiFile.path)
+                val count = importPotiModlistStructured(context, potiFile.path)
                 Log.d("MAIN", "Imported $count POTI mods")
+
+                // Append to the list
+                if (!availableLists.contains("poti")) {
+                    availableLists.add("poti")
+                }
             } else {
                 Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
             }
-             */
         }
 
         println("Entry nexusAPI: $fetchNexusAPI")
@@ -365,7 +369,6 @@ fun SSOHome() {
                                 style = TextStyle(color = gold)
                             )
                         }
-
                     }
                     HorizontalDivider(thickness = 2.dp)
                     HorizontalDivider(color = Color.Transparent, thickness = 20.dp)
