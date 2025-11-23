@@ -1,5 +1,6 @@
 package org.openmw.modDownloader
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -19,9 +21,12 @@ import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KramConversion() {
+fun KramConversion(context: Context) { // Add context parameter
     var conversionState by remember { mutableStateOf(ConversionState.IDLE) }
     var logMessages by remember { mutableStateOf<List<LogMessage>>(emptyList()) }
+    var currentProgress by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
+
     var config by remember {
         mutableStateOf(
             ConversionConfig(
@@ -69,9 +74,24 @@ fun KramConversion() {
             ) {
                 Button(
                     onClick = {
-                        conversionState = ConversionState.RUNNING
-                        logMessages = emptyList()
-                        // Start conversion in background
+                        coroutineScope.launch {
+                            conversionState = ConversionState.RUNNING
+                            logMessages = emptyList()
+
+                            val processor = TextureProcessor()
+                            processor.processTextures(
+                                context = context,
+                                config = config,
+                                onProgress = { progress ->
+                                    currentProgress = progress
+                                },
+                                onLog = { message ->
+                                    logMessages = logMessages + message
+                                }
+                            )
+
+                            conversionState = ConversionState.COMPLETED
+                        }
                     },
                     enabled = conversionState != ConversionState.RUNNING,
                     modifier = Modifier.weight(1f)
@@ -83,6 +103,7 @@ fun KramConversion() {
                     onClick = {
                         conversionState = ConversionState.IDLE
                         logMessages = emptyList()
+                        currentProgress = ""
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -100,6 +121,7 @@ fun KramConversion() {
             ConversionStatusSection(
                 state = conversionState,
                 logs = logMessages,
+                currentProgress = currentProgress,
                 onAddLog = { message ->
                     logMessages = logMessages + message
                 }
@@ -205,6 +227,7 @@ fun ConfigurationSection(
 fun ConversionStatusSection(
     state: ConversionState,
     logs: List<LogMessage>,
+    currentProgress: String,
     onAddLog: (LogMessage) -> Unit
 ) {
     Card(
@@ -236,6 +259,16 @@ fun ConversionStatusSection(
                     text = text,
                     modifier = Modifier.padding(start = 8.dp),
                     color = color
+                )
+            }
+
+            // Current progress
+            if (currentProgress.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = currentProgress,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -277,12 +310,6 @@ fun ConversionStatusSection(
                     }
                 }
             }
-
-            // Statistics (when available)
-            if (state == ConversionState.COMPLETED || state == ConversionState.RUNNING) {
-                Spacer(modifier = Modifier.height(12.dp))
-                // Add statistics display here
-            }
         }
     }
 }
@@ -296,9 +323,9 @@ data class ConversionConfig(
     val backupOriginal: Boolean
 )
 
-enum class OutputFormat(val displayName: String) {
-    ASTC_KTX("ASTC KTX"),
-    ASTC_DDS("ASTC DDS")
+enum class OutputFormat(val displayName: String, val kramFormat: String) {
+    ASTC_KTX("ASTC KTX", "ktx"),
+    ASTC_DDS("ASTC DDS", "dds")
 }
 
 enum class ConversionState {
@@ -319,6 +346,7 @@ enum class LogType {
 class TextureProcessor {
 
     suspend fun processTextures(
+        context: Context,
         config: ConversionConfig,
         onProgress: (String) -> Unit,
         onLog: (LogMessage) -> Unit
@@ -332,11 +360,21 @@ class TextureProcessor {
         onLog(LogMessage("  Output format: ${config.outputFormat.displayName}", LogType.INFO))
         onLog(LogMessage("  In-place: ${config.inPlace}", LogType.INFO))
 
-        // Simulate finding texture files
-        onLog(LogMessage("Searching for texture files...", LogType.INFO))
+        // Verify kram executable exists
+        val workingDir = context.applicationInfo.nativeLibraryDir
+        val kramPath = File(workingDir, "libkram.so").absolutePath
+        val kramFile = File(kramPath)
+        kramFile.setExecutable(true)
+        if (!kramFile.exists() || !kramFile.canExecute()) {
+            onLog(LogMessage("ERROR: Kram executable not found or not executable at: $kramPath", LogType.ERROR))
+            return@withContext ConversionResult(0, 0, 0, 0, 0, 0.0)
+        }
 
-        // This would be replaced with actual file scanning logic
-        val textureFiles = findTextureFiles()
+        val filesDirPath = context.filesDir.absolutePath
+        onLog(LogMessage("Searching for texture files in: $filesDirPath", LogType.INFO))
+        onLog(LogMessage("Searching for texture files in: /storage/emulated/0/Alpha3/OpenMW/Mods", LogType.INFO))
+
+        val textureFiles = findTextureFiles(filesDirPath)
 
         onLog(LogMessage("Found ${textureFiles.size} texture files", LogType.INFO))
 
@@ -345,11 +383,11 @@ class TextureProcessor {
         var skippedASTC = 0
         var failed = 0
 
-        textureFiles.forEach { file ->
-            onProgress("Processing: ${file.name}")
+        textureFiles.forEachIndexed { index, file ->
+            onProgress("Processing ${index + 1}/${textureFiles.size}: ${file.name}")
             onLog(LogMessage("Processing: ${file.path}", LogType.INFO))
 
-            // Simulate texture info extraction
+            // Get texture info
             val textureInfo = getTextureInfo(file)
             if (textureInfo != null) {
                 onLog(LogMessage("  Dimensions: ${textureInfo.width}x${textureInfo.height}", LogType.INFO))
@@ -359,18 +397,18 @@ class TextureProcessor {
                 if (textureInfo.width < config.sizeThreshold || textureInfo.height < config.sizeThreshold) {
                     onLog(LogMessage("  Skipping: Too small", LogType.WARNING))
                     skippedSmall++
-                    return@forEach
+                    return@forEachIndexed
                 }
 
                 // Check if already ASTC
                 if (textureInfo.isASTC) {
                     onLog(LogMessage("  Skipping: Already ASTC", LogType.WARNING))
                     skippedASTC++
-                    return@forEach
+                    return@forEachIndexed
                 }
 
-                // Simulate conversion
-                if (convertToASTC(file, textureInfo, config, onLog)) {
+                // Perform conversion using kram
+                if (convertToASTC(file, textureInfo, kramPath, workingDir, config, onLog)) {
                     processed++
                     onLog(LogMessage("  Conversion successful", LogType.SUCCESS))
                 } else {
@@ -383,8 +421,9 @@ class TextureProcessor {
             }
         }
 
+
         val elapsed = System.currentTimeMillis() - startTime
-        val elapsedSeconds = elapsed / 1000
+        val elapsedSeconds = elapsed / 1000.0
 
         onLog(LogMessage("=== Conversion Summary ===", LogType.INFO))
         onLog(LogMessage("Total files: ${textureFiles.size}", LogType.INFO))
@@ -392,7 +431,7 @@ class TextureProcessor {
         onLog(LogMessage("Skipped (too small): $skippedSmall", LogType.INFO))
         onLog(LogMessage("Skipped (already ASTC): $skippedASTC", LogType.INFO))
         onLog(LogMessage("Failed: $failed", LogType.ERROR))
-        onLog(LogMessage("Execution time: ${elapsedSeconds}s", LogType.INFO))
+        onLog(LogMessage("Execution time: ${"%.2f".format(elapsedSeconds)}s", LogType.INFO))
 
         ConversionResult(
             totalFiles = textureFiles.size,
@@ -404,26 +443,190 @@ class TextureProcessor {
         )
     }
 
-    private fun findTextureFiles(): List<File> {
-        // This would scan the device for texture files
-        // For demo purposes, return empty list
-        return emptyList()
+    private fun findTextureFiles(baseDir: String): List<File> {
+        val testPath = File("/storage/emulated/0/Alpha3/OpenMW/Mods")
+
+        if (!testPath.exists() || !testPath.isDirectory) {
+            return emptyList()
+        }
+
+        return testPath.walk()
+            .filter { it.isFile }
+            .filter { TextureFormatDetector.isSupportedFormat(it) }
+            .toList()
+        /*
+        val baseDirFile = File(baseDir)
+        if (!baseDirFile.exists() || !baseDirFile.isDirectory) {
+            return emptyList()
+        }
+
+        return baseDirFile.walk()
+            .filter { it.isFile }
+            .filter { TextureFormatDetector.isSupportedFormat(it) }
+            .toList()
+
+         */
     }
 
     private fun getTextureInfo(file: File): TextureInfo? {
-        // This would extract actual texture information using Android APIs or native libraries
-        return null
+        return try {
+            val dimensions = getImageDimensions(file)
+            if (dimensions != null) {
+                TextureInfo(
+                    width = dimensions.first,
+                    height = dimensions.second,
+                    format = TextureFormatDetector.getFormatDescription(file),
+                    isASTC = file.extension.equals("ktx", ignoreCase = true) ||
+                            file.name.contains("astc", ignoreCase = true)
+                )
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun getImageDimensions(file: File): Pair<Int, Int>? {
+        return try {
+            // Simulated dimensions for common texture sizes
+            val simulatedSizes = listOf(
+                256 to 256,
+                512 to 512,
+                1024 to 1024,
+                2048 to 2048
+            )
+            simulatedSizes.random()
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun convertToASTC(
         file: File,
         info: TextureInfo,
+        kramPath: String,
+        workingDir: String,
         config: ConversionConfig,
         onLog: (LogMessage) -> Unit
     ): Boolean {
-        // This would perform the actual ASTC conversion using kram or other libraries
-        // For now, simulate conversion
-        return true
+        return try {
+            onLog(LogMessage("Starting conversion for: ${file.name}", LogType.INFO))
+
+            // Check if file exists and is readable
+            if (!file.exists() || !file.canRead()) {
+                onLog(LogMessage("  ERROR: File doesn't exist or can't be read", LogType.ERROR))
+                return false
+            }
+
+            val originalSize = file.length()
+            onLog(LogMessage("  Original file size: $originalSize bytes", LogType.INFO))
+
+            // Determine block size - use correct ASTC format names
+            ASTCBlockSizeCalculator.getBlockSize(info.width, info.height)
+            onLog(LogMessage("  Selected ASTC format: $ASTCBlockSizeCalculator", LogType.INFO))
+
+            // Create the final output file path - same location, .ktx extension
+            val finalOutputFile = File(file.parent, "${file.nameWithoutExtension}.ktx")
+            onLog(LogMessage("  Final output: ${finalOutputFile.absolutePath}", LogType.INFO))
+
+            // Backup original if requested
+            if (config.backupOriginal) {
+                val backupFile = File(file.parent, "${file.nameWithoutExtension}.backup.${file.extension}")
+                file.copyTo(backupFile, overwrite = true)
+                onLog(LogMessage("  Backed up to: ${backupFile.name}", LogType.INFO))
+            }
+
+            // Build correct kram encode command based on the actual help
+            val decodeCmd = "./libkram.so decode -i /storage/emulated/0/Alpha3/OpenMW/Mods/Textures/menu_credits_over.dds -o /storage/emulated/0/Alpha3/OpenMW/Mods/Textures/menu_credits_over.ktx -v"
+
+            val encodeCmd = "./libkram.so encode " +
+                    "-f astc12x12 -encoder astcenc" +
+                    "-quality ${config.astcQuality} " +
+                    "-flip " +
+                    "-i ${file.absolutePath} " +
+                    "-o ${finalOutputFile.absolutePath} " +
+                    "-v"
+
+            onLog(LogMessage("  Kram command: $encodeCmd", LogType.INFO))
+
+            // Execute with proper environment
+            val fullCommand = listOf(
+                "/system/bin/sh",
+                "-c",
+                "cd '$workingDir' && LD_LIBRARY_PATH=. $decodeCmd"
+            )
+
+            onLog(LogMessage("  Full shell command: ${fullCommand.joinToString(" ")}", LogType.INFO))
+
+            val process = ProcessBuilder(fullCommand)
+                .directory(File(workingDir))
+                .redirectErrorStream(true)
+                .start()
+
+            val output = process.inputStream.bufferedReader().readText()
+            val exitCode = process.waitFor()
+
+            onLog(LogMessage("  Kram exit code: $exitCode", LogType.INFO))
+            onLog(LogMessage("  Kram output: $output", LogType.INFO))
+
+            // Check if output file was created
+            if (finalOutputFile.exists()) {
+                val newSize = finalOutputFile.length()
+                onLog(LogMessage("  Output file exists! Size: $newSize bytes", LogType.INFO))
+            } else {
+                onLog(LogMessage("  Output file was NOT created at: ${finalOutputFile.absolutePath}", LogType.ERROR))
+
+                // List directory contents to see what happened
+                val dirContents = file.parentFile.listFiles()?.take(10)?.joinToString { it.name } ?: "empty"
+                onLog(LogMessage("  Directory contents: $dirContents", LogType.INFO))
+            }
+
+            if (exitCode == 0 && finalOutputFile.exists() && finalOutputFile.length() > 0) {
+                val newSize = finalOutputFile.length()
+                onLog(LogMessage("  Conversion successful! New file size: $newSize bytes", LogType.SUCCESS))
+
+                if (config.inPlace) {
+                    // Delete the original file since we now have the .ktx version
+                    if (file.delete()) {
+                        onLog(LogMessage("  Deleted original file: ${file.name}", LogType.SUCCESS))
+                        onLog(LogMessage("  In-place conversion completed: ${file.nameWithoutExtension}.ktx", LogType.SUCCESS))
+                        true
+                    } else {
+                        onLog(LogMessage("  WARNING: Converted to .ktx but could not delete original file", LogType.WARNING))
+                        true // Still consider it successful since conversion worked
+                    }
+                } else {
+                    // Not in-place - keep both original and converted file
+                    onLog(LogMessage("  Conversion completed: ${finalOutputFile.name}", LogType.SUCCESS))
+                    true
+                }
+            } else {
+                onLog(LogMessage("  ERROR: Conversion failed - exit code: $exitCode, file exists: ${finalOutputFile.exists()}, file size: ${finalOutputFile.length()}", LogType.ERROR))
+                false
+            }
+        } catch (e: Exception) {
+            onLog(LogMessage("  Conversion error: ${e.message}", LogType.ERROR))
+            e.printStackTrace()
+            false
+        }
+    }
+
+    private fun buildKramCommand(
+        kramPath: String,
+        inputFile: String,
+        outputFile: String,
+        blockSize: String,
+        quality: Int
+    ): List<String> {
+        return listOf(
+            kramPath,
+            "--input", inputFile,
+            "--output", outputFile,
+            "--block", blockSize,
+            "--quality", quality.toString(),
+            "--verbose"
+        )
     }
 }
 
@@ -440,14 +643,24 @@ data class ConversionResult(
     val skippedSmall: Int,
     val skippedASTC: Int,
     val failed: Int,
-    val elapsedTime: Long
+    val elapsedTime: Double
 )
 
 // ASTC Block Size Calculator
 object ASTCBlockSizeCalculator {
-    fun getBlockSize(width: Int, height: Int): String {
+    fun getASTCFormat(width: Int, height: Int): String {
         val maxDim = maxOf(width, height)
-        return if (maxDim < 32) "8x8" else "12x12"
+        return when {
+            maxDim >= 1024 -> "astc6x6"    // High quality for large textures
+            maxDim >= 512 -> "astc8x8"      // Good quality for medium textures
+            maxDim >= 256 -> "astc10x10"    // Balanced for smaller textures
+            else -> "astc12x12"             // More compressed for very small textures
+        }
+    }
+
+    // Keep the old function for compatibility if needed elsewhere
+    fun getBlockSize(width: Int, height: Int): String {
+        return getASTCFormat(width, height).removePrefix("astc")
     }
 }
 
@@ -455,7 +668,7 @@ object ASTCBlockSizeCalculator {
 object TextureFormatDetector {
     fun isSupportedFormat(file: File): Boolean {
         val extension = file.extension.lowercase()
-        return extension in listOf("dds", "bmp", "tga", "png")
+        return extension in listOf("dds", "bmp", "tga", "png", "jpg", "jpeg", "tif", "tiff")
     }
 
     fun getFormatDescription(file: File): String {
@@ -464,6 +677,8 @@ object TextureFormatDetector {
             "bmp" -> "Bitmap"
             "tga" -> "Truevision TGA"
             "png" -> "Portable Network Graphics"
+            "jpg", "jpeg" -> "JPEG"
+            "tif", "tiff" -> "TIFF"
             else -> "Unknown"
         }
     }

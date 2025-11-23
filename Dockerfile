@@ -5,7 +5,7 @@ FROM fedora:43 AS build
 ENV BUILD_TYPE=release
 ARG APP_VERSION=Alpha
 ARG NDK_VERSION=r29
-ENV API=24
+ENV API=26
 ENV ABI=arm64-v8a
 ENV ARCH=aarch64
 
@@ -484,11 +484,20 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DMyGUI_LIBRARY=${PREFIX}/lib/libMyGUIEngineStatic.a && \
     make -j $(nproc)
 
+# build kram
+RUN wget -c https://github.com/Duron27/kram/archive/09bf2e9bd52f20658f032e957a75093c3be08698.tar.gz -O - | tar -xz -C $HOME/src/
+RUN mkdir -p $HOME/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && make -j $(nproc)
+
 COPY --chmod=0755 payload /root/payload
 COPY --chmod=0755 mods /root/mods
 
 # Prepare Launcher
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
+
+# copy over kram
+RUN cp /root/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build/kramc/kram /root/payload/app/src/main/jniLibs/${ABI}/libkram.so
 
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
@@ -534,12 +543,12 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-RUN zip -r New_Launcher.zip /root/payload
+#RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-#RUN cd /root/payload/ && ./gradlew assembleDebug
+RUN cd /root/payload/ && ./gradlew assembleDebug
 
-#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
 #FROM scratch
 #COPY --from=build /libdethrace.so /exports/
