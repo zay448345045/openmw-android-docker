@@ -61,13 +61,6 @@ RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
 
-#Setup Python for the Host
-RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.4.tar.xz && \
-    tar -xf Python-3.13.4.tar.xz && \
-    cd Python-3.13.4 && \
-    ./configure --prefix=${HOME}/src/python-host-install && \
-    make -j$(nproc) && make install
-
 ENV PKG_CONFIG_LIBDIR=${PREFIX}/lib/pkgconfig
 
 # Global C, CXX and LDFLAGS
@@ -97,25 +90,6 @@ ENV COMMON_CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VE
   -DCMAKE_FIND_ROOT_PATH=${PREFIX} \
   -DHAVE_LD_VERSION_SCRIPT=OFF"
 
-# Setup Python for Android
-RUN cd ${HOME}/src/Python-3.13.4 && make clean && rm -rf Modules/_hacl/*.o Modules/_hacl/*.a
-RUN cd ${HOME}/src/Python-3.13.4 && \
-    CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
-    CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++ \
-    ./configure \
-        --host=${NDK_TRIPLET} \
-        --build=x86_64-linux-gnu \
-        --prefix=${PREFIX}/android \
-        --enable-shared \
-        --disable-ipv6 \
-        --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
-        --with-sysroot=${NDK_SYSROOT} \
-        ac_cv_file__dev_ptmx=no \
-        ac_cv_file__dev_ptc=no \
-        ac_cv_func_posix_fallocate=no && \
-    make -j$(nproc) && \
-    make install
-
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
     echo "17247e4bcacf6027ec2e11c79a72c494c9af69ac8d1abcc1b271fa4375a106c2  rustup.sh" | sha256sum -c - && \
@@ -139,6 +113,7 @@ RUN mkdir -p ${HOME}/src/icu-${LIBICU_VERSION} && cd $_ && \
     make -j $(nproc) check_PROGRAMS= bin_PROGRAMS= && \
     make install check_PROGRAMS= bin_PROGRAMS=
 
+#ADD --checksum=sha256:17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c https://github.com/madler/zlib/archive/refs/tags/v${ZLIB_VERSION}.tar.gz /root/source.tar.gz
 # Setup Bzip2
 RUN cd $HOME/src/ && git clone https://github.com/libarchive/bzip2 && cd bzip2 && \
     cmake . \
@@ -373,7 +348,7 @@ RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     make -j $(nproc)
 RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /
 
-RUN cd /root/src && git clone --branch Android --single-branch --recurse-submodules https://github.com/Duron27/dethrace.git
+RUN cd /root/src && git clone --recurse-submodules https://github.com/Duron27-org/dethrace.git
 RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
@@ -412,11 +387,6 @@ RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFI
 # Setup S3LightFixes
 RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
-
-# Install QT for android
-#RUN pip install aqtinstall
-#RUN aqt install-qt linux android 5.15.2 android --autodesktop
-#RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
 COPY --chmod=0755 patches/osg /root/patches/osg
 
@@ -491,7 +461,7 @@ RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior
 RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DBUILD_BSATOOL=0 \
+        -DBUILD_BSATOOL=1 \
         -DBUILD_NIFTEST=0 \
         -DBUILD_ESMTOOL=0 \
         -DBUILD_LAUNCHER=0 \
@@ -522,6 +492,7 @@ RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/bsatool /root/payload/app/src/main/jniLibs/${ABI}/libbsatool.so
 
 # uqm and dethrace libraries are a special cases
 RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
@@ -563,12 +534,12 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
 #FROM scratch
 #COPY --from=build /libdethrace.so /exports/

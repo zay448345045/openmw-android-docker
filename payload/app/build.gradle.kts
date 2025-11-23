@@ -13,7 +13,7 @@ plugins {
 android {
     namespace = "org.openmw"
     compileSdk = 36
-    ndkVersion = "27.2.12479018"
+    ndkVersion = "29.0.14206865"
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
@@ -118,6 +118,8 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.concurrent.futures)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.text)
     coreLibraryDesugaring(libs.desugar.jdk.libs) // support some java8 features
 
     // compose

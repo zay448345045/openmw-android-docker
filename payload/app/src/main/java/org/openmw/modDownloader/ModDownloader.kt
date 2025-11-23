@@ -66,6 +66,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.absoluteValue
 import androidx.core.net.toUri
 import org.jsoup.Jsoup
+import org.openmw.modDownloader.ModListManager.remainingMods
 
 fun extractExpiresValue(url: String): Long? {
     val uri = url.toUri()
@@ -89,6 +90,8 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
     val mods = allMods.filter { mod ->
         mod.onLists.contains(modList)
     }
+
+    remainingMods = mods.size
 
     coroutineScope {
         validate(context)
@@ -259,6 +262,10 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                 }
                 brokenMods = "Total Broken mods: $brokenModCount"
 
+                if (onlySync) {
+                    remainingMods--
+                }
+
                 for (info in mod.downloadInfo.filter { it.sourceLists.contains(modList) }) {
                     runSemaphore.withPermit {
                         if (!onlySync) {
@@ -280,6 +287,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
 
                                     if (allowExtract) {
                                         extractModFile(mod, info)
+                                        remainingMods--
                                     }
                                 } else {
                                     when {
@@ -422,6 +430,8 @@ object ModListManager {
     fun init(context: Context) {
         _applicationContext = context.applicationContext
     }
+
+    var remainingMods by mutableIntStateOf(0)
 
     val availableLists = mutableListOf(
         "i-heart-vanilla",

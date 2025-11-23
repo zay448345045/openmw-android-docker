@@ -35,7 +35,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Badge
@@ -115,6 +118,7 @@ import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import java.io.File
 import java.time.Instant
 import androidx.core.net.toUri
+import org.openmw.ui.controls.UIStateManager.gold
 
 @Dao
 interface ModDao {
@@ -723,7 +727,6 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         .takeIf { it.isNotBlank() }
                         ?: "${mod.slug}.zip"
                     scope.launch(Dispatchers.IO) {
-
                         val downloader = MegaDownloader()
                         downloader.download(mod.url, File("${Constants.USER_FILE_STORAGE}/OpenMW/", fileName))
                     }
@@ -835,6 +838,33 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     !directDownload.isNullOrEmpty() && !isExpired
                 }
                 if ((!isNexusMod && hasValidDownload) || (isNexusMod && hasValidDownload)) {
+                    val fileExists = remember(mod.downloadInfo) {
+                        mod.downloadInfo.any { info ->
+                            val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", "${info.fileName}")
+                            destination.exists()
+                        }
+                    }
+                    val folderExists = remember(mod.downloadInfo) {
+                        mod.downloadInfo.any { info ->
+                            val extractFolder = File("${Constants.USER_FILE_STORAGE}/OpenMW/mods/${mod.category}", info.extractTo)
+                            extractFolder.exists() && extractFolder.listFiles()?.isNotEmpty() == true
+                        }
+                    }
+                    if (fileExists && !folderExists) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            tint = gold,
+                            contentDescription = "File downloaded",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (folderExists) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "File Extracted",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Badge(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer

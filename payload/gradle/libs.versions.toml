@@ -53,6 +53,8 @@ xz = "1.10"
 material = "1.13.0"
 xZipJbindingXandroid = "Release-16.02-2.02"
 zip4j = "2.11.5"
+ui = "1.9.5"
+uiText = "1.9.5"
 
 [libraries]
 accompanist-pager = { module = "com.google.accompanist:accompanist-pager", version.ref = "accompanistPager" }
@@ -124,6 +126,8 @@ x-zip-jbinding-xandroid = { module = "com.github.omicronapps:7-Zip-JBinding-4And
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "ui" }
+androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "uiText" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -84,7 +84,7 @@ index b7a19b4d521..7a3f787bf88 100644
 +        if (mVFS->exists(ktxPath))
 +        {
 +            resolvedPath = ktxPath.value();
-+            Log(Debug::Info) << "ImageManager: Using KTX format " << path << " -> " << resolvedPath;
++            //Log(Debug::Info) << "ImageManager: Using KTX format " << path << " -> " << resolvedPath;
 +        }
 +        // Then try DDS (second priority)
 +        else
@@ -94,7 +94,7 @@ index b7a19b4d521..7a3f787bf88 100644
 +            if (mVFS->exists(ddsPath))
 +            {
 +                resolvedPath = ddsPath.value();
-+                Log(Debug::Info) << "ImageManager: Using DDS format " << path << " -> " << resolvedPath;
++                //Log(Debug::Info) << "ImageManager: Using DDS format " << path << " -> " << resolvedPath;
 +            }
 +            // Otherwise use original path (lowest priority)
 +        }

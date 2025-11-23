@@ -24,6 +24,7 @@ import okhttp3.internal.closeQuietly
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.ZipUtils.nativeExtract
@@ -105,6 +106,8 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                     override fun onCompleted() {
                         extractionProgressMap[mod.slug] = "${mod.name} Extracted"
                         extractionProgressPercentMap[mod.slug] = 100f
+
+                        remainingMods--
                     }
                 }
             )
