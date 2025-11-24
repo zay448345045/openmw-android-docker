@@ -6,11 +6,14 @@ import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,8 +93,10 @@ import kotlinx.coroutines.launch
 import org.openmw.Constants
 import org.openmw.Constants.SETTINGS_FILE
 import org.openmw.R
+import org.openmw.modDownloader.KramConversion
 import org.openmw.modDownloader.SSOHome
 import org.openmw.ui.controls.UIStateManager.customColor
+import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.navigation.LocalModAssistantViewModel
 import org.openmw.ui.page.setting.ControlsInsert
@@ -105,6 +110,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.IniSettings
 import org.openmw.utils.MToast
 import org.openmw.utils.S3LightFixes
+import org.openmw.utils.Terminal
 import org.openmw.utils.TranslateText
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
@@ -129,6 +135,8 @@ private fun ModTabRow(
     var autoMods by viewModel.autoMods
     var downloader by viewModel.downloader
     var s3LightsDialog by viewModel.s3LightsDialog
+    var terminal by viewModel.terminal
+    var kram by viewModel.kram
     var showDialogSettings by viewModel.showDialogSettings
     var showSearchDialog by viewModel.showSearchDialog
     var launchFloatingActionButton by viewModel.launchFloatingActionButton
@@ -144,6 +152,8 @@ private fun ModTabRow(
         showMods = false
         showNav = false
         s3LightsDialog = false
+        terminal = false
+        kram = false
         showDelta = false
         showDialogSettings = false
         showSearchDialog = false
@@ -226,7 +236,26 @@ private fun ModTabRow(
                 },
                 icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_mods)) }
             )
-
+            if (newFeatureEnabledChecked) {
+                Tab(
+                    selected = selectedTabIndex == 7,
+                    onClick = {
+                        resetStates()
+                        terminal = true
+                        selectedTabIndex = 7
+                    },
+                    text = { Text("Terminal") }
+                )
+                Tab(
+                    selected = selectedTabIndex == 8,
+                    onClick = {
+                        resetStates()
+                        kram = true
+                        selectedTabIndex = 8
+                    },
+                    text = { Text("Kram") }
+                )
+            }
         }
         if (layoutType != NavigationSuiteType.NavigationBar) {
             BarOptions(context)
@@ -279,6 +308,8 @@ fun ModValuesList(
     var autoMods by viewModel.autoMods
     var downloader by viewModel.downloader
     var s3LightsDialog by viewModel.s3LightsDialog
+    var terminal by viewModel.terminal
+    var kram by viewModel.kram
     var showDialogSettings by viewModel.showDialogSettings
 
     var showSearchDialog by viewModel.showSearchDialog
@@ -310,7 +341,11 @@ fun ModValuesList(
             ModTabRow()
         }
 
-        if (showDialog) {
+        AnimatedVisibility(
+            visible = showDialog,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             AlertDialog(
                 onDismissRequest = { showDialog = false },
                 title = { Text(stringResource(R.string.confirm_reset)) },
@@ -344,7 +379,11 @@ fun ModValuesList(
         BackHandler(showFileBrowser) {
             showFileBrowser = false
         }
-        if (showFileBrowser) {
+        AnimatedVisibility(
+            visible = showFileBrowser,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             FileBrowserPopup(
                 onDismiss = { showFileBrowser = false },
                 onFolderSelected = { folder ->
@@ -368,7 +407,11 @@ fun ModValuesList(
             showSearchDialog = false
             showMods = true
         }
-        if (showSearchDialog) {
+        AnimatedVisibility(
+            visible = showSearchDialog,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             Column(
                 modifier = Modifier
                     .padding(8.dp)
@@ -431,16 +474,46 @@ fun ModValuesList(
                 }
             }
         }
-        if (showNav) {
+        AnimatedVisibility(
+            visible = showNav,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             BarOptions(context)
         }
-        if (s3LightsDialog) {
+        AnimatedVisibility(
+            visible = s3LightsDialog,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             S3LightFixes()
         }
-        if (downloader) {
+        AnimatedVisibility(
+            visible = terminal,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
+            Terminal()
+        }
+        AnimatedVisibility(
+            visible = downloader,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             SSOHome()
         }
-        if (showDelta) {
+        AnimatedVisibility(
+            visible = kram,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
+            KramConversion(context)
+        }
+        AnimatedVisibility(
+            visible = showDelta,
+            enter = fadeIn() + expandIn(),
+            exit = fadeOut() + shrinkOut()
+        ) {
             DeltaScreen()
         }
         // Show dialog when showDialog is true

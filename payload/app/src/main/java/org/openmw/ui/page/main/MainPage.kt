@@ -74,6 +74,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
+import org.openmw.modDownloader.KramConversion
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -218,22 +219,13 @@ fun MainPage(
 
             }
         )
-        // Frosted glass tab overlay
+        
         if (UIStateManager.isAppLoggingEnabled) {
             Box(
                 modifier = Modifier
                     .height(animatedTabHeight)
                     .width(animatedTabWidth)
                     .background(
-                        /*
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x80FFFFFF), // Semi-transparent white
-                                Color(0x66FFFFFF)  // Slightly more transparent
-                            )
-                        ),
-
-                         */
                         color = customColor,
                         shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                     )

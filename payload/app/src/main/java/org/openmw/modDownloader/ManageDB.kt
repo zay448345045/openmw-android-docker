@@ -183,6 +183,7 @@ interface ModDao {
 
     @Transaction
     suspend fun insertOrAppendMods(mods: List<ModDesc>, currentList: String, context: Context) {
+        StatusInfo.processing = true
         val existingMods = getModsBySlugs(mods.map { it.slug }).associateBy { it.slug }
 
         FileLogger.logDebug(context, "DuplicateDebug", "Processing ${mods.size} mods for list: $currentList")
@@ -219,6 +220,7 @@ interface ModDao {
         }
 
         insertOrReplace(mergedMods)
+        StatusInfo.processing = false
         FileLogger.logDebug(context, "DuplicateDebug", "Completed insertOrAppendMods for list: $currentList")
 
         // FLUSH ALL LOGS TO FILE AT THE END
@@ -306,7 +308,6 @@ interface ModDao {
                 "Result[$index]: ${info.fileName} | sources=${info.sourceLists}"
             )
         }
-
         return result
     }
 

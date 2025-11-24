@@ -4,7 +4,6 @@
 package org.openmw.modDownloader
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +53,6 @@ import org.openmw.modDownloader.ModListManager.runSemaphore
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.view.addCustomLog
-import org.openmw.ui.view.getFolderSize
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.dataStore
 import java.io.File
@@ -515,6 +513,7 @@ object ModListManager {
     }
 
     suspend fun downloadAndParseModList(context: Context): List<ModDesc> = withContext(Dispatchers.Default) {
+        processing = true
         val allFilteredMods = mutableListOf<ModDesc>()
         val blockedModNames = listOf(
             "Buy and Install Morrowind",
@@ -625,56 +624,9 @@ object ModListManager {
         } else {
             Log.w("ModListManager", "Directory does not exist or is not a directory: ${directory.absolutePath}")
         }
-
+        processing = false
         return@withContext allFilteredMods
     }
-
-    private fun isDownloadLink(url: String): Boolean {
-        val downloadKeywords = listOf(
-            "download", "package_files", "artifacts", "/raw/",
-            "/-/jobs/", "/-/packages/", "/package_files/"
-        )
-
-        val archiveExtensions = listOf(
-            ".zip", ".7z", ".rar", ".tar.gz", ".tgz", ".tar.bz2",
-            ".tbz2", ".tar.xz", ".txz", ".gz", ".bz2", ".xz",
-            ".tar", ".lz", ".lzma", ".z", ".lzh", ".arj"
-        )
-
-        return downloadKeywords.any { keyword ->
-            url.contains(keyword, ignoreCase = true)
-        } || archiveExtensions.any { extension ->
-            url.endsWith(extension, ignoreCase = true)
-        }
-    }
-    suspend fun quickScrape(targetUrl: String): List<String> = withContext(Dispatchers.IO) {
-        val urls = mutableListOf<String>()
-
-        try {
-            val doc = Jsoup.connect(targetUrl).get()
-            val baseUri = doc.baseUri()
-
-            // Get all links
-            val links = doc.select("a[href]")
-
-            links.forEach { link ->
-                var href = link.attr("href")
-
-                // Make URL absolute
-                if (!href.startsWith("http")) {
-                    href = java.net.URI(baseUri).resolve(href).toString()
-                }
-
-                urls.add(href)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            throw e // Re-throw to handle in calling function
-        }
-
-        return@withContext urls
-    }
-
 
     suspend fun fetchGitLabProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
         try {
@@ -740,7 +692,6 @@ object ModListManager {
                     // Extract the project slug from the GitLab Pages URL
                     val uri = URI(mod.url)
                     val pathSegments = uri.path.split("/").filter { it.isNotBlank() }
-                    val allSegments = pathSegments
                     val author = if (pathSegments.size >= 2) {
                         pathSegments[pathSegments.size - 2] // Second to last segment
                     } else {
@@ -751,7 +702,7 @@ object ModListManager {
                     } else {
                         pathSegments.firstOrNull() ?: ""
                     }
-                    Log.d("GITLAB Base", "Extracted Segments: $allSegments")
+                    Log.d("GITLAB Base", "Extracted Segments: $pathSegments")
                     Log.d("GITLAB Base", "Extracted Slug: $slug")
 
                     // Construct the archive URL
@@ -765,63 +716,19 @@ object ModListManager {
                             }
                         }
                         mod.url.startsWith("https://modding-openmw.gitlab.io/${mod.slug}")  -> {
-                            "https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip".also {
+                            "https://gitlab.com/api/v4/projects/modding-openmw%2F$slug/jobs/artifacts/master/raw/$slug.zip?job=make".also {
                                 Log.d(
                                     "Gitlab_URL_Option",
-                                    "Option 2: https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip"
+                                    "Option 2: https://gitlab.com/api/v4/projects/modding-openmw%2F$slug/jobs/artifacts/master/raw/$slug.zip?job=make"
                                 )
                             }
                         }
                         else -> {
-                            val scrapedUrls = try {
-                                quickScrape(mod.url)
-                            } catch (e: Exception) {
-                                Log.d("SCRAPE_ERROR", "Failed to scrape ${mod.url}: ${e.message}")
-                                emptyList()
-                            }
-
-                            // Filter for relevant download URLs
-                            val downloadUrls = scrapedUrls.filter { url ->
-                                isDownloadLink(url)
-                            }
-
-                            Log.d("SCRAPED_URLS", "Found ${scrapedUrls.size} total URLs, ${downloadUrls.size} download URLs")
-                            downloadUrls.forEachIndexed { index, url ->
-                                Log.d("SCRAPED_DOWNLOAD_$index", url)
-                            }
-
-                            if (downloadUrls.isNotEmpty()) {
-                                val bestDownloadUrl = downloadUrls.firstOrNull { url ->
-                                    url.contains("package_files") || url.contains("artifacts")
-                                } ?: downloadUrls.first()
-
-                                Log.d("SCRAPE_SUCCESS", "Using scraped URL: $bestDownloadUrl")
-
-                                val downloadInfo = getFileInfoWithOkHttp(bestDownloadUrl)
-                                Log.d("SCRAPED_FILE", "Download filename: ${downloadInfo.fileName}, Content-Length: ${downloadInfo.fileSize}")
-
-                                val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                    info.copy(
-                                        directDownload = bestDownloadUrl,
-                                        fileName = downloadInfo.fileName,
-                                        fileSize = downloadInfo.fileSize
-                                    )
-                                }
-
-                                val updatedMod = mod.copy(
-                                    dlUrl = bestDownloadUrl,
-                                    downloadInfo = updatedDownloadInfo
+                            "https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip".also {
+                                Log.d(
+                                    "Gitlab_URL_Option",
+                                    "Option 3: https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip"
                                 )
-                                modDao.insertOrUpdateMod(updatedMod)
-
-                                return@withContext "scraped" 
-                            } else {
-                                "https://gitlab.com/api/v4/projects/modding-openmw/$slug/jobs/artifacts/master/raw/$slug.zip?job=make".also {
-                                    Log.d(
-                                        "Gitlab_URL_Option",
-                                        "Option 3: https://gitlab.com/api/v4/projects/modding-openmw/$slug/jobs/artifacts/master/raw/$slug.zip?job=make"
-                                    )
-                                }
                             }
                         }
                     }

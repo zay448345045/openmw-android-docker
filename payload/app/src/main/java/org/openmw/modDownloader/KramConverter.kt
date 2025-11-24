@@ -21,7 +21,7 @@ import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KramConversion(context: Context) { // Add context parameter
+fun KramConversion(context: Context) {
     var conversionState by remember { mutableStateOf(ConversionState.IDLE) }
     var logMessages by remember { mutableStateOf<List<LogMessage>>(emptyList()) }
     var currentProgress by remember { mutableStateOf("") }
@@ -538,8 +538,8 @@ class TextureProcessor {
             }
 
             // Build correct kram encode command based on the actual help
-            val decodeCmd = "./libkram.so decode -i /storage/emulated/0/Alpha3/OpenMW/Mods/Textures/menu_credits_over.dds -o /storage/emulated/0/Alpha3/OpenMW/Mods/Textures/menu_credits_over.ktx -v"
-
+            val decodeCmd = "./libkram.so decode -i /storage/emulated/0/Alpha3/OpenMW/menu_credits_over.dds -o /storage/emulated/0/Alpha3/OpenMW/menu_credits_over.ktx"
+            val infoCmd = "./libkram.so info -i ${file.absolutePath}"
             val encodeCmd = "./libkram.so encode " +
                     "-f astc12x12 -encoder astcenc" +
                     "-quality ${config.astcQuality} " +
@@ -548,13 +548,13 @@ class TextureProcessor {
                     "-o ${finalOutputFile.absolutePath} " +
                     "-v"
 
-            onLog(LogMessage("  Kram command: $encodeCmd", LogType.INFO))
+            onLog(LogMessage("  Kram command: $infoCmd", LogType.INFO))
 
             // Execute with proper environment
             val fullCommand = listOf(
                 "/system/bin/sh",
                 "-c",
-                "cd '$workingDir' && LD_LIBRARY_PATH=. $decodeCmd"
+                "cd '$workingDir' && LD_LIBRARY_PATH=. $infoCmd"
             )
 
             onLog(LogMessage("  Full shell command: ${fullCommand.joinToString(" ")}", LogType.INFO))
