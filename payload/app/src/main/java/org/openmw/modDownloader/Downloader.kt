@@ -1,18 +1,30 @@
 package org.openmw.modDownloader
 
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.applicationContext
-import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import okhttp3.Request
+import okhttp3.OkHttpClient
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
+import okio.sink
+import org.openmw.modDownloader.ModListManager.modList
+import java.io.BufferedOutputStream
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
 
 enum class ModStatus {
     DOWNLOADING,
@@ -33,85 +45,106 @@ fun getModStatus(modId: String): ModStatus {
     }
 }
 
+fun appendToDownloadLog(message: String) {
+    try {
+        val logFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/Download_$modList.log")
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(Date())
+        val logEntry = "[$timestamp] $message\n"
+
+        logFile.parentFile?.mkdirs()
+        logFile.appendText(logEntry)
+    } catch (e: Exception) {
+        Log.e("DownloadLog", "Failed to write to log file: ${e.message}")
+    }
+}
+
 suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {
         try {
             val outputFile = File(
                 "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                "${info.fileName}"
+                info.fileName
             )
 
-            val connection =
-                URL(info.directDownload).openConnection() as HttpURLConnection
-            connection.connect()
-            val fileLength = connection.contentLengthLong
-            val inputStream: InputStream = connection.inputStream
-            val outputStream = FileOutputStream(outputFile)
-            var totalBytesRead: Long = 0
-            val buffer = ByteArray(65536)
-            val startTime = System.currentTimeMillis()
+            val downloadUrl = info.directDownload
+            if (downloadUrl.isNullOrEmpty()) {
+                throw IOException("Download URL is null or empty for ${mod.name}")
+            }
 
-            inputStream.use { input ->
-                outputStream.use { output ->
-                    while (true) {
-                        val bytesRead = input.read(buffer)
-                        if (bytesRead == -1) break
-                        output.write(buffer, 0, bytesRead)
-                        totalBytesRead += bytesRead
-                        if (fileLength > 0) {
-                            val progress = ((totalBytesRead * 100) / fileLength).toInt()
-                            val elapsedTime =
-                                (System.currentTimeMillis() - startTime) / 1000.0
-                            val speedKBs =
-                                if (elapsedTime > 0) (totalBytesRead / 1024.0 / elapsedTime).toInt() else 0
+            val request = Request.Builder()
+                .url(downloadUrl)
+                .header("User-Agent", "Alpha3/2.71")
+                .build()
 
-                            NexusInfo.downloadProgressMap[mod.slug] =
-                                "Downloading ${mod.name}"
-                            NexusInfo.downloadProgressPercentMap[mod.slug] = progress
-                            NexusInfo.downloadSpeedMap[mod.slug] = speedKBs
+            ModListManager.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException("HTTP error: ${response.code} - ${response.message}")
+                }
+
+                val body = response.body ?: throw IOException("Empty response body")
+                val fileLength = body.contentLength()
+
+                var totalBytesRead: Long = 0
+                val startTime = System.currentTimeMillis()
+                var lastUpdateTime = startTime
+                val mainScope = CoroutineScope(Dispatchers.Main)
+
+                // Wrap the source to intercept reads
+                val source = object : ForwardingSource(body.source()) {
+                    override fun read(sink: Buffer, byteCount: Long): Long {
+                        val bytesRead = super.read(sink, byteCount)
+                        if (bytesRead > 0) {
+                            totalBytesRead += bytesRead
+                            val currentTime = System.currentTimeMillis()
+
+                            if (fileLength > 0 &&
+                                (currentTime - lastUpdateTime > 200 || totalBytesRead == fileLength)
+                            ) {
+                                val progress = ((totalBytesRead * 100) / fileLength).toInt()
+                                val elapsedTime = (currentTime - startTime) / 1000.0
+                                val speedKBs = if (elapsedTime > 0)
+                                    (totalBytesRead / 1024.0 / elapsedTime).toInt()
+                                else 0
+
+                                // Switch to Main only when needed
+                                mainScope.launch {
+                                    NexusInfo.downloadProgressMap[mod.slug] = "Downloading ${mod.name}"
+                                    NexusInfo.downloadProgressPercentMap[mod.slug] = progress
+                                    NexusInfo.downloadSpeedMap[mod.slug] = speedKBs
+                                }
+
+                                lastUpdateTime = currentTime
+                            }
                         }
+                        return bytesRead
+                    }
+                }
+
+                // Stream file with Okio
+                source.use { src ->
+                    outputFile.sink().buffer().use { sink ->
+                        sink.writeAll(src)
                     }
                 }
             }
         } catch (e: Exception) {
-            NexusInfo.downloadProgressMap[mod.slug] =
-                "Failed to download file for ${mod.slug}: ${e.message}"
-            Log.e(
-                "ProcessModList",
-                "Failed to download file for ${mod.slug}: ${e.message}",
-                e
-            )
+            Log.e("ProcessModList", "Failed to download file for ${mod.slug}: ${e.message}", e)
         } finally {
-            NexusInfo.downloadProgressMap[mod.slug] = "${mod.name} Downloaded"
-            NexusInfo.downloadProgressPercentMap[mod.slug] = 100
-            NexusInfo.downloadSpeedMap.remove(mod.slug)
+            withContext(Dispatchers.Main) {
+                NexusInfo.downloadProgressMap[mod.slug] = "${mod.name} Downloaded"
+                NexusInfo.downloadProgressPercentMap[mod.slug] = 100
+                NexusInfo.downloadSpeedMap.remove(mod.slug)
+            }
 
             calculateAndUpdateSizeOnDisk(mod, info)
 
             if (allowExtract) {
                 extractModFile(mod, info)
-            } else {
-                remainingMods--
             }
         }
     }
 }
 
-fun extractFilenameFromUrl(url: String): String? {
-    return try {
-        // Extract the part between the last '/' and the '?'
-        val startIndex = url.lastIndexOf('/') + 1
-        val endIndex = url.indexOf('?', startIndex)
-
-        if (endIndex != -1) {
-            url.substring(startIndex, endIndex)
-        } else {
-            url.substring(startIndex)
-        }
-    } catch (e: Exception) {
-        null
-    }
-}
 
 suspend fun calculateAndUpdateSizeOnDisk(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {

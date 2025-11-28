@@ -769,39 +769,9 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         )
                     }
                 }
-                if (currentMod.url.contains("dropbox")) {
-
-                        val modifiedUrl = if (mod.url.endsWith("dl=0")) {
-                            mod.url.replace("dl=0", "dl=1")
-                        } else {
-                            // If it doesn't end with dl=0 but contains dropbox, ensure it has dl=1
-                            if (mod.url.contains("?")) {
-                                "$mod.url&dl=1"
-                            } else {
-                                "$mod.url?dl=1"
-                            }
-                        }
-                        val filename = extractFilenameFromUrl(mod.url)
-                        Log.d("filename", "Extracted filename: $filename")
-
-                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                            info.copy(
-                                directDownload = modifiedUrl,
-                                fileName = filename
-                            )
-                        }
-
-                        val updatedMod = mod.copy(
-                            downloadInfo = updatedDownloadInfo,
-                            dlUrl = modifiedUrl
-                        )
-
-                        modDao.insertOrUpdateMod(updatedMod)
-
-                }
 
                 if (mod.url.contains("gitlab")) {
-                    fetchGitLabProjectId(mod, modDao)
+                    fetchGitProjectId(mod, modDao)
                 }
                 if (mod.url.startsWith("/")) {
                     val directDownloadUrl =
@@ -1120,7 +1090,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 }
 
                                                 if (mod.url.contains("gitlab")) {
-                                                    fetchGitLabProjectId(mod, modDao)
+                                                    fetchGitProjectId(mod, modDao)
                                                 }
                                                 // Direct Handler
                                                 if (mod.url.startsWith("/")) {

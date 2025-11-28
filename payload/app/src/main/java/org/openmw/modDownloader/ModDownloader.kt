@@ -61,10 +61,14 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
     // isValidated is required, but also isvalidated = isPremium in this case.
     val modDao = ModDatabase.getDatabase(context).modDao()
     var brokenModCount = 0
+    remainingMods = 0
 
     // Clear previous progress data
     NexusInfo.downloadProgressMap.clear()
     NexusInfo.downloadProgressPercentMap.clear()
+
+    File("${Constants.USER_FILE_STORAGE}/OpenMW/Download_$modList.log").delete()
+    File("${Constants.USER_FILE_STORAGE}/OpenMW/Extraction_$modList.log").delete()
 
     val allMods = modDao.getAllMods()
 
@@ -186,40 +190,11 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                             println("Mod not found or error occurred")
                         }
                     }
-                    mod.url.contains("dropbox") -> {
-                            val modifiedUrl = if (mod.url.endsWith("dl=0")) {
-                                mod.url.replace("dl=0", "dl=1")
-                            } else {
-                                // If it doesn't end with dl=0 but contains dropbox, ensure it has dl=1
-                                if (mod.url.contains("?")) {
-                                    "$mod.url&dl=1"
-                                } else {
-                                    "$mod.url?dl=1"
-                                }
-                            }
-                            val filename = extractFilenameFromUrl(mod.url)
-                            Log.d("filename", "Extracted filename: $filename")
-
-                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                                info.copy(
-                                    directDownload = modifiedUrl,
-                                    fileName = filename
-                                )
-                            }
-
-                            val updatedMod = mod.copy(
-                                downloadInfo = updatedDownloadInfo,
-                                dlUrl = modifiedUrl
-                            )
-
-                            modDao.insertOrUpdateMod(updatedMod)
-
-                    }
 
                     mod.url.contains("gitlab") -> {
                         mod.downloadInfo.forEach { info ->
                             if (info.directDownload.isNullOrEmpty()) {
-                                fetchGitLabProjectId(mod, modDao)
+                                fetchGitProjectId(mod, modDao)
                             } else {
                                 Log.d(
                                     "fetchGitLabProjectId",
@@ -279,6 +254,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
 
                 for (info in mod.downloadInfo.filter { it.sourceLists.contains(modList) }) {
                     runSemaphore.withPermit {
+                        appendToDownloadLog("Downloading: ${info.fileName}")
                         if (!onlySync) {
                             try {
                                 val destination = File(
@@ -298,7 +274,6 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
 
                                     if (allowExtract) {
                                         extractModFile(mod, info)
-                                    } else {
                                         remainingMods--
                                     }
                                 } else {
@@ -342,7 +317,6 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
         }.awaitAll()
     }
     Log.d("ProcessModList", "Total updated mods: ${mods.size}")
-    remainingMods = 0
     processing = false
 }
 
@@ -561,7 +535,7 @@ object ModListManager {
         } else {
             Log.w("ModListManager", "Directory does not exist or is not a directory: ${directory.absolutePath}")
         }
-
+        processing = false
         return@withContext allFilteredMods
     }
 

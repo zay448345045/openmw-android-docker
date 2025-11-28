@@ -103,10 +103,8 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
 import org.openmw.modDownloader.SevenZip.isInitialized
-import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
-import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.getAvailableStorageSpace
 import org.openmw.ui.view.getMessages
@@ -301,7 +299,6 @@ fun SSOHome() {
                 }
             } else {
                 Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
-                processing = false
             }
         }
 
@@ -832,13 +829,9 @@ fun RateLimitDisplay() {
                 .sortedBy { (modId, _) -> statusPriority[getModStatus(modId)] ?: 4 }
                 .forEach { (modId, progress) ->
                     val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
-                    val showDownloadRow = NexusInfo.downloadProgressMap[modId] != ""
+                    val showDownloadRow = extractionStatus.contains("Waiting")
 
-                    AnimatedVisibility(
-                        visible = showDownloadRow && extractionStatus == "Waiting...",
-                        enter = fadeIn() + expandIn(),
-                        exit = fadeOut() + shrinkOut()
-                    ) {
+                    if (showDownloadRow) {
                         Row(
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
@@ -862,19 +855,13 @@ fun RateLimitDisplay() {
                                 )
                             } else {
                                 Text(
-                                    text = NexusInfo.downloadProgressPercentMap[modId]?.takeIf { it > 0 }?.let { progress ->
-                                        "$progress% (${NexusInfo.downloadSpeedMap[modId] ?: 0} KB/s)"
-                                    } ?: "",
+                                    text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
                             }
                         }
                     }
-                    AnimatedVisibility(
-                        visible = allowExtract && showDownloadRow,
-                        enter = fadeIn() + expandIn(),
-                        exit = fadeOut() + shrinkOut()
-                    ) {
+                    if (allowExtract) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
                         ) {

@@ -119,12 +119,6 @@ object NexusInfo {
         get() = formatTimeUntilReset(dailyResetInMinutes)
 }
 
-fun extractExpiresValue(url: String): Long? {
-    val uri = url.toUri()
-    val expiresValue = uri.getQueryParameter("expires")
-    return expiresValue?.toLongOrNull()
-}
-
 // Parse reset time from header (format: "2025-07-24 04:00:00 +0000")
 fun parseResetTime(resetHeader: String): ZonedDateTime? {
     return try {
@@ -150,6 +144,12 @@ fun formatTimeUntilReset(minutes: Long): String {
         hours > 0 -> "${hours}h ${remainingMinutes}m"
         else -> "${remainingMinutes}m"
     }
+}
+
+fun extractExpiresValue(url: String): Long? {
+    val uri = url.toUri()
+    val expiresValue = uri.getQueryParameter("expires")
+    return expiresValue?.toLongOrNull()
 }
 
 suspend fun fetchResponseBody(url: String): String? {

@@ -14,7 +14,7 @@ import org.openmw.modDownloader.ModListManager.fetchJsonResponse
 import java.net.URI
 import kotlin.collections.isNotEmpty
 
-suspend fun fetchGitLabProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
+suspend fun fetchGitProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
     try {
         // Extract the project slug from the GitLab Pages URL
         val uri = URI(mod.url)

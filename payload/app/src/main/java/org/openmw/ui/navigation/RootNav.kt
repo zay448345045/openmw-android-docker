@@ -1,7 +1,10 @@
 package org.openmw.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
@@ -12,7 +15,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.MainScreen
+import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.view.BackgroundAnimation
 
 enum class RootDesc(
@@ -58,7 +63,14 @@ fun RootNavHost(
         }
     ) {
         composable(route = RootDesc.Main.route) {
-            BackgroundAnimation()
+
+            AnimatedVisibility(
+                visible = !processing,
+                enter = fadeIn() + expandIn(),
+                exit = fadeOut() + shrinkOut()
+            ) {
+                BackgroundAnimation()
+            }
             MainScreen()
         }
     }
