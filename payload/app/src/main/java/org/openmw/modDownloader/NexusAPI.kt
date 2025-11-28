@@ -6,11 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -25,6 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.regex.Pattern
+import kotlin.collections.isNotEmpty
 
 data class WebTab(
     val id: String,
@@ -113,6 +117,12 @@ object NexusInfo {
 
     val dailyResetFormatted: String
         get() = formatTimeUntilReset(dailyResetInMinutes)
+}
+
+fun extractExpiresValue(url: String): Long? {
+    val uri = url.toUri()
+    val expiresValue = uri.getQueryParameter("expires")
+    return expiresValue?.toLongOrNull()
 }
 
 // Parse reset time from header (format: "2025-07-24 04:00:00 +0000")
@@ -336,4 +346,82 @@ fun formatRemainingTime(expiresTimestamp: Long, currentTimestamp: Long): String 
             append("$minutes minute${if (minutes > 1) "s" else ""}")
         }
     }.takeIf { it.isNotEmpty() } ?: "Less than a minute"
+}
+
+@OptIn(DelicateCoroutinesApi::class)
+suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = withContext(Dispatchers.IO) {
+    var directDownload: String? = null
+    var successfulFileId: String? = null
+
+    println("trying to fetch download link for ${mod.name} with ID ${mod.modId} - FileID: ${downloadInfo.nexusFileId}")
+
+    // Prioritize file IDs: MAIN > current file ID > others
+    val prioritizedFileIds = mutableListOf<String>().apply {
+        // First, try MAIN category files
+        downloadInfo.versions
+            .filter { it.category == "MAIN" && it.fileId.isNotEmpty() }
+            .forEach { add(it.fileId) }
+
+        // Then try the current file ID (if not already included)
+        if (!downloadInfo.nexusFileId.isNullOrEmpty() && !contains(downloadInfo.nexusFileId)) {
+            add(downloadInfo.nexusFileId)
+        }
+
+        // Then try all other files
+        downloadInfo.versions
+            .filter { it.category != "MAIN" && it.fileId.isNotEmpty() && !contains(it.fileId) }
+            .forEach { add(it.fileId) }
+    }.distinct().filter { it.isNotEmpty() }
+
+    for (fileId in prioritizedFileIds) {
+        try {
+            println("Trying file ID: $fileId for mod ${mod.modId}")
+            val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/$fileId/download_link.json")
+            println(downloadJsonResponse)
+            // Check for 404 or other errors in the response
+            if (downloadJsonResponse.contains("\"code\":404") ||
+                downloadJsonResponse.contains("No File found") ||
+                downloadJsonResponse.contains("\"error\"")) {
+                println("File ID $fileId returned error, trying next one")
+                continue
+            }
+
+            val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
+            if (jsonElementFile is JsonArray && jsonElementFile.isNotEmpty()) {
+                val uri = jsonElementFile[0].jsonObject["URI"]?.jsonPrimitive?.contentOrNull
+                if (uri != null) {
+                    directDownload = uri.replace(" ", "%20")
+                    successfulFileId = fileId
+                    println("Successfully fetched download link for file ID $fileId: $directDownload")
+                    break
+                }
+            }
+
+        } catch (e: Exception) {
+            println("Failed to fetch download link for file ID $fileId: ${e.message}")
+            // Continue to next file ID
+        }
+    }
+
+    val updatedInfo = if (directDownload != null) {
+        downloadInfo.copy(
+            directDownload = directDownload,
+            nexusFileId = successfulFileId ?: downloadInfo.nexusFileId
+        )
+    } else {
+        downloadInfo.copy(directDownload = null)
+    }
+
+    // Persist if changed
+    if (directDownload != null && directDownload != downloadInfo.directDownload) {
+        val modDao = ModDatabase.getDatabase(context).modDao()
+        val updatedDownloadList = mod.downloadInfo.map {
+            if (it == downloadInfo) updatedInfo else it
+        }
+        val updatedMod = mod.copy(downloadInfo = updatedDownloadList)
+        modDao.insertOrUpdateMod(updatedMod)
+        println("Updated mod ${mod.modId} with new download link from file ID $successfulFileId")
+    }
+
+    return@withContext updatedInfo
 }

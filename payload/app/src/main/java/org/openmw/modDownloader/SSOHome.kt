@@ -94,7 +94,6 @@ import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKey
 import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.brokenMods
-import org.openmw.modDownloader.ModListManager.importPotiModlistStructured
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
 import org.openmw.modDownloader.ModListManager.remainingMods
@@ -104,6 +103,7 @@ import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.NexusInfo.isNexusExpanded
 import org.openmw.modDownloader.SevenZip.isInitialized
+import org.openmw.modDownloader.StatusInfo.processing
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
@@ -301,6 +301,7 @@ fun SSOHome() {
                 }
             } else {
                 Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
+                processing = false
             }
         }
 
@@ -831,9 +832,13 @@ fun RateLimitDisplay() {
                 .sortedBy { (modId, _) -> statusPriority[getModStatus(modId)] ?: 4 }
                 .forEach { (modId, progress) ->
                     val extractionStatus = extractionProgressMap[modId] ?: "Waiting..."
-                    val showDownloadRow = extractionStatus.contains("Waiting")
+                    val showDownloadRow = NexusInfo.downloadProgressMap[modId] != ""
 
-                    if (showDownloadRow) {
+                    AnimatedVisibility(
+                        visible = showDownloadRow && extractionStatus == "Waiting...",
+                        enter = fadeIn() + expandIn(),
+                        exit = fadeOut() + shrinkOut()
+                    ) {
                         Row(
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
@@ -857,13 +862,19 @@ fun RateLimitDisplay() {
                                 )
                             } else {
                                 Text(
-                                    text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
+                                    text = NexusInfo.downloadProgressPercentMap[modId]?.takeIf { it > 0 }?.let { progress ->
+                                        "$progress% (${NexusInfo.downloadSpeedMap[modId] ?: 0} KB/s)"
+                                    } ?: "",
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
                             }
                         }
                     }
-                    if (allowExtract) {
+                    AnimatedVisibility(
+                        visible = allowExtract && showDownloadRow,
+                        enter = fadeIn() + expandIn(),
+                        exit = fadeOut() + shrinkOut()
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
                         ) {

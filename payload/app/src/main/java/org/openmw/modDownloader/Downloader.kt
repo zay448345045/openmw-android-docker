@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.applicationContext
+import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import java.io.File
 import java.io.FileOutputStream
@@ -73,6 +74,8 @@ suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
                 }
             }
         } catch (e: Exception) {
+            NexusInfo.downloadProgressMap[mod.slug] =
+                "Failed to download file for ${mod.slug}: ${e.message}"
             Log.e(
                 "ProcessModList",
                 "Failed to download file for ${mod.slug}: ${e.message}",
@@ -87,8 +90,26 @@ suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
 
             if (allowExtract) {
                 extractModFile(mod, info)
+            } else {
+                remainingMods--
             }
         }
+    }
+}
+
+fun extractFilenameFromUrl(url: String): String? {
+    return try {
+        // Extract the part between the last '/' and the '?'
+        val startIndex = url.lastIndexOf('/') + 1
+        val endIndex = url.indexOf('?', startIndex)
+
+        if (endIndex != -1) {
+            url.substring(startIndex, endIndex)
+        } else {
+            url.substring(startIndex)
+        }
+    } catch (e: Exception) {
+        null
     }
 }
 

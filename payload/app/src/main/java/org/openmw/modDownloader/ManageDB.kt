@@ -108,7 +108,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.openmw.Constants
-import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.StatusInfo.activeMods
@@ -769,6 +768,36 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                             "Failed to fetch a direct download link: ${e.message}"
                         )
                     }
+                }
+                if (currentMod.url.contains("dropbox")) {
+
+                        val modifiedUrl = if (mod.url.endsWith("dl=0")) {
+                            mod.url.replace("dl=0", "dl=1")
+                        } else {
+                            // If it doesn't end with dl=0 but contains dropbox, ensure it has dl=1
+                            if (mod.url.contains("?")) {
+                                "$mod.url&dl=1"
+                            } else {
+                                "$mod.url?dl=1"
+                            }
+                        }
+                        val filename = extractFilenameFromUrl(mod.url)
+                        Log.d("filename", "Extracted filename: $filename")
+
+                        val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                            info.copy(
+                                directDownload = modifiedUrl,
+                                fileName = filename
+                            )
+                        }
+
+                        val updatedMod = mod.copy(
+                            downloadInfo = updatedDownloadInfo,
+                            dlUrl = modifiedUrl
+                        )
+
+                        modDao.insertOrUpdateMod(updatedMod)
+
                 }
 
                 if (mod.url.contains("gitlab")) {

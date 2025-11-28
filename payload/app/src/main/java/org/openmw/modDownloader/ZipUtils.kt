@@ -106,7 +106,6 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                     override fun onCompleted() {
                         extractionProgressMap[mod.slug] = "${mod.name} Extracted"
                         extractionProgressPercentMap[mod.slug] = 100f
-
                         remainingMods--
                     }
                 }
@@ -494,6 +493,7 @@ object ZipUtils {
                 }
 
                 override fun setCompleted(complete: Long) {
+                    remainingMods--
                     // Log.i(TAG, "Completed extraction: $complete bytes")
                 }
             }

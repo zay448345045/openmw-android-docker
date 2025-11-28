@@ -30,25 +30,19 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.json.JSONObject
 import org.openmw.Constants
 import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.brokenMods
-import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
-import org.openmw.modDownloader.ModListManager.fetchJsonResponse
-import org.openmw.modDownloader.ModListManager.json
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
+import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.ModListManager.runSemaphore
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.StatusInfo.processing
@@ -57,20 +51,10 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.dataStore
 import java.io.File
 import java.io.IOException
-import java.net.URI
 import java.net.URL
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlin.math.absoluteValue
-import androidx.core.net.toUri
-import org.jsoup.Jsoup
-import org.openmw.modDownloader.ModListManager.remainingMods
-
-fun extractExpiresValue(url: String): Long? {
-    val uri = url.toUri()
-    val expiresValue = uri.getQueryParameter("expires")
-    return expiresValue?.toLongOrNull()
-}
 
 @OptIn(DelicateCoroutinesApi::class)
 fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = flow {
@@ -202,8 +186,37 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
                             println("Mod not found or error occurred")
                         }
                     }
+                    mod.url.contains("dropbox") -> {
+                            val modifiedUrl = if (mod.url.endsWith("dl=0")) {
+                                mod.url.replace("dl=0", "dl=1")
+                            } else {
+                                // If it doesn't end with dl=0 but contains dropbox, ensure it has dl=1
+                                if (mod.url.contains("?")) {
+                                    "$mod.url&dl=1"
+                                } else {
+                                    "$mod.url?dl=1"
+                                }
+                            }
+                            val filename = extractFilenameFromUrl(mod.url)
+                            Log.d("filename", "Extracted filename: $filename")
 
-                    mod.url.startsWith("https://modding-openmw.gitlab.io") -> {
+                            val updatedDownloadInfo = mod.downloadInfo.map { info ->
+                                info.copy(
+                                    directDownload = modifiedUrl,
+                                    fileName = filename
+                                )
+                            }
+
+                            val updatedMod = mod.copy(
+                                downloadInfo = updatedDownloadInfo,
+                                dlUrl = modifiedUrl
+                            )
+
+                            modDao.insertOrUpdateMod(updatedMod)
+
+                    }
+
+                    mod.url.contains("gitlab") -> {
                         mod.downloadInfo.forEach { info ->
                             if (info.directDownload.isNullOrEmpty()) {
                                 fetchGitLabProjectId(mod, modDao)
@@ -285,6 +298,7 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
 
                                     if (allowExtract) {
                                         extractModFile(mod, info)
+                                    } else {
                                         remainingMods--
                                     }
                                 } else {
@@ -328,85 +342,8 @@ fun processModList(context: Context, isPremium: Boolean): Flow<List<ModDesc>> = 
         }.awaitAll()
     }
     Log.d("ProcessModList", "Total updated mods: ${mods.size}")
+    remainingMods = 0
     processing = false
-}
-
-@OptIn(DelicateCoroutinesApi::class)
-suspend fun getDirectDownload(context: Context, mod: ModDesc, downloadInfo: DownloadInfo): DownloadInfo = withContext(Dispatchers.IO) {
-    var directDownload: String? = null
-    var successfulFileId: String? = null
-
-    println("trying to fetch download link for ${mod.name} with ID ${mod.modId} - FileID: ${downloadInfo.nexusFileId}")
-
-    // Prioritize file IDs: MAIN > current file ID > others
-    val prioritizedFileIds = mutableListOf<String>().apply {
-        // First, try MAIN category files
-        downloadInfo.versions
-            .filter { it.category == "MAIN" && it.fileId.isNotEmpty() }
-            .forEach { add(it.fileId) }
-
-        // Then try the current file ID (if not already included)
-        if (!downloadInfo.nexusFileId.isNullOrEmpty() && !contains(downloadInfo.nexusFileId)) {
-            add(downloadInfo.nexusFileId)
-        }
-
-        // Then try all other files
-        downloadInfo.versions
-            .filter { it.category != "MAIN" && it.fileId.isNotEmpty() && !contains(it.fileId) }
-            .forEach { add(it.fileId) }
-    }.distinct().filter { it.isNotEmpty() }
-
-    for (fileId in prioritizedFileIds) {
-        try {
-            println("Trying file ID: $fileId for mod ${mod.modId}")
-            val downloadJsonResponse = fetchJsonResponse("https://api.nexusmods.com/v1/games/morrowind/mods/${mod.modId}/files/$fileId/download_link.json")
-            println(downloadJsonResponse)
-            // Check for 404 or other errors in the response
-            if (downloadJsonResponse.contains("\"code\":404") ||
-                downloadJsonResponse.contains("No File found") ||
-                downloadJsonResponse.contains("\"error\"")) {
-                println("File ID $fileId returned error, trying next one")
-                continue
-            }
-
-            val jsonElementFile = json.parseToJsonElement(downloadJsonResponse)
-            if (jsonElementFile is JsonArray && jsonElementFile.isNotEmpty()) {
-                val uri = jsonElementFile[0].jsonObject["URI"]?.jsonPrimitive?.contentOrNull
-                if (uri != null) {
-                    directDownload = uri.replace(" ", "%20")
-                    successfulFileId = fileId
-                    println("Successfully fetched download link for file ID $fileId: $directDownload")
-                    break
-                }
-            }
-
-        } catch (e: Exception) {
-            println("Failed to fetch download link for file ID $fileId: ${e.message}")
-            // Continue to next file ID
-        }
-    }
-
-    val updatedInfo = if (directDownload != null) {
-        downloadInfo.copy(
-            directDownload = directDownload,
-            nexusFileId = successfulFileId ?: downloadInfo.nexusFileId
-        )
-    } else {
-        downloadInfo.copy(directDownload = null)
-    }
-
-    // Persist if changed
-    if (directDownload != null && directDownload != downloadInfo.directDownload) {
-        val modDao = ModDatabase.getDatabase(context).modDao()
-        val updatedDownloadList = mod.downloadInfo.map {
-            if (it == downloadInfo) updatedInfo else it
-        }
-        val updatedMod = mod.copy(downloadInfo = updatedDownloadList)
-        modDao.insertOrUpdateMod(updatedMod)
-        println("Updated mod ${mod.modId} with new download link from file ID $successfulFileId")
-    }
-
-    return@withContext updatedInfo
 }
 
 object ModListManager {
@@ -624,353 +561,8 @@ object ModListManager {
         } else {
             Log.w("ModListManager", "Directory does not exist or is not a directory: ${directory.absolutePath}")
         }
-        processing = false
+
         return@withContext allFilteredMods
-    }
-
-    suspend fun fetchGitLabProjectId(mod: ModDesc, modDao: ModDao): String? = withContext(Dispatchers.IO) {
-        try {
-            val correctUrl = mod.url.substringAfterLast("/")
-            val url = "https://gitlab.com/api/v4/projects?search=${correctUrl}"
-
-            // Add logging for the URL being requested
-            Log.d("GITLAB_URL", "Fetching URL: $url")
-
-            val jsonString = fetchJsonResponse(url)
-            Log.d("GITLAB_JSON", "Raw JSON response: $jsonString")
-
-            val jsonElement = Json.parseToJsonElement(jsonString)
-            Log.d("GITLAB_JSON", "Parsed JSON: $jsonElement")
-
-            if (jsonElement is JsonArray && jsonElement.isNotEmpty()) {
-                val firstProject = jsonElement[0].jsonObject
-                val projectId = firstProject["id"]?.jsonPrimitive?.content
-                Log.d("GITLAB_JSON", "Found project ID: $projectId")
-
-                // Create a temporary mod with the project ID to fetch the newest package
-                val modWithId = mod.copy(gitlabProjectId = projectId)
-                val newestPackageUrl = fetchNewestGitLabPackage(modWithId)
-                Log.d("GITLAB_PACKAGE", "Newest package URL from project $projectId: $newestPackageUrl")
-                val packageId = newestPackageUrl?.substringAfterLast("/")
-                Log.d("GITLAB_PACKAGE", "PackageId: $packageId")
-
-                if (projectId != null && packageId != null) {
-                    val modWithBothIds = mod.copy(
-                        gitlabProjectId = projectId,
-                        gitlabPackageId = packageId
-                    )
-
-                    val fileId = fetchNewestGHPackage(modWithBothIds)
-                    Log.d("GITLAB_FILE", "Found file ID: $fileId")
-
-                    val finalUrl = "https://gitlab.com/modding-openmw/${mod.slug}/-/package_files/$fileId/download"
-                    Log.d("GITLAB_JSON", "Latest URL: $finalUrl")
-
-                    val downloadInfo = getFileInfoWithOkHttp(finalUrl)
-                    Log.d("GITLAB_FILENAME", "Download filename: ${downloadInfo.fileName}, Content-Length: ${downloadInfo.fileSize}")
-
-                    val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                        info.copy(
-                            directDownload = finalUrl,
-                            fileName = downloadInfo.fileName,
-                            fileSize = downloadInfo.fileSize
-                        )
-                    }
-
-                    val updatedMod = mod.copy(
-                        gitlabProjectId = projectId,
-                        gitlabPackageId = packageId,
-                        dlUrl = finalUrl,
-                        downloadInfo = updatedDownloadInfo
-                    )
-                    modDao.insertOrUpdateMod(updatedMod)
-
-                } else {
-                    Log.d("GITLAB_JSON", "No projects found or empty array")
-                    Log.d("GITLAB Base", "Actual URL: ${mod.url}")
-
-                    // Extract the project slug from the GitLab Pages URL
-                    val uri = URI(mod.url)
-                    val pathSegments = uri.path.split("/").filter { it.isNotBlank() }
-                    val author = if (pathSegments.size >= 2) {
-                        pathSegments[pathSegments.size - 2] // Second to last segment
-                    } else {
-                        pathSegments.firstOrNull() ?: ""
-                    }
-                    val slug = if (pathSegments.size >= 2) {
-                        pathSegments.last() // This gets "openmw-third-person-alt-attacks"
-                    } else {
-                        pathSegments.firstOrNull() ?: ""
-                    }
-                    Log.d("GITLAB Base", "Extracted Segments: $pathSegments")
-                    Log.d("GITLAB Base", "Extracted Slug: $slug")
-
-                    // Construct the archive URL
-                    val fullUrl = when {
-                        mod.url.startsWith("https://gitlab.com/$author/")  -> {
-                            "${mod.url}/-/archive/master/$slug-master.zip".also {
-                                Log.d(
-                                    "Gitlab_URL_Option",
-                                    "Option 1: ${mod.url}/-/archive/master/$slug-master.zip"
-                                )
-                            }
-                        }
-                        mod.url.startsWith("https://modding-openmw.gitlab.io/${mod.slug}")  -> {
-                            "https://gitlab.com/api/v4/projects/modding-openmw%2F$slug/jobs/artifacts/master/raw/$slug.zip?job=make".also {
-                                Log.d(
-                                    "Gitlab_URL_Option",
-                                    "Option 2: https://gitlab.com/api/v4/projects/modding-openmw%2F$slug/jobs/artifacts/master/raw/$slug.zip?job=make"
-                                )
-                            }
-                        }
-                        else -> {
-                            "https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip".also {
-                                Log.d(
-                                    "Gitlab_URL_Option",
-                                    "Option 3: https://gitlab.com/modding-openmw/$slug/-/archive/master/$slug-master.zip"
-                                )
-                            }
-                        }
-                    }
-
-                    val fileName = if (fullUrl.contains("master.zip")) "$slug-master.zip" else "$slug.zip"
-                    Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
-
-                    val updatedDownloadInfo = mod.downloadInfo.map { info ->
-                        info.copy(
-                            fileName = fileName,
-                            directDownload = fullUrl)
-                    }
-
-                    val updatedMod = mod.copy(
-                        dlUrl = fullUrl,
-                        downloadInfo = updatedDownloadInfo
-                    )
-                    modDao.insertOrUpdateMod(updatedMod)
-                }
-
-                projectId
-            } else {
-                Log.d("GITLAB_JSON", "No projects found or empty array")
-                null
-            }
-        } catch (e: Exception) {
-            Log.e("FETCH_ERROR", "Failed to fetch project ID: ${e.message}", e)
-            null
-        }
-    }
-
-    suspend fun importPotiModlistStructured(context: Context, filePath: String): Int = withContext(Dispatchers.IO) {
-        val modDao = ModDatabase.getDatabase(applicationContext).modDao()
-        var importedCount = 0
-
-        val file = File(filePath)
-        if (!file.exists()) {
-            Log.w("POTI_IMPORT", "File not found: $filePath")
-            return@withContext 0
-        }
-
-        Log.i("POTI_IMPORT", "Starting import of ${file.length() / 1_048_576.0} MB: $filePath")
-
-        try {
-            val jsonString = file.readText()
-            val json = JSONObject(jsonString)
-            val archivesArray = json.getJSONArray("Archives")
-
-            for (i in 0 until archivesArray.length()) {
-                val archive = archivesArray.getJSONObject(i)
-                val meta = archive.optString("Meta", "")
-
-                if (meta.contains("gameName=morrowind")) {
-                    val modIdMatch = Regex("modID=(\\d+)").find(meta)
-                    val fileIdMatch = Regex("fileID=(\\d+)").find(meta)
-
-                    if (modIdMatch != null && fileIdMatch != null) {
-                        val modId = modIdMatch.groupValues[1]
-                        val fileId = fileIdMatch.groupValues[1]
-
-                        val fullName = archive.optString("Name", "").let { fileName ->
-                            fileName.ifBlank {
-                                "POTI Mod #$modId"
-                            }
-                        }
-
-                        val name = archive.optString("Name", "").let { fileName ->
-                            if (fileName.endsWith(".7z") || fileName.endsWith(".rar") || fileName.endsWith(".zip")) {
-                                fileName.substringBeforeLast('.')
-                            } else {
-                                "POTI Mod #$modId"
-                            }
-                        }
-
-                        // Get additional info from State object if available
-                        val state = archive.optJSONObject("State")
-                        val author = state?.optString("Author") ?: ""
-                        val stateName = state?.optString("Name") ?: ""
-                        val description = state?.optString("Description") ?: ""
-                        val fileSize = archive.optLong("Size", 0L)
-
-                        Log.d("POTI_IMPORT", "Detected modID=$modId, fileID=$fileId, Name=$stateName, Filename=$fullName, FileSize=$fileSize")
-
-                        val modDesc = ModDesc(
-                            modId = "poti_$modId",
-                            slug = "poti_$modId",
-                            name = name,
-                            author = author,
-                            description = description,
-                            url = "https://www.nexusmods.com/morrowind/mods/$modId",
-                            dlUrl = "https://www.nexusmods.com/morrowind/mods/$modId?tab=files&file_id=$fileId",
-                            downloadInfo = emptyList(),
-                            gitlabProjectId = null,
-                            gitlabPackageId = null,
-                            onLists = listOf("poti") // Add "poti" to onLists
-                        )
-
-                        try {
-                            modDao.insertOrAppendMods(listOf(modDesc), "poti", context)
-                            importedCount++
-                            if (importedCount % 50 == 0) {
-                                Log.d("POTI_IMPORT", "Imported $importedCount mods...")
-                            }
-                        } catch (e: Exception) {
-                            Log.w("POTI_IMPORT", "Failed to insert mod $modId: ${e.message}")
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("POTI_IMPORT", "Error parsing JSON: ${e.message}")
-        }
-
-        Log.i("POTI_IMPORT", "Import finished – $importedCount Morrowind mods added.")
-        importedCount
-    }
-
-    private fun getFileInfoWithOkHttp(url: String): DownloadInfo {
-        return try {
-            val client = OkHttpClient()
-            val request = Request.Builder()
-                .url(url)
-                .head()
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                val contentDisposition = response.header("Content-Disposition")
-                val contentLength = response.header("Content-Length")?.toLongOrNull()
-                val filename = extractFilenameFromContentDisposition(contentDisposition)
-                    ?: url.substringAfterLast("/").substringBefore("?")
-                val sizeKb = contentLength?.let { (it / 1024).toString() }
-                DownloadInfo(
-                    fileName = filename,
-                    fileSize = sizeKb
-                )
-            }
-        } catch (e: Exception) {
-            Log.e("GITLAB_FILENAME", "Error getting file info: ${e.message}")
-            DownloadInfo(directDownload = url)
-        }
-    }
-
-    private fun extractFilenameFromContentDisposition(contentDisposition: String?): String? {
-        if (contentDisposition.isNullOrEmpty()) return null
-
-        // Look for filename in format: filename="example.zip"
-        val filenameRegex = "filename=\"([^\"]+)\"".toRegex()
-        val matchResult = filenameRegex.find(contentDisposition)
-
-        return matchResult?.groupValues?.get(1) ?: run {
-            // Fallback: look for filename=example.zip (without quotes)
-            val fallbackRegex = "filename=([^;]+)".toRegex()
-            fallbackRegex.find(contentDisposition)?.groupValues?.get(1)?.trim()
-        }
-    }
-
-    suspend fun fetchNewestGitLabPackage(mod: ModDesc): String? = withContext(Dispatchers.IO) {
-        try {
-            // Check if the mod has a GitLab project ID
-            if (mod.gitlabProjectId.isNullOrEmpty()) {
-                Log.d("GITLAB_PACKAGE", "No GitLab project ID for mod: ${mod.slug}")
-                return@withContext null
-            }
-
-            val url = "https://gitlab.com/api/v4/projects/${mod.gitlabProjectId}/packages"
-            Log.d("GITLAB_URL", "Fetching packages from: $url")
-
-            val jsonString = fetchJsonResponse(url)
-            val jsonElement = Json.parseToJsonElement(jsonString)
-
-            if (jsonElement is JsonArray && jsonElement.isNotEmpty()) {
-                // Find the newest package by created_at date
-                val newestPackage = jsonElement.maxByOrNull {
-                    it.jsonObject["created_at"]?.jsonPrimitive?.content ?: ""
-                }
-
-                newestPackage?.jsonObject?.get("_links")?.jsonObject?.get("web_path")?.jsonPrimitive?.content?.let { webPath ->
-                    val fullUrl = "https://gitlab.com$webPath"
-                    Log.d("GITLAB_PACKAGE", "Newest package URL: $fullUrl")
-                    fullUrl
-                }
-            } else {
-                Log.d("GITLAB_PACKAGE", "No packages found for project ${mod.gitlabProjectId}")
-                null
-            }
-        } catch (e: Exception) {
-            Log.e("FETCH_ERROR", "Failed to fetch packages: ${e.message}", e)
-            null
-        }
-    }
-
-    suspend fun fetchModDownloadLink(modName: String): String? = withContext(Dispatchers.IO) {
-        try {
-            // URL of the JSON file
-            val url = "https://gitlab.com/modding-openmw/modding-openmw.com/-/raw/master/momw/momw/data_seeds/data/mod-archives.json?ref_type=heads"
-
-            val jsonText = fetchJsonResponse(url)
-            val jsonArray = Json.parseToJsonElement(jsonText).jsonArray
-
-            // Find matching mod
-            val matchingMod = jsonArray.firstOrNull { mod ->
-                mod.jsonObject["name"]?.jsonPrimitive?.content?.equals(modName, ignoreCase = true) == true
-            }
-
-            // Return the direct_download link if found
-            matchingMod?.jsonObject?.get("direct_download")?.jsonPrimitive?.content
-        } catch (e: Exception) {
-            Log.e("FETCH_ERROR", "Failed to get mod download link for $modName", e)
-            null
-        }
-    }
-
-    suspend fun fetchNewestGHPackage(mod: ModDesc): String? = withContext(Dispatchers.IO) {
-        try {
-            val projectId = mod.gitlabProjectId ?: return@withContext null
-            val packageId = mod.gitlabPackageId ?: return@withContext null
-
-            val packagesUrl =
-                "https://gitlab.com/api/v4/projects/$projectId/packages/$packageId/package_files?id=$projectId&order_by=id&package_id=$packageId&page=1&per_page=20&sort=asc"
-            val packagesJson = fetchJsonResponse(packagesUrl)
-            val packages = Json.parseToJsonElement(packagesJson).jsonArray
-
-            val matchingFile = packages.firstOrNull { file ->
-                val fileName = file.jsonObject["file_name"]?.jsonPrimitive?.content ?: ""
-                fileName.startsWith(mod.slug) &&
-                        !fileName.contains(".sha") &&
-                        !fileName.contains(".md5") &&
-                        (fileName.endsWith(".zip") || fileName.endsWith(".7z") || fileName.endsWith(".rar"))
-            }
-
-            if (matchingFile != null) {
-                val fileId = matchingFile.jsonObject["id"]?.jsonPrimitive?.content
-                val fileName = matchingFile.jsonObject["file_name"]?.jsonPrimitive?.content
-                Log.d("FILE_ID", "Found matching file ID: $fileId with filename: $fileName")
-                return@withContext fileId
-            }
-
-            null
-        } catch (e: Exception) {
-            Log.e("FETCH_ERROR", "Failed to get package file ID", e)
-            null
-        }
     }
 
     suspend fun fetchJsonResponse(url: String): String {

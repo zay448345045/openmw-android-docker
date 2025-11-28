@@ -28,7 +28,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=98973426a4d2ee16abcf20c320a06c3119cbd679
+ARG OPENMW_VERSION=96565e9afb9bbebf77c1bbc108d5bf4f9bee2e6f
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 
@@ -41,6 +41,9 @@ ENV ANDROID_NDK=/root/Android/ndk/${NDK_VERSION}/
 ENV ANDROID_HOME=/root/Android
 ENV PREFIX=/root/prefix
 
+# Set global path
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+
 RUN mkdir -p ${HOME}/{prefix,src}
 
 RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which libvorbis-devel.x86_64 openal-soft-devel.x86_64 \
@@ -48,10 +51,7 @@ RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-
     mingw32-gcc mingw32-gcc-c++ mingw32-binutils mingw32-crt mingw32-winpthreads mingw32-openal mingw32-SDL2 mingw32-zlib mingw32-libpng jq
 
 # Setup the NDK
-RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android
-
-# Set global path
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android && rm ./android-ndk-${NDK_VERSION}-linux.zip
 
 # Setup sdkmanager and all tools
 RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
@@ -113,7 +113,6 @@ RUN mkdir -p ${HOME}/src/icu-${LIBICU_VERSION} && cd $_ && \
     make -j $(nproc) check_PROGRAMS= bin_PROGRAMS= && \
     make install check_PROGRAMS= bin_PROGRAMS=
 
-#ADD --checksum=sha256:17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c https://github.com/madler/zlib/archive/refs/tags/v${ZLIB_VERSION}.tar.gz /root/source.tar.gz
 # Setup Bzip2
 RUN cd $HOME/src/ && git clone https://github.com/libarchive/bzip2 && cd bzip2 && \
     cmake . \
@@ -447,7 +446,6 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
@@ -543,12 +541,12 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-RUN cd /root/payload/ && ./gradlew assembleDebug
+#RUN cd /root/payload/ && ./gradlew assembleDebug
 
-RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
 #FROM scratch
 #COPY --from=build /libdethrace.so /exports/

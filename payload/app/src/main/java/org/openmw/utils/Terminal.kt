@@ -73,7 +73,9 @@ fun Terminal() {
             "kram" to "${libDir}/libkram.so",
             "s3light" to "${libDir}/libS3LightFixes.so",
             "bsatool" to "${libDir}/libbsatool.so",
-            "delta_plugin" to "${libDir}/libdelta_plugin.so"
+            "delta_plugin" to "${libDir}/libdelta_plugin.so",
+            "storage" to "/storage/emulated/0/",
+            "libs" to "$libDir",
         )
     }
 
