@@ -24,7 +24,7 @@ docker-build:
     - curl --silent "https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer" | bash
     - cp .secure_files/release-keystore.properties payload/ && cp .secure_files/release-keystore.jks payload/app/
   script:
-    - docker build -t "$DOCKER_IMAGE_NAME" . --progress=plain --build-arg="APP_VERSION=$CI_COMMIT_TAG" &> docker-build.log
+    - docker build -t "$DOCKER_IMAGE_NAME" . --progress=plain --build-arg="APP_VERSION=$CI_COMMIT_TAG" |& tee docker-build.log
     - CTID=$(docker create $DOCKER_IMAGE_NAME)
     - echo $CTID
     - docker cp $CTID:/openmw-android.apk openmw-android-$CI_COMMIT_TAG.apk
