@@ -128,7 +128,7 @@ class MainPageViewModel @Inject constructor() : ViewModel() {
                             title = stringRes(R.string.game_files_found),
                             confirmLabel = stringRes(R.string.yes),
                             onConfirm = {
-                                launch(Dispatchers.IO) {
+                                viewModelScope.launch(Dispatchers.IO) {
                                     // Attempt to locate Morrowind.ini in the current or parent directory
                                     val iniFile = listOf(
                                         File(folder, "Morrowind.ini"),
