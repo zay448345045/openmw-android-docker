@@ -98,6 +98,10 @@ import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
 import org.openmw.ui.page.mod.readModValues
+import org.openmw.ui.view.CompactGpuMonitor
+import org.openmw.ui.view.SingleLineMonitor
+import org.openmw.ui.view.ThermalMonitorScreen
+import org.openmw.ui.view.SmallMonitorWidget
 import org.openmw.utils.MToast
 import org.openmw.utils.UqmDownloads
 import org.openmw.utils.stringRes
@@ -209,6 +213,10 @@ fun MainPage(
                             if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
                                 OpenMW()
                             }
+                            //ThermalMonitorScreen()
+                            //SmallMonitorWidget()
+                            //SingleLineMonitor()
+                            //CompactGpuMonitor()
                             ModValuesList(modValues)
                         }
                         "UQM" -> {

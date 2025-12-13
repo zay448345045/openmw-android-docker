@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.androidx.concurrent.futures)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.text)
+    implementation(libs.androidx.compose.foundation)
     coreLibraryDesugaring(libs.desugar.jdk.libs) // support some java8 features
 
     // compose

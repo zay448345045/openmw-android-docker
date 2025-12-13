@@ -134,6 +134,7 @@ import org.openmw.ui.controls.UIStateManager.menuAlpha
 import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.ui.controls.UIStateManager.showWebView
 import org.openmw.ui.theme.White
+import org.openmw.ui.view.CompactGpuMonitor
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getOffsetXMouse
 import org.openmw.utils.GameFilesPreferences.getOffsetYMouse
@@ -952,6 +953,7 @@ fun DraggableBox(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            CompactGpuMonitor()
             Box(
                 modifier = Modifier
                     .weight(1f)
