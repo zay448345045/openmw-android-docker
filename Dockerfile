@@ -28,7 +28,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=96565e9afb9bbebf77c1bbc108d5bf4f9bee2e6f
+ARG OPENMW_VERSION=9233f82113db91825bf393d95c8195478e4622a8
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 
@@ -345,7 +345,7 @@ RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc)
-RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /
+RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /libuqm.so
 
 RUN cd /root/src && git clone --recurse-submodules https://github.com/Duron27-org/dethrace.git
 RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
@@ -502,7 +502,7 @@ RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/s
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/bsatool /root/payload/app/src/main/jniLibs/${ABI}/libbsatool.so
 
 # uqm and dethrace libraries are a special cases
-RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /root/payload/app/src/main/jniLibs/${ABI}/libuqm.so
 RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
@@ -544,9 +544,9 @@ RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
-#RUN cd /root/payload/ && ./gradlew assembleDebug
+RUN cd /root/payload/ && ./gradlew assembleDebug
 
-#RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
+RUN cp /root/payload/app/build/outputs/apk/debug/*.apk openmw-android.apk
 
 #FROM scratch
 #COPY --from=build /libdethrace.so /exports/
