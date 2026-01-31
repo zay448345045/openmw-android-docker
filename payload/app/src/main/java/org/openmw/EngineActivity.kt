@@ -143,7 +143,6 @@ class EngineActivity : SDLActivity() {
         return jniLibsArray
     }
 
-
     override fun getMainSharedObject(): String {
         val libsPath = Constants.USER_FILE_STORAGE + "/libs"
         val sharedObjectName = when (UIStateManager.tempCodeGroup) {
@@ -228,8 +227,8 @@ class EngineActivity : SDLActivity() {
                 val containerWidth = sdlContainer.width.toFloat()
                 val containerHeight = sdlContainer.height.toFloat()
 
-                containerGlobalHeight.value = sdlContainer.height.toFloat()
-                containerGlobalWidth.value = sdlContainer.width.toFloat()
+                containerGlobalHeight.floatValue = sdlContainer.height.toFloat()
+                containerGlobalWidth.floatValue = sdlContainer.width.toFloat()
 
                 // Load button states into UIStateManager with container dimensions
                 UIStateManager.loadButtonState(this@EngineActivity, containerWidth, containerHeight)
@@ -272,11 +271,19 @@ class EngineActivity : SDLActivity() {
                         val snapX = remember { mutableStateOf<Float?>(null) }
                         val snapY = remember { mutableStateOf<Float?>(null) }
 
-                        if (configureControls) {
+                        AnimatedVisibility(
+                            visible = configureControls,
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             BackgroundAnimation()
                         }
 
-                        if (editMode && gridVisible.value) {
+                        AnimatedVisibility(
+                            visible = editMode && gridVisible.value,
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             GridOverlay(
                                 gridSize = UIStateManager.gridSize.intValue,
                                 snapX = snapX.value,
@@ -285,7 +292,11 @@ class EngineActivity : SDLActivity() {
                             )
                         }
 
-                        if (isCursorVisible == 1 && UIStateManager.tempCodeGroup == "OpenMW") {
+                        AnimatedVisibility(
+                            visible = isCursorVisible == 1 && UIStateManager.tempCodeGroup == "OpenMW",
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             if (autoMouseMode != "None" || controllerConnected) {
                                 MouseIcon()
                             }
@@ -298,20 +309,33 @@ class EngineActivity : SDLActivity() {
 
                         Buttons(context = this@EngineActivity, containerWidth = containerWidth, containerHeight = containerHeight, sdlView = sdlView)
 
-                        if (enableRightThumb && UIStateManager.tempCodeGroup == "OpenMW") {
+                        AnimatedVisibility(
+                            visible = enableRightThumb && UIStateManager.tempCodeGroup == "OpenMW",
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             ResizableDraggableRightThumbstick(
                                 context = this@EngineActivity,
                                 containerWidth = containerWidth,
                                 containerHeight = containerHeight
                             )
                         }
-                        if (UIKeyboard.showVKB){
+
+                        AnimatedVisibility(
+                            visible = UIKeyboard.showVKB,
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             Box(modifier = Modifier.wrapContentSize()) {
                                 VirtualKeyboard()
                             }
                         }
 
-                        if (isCursorVisible == 0 && quickSlot) {
+                        AnimatedVisibility(
+                            visible = isCursorVisible == 0 && quickSlot,
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             HiddenMenu(
                                 containerWidth = containerWidth,
                                 containerHeight = containerHeight
@@ -328,7 +352,11 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        if (UIStateManager.tempCodeGroup == "OpenMW") {
+                        AnimatedVisibility(
+                            visible = UIStateManager.tempCodeGroup == "OpenMW",
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             Box(modifier = Modifier.wrapContentSize()) {
                                 ScrollWheelIndicator(
                                     containerWidth = containerWidth,
@@ -337,7 +365,11 @@ class EngineActivity : SDLActivity() {
                             }
                         }
 
-                        if (UIStateManager.tempCodeGroup == "UQM" && uqmJNI) {
+                        AnimatedVisibility(
+                            visible = UIStateManager.tempCodeGroup == "UQM" && uqmJNI,
+                            enter = fadeIn() + expandIn(),
+                            exit = fadeOut() + shrinkOut()
+                        ) {
                             DebugOverlayBox()
                         }
                     }
@@ -497,7 +529,7 @@ class EngineActivity : SDLActivity() {
         }
 
         // Check if command-line arguments are valid
-        if (commandLineArgs.isNullOrEmpty() || !commandLineArgs.contains("-")) {
+        if (commandLineArgs.isEmpty() || !commandLineArgs.contains("-")) {
             return super.getArguments()
         }
 
@@ -514,7 +546,7 @@ class EngineActivity : SDLActivity() {
                 }
             }
             args.toTypedArray()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             super.getArguments()
         }
     }
@@ -565,9 +597,7 @@ fun Buttons(context: Context, containerWidth: Float, containerHeight: Float, sdl
 
 fun showSystemBars(activity: Activity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        activity.window.insetsController?.let {
-            it.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-        }
+        activity.window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
     } else {
         @Suppress("DEPRECATION")
         activity.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE

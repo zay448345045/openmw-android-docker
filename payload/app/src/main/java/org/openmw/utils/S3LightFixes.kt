@@ -44,9 +44,7 @@ import java.io.StringWriter
 fun S3LightFixes() {
     val context = LocalContext.current
     var output by remember { mutableStateOf("") }
-    var inputCommand by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
-    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
 
     LaunchedEffect(output) {
         scrollState.animateScrollTo(scrollState.maxValue)
@@ -74,33 +72,6 @@ fun S3LightFixes() {
             ) {
                 Text(stringResource(R.string.run_s3lightfixes))
             }
-            if (newFeatureEnabledChecked) {
-                Button(onClick = {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        shellExec2(context, inputCommand) { commandOutput ->
-                            withContext(Dispatchers.Main) {
-                                output = output.plus(commandOutput).plus("\n")
-                            }
-                        }
-                    }
-                },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = customColor, // Background color
-                        contentColor = Color.White   // Text color
-                    )
-                ) {
-                    Text("Custom")
-                }
-            }
-        }
-        if (newFeatureEnabledChecked) {
-            Spacer(modifier = Modifier.height(8.dp))
-            TextField(
-                value = inputCommand,
-                onValueChange = { inputCommand = it },
-                label = { Text(stringResource(R.string.enter_command)) },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
         Spacer(modifier = Modifier.height(16.dp))
         Box(

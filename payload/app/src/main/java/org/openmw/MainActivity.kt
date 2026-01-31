@@ -66,6 +66,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        // Keep screen on
+        //window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // To remove the keep screen on flag
+        //window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
         CaptureCrash.initialize(this)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
 

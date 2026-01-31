@@ -24,6 +24,8 @@ import okhttp3.internal.closeQuietly
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.modList
+import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
 import org.openmw.modDownloader.NexusInfo.extractionProgressPercentMap
 import org.openmw.modDownloader.ZipUtils.nativeExtract
@@ -35,6 +37,21 @@ import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
+import java.util.Date
+
+fun appendToExtractLog(message: String) {
+    try {
+        val logFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/Extraction_$modList.log")
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(Date())
+        val logEntry = "[$timestamp] $message\n"
+
+        logFile.parentFile?.mkdirs()
+        logFile.appendText(logEntry)
+    } catch (e: Exception) {
+        Log.e("ExtractLog", "Failed to write to log file: ${e.message}")
+    }
+}
 
 object SevenZip {
     private const val TAG = "7-Zip-JBinding-4Android"
@@ -49,6 +66,7 @@ object SevenZip {
 
 suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
     withContext(Dispatchers.IO) {
+        appendToExtractLog("Extracting: ${info.fileName}")
         try {
             getSevenZipVersion()
             val extractTo = File(
@@ -105,6 +123,8 @@ suspend fun extractModFile(mod: ModDesc, info: DownloadInfo) {
                     override fun onCompleted() {
                         extractionProgressMap[mod.slug] = "${mod.name} Extracted"
                         extractionProgressPercentMap[mod.slug] = 100f
+
+                        remainingMods--
                     }
                 }
             )
@@ -472,14 +492,16 @@ object ZipUtils {
                 }
 
                 override fun prepareOperation(extractAskMode: ExtractAskMode) {
-                    Log.i(TAG, "Preparing extraction: $extractAskMode")
+                    //Log.i(TAG, "Preparing extraction: $extractAskMode")
                 }
 
                 override fun setOperationResult(extractOperationResult: ExtractOperationResult) {
+                    /*
                     Log.i(
                         TAG,
                         "Extraction result: $extractOperationResult for ${currentFile?.absolutePath}"
                     )
+                     */
                     fileOutputStream?.closeQuietly()
                     if (extractOperationResult != ExtractOperationResult.OK) {
                         listener.onError("Extraction failed: $extractOperationResult")

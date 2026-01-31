@@ -47,6 +47,7 @@
 
     <application
         android:requestLegacyExternalStorage="true"
+        android:hardwareAccelerated="true"
         android:windowSoftInputMode="adjustResize"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"

@@ -5,7 +5,7 @@ FROM fedora:43 AS build
 ENV BUILD_TYPE=release
 ARG APP_VERSION=Alpha
 ARG NDK_VERSION=r29
-ENV API=24
+ENV API=26
 ENV ABI=arm64-v8a
 ENV ARCH=aarch64
 
@@ -28,7 +28,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=98973426a4d2ee16abcf20c320a06c3119cbd679
+ARG OPENMW_VERSION=3ac4a744a8ddadfc5131df1aea82b61d31c38576
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 
@@ -41,6 +41,9 @@ ENV ANDROID_NDK=/root/Android/ndk/${NDK_VERSION}/
 ENV ANDROID_HOME=/root/Android
 ENV PREFIX=/root/prefix
 
+# Set global path
+ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+
 RUN mkdir -p ${HOME}/{prefix,src}
 
 RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-devel which libvorbis-devel.x86_64 openal-soft-devel.x86_64 \
@@ -48,10 +51,7 @@ RUN dnf install -y xz p7zip bzip2 libstdc++-devel glibc-devel zip unzip libcurl-
     mingw32-gcc mingw32-gcc-c++ mingw32-binutils mingw32-crt mingw32-winpthreads mingw32-openal mingw32-SDL2 mingw32-zlib mingw32-libpng jq
 
 # Setup the NDK
-RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android
-
-# Set global path
-ENV PATH=$PATH:/root/Android/cmdline-tools/latest/bin/:/root/Android/android-ndk-${NDK_VERSION}/:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64:/root/Android/android-ndk-${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin:/root/prefix/include:/root/prefix/lib:/root/prefix/:/root/.cargo/bin
+RUN curl -O https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip && unzip android-ndk-${NDK_VERSION}-linux.zip -d /root/Android && rm ./android-ndk-${NDK_VERSION}-linux.zip
 
 # Setup sdkmanager and all tools
 RUN wget https://dl.google.com/android/repository/commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && unzip commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip && mkdir -p ${HOME}/Android/cmdline-tools/ && mv cmdline-tools/ ${HOME}/Android/cmdline-tools/latest && rm commandlinetools-linux-${SDK_CMDLINE_TOOLS}.zip
@@ -60,13 +60,6 @@ RUN yes | ~/Android/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
 #Setup ICU for the Host
 RUN cd ${HOME}/src && wget https://github.com/unicode-org/icu/archive/refs/tags/release-${LIBICU_VERSION}.zip && unzip -o ${HOME}/src/release-${LIBICU_VERSION}.zip && rm -rf release-${LIBICU_VERSION}.zip
 RUN mkdir -p ${HOME}/src/icu-host-build && cd $_ && ${HOME}/src/icu-release-70-1/icu4c/source/configure --disable-tests --disable-samples --disable-icuio --disable-extras CC="gcc" CXX="g++" && make -j $(nproc)
-
-#Setup Python for the Host
-RUN cd ${HOME}/src && wget https://www.python.org/ftp/python/3.13.4/Python-3.13.4.tar.xz && \
-    tar -xf Python-3.13.4.tar.xz && \
-    cd Python-3.13.4 && \
-    ./configure --prefix=${HOME}/src/python-host-install && \
-    make -j$(nproc) && make install
 
 ENV PKG_CONFIG_LIBDIR=${PREFIX}/lib/pkgconfig
 
@@ -96,25 +89,6 @@ ENV COMMON_CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VE
   -DCMAKE_INSTALL_PREFIX=${PREFIX} \
   -DCMAKE_FIND_ROOT_PATH=${PREFIX} \
   -DHAVE_LD_VERSION_SCRIPT=OFF"
-
-# Setup Python for Android
-RUN cd ${HOME}/src/Python-3.13.4 && make clean && rm -rf Modules/_hacl/*.o Modules/_hacl/*.a
-RUN cd ${HOME}/src/Python-3.13.4 && \
-    CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
-    CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++ \
-    ./configure \
-        --host=${NDK_TRIPLET} \
-        --build=x86_64-linux-gnu \
-        --prefix=${PREFIX}/android \
-        --enable-shared \
-        --disable-ipv6 \
-        --with-build-python=${HOME}/src/python-host-install/bin/python3.13 \
-        --with-sysroot=${NDK_SYSROOT} \
-        ac_cv_file__dev_ptmx=no \
-        ac_cv_file__dev_ptc=no \
-        ac_cv_func_posix_fallocate=no && \
-    make -j$(nproc) && \
-    make install
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
@@ -371,9 +345,9 @@ RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc)
-RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /
+RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /libuqm.so
 
-RUN cd /root/src && git clone --branch Android --single-branch --recurse-submodules https://github.com/Duron27/dethrace.git
+RUN cd /root/src && git clone --recurse-submodules https://github.com/Duron27-org/dethrace.git
 RUN mkdir -p ${HOME}/src/dethrace/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
@@ -412,11 +386,6 @@ RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFI
 # Setup S3LightFixes
 RUN cd root/src && git clone https://github.com/magicaldave/S3LightFixes && cd S3LightFixes && cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFIX}/lib/libS3LightFixes.so
-
-# Install QT for android
-#RUN pip install aqtinstall
-#RUN aqt install-qt linux android 5.15.2 android --autodesktop
-#RUN cp -r /5.15.2/android/* ${PREFIX} && rm -rf /5.15.2
 
 COPY --chmod=0755 patches/osg /root/patches/osg
 
@@ -477,7 +446,6 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4896.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
@@ -491,7 +459,7 @@ RUN sed -i 's/float ior = (cameraPos.z>0.0)?(1.333\/1.0):(1.0\/1.333);/float ior
 RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
-        -DBUILD_BSATOOL=0 \
+        -DBUILD_BSATOOL=1 \
         -DBUILD_NIFTEST=0 \
         -DBUILD_ESMTOOL=0 \
         -DBUILD_LAUNCHER=0 \
@@ -514,17 +482,27 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DMyGUI_LIBRARY=${PREFIX}/lib/libMyGUIEngineStatic.a && \
     make -j $(nproc)
 
+# build kram
+RUN wget -c https://github.com/Duron27/kram/archive/09bf2e9bd52f20658f032e957a75093c3be08698.tar.gz -O - | tar -xz -C $HOME/src/
+RUN mkdir -p $HOME/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && make -j $(nproc)
+
 COPY --chmod=0755 payload /root/payload
 COPY --chmod=0755 mods /root/mods
 
 # Prepare Launcher
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 
+# copy over kram
+RUN cp /root/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build/kramc/kram /root/payload/app/src/main/jniLibs/${ABI}/libkram.so
+
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/bsatool /root/payload/app/src/main/jniLibs/${ABI}/libbsatool.so
 
 # uqm and dethrace libraries are a special cases
-RUN cp /root/src/UQM-MegaMod/Android/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /root/payload/app/src/main/jniLibs/${ABI}/libuqm.so
 RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
@@ -563,7 +541,7 @@ RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
-#RUN zip -r New_Launcher.zip /root/payload
+RUN zip -r New_Launcher.zip /root/payload
 
 # Build the APK!
 RUN cd /root/payload/ && ./gradlew assembleDebug

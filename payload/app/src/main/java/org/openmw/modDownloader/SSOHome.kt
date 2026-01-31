@@ -1,7 +1,12 @@
 package org.openmw.modDownloader
 
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,11 +25,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.rounded.Settings
@@ -32,6 +40,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,6 +61,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,15 +73,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.openmw.Constants
@@ -79,9 +94,9 @@ import org.openmw.modDownloader.ModListManager.allowExtract
 import org.openmw.modDownloader.ModListManager.apiKey
 import org.openmw.modDownloader.ModListManager.availableLists
 import org.openmw.modDownloader.ModListManager.brokenMods
-import org.openmw.modDownloader.ModListManager.importPotiModlistStructured
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.ModListManager.onlySync
+import org.openmw.modDownloader.ModListManager.remainingMods
 import org.openmw.modDownloader.ModListManager.selectedThreadCount
 import org.openmw.modDownloader.ModListManager.validate
 import org.openmw.modDownloader.NexusInfo.extractionProgressMap
@@ -92,12 +107,14 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gold
 import org.openmw.ui.view.ProgressDialog
 import org.openmw.ui.view.getAvailableStorageSpace
+import org.openmw.ui.view.getMessages
 import org.openmw.utils.GameFilesPreferences.IS_NEXUS_PREMIUM
 import org.openmw.utils.GameFilesPreferences.NEXUS_API_KEY
 import org.openmw.utils.GameFilesPreferences.getNexusAPIFlow
 import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import org.openmw.utils.dataStore
 import org.openmw.utils.stringRes
+import java.io.File
 
 object StatusInfo {
     var processing by mutableStateOf(false)
@@ -197,18 +214,89 @@ fun SSOHome() {
     var showInitingDialog by rememberSaveable { mutableStateOf(false) }
     val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
     val fetchNexusAPI by getNexusAPIFlow(context).collectAsState(initial = "")
+    var showModsLog by remember { mutableStateOf(false) }
+    val logMessages = remember { mutableStateListOf<String>() }
     val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
+    var showLogs by remember { mutableStateOf(false) }
     val isValidated by remember {
         derivedStateOf { isPremium != null }
     }
 
+    AnimatedVisibility(
+        visible = showModsLog,
+        enter = fadeIn() + expandIn(),
+        exit = fadeOut() + shrinkOut()
+    ) {
+        Dialog(
+            onDismissRequest = { showModsLog = false }
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text("Remaining mods: $remainingMods")
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        reverseLayout = true // Newest at the top
+                    ) {
+                        items(logMessages.reversed()) { message ->
+                            Text(
+                                text = message,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = when {
+                                    message.contains("ERROR", ignoreCase = true) -> Color.Red
+                                    message.contains("WARN", ignoreCase = true) -> Color.Yellow
+                                    message.contains("INFO", ignoreCase = true) -> Color.Green
+                                    else -> White
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 1.dp)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { showModsLog = false },
+                        modifier = Modifier.align(Alignment.End),
+                        colors = ButtonDefaults.buttonColors(containerColor = gold)
+                    ) {
+                        Text("Close")
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(showModsLog) {
+        while (showModsLog) {
+            logMessages.clear()
+            logMessages.addAll(getMessages())
+            delay(1000) // Refresh every second
+        }
+    }
+
     LaunchedEffect(Unit) {
         launch(Dispatchers.Default) {
-            _mods.value = ModListManager.downloadAndParseModList()
+            _mods.value = ModListManager.downloadAndParseModList(context)
+
             val potiFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/POTI.modlist")
             if (potiFile.exists()) {
-                val count = importPotiModlistStructured(potiFile.path)
+                val count = importPotiModlistStructured(context, potiFile.path)
                 Log.d("MAIN", "Imported $count POTI mods")
+
+                // Append to the list
+                if (!availableLists.contains("poti")) {
+                    availableLists.add("poti")
+                }
             } else {
                 Log.w("MAIN", "POTI.modlist file not found at ${potiFile.path}")
             }
@@ -242,6 +330,10 @@ fun SSOHome() {
         ProgressDialog(
             text = stringRes(R.string.loading)
         )
+    }
+
+    if (showLogs) {
+        LogViewerDialog(onDismiss = { showLogs = false })
     }
 
     if (
@@ -356,7 +448,6 @@ fun SSOHome() {
                                 style = TextStyle(color = gold)
                             )
                         }
-
                     }
                     HorizontalDivider(thickness = 2.dp)
                     HorizontalDivider(color = Color.Transparent, thickness = 20.dp)
@@ -432,6 +523,7 @@ fun SSOHome() {
                 .fillMaxSize()
                 .background(Color.Black)
                 .padding(10.dp)
+                .keepScreenOn()
         ) {
             Row(
                 modifier = Modifier
@@ -447,7 +539,7 @@ fun SSOHome() {
                         }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                availableModLists(modDao = modDao)
+                AvailableModLists(modDao = modDao)
                 Spacer(modifier = Modifier.weight(1f))
                 Box(
                     contentAlignment = Alignment.Center,
@@ -498,10 +590,23 @@ fun SSOHome() {
                             )
                         }
                     } else {
-                        CircularProgressIndicator(
-                            color = gold,
-                            modifier = Modifier.size(46.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clickable { showModsLog = true }
+                        ) {
+                            CircularProgressIndicator(
+                                color = gold,
+                                modifier = Modifier.size(46.dp)
+                            )
+                            Text(
+                                text = "$remainingMods",
+                                color = gold, // or Color.White for better contrast
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -514,7 +619,7 @@ fun SSOHome() {
 }
 
 @Composable
-fun availableModLists(modDao: ModDao) {
+fun AvailableModLists(modDao: ModDao) {
     var expanded by remember { mutableStateOf(false) }
 
     // Get all available lists (hardcoded + JSON)
@@ -546,9 +651,6 @@ fun availableModLists(modDao: ModDao) {
                 .wrapContentSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Modlist:    "
-            )
             Button(
                 onClick = { expanded = true },
                 modifier = Modifier
@@ -744,6 +846,13 @@ fun RateLimitDisplay() {
                                     tint = if (allowExtract) Color.Green.copy(alpha = 0.6f) else Color.Green,
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
+                            } else if (progress.contains("Failed")) {
+                                Icon(
+                                    imageVector = Icons.Default.Cancel,
+                                    contentDescription = "Failed",
+                                    tint = Color.Red,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
                             } else {
                                 Text(
                                     text = "${NexusInfo.downloadProgressPercentMap[modId]?: 0}% (${NexusInfo.downloadSpeedMap[modId]?: 0} KB/s)",
@@ -767,6 +876,13 @@ fun RateLimitDisplay() {
                                     tint = Color.Green,
                                     modifier = Modifier.padding(start = 8.dp)
                                 )
+                            } else if (extractionStatus.contains("Failed")) {
+                                Icon(
+                                    imageVector = Icons.Default.Cancel,
+                                    contentDescription = "Failed",
+                                    tint = Color.Red,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
                             } else {
                                 Text(
                                     text = "${extractionProgressPercentMap[modId]?.toInt() ?: 0}%",
@@ -775,7 +891,7 @@ fun RateLimitDisplay() {
                             }
                         }
                     }
-                    HorizontalDivider(color = Color.White, thickness = 1.dp)
+                    HorizontalDivider(color = White, thickness = 1.dp)
                 }
 
             // Warning message when near limit

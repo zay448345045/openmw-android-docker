@@ -172,6 +172,7 @@ fun startLoggingUpdates() {
 }
 
 // Function to start memory and CPU info updates
+/*
 @DelicateCoroutinesApi
 fun startResourceInfoUpdates(context: Context) {
     GlobalScope.launch {
@@ -187,6 +188,80 @@ fun startResourceInfoUpdates(context: Context) {
             cpuUsageFlow.value = cpuUsage
             delay(1000)
         }
+        memoryInfoFlow.value = ""
+        cpuUsageFlow.value = 0
+    }
+}
+
+ */
+
+@DelicateCoroutinesApi
+fun startResourceInfoUpdates(context: Context) {
+    GlobalScope.launch(Dispatchers.IO) {  // Better to use IO dispatcher for file reads
+        while (UIStateManager.isMemoryInfoEnabled) {
+            // Existing memory & CPU
+            val memoryInfo = getMemoryInfo(context)
+            val cpuUsage = getCpuProcessUsage()
+
+            // GPU readings (Qualcomm/Adreno specific – may be null/empty on non-KGSL devices)
+            var gpuModel = "Unknown"
+            var gpuTemp = "--°C"
+            var gpuUtilization = "--%"
+            var gpuClock = "--MHz"
+
+            try {
+                // GPU Model (usually like "Adreno (TM) 750")
+                gpuModel = readProcessOutput("cat", "/sys/class/kgsl/kgsl-3d0/gpu_model")
+                    .trim()
+                    .takeIf { it.isNotEmpty() } ?: "Unknown"
+
+                // Temperature (in milli-Celsius → divide by 1000)
+                val tempStr = readProcessOutput("cat", "/sys/class/kgsl/kgsl-3d0/temp")
+                val tempValue = tempStr.trim().toDoubleOrNull()?.div(1000) ?: 0.0
+                gpuTemp = if (tempValue > 0) {
+                    "${tempValue.toInt()}°C"
+                } else {
+                    // Fallback to thermal_zone (common on some devices)
+                    val thermalStr = readProcessOutput("cat", "/sys/class/thermal/thermal_zone32/temp")
+                    val celsius = thermalStr.trim().toDoubleOrNull()?.div(1000) ?: 0.0
+                    if (celsius > 0) "${celsius.toInt()}°C" else "--°C"
+                }
+
+                // Utilization (usually "XX" or "XX%" – normalize to XX%)
+                val busyStr = readProcessOutput("cat", "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage")
+                gpuUtilization = if (busyStr.isNotBlank()) {
+                    val clean = busyStr.trim().removeSuffix("%")
+                    "$clean%"
+                } else "--%"
+
+                // Clock in MHz
+                val clockStr = readProcessOutput("cat", "/sys/class/kgsl/kgsl-3d0/clock_mhz")
+                gpuClock = if (clockStr.isNotBlank()) {
+                    "${clockStr.trim()} MHz"
+                } else "--MHz"
+
+            } catch (e: Exception) {
+                // Silent fail – keep previous or default values
+            }
+
+            // Build the display string
+            memoryInfoFlow.value = """
+                ${stringRes(R.string.total_device_memory)}: ${memoryInfo.totalMemory}
+                ${stringRes(R.string.available_memory)}: ${memoryInfo.availableMemory}
+                ${stringRes(R.string.total_used_memory)}: ${memoryInfo.usedMemory}
+                ${stringRes(R.string.cpu_usage)}: $cpuUsage%                
+                GPU Model: $gpuModel
+                GPU Usage: $gpuUtilization
+                GPU Temp:  $gpuTemp
+                GPU Clock: $gpuClock
+            """.trimIndent()
+
+            cpuUsageFlow.value = cpuUsage  // unchanged
+
+            delay(1000)
+        }
+
+        // Cleanup when disabled
         memoryInfoFlow.value = ""
         cpuUsageFlow.value = 0
     }

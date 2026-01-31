@@ -45,6 +45,8 @@ class ModAssistantViewModel @Inject constructor(
     var autoMods = mutableStateOf(false)
     var downloader = mutableStateOf(false)
     var s3LightsDialog = mutableStateOf(false)
+    var terminal = mutableStateOf(false)
+    var kram = mutableStateOf(false)
     var showDialogSettings = mutableStateOf(false)
     var showSearchDialog = mutableStateOf(false)
     var launchFloatingActionButton = mutableStateOf(false)

@@ -168,8 +168,8 @@
     <string name="show_datastore_content">Show DataStore Content</string>
     <string name="open_file_browser">Open File Browser</string>
     <string name="datastore_content">DataStore Content</string>
-    <string name="display_memory_info">Display Memory Info</string>
-    <string name="create_a_window_showing_memory_info">Create a window showing Memory Info.</string>
+    <string name="display_memory_info">Display Device Info</string>
+    <string name="create_a_window_showing_memory_info">Create a window showing Device Info.</string>
     <string name="display_battery_info">Display Battery Info</string>
     <string name="create_a_window_showing_battery_info">Create a window showing Battery Info.</string>
     <string name="logcat">Logcat</string>

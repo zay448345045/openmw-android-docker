@@ -35,7 +35,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Badge
@@ -105,7 +108,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.openmw.Constants
-import org.openmw.modDownloader.ModListManager.fetchGitLabProjectId
 import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.modDownloader.NexusInfo.downloadProgressMap
 import org.openmw.modDownloader.StatusInfo.activeMods
@@ -114,6 +116,8 @@ import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.utils.GameFilesPreferences.loadIsPremiumTier
 import java.io.File
 import java.time.Instant
+import androidx.core.net.toUri
+import org.openmw.ui.controls.UIStateManager.gold
 
 @Dao
 interface ModDao {
@@ -168,37 +172,150 @@ interface ModDao {
     @Query("SELECT * FROM mods WHERE slug IN (:slugs)")
     suspend fun getModsBySlugs(slugs: List<String>): List<ModDesc>
 
+    private fun deduplicateDownloadInfo(list: List<DownloadInfo>): List<DownloadInfo> {
+        return list.distinctBy { info ->
+            // Create a unique key that includes ALL fields
+            "${info.fileName}|${info.nexusFileId}|${info.directDownload}|${info.extractTo}|${info.fileSize}|${info.sourceLists.sorted().joinToString()}"
+        }
+    }
+
 
     @Transaction
-    suspend fun insertOrAppendMods(mods: List<ModDesc>) {
+    suspend fun insertOrAppendMods(mods: List<ModDesc>, currentList: String, context: Context) {
+        StatusInfo.processing = true
         val existingMods = getModsBySlugs(mods.map { it.slug }).associateBy { it.slug }
+
+        //FileLogger.logDebug(context, "DuplicateDebug", "Processing ${mods.size} mods for list: $currentList")
+
+        val alreadyProcessed = mods.all { mod ->
+            existingMods[mod.slug]?.onLists?.contains(currentList) == true
+        }
+
+        if (alreadyProcessed) {
+            //FileLogger.logDebug(context, "DuplicateDebug", "List $currentList already processed - skipping")
+            return
+        }
+
+        // Log the incoming mods with their sourceLists
+        /*
+        mods.forEach { mod ->
+            FileLogger.logDebug(context, "DuplicateDebug",
+                "Incoming mod: ${mod.slug} with sources: ${mod.downloadInfo.flatMap { it.sourceLists }.distinct()}")
+        }
+
+         */
 
         val mergedMods = mods.map { newMod ->
             val existing = existingMods[newMod.slug]
             if (existing != null) {
+                //FileLogger.logDebug(context, "DuplicateDebug",
+                    //"Merging existing mod: ${newMod.slug} - existing sources: ${existing.onLists}")
+                val mergedDownloadInfo = mergeDownloadInfo(existing.downloadInfo, newMod.downloadInfo, currentList, context)
                 newMod.copy(
-                    onLists = (existing.onLists + newMod.onLists).distinct()
+                    onLists = (existing.onLists + newMod.onLists).distinct(),
+                    downloadInfo = mergedDownloadInfo
                 )
             } else {
+                //FileLogger.logDebug(context, "DuplicateDebug", "New mod: ${newMod.slug}")
                 newMod
             }
         }
 
         insertOrReplace(mergedMods)
+        StatusInfo.processing = false
+        //FileLogger.logDebug(context, "DuplicateDebug", "Completed insertOrAppendMods for list: $currentList")
+
+        // FLUSH ALL LOGS TO FILE AT THE END
+        //FileLogger.flushLogsToFile(context)
     }
 
+    private fun mergeDownloadInfo(
+        existing: List<DownloadInfo>,
+        new: List<DownloadInfo>,
+        currentList: String,
+        context: Context
+    ): List<DownloadInfo> {
+        //FileLogger.logDebug(context, "MergeDebug", "Merging download info - existing: ${existing.size}, new: ${new.size}")
 
-    @Transaction
-    suspend fun insertOnlyNewMods(mods: List<ModDesc>): InsertResult {
-        val existingSlugs = getAllModSlugs().toSet()
-        val (newMods, duplicates) = mods.partition { it.slug !in existingSlugs }
+        // More comprehensive key function - include ALL identifying fields
+        fun key(info: DownloadInfo) =
+            "${info.fileName.orEmpty()}|${info.nexusFileId.orEmpty()}|${info.directDownload.orEmpty()}|${info.extractTo.orEmpty()}"
 
-        return InsertResult(
-            insertedCount = if (newMods.isEmpty()) 0 else {
-                _insertAll(newMods).count { it != -1L }
-            },
-            duplicateCount = duplicates.size
+        val mergedMap = existing.associateBy { key(it) }.toMutableMap()
+
+        // Log existing entries
+        /*
+        existing.forEachIndexed { index, info ->
+            FileLogger.logDebug(context, "MergeDebug", "Existing[$index]: key=${key(info)}, fileName=${info.fileName}, sources=${info.sourceLists}")
+        }
+
+         */
+
+        for (newInfo in new) {
+            val k = key(newInfo)
+            val existingInfo = mergedMap[k]
+
+            if (existingInfo == null) {
+                // Brand new variant - add currentList to sources
+                //FileLogger.logDebug(context, "MergeDebug", "New entry: key=$k, fileName=${newInfo.fileName}")
+                val sources = if (newInfo.sourceLists.isEmpty()) {
+                    listOf(currentList)
+                } else {
+                    (newInfo.sourceLists + currentList).distinct()
+                }
+                mergedMap[k] = newInfo.copy(sourceLists = sources)
+            } else {
+                //FileLogger.logDebug(context, "MergeDebug", "Duplicate found - key: $k")
+                //FileLogger.logDebug(context, "MergeDebug", "  Existing: ${existingInfo.fileName} | ${existingInfo.nexusFileId} | sources=${existingInfo.sourceLists}")
+                //FileLogger.logDebug(context, "MergeDebug", "  New: ${newInfo.fileName} | ${newInfo.nexusFileId} | sources=${newInfo.sourceLists}")
+
+                // Same variant, merge sources - FIXED LOGIC
+                val newSources = if (newInfo.sourceLists.isEmpty()) {
+                    listOf(currentList)
+                } else {
+                    newInfo.sourceLists
+                }
+
+                val mergedSources = (existingInfo.sourceLists + newSources + currentList)
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .sorted()
+
+                //FileLogger.logDebug(context, "MergeDebug", "  Merged sources: $mergedSources")
+
+                // Create merged DownloadInfo with ALL fields from existing (preserving data)
+                // but updated sourceLists
+                mergedMap[k] = existingInfo.copy(
+                    sourceLists = mergedSources,
+                    // Preserve other fields from existing info since it has more complete data
+                    directDownload = existingInfo.directDownload ?: newInfo.directDownload,
+                    nexusFileId = existingInfo.nexusFileId ?: newInfo.nexusFileId,
+                    fileSize = existingInfo.fileSize ?: newInfo.fileSize,
+                    extractTo = existingInfo.extractTo ?: newInfo.extractTo,
+                    extractedSizeBytes = existingInfo.extractedSizeBytes ?: newInfo.extractedSizeBytes
+                )
+            }
+        }
+
+        val result = mergedMap.values
+            .filter { !it.fileName.isNullOrBlank() }
+            .toList()
+
+        /*
+        FileLogger.logDebug(
+            context,
+            "MergeDebug",
+            "Final merged download info count: ${result.size}"
         )
+        result.forEachIndexed { index, info ->
+            FileLogger.logDebug(
+                context,
+                "MergeDebug",
+                "Result[$index]: ${info.fileName} | sources=${info.sourceLists}"
+            )
+        }
+         */
+        return result
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -284,7 +401,6 @@ class Converters {
     fun toDownloadInfoVersionList(value: String): List<DownloadInfo.Version> {
         return Json.decodeFromString(value)
     }
-
 }
 
 @Serializable
@@ -295,6 +411,7 @@ data class DownloadInfo(
     @SerialName("nexus_file_id") val nexusFileId: String? = null,
     @SerialName("size_kb") val fileSize: String? = null,
     @SerialName("versions") val versions: List<Version> = emptyList(),
+    @SerialName("source_lists") val sourceLists: List<String> = emptyList(),
     val extractedSizeBytes: Long? = null,
     //val actions: List<String> = emptyList()
 ){
@@ -426,7 +543,7 @@ fun ModListScreen() {
     // Filter mods and update activeMods count
     val filteredMods = remember(mods, modList) {
         val filtered = mods.filter { mod ->
-            mod.onLists?.contains(modList) == true
+            mod.onLists.contains(modList)
         }
         activeMods = filtered.size // Update the count whenever filtered list changes
         filtered
@@ -537,6 +654,9 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val plainText = stripHtml(mod.usageNotes ?: "")
     val isPremium by loadIsPremiumTier(context).collectAsState(initial = null)
+    val currentListDownloads = mod.downloadInfo
+        .filter { it.sourceLists.contains(modList) && !it.fileName.isNullOrBlank() }
+        .distinctBy { "${it.fileName}|${it.nexusFileId}|${it.directDownload}" }
 
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -606,7 +726,21 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         println("Mod not found or error occurred")
                     }
                 }
+                if (currentMod.url.contains("https://mega")) {
+                    Log.d(
+                        "ProcessModList",
+                        "Processing mega link: ${mod.url}"
+                    )
+                    val fileName = mod.url.substringAfterLast('/')
+                        .takeIf { it.isNotBlank() }
+                        ?: "${mod.slug}.zip"
+                    scope.launch(Dispatchers.IO) {
+                        val downloader = MegaDownloader()
+                        downloader.download(mod.url, File("${Constants.USER_FILE_STORAGE}/OpenMW/", fileName))
+                    }
 
+
+                }
                 if (currentMod.url.contains("https://baturin.org")) {
                     Log.d(
                         "ProcessModList",
@@ -645,7 +779,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                 }
 
                 if (mod.url.contains("gitlab")) {
-                    fetchGitLabProjectId(mod, modDao)
+                    fetchGitProjectId(mod, modDao)
                 }
                 if (mod.url.startsWith("/")) {
                     val directDownloadUrl =
@@ -712,6 +846,33 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     !directDownload.isNullOrEmpty() && !isExpired
                 }
                 if ((!isNexusMod && hasValidDownload) || (isNexusMod && hasValidDownload)) {
+                    val fileExists = remember(mod.downloadInfo) {
+                        mod.downloadInfo.any { info ->
+                            val destination = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE", "${info.fileName}")
+                            destination.exists()
+                        }
+                    }
+                    val folderExists = remember(mod.downloadInfo) {
+                        mod.downloadInfo.any { info ->
+                            val extractFolder = File("${Constants.USER_FILE_STORAGE}/OpenMW/${modList}/${mod.category}", info.extractTo)
+                            extractFolder.exists() && extractFolder.listFiles()?.isNotEmpty() == true
+                        }
+                    }
+                    if (fileExists && !folderExists) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            tint = gold,
+                            contentDescription = "File downloaded",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (folderExists) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "File Extracted",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Badge(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -744,6 +905,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                         )
                     )
                     InfoRow(label = "URL", value = mod.url, isLink = true)
+                    //Log.d("URL_Debug", mod.url)
                     Text(
                         text = mod.description.ifEmpty { "No description available" },
                         style = MaterialTheme.typography.bodyMedium,
@@ -806,70 +968,57 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                         .ifEmpty { "None" }
                                 )
                             }
-                            mod.downloadInfo.forEach { info ->
+
+                            // Render current list downloads with details
+                            if (currentListDownloads.isEmpty()) {
                                 Text(
-                                    text = "• ${info.fileName ?: "Unknown"}",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    text = "No download info available for $modList",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                // Optionally display other DownloadInfo fields
-                                info.fileSize?.let {
+                            } else {
+                                currentListDownloads.forEach { info ->
                                     Text(
-                                        text = "Filesize: $it kb",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(start = 16.dp)
+                                        text = "• ${info.fileName ?: "Unknown"} ✓",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
-                                }
-                                info.directDownload?.let {
-                                    Text(
-                                        text = "  Download URL: $it",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(start = 16.dp)
-                                    )
-                                }
-                                info.extractTo?.let {
-                                    Text(
-                                        text = "  Extract To: $it",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(start = 16.dp)
-                                    )
-                                }
-                                info.nexusFileId?.let {
-                                    Text(
-                                        text = "  Nexus File ID: $it",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(start = 16.dp)
-                                    )
-                                }
-                                if (detailsExpanded) {
-                                    if (info.versions.isNotEmpty()) {
+
+                                    info.fileSize?.let {
                                         Text(
-                                            text = "  Versions:",
+                                            text = "Filesize: $it kb",
                                             style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                                            modifier = Modifier.padding(start = 16.dp)
                                         )
-                                        info.versions.forEach { version ->
-                                            Text(
-                                                text = "    • Version: ${version.version ?: "Unknown"}, \nFile: ${version.fileName}, \nSize: ${version.sizeKb ?: "Unknown"} kb, \nCategory: ${version.category}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                modifier = Modifier.padding(start = 32.dp)
-                                            )
-                                        }
                                     }
+                                    info.extractTo?.let {
+                                        Text(
+                                            text = "Extract To: $it",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(start = 16.dp)
+                                        )
+                                    }
+                                    info.nexusFileId?.let {
+                                        Text(
+                                            text = "Nexus File ID: $it",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(start = 16.dp)
+                                        )
+                                    }
+
+
                                 }
                             }
+
+
                         }
                     }
 
-                    // Actions Section
-                    Text(
-                        text = "Actions",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
-                    )
+
 
                     // Modified to use forEach with downloadInfo for multiple directDownloads
                     if (isPremium == true && mod.url.contains("nexusmods.com")) {
-                        mod.downloadInfo.forEach { info ->
+                        currentListDownloads.forEach { info ->
                             val expiresTimestamp = info.directDownload?.let { extractExpiresValue(it) }
                             val isExpired = info.directDownload.isNullOrEmpty() ||
                                     (expiresTimestamp != null && expiresTimestamp < currentUnixTimestamp)
@@ -949,7 +1098,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 }
 
                                                 if (mod.url.contains("gitlab")) {
-                                                    fetchGitLabProjectId(mod, modDao)
+                                                    fetchGitProjectId(mod, modDao)
                                                 }
                                                 // Direct Handler
                                                 if (mod.url.startsWith("/")) {
@@ -1010,7 +1159,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                 }
                             }
                         }
-                        if (mod.downloadInfo.none { info -> !info.directDownload.isNullOrEmpty() }) {
+                        if (currentListDownloads.none { !it.directDownload.isNullOrEmpty() }) {
                             InfoRow(
                                 label = "Time until expires",
                                 value = "Unavailable",
@@ -1103,7 +1252,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                     Column(
                         modifier = Modifier.padding(top = 16.dp)
                     ) {
-                        mod.downloadInfo.forEach { info ->
+                        currentListDownloads.forEach { info ->
                             val archiveFile = File("${Constants.USER_FILE_STORAGE}/OpenMW/CACHE/${info.fileName}")
                             val filePath = File(
                                 "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
@@ -1154,7 +1303,7 @@ fun ModItem(mod: ModDesc, onDelete: () -> Unit, modDao: ModDao) {
                                                 onClick = {
                                                     scope.launch {
                                                         val fileList = nativeGetArchiveFileList(archiveFile)
-                                                        val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/Mods/${info.extractTo}")
+                                                        val extractTo = File("${Constants.USER_FILE_STORAGE}/OpenMW/${modList}/${info.extractTo}")
 
                                                         if (info.extractedSizeBytes == null && fileExists) {
                                                             calculateAndUpdateSizeOnDisk(mod, info)
@@ -1336,7 +1485,7 @@ fun InfoRow(label: String, value: String?, isLink: Boolean = false, fileName: St
                 onClick = {
                     try {
                         // Use DownloadManager for direct file downloads
-                        val request = DownloadManager.Request(Uri.parse(value))
+                        val request = DownloadManager.Request(value.toUri())
                         request.setTitle("$label Download")
                         request.setDescription("Downloading $label")
                         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -1362,7 +1511,7 @@ fun InfoRow(label: String, value: String?, isLink: Boolean = false, fileName: St
                     } catch (e: Exception) {
                         // Fallback to opening URL in browser if DownloadManager fails
                         Toast.makeText(context, "Failed to start download: ${e.message}", Toast.LENGTH_SHORT).show()
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value))
+                        val intent = Intent(Intent.ACTION_VIEW, value.toUri())
                         context.startActivity(intent)
                     }
                 },

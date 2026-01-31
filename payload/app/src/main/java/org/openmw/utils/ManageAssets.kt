@@ -123,7 +123,7 @@ class UserManageAssets(val context: Context) {
         } else {
             ""
         }
-        val RANDOM_NUM = "Alpha-3029"
+        val RANDOM_NUM = "Alpha-23422"
         if (versionContent != RANDOM_NUM) {
             Log.d("onFirstLaunch", "Version mismatch: versionContent='$versionContent', expected='$RANDOM_NUM'")
             // Delete the USER_RESOURCES folder if it exists

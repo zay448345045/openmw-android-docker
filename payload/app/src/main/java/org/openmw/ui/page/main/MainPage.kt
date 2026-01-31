@@ -74,6 +74,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
+import org.openmw.modDownloader.KramConversion
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -97,6 +98,10 @@ import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.utils.getLayoutType
 import org.openmw.ui.page.mod.readModValues
+import org.openmw.ui.view.CompactGpuMonitor
+import org.openmw.ui.view.SingleLineMonitor
+import org.openmw.ui.view.ThermalMonitorScreen
+import org.openmw.ui.view.SmallMonitorWidget
 import org.openmw.utils.MToast
 import org.openmw.utils.UqmDownloads
 import org.openmw.utils.stringRes
@@ -208,6 +213,10 @@ fun MainPage(
                             if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
                                 OpenMW()
                             }
+                            //ThermalMonitorScreen()
+                            //SmallMonitorWidget()
+                            //SingleLineMonitor()
+                            //CompactGpuMonitor()
                             ModValuesList(modValues)
                         }
                         "UQM" -> {
@@ -218,22 +227,13 @@ fun MainPage(
 
             }
         )
-        // Frosted glass tab overlay
+        
         if (UIStateManager.isAppLoggingEnabled) {
             Box(
                 modifier = Modifier
                     .height(animatedTabHeight)
                     .width(animatedTabWidth)
                     .background(
-                        /*
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x80FFFFFF), // Semi-transparent white
-                                Color(0x66FFFFFF)  // Slightly more transparent
-                            )
-                        ),
-
-                         */
                         color = customColor,
                         shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                     )

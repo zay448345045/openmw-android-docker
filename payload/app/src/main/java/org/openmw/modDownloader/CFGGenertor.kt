@@ -1,13 +1,63 @@
 package org.openmw.modDownloader
 
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import org.openmw.Constants
+import org.openmw.modDownloader.ModListManager.modList
 import org.openmw.utils.GameFilesPreferences.getGameFilesUri
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.net.URL
+
+private val pluginsToCommentOut: MutableSet<String> = mutableSetOf()
+
+suspend fun loadPluginsToCommentOut() {
+    if (pluginsToCommentOut.isNotEmpty()) return  // already loaded
+
+    withContext(Dispatchers.IO) {
+        try {
+            val url = URL("https://gitlab.com/cavebros/openmw-android-docker/-/raw/main/patches/linesToCommentOut.txt")
+            val text = url.readText()
+
+            val lines = text.lines()
+                .map { it.trim() }
+                .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("//") }
+
+            pluginsToCommentOut.clear()
+            pluginsToCommentOut.addAll(lines)
+
+            //println("Loaded ${pluginsToCommentOut.size} plugins to comment out")
+            Log.d("ConfigSave", "Loaded ${pluginsToCommentOut.size} plugins to comment out")
+
+        } catch (e: Exception) {
+            println("Failed to load remote plugin blacklist: ${e.message}")
+            pluginsToCommentOut.addAll(
+                setOf(
+                    "content=Shal Overhaul Skeleton Fix.esp",
+                    "content=Clean_Vennin's Lleran Overhaul.ESP",
+                    "content=Clean_Vennin's Punabi.ESP",
+                    "content=Clean_Vennin's Hlaalu Tomb.ESP",
+                    "content=Clean_Vennin's Shal Overhaul.ESP",
+                    "content=Clean_sm_golden_mask.ESP",
+                    "content=Clean_Daedric_Maul.ESP",
+                    "content=Clean_Mines and Caverns.esp",
+                    "content=Clean_Vennin's Pulk Overhaul.ESP",
+                    "content=Clean_Andrethi.esp",
+                    "content=Clean_Vennin's Ulummusa Overhaul.ESP",
+                    "content=Clean_Vennin's Hlervi Tomb.ESP",
+                    "content=Clean_Addamasartus Overhaul.ESP",
+                    "content=Clean_imperial_skirt.esp"
+                )
+            )
+        }
+    }
+}
 
 fun saveConfigToFile(context: Context, fileName: String, content: String): File {
     val file = File("${Constants.USER_FILE_STORAGE}/OpenMW/", fileName)
@@ -44,7 +94,7 @@ fun parseOpenMWConfig(jsonString: String): OpenMWConfig {
     // Helper function to transform paths
     fun transformPath(path: String): String {
         return path
-            .replace("C:\\games\\OpenMWMods\\", "${Constants.USER_FILE_STORAGE}/OpenMW/Mods/")
+            .replace("C:\\games\\OpenMWMods\\", "${Constants.USER_FILE_STORAGE}/OpenMW/${modList}/")
             .replace("\\", "/")
     }
 
@@ -72,7 +122,8 @@ fun parseOpenMWConfig(jsonString: String): OpenMWConfig {
     )
 }
 
-fun formatOpenMWConfig(context: Context, config: OpenMWConfig): String {
+suspend fun formatOpenMWConfig(context: Context, config: OpenMWConfig): String {
+    loadPluginsToCommentOut()
     val gameFilesUri = getGameFilesUri(context)
     val builder = StringBuilder()
 
@@ -96,18 +147,27 @@ fun formatOpenMWConfig(context: Context, config: OpenMWConfig): String {
 
     // Plugins
     builder.append("## Plugins\n")
+
     config.contentFiles
         .filter {
-            // Make sure to filter out the exact string you want to exclude
-            it != "S3LightFixes.omwaddon" &&
-                    !it.startsWith("content=S3LightFixes.omwaddon")
+            it !in listOf(
+                "content=S3LightFixes.omwaddon",
+                "content=delta-merged.omwaddon",
+                "content=deleted_groundcover.omwaddon"
+            )
         }
         .forEach { content ->
-            // Make sure we only add "content=" prefix if it's not already there
-            if (content.startsWith("content=")) {
-                builder.append("$content\n")
+            val contentLine = if (content.startsWith("content=")) {
+                content
             } else {
-                builder.append("content=$content\n")
+                "content=$content"
+            }
+
+            // Comment out specific lines, keep others as-is
+            if (contentLine in pluginsToCommentOut) {
+                builder.append(";$contentLine\n")
+            } else {
+                builder.append("$contentLine\n")
             }
         }
 
