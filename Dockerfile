@@ -326,20 +326,7 @@ RUN wget -c https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && make install
 
-RUN cd /root/src && git clone --branch ReAndroid --single-branch https://github.com/JHGuitarFreak/UQM-MegaMod.git
-#RUN mkdir -p /root/src/UQM-MegaMod/Linux && cd $_ && \
-#    cmake .. \
-#        -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
-#        -DCMAKE_INSTALL_PREFIX=/usr/local \
-#        -DCMAKE_PREFIX_PATH="" \
-#        -DCMAKE_C_COMPILER=gcc \
-#        -DCMAKE_CXX_COMPILER=g++ \
-#        -DCMAKE_C_FLAGS="" \
-#        -DCMAKE_CXX_FLAGS="" \
-#        -DCMAKE_LIBRARY_PATH="/usr/lib64" \
-#        -DCMAKE_INCLUDE_PATH="" && \
-#    make -j $(nproc)
-#RUN cp /root/src/UQM-MegaMod/Linux/uqm /
+RUN cd /root/src && git clone --branch cmakeMaybe --single-branch https://github.com/JHGuitarFreak/UQM-MegaMod.git
 
 RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
     cmake .. \
