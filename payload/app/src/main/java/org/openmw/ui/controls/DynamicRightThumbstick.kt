@@ -570,6 +570,7 @@ fun ResizableDraggableRightThumbstick(
                                                                             offsetX = 1199.7069f,
                                                                             offsetY = 216.80106f,
                                                                             isLocked = false,
+                                                                            blockMouse = false,
                                                                             keyCode = 98,
                                                                             color = "aafdfffe",
                                                                             alpha = 0.25f,

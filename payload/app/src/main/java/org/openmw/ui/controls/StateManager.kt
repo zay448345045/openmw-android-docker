@@ -76,6 +76,7 @@ import org.openmw.ui.controls.UIStateManager.menuColor
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.ui.view.addCustomLog
 import org.openmw.utils.stringRes
+import java.io.BufferedWriter
 import java.io.File
 
 data class ButtonState(
@@ -84,6 +85,7 @@ data class ButtonState(
     val offsetX: Float,
     val offsetY: Float,
     val isLocked: Boolean,
+    val blockMouse: Boolean,
     val keyCode: Int,
     val color: String,
     val alpha: Float,
@@ -97,6 +99,7 @@ val DeletedButtonState = ButtonState(
     offsetX = 0f,
     offsetY = 0f,
     isLocked = false,
+    blockMouse = false,
     keyCode = -1,
     color = "",
     alpha = 0f,
@@ -175,7 +178,6 @@ object UIStateManager {
     var menuAlpha by mutableFloatStateOf(1f)
     var menuColor by mutableStateOf(Color.Blue)
     var launchedActivity by mutableStateOf(false)
-
     var isRadialMenuExpanded by mutableStateOf(false)
     private val _buttonStates = MutableStateFlow<Map<Int, ButtonState>>(emptyMap())
     val buttonStates: StateFlow<Map<Int, ButtonState>> get() = _buttonStates
@@ -262,8 +264,8 @@ object UIStateManager {
                             val extension = uriPath?.substringAfterLast(".")
                             "${userUI}/${button.id}.$extension"
                         } ?: "null"
-                        out.println("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
-                        addCustomLog("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
+                        out.println("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.blockMouse};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})")
+                        addCustomLog("ButtonID_${button.id}(${button.size};${validRelativeOffsetX};${validRelativeOffsetY};${button.isLocked};${button.blockMouse};${button.keyCode};#${button.color};${button.alpha};${uriString};${button.group})", textSize = 10, textColor = Color.Cyan)
                     }
             }
         }
@@ -288,7 +290,7 @@ object UIStateManager {
         var foundButton99 = false
 
         lines.forEach { line ->
-            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(\d+);#([A-Fa-f0-9]+);([\d.]+);(.+);(\d+)\)""".toRegex()
+            val regex = """ButtonID_(\d+)\(([\d.]+);([\d.]+);([\d.]+);(true|false);(true|false);(\d+);#([A-Fa-f0-9]+);([\d.]+);(.+);(\d+)\)""".toRegex()
             val matchResult = regex.find(line)
             println("Processing line: $line")
             if (matchResult == null) {
@@ -297,9 +299,9 @@ object UIStateManager {
             }
 
             val buttonId = matchResult.groupValues[1].toInt()
-            val uriString = matchResult.groupValues[9]
+            val uriString = matchResult.groupValues[10]
             val uri = if (uriString == "null") null else Uri.parse("file://${userUI}/${buttonId}.${uriString.substringAfterLast(".")}")
-            val group = matchResult.groupValues.getOrNull(10)?.toInt() ?: 1 // Default group to 1 if not specified
+            val group = matchResult.groupValues.getOrNull(11)?.toInt() ?: 1 // Default group to 1 if not specified
 
             if (buttonId == 98) {
                 foundButton98 = true
@@ -318,9 +320,10 @@ object UIStateManager {
                 offsetX = absoluteOffsetX,
                 offsetY = absoluteOffsetY,
                 isLocked = matchResult.groupValues[5].toBoolean(),
-                keyCode = matchResult.groupValues[6].toInt(),
-                color = matchResult.groupValues[7],
-                alpha = matchResult.groupValues[8].toFloat(),
+                blockMouse = matchResult.groupValues[6].toBoolean(),
+                keyCode = matchResult.groupValues[7].toInt(),
+                color = matchResult.groupValues[8],
+                alpha = matchResult.groupValues[9].toFloat(),
                 uri = uri,
                 group = group // Load group information
             )
@@ -785,6 +788,7 @@ fun KeySelectionMenu(context: Context, onKeySelected: (Int) -> Unit, usedKeys: L
                                     offsetX = 200f,
                                     offsetY = 200f,
                                     isLocked = false,
+                                    blockMouse = false,
                                     keyCode = 98,
                                     color = "aafdfffe",
                                     alpha = 0.25f,
@@ -913,6 +917,7 @@ fun DynamicButtonManager(
                         offsetX = 200f,
                         offsetY = 200f,
                         isLocked = false,
+                        blockMouse = false,
                         keyCode = keyCode,
                         color = "000000FF",
                         alpha = 0.25f,

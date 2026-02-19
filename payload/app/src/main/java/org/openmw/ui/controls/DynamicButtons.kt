@@ -177,6 +177,7 @@ fun ResizableDraggableButton(
         val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
         val isDragging = remember { mutableStateOf(false) }
         val isLocked = remember { mutableStateOf(state.isLocked) }
+        val blockMouse = remember { mutableStateOf(state.blockMouse) }
         val isToggle = remember { mutableStateOf(false) }
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
@@ -247,6 +248,10 @@ fun ResizableDraggableButton(
             isLocked.value = state.isLocked
         }
 
+        LaunchedEffect(state.blockMouse) {
+            blockMouse.value = state.blockMouse
+        }
+
         LaunchedEffect(sensitivityMouseFlow.value) {
             sensitivityMouse = sensitivityMouseFlow.value ?: 5000f
         }
@@ -289,6 +294,7 @@ fun ResizableDraggableButton(
                 offsetX = offsetX.floatValue,
                 offsetY = offsetY.floatValue,
                 isLocked = state.isLocked,
+                blockMouse = state.blockMouse,
                 color = hexCode, // Use the hex string conversion
                 alpha = buttonAlpha,
                 uri = buttonUri.value,
@@ -316,6 +322,12 @@ fun ResizableDraggableButton(
 
         val saveToggle = { isLocked: Boolean ->
             val updatedState = state.copy(isLocked = isLocked)
+            updateButtonState(state.id, updatedState)
+            UIStateManager.saveButtonState(containerWidth, containerHeight)
+        }
+
+        val saveBlockToggle = { blockMouse: Boolean ->
+            val updatedState = state.copy(blockMouse = blockMouse)
             updateButtonState(state.id, updatedState)
             UIStateManager.saveButtonState(containerWidth, containerHeight)
         }
@@ -525,7 +537,7 @@ fun ResizableDraggableButton(
                                                                     }
 
                                                                 // Call the native function with updated coordinates
-                                                                if (UIStateManager.tempCodeGroup == "OpenMW") {
+                                                                if (UIStateManager.tempCodeGroup == "OpenMW" && !blockMouse.value) {
                                                                     SDLActivity.sendRelativeMouseMotion(
                                                                         movementX.roundToInt(),
                                                                         movementY.roundToInt()
@@ -829,6 +841,41 @@ fun ResizableDraggableButton(
                                                                             saveToggle(false)
                                                                         } else {
                                                                             saveToggle(true)
+                                                                        }
+                                                                    },
+                                                                    colors = SwitchDefaults.colors(
+                                                                        checkedThumbColor = Color(202,165,96),
+                                                                        uncheckedThumbColor = Color.Red,
+                                                                        checkedTrackColor = Color.Black.copy(alpha = 0.9f),
+                                                                        uncheckedTrackColor = Color.Black.copy(alpha = 0.5f),
+                                                                        checkedBorderColor = White,
+                                                                        uncheckedBorderColor = White
+                                                                    )
+                                                                )
+                                                            }
+                                                            HorizontalDivider(color = Color(202, 165, 96), thickness = 1.dp)
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(
+                                                                    8.dp
+                                                                ),
+                                                                modifier = Modifier
+                                                                    .height(40.dp)
+                                                                    .fillMaxWidth()
+                                                            ) {
+                                                                Text(
+                                                                    text = "Block mouse movement?",
+                                                                    color = White,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                                Switch(
+                                                                    checked = state.blockMouse,
+                                                                    onCheckedChange = {
+                                                                        if (state.blockMouse) {
+                                                                            saveBlockToggle(false)
+                                                                        } else {
+                                                                            saveBlockToggle(true)
                                                                         }
                                                                     },
                                                                     colors = SwitchDefaults.colors(
