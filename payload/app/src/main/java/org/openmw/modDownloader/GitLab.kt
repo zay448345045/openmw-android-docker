@@ -50,54 +50,20 @@ suspend fun fetchGitProjectId(mod: ModDesc, modDao: ModDao): String? = withConte
 
         if (jsonElement is JsonArray && jsonElement.isNotEmpty()) {
             val highestVersionPackage = jsonElement.jsonArray.maxByOrNull { element ->
-                val versionString = element.jsonObject["version"]?.jsonPrimitive?.content ?: "0"
+                // Use created_at timestamp to determine the latest package
+                val createdAt = element.jsonObject["created_at"]?.jsonPrimitive?.content
 
-                // More robust version parsing that handles various formats
-                try {
-                    // Extract major.minor.patch numbers and handle suffixes
-                    val pattern = """(\d+)\.?(\d*)\.?(\d*)(.*)""".toRegex()
-                    val matchResult = pattern.find(versionString)
-
-                    if (matchResult != null) {
-                        val (majorStr, minorStr, patchStr, suffix) = matchResult.destructured
-
-                        val major = majorStr.toInt()
-                        val minor = minorStr.ifEmpty { "0" }.toInt()
-                        val patch = patchStr.ifEmpty { "0" }.toInt()
-
-                        // Convert to numeric value with room for suffix weighting
-                        var numericValue = major * 1000000 + minor * 1000 + patch
-
-                        // Handle common suffixes by adding fractional values
-                        val suffixLower = suffix.lowercase()
-                        when {
-                            suffixLower.contains("hotfix") -> numericValue += 900
-                            suffixLower.contains("rc") -> numericValue += 800
-                            suffixLower.contains("beta") -> {
-                                // Extract beta number if available (e.g., "beta5" -> 5)
-                                val betaPattern = """beta(\d+)""".toRegex()
-                                val betaMatch = betaPattern.find(suffixLower)
-                                val betaNum = betaMatch?.groupValues?.get(1)?.toInt() ?: 0
-                                numericValue += 700 + betaNum
-                            }
-                            suffixLower.contains("alpha") -> {
-                                val alphaPattern = """alpha(\d+)""".toRegex()
-                                val alphaMatch = alphaPattern.find(suffixLower)
-                                val alphaNum = alphaMatch?.groupValues?.get(1)?.toInt() ?: 0
-                                numericValue += 600 + alphaNum
-                            }
-                            suffixLower.contains("dev") || suffixLower.contains("snapshot") -> numericValue += 500
-                            suffixLower.isNotEmpty() -> numericValue += 100 // Other suffixes get lower priority
-                        }
-
-                        numericValue
-                    } else {
-                        // Fallback for completely non-numeric versions
-                        versionString.hashCode()
+                if (createdAt != null) {
+                    try {
+                        // Parse ISO 8601 date format: "2026-02-12T18:28:18.334Z"
+                        val dateFormat = java.time.format.DateTimeFormatter.ISO_DATE_TIME
+                        java.time.OffsetDateTime.parse(createdAt, dateFormat)
+                    } catch (e: Exception) {
+                        // Fallback to epoch if parsing fails
+                        java.time.OffsetDateTime.MIN
                     }
-                } catch (e: Exception) {
-                    // Fallback: use string hash for comparison
-                    versionString.hashCode()
+                } else {
+                    java.time.OffsetDateTime.MIN
                 }
             }
 
@@ -110,8 +76,18 @@ suspend fun fetchGitProjectId(mod: ModDesc, modDao: ModDao): String? = withConte
                 ?.content
 
             val packageId = highestVersionPackage?.jsonObject?.get("id")?.jsonPrimitive?.content
+
+            val ref = highestVersionPackage
+                ?.jsonObject
+                ?.get("pipeline")
+                ?.jsonObject
+                ?.get("ref")
+                ?.jsonPrimitive
+                ?.content
+
             if (projectId != null && packageId != null) {
                 Log.d("GITLAB_JSON", "Found package ID: $packageId\nFound project_id: $projectId")
+                Log.d("GITLAB_JSON", "Found ref: $ref")
                 NexusInfo.downloadProgressMap[mod.slug] =
                     "Found project ID: $projectId and package ID: $packageId"
 
@@ -123,6 +99,7 @@ suspend fun fetchGitProjectId(mod: ModDesc, modDao: ModDao): String? = withConte
                     val packagesJson = fetchJsonResponse(packagesUrl)
                     val packages = Json.parseToJsonElement(packagesJson).jsonArray
 
+                    Log.d("GITLAB_FileID", "Crawling package url: $packagesUrl")
                     Log.d("GITLAB_FileID", "Fetched packages: $packages")
                     Log.d("GITLAB_FileID", "Looking for mod slug: '${mod.slug}'")
 

@@ -211,7 +211,7 @@ fun SSOHome() {
     val scope = rememberCoroutineScope()
     val _mods = remember { MutableStateFlow<List<ModDesc>>(emptyList()) }
     var currentTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    var showInitingDialog by rememberSaveable { mutableStateOf(false) }
+    var showInitiatingDialog by rememberSaveable { mutableStateOf(false) }
     val webViewTabs by NexusInfo.webViewTabsFlow.collectAsState(initial = emptyList())
     val fetchNexusAPI by getNexusAPIFlow(context).collectAsState(initial = "")
     var showModsLog by remember { mutableStateOf(false) }
@@ -326,7 +326,7 @@ fun SSOHome() {
         }
         Log.d("MainActivity", "Updated currentTabIndex: $currentTabIndex, tabs size: ${webViewTabs.size}")
     }
-    if (showInitingDialog) {
+    if (showInitiatingDialog) {
         ProgressDialog(
             text = stringRes(R.string.loading)
         )

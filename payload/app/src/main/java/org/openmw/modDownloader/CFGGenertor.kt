@@ -94,7 +94,7 @@ fun parseOpenMWConfig(jsonString: String): OpenMWConfig {
     // Helper function to transform paths
     fun transformPath(path: String): String {
         return path
-            .replace("C:\\games\\OpenMWMods\\", "${Constants.USER_FILE_STORAGE}/OpenMW/${modList}/")
+            .replace("C:\\games\\OpenMWMods\\", "${Constants.USER_FILE_STORAGE}/OpenMW/Mods/")
             .replace("\\", "/")
     }
 
