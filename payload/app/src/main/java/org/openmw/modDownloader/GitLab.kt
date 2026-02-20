@@ -131,12 +131,21 @@ suspend fun fetchGitProjectId(mod: ModDesc, modDao: ModDao): String? = withConte
                     "Latest URL: $finalUrl"
 
                 val downloadInfo = getFileInfoWithOkHttp(finalUrl)
-                Log.d("GITLAB_FILENAME", "Download filename: ${downloadInfo.fileName}, Content-Length: ${downloadInfo.fileSize}")
+                val originalFileName = downloadInfo.fileName
+                val baseFileName = originalFileName?.substringBeforeLast(".")
+                val fileExtension = originalFileName?.substringAfterLast(".", missingDelimiterValue = "")
+                val newFileName = if (ref != null && !fileExtension.isNullOrEmpty()) {
+                    "${baseFileName}_${ref}.${fileExtension}"
+                } else {
+                    originalFileName
+                }
+
+                Log.d("GITLAB_FILENAME", "Original filename: $originalFileName, New filename: $newFileName, Content-Length: ${downloadInfo.fileSize}")
 
                 val updatedDownloadInfo = mod.downloadInfo.map { info ->
                     info.copy(
                         directDownload = finalUrl,
-                        fileName = downloadInfo.fileName,
+                        fileName = newFileName,
                         fileSize = downloadInfo.fileSize
                     )
                 }
