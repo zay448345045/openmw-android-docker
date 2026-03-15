@@ -1,381 +1,403 @@
 package org.openmw.utils
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.os.Environment
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import org.openmw.Constants
 import java.io.File
 
 @Composable
 fun Terminal() {
     val context = LocalContext.current
-    var output by remember { mutableStateOf("") }
-    var inputCommand by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    // State
+    var outputLines by remember { mutableStateOf(listOf<AnnotatedLine>()) }
+    var inputCommandValue by remember { mutableStateOf(TextFieldValue("")) }
     val commandHistory = remember { mutableStateListOf<String>() }
-    var historyIndex by remember { mutableStateOf(-1) }
+    var historyIndex by remember { mutableIntStateOf(-1) }
     val scrollState = rememberScrollState()
     var temporaryStatus by remember { mutableStateOf<String?>(null) }
-    val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
-    var currentWorkingDir by remember { mutableStateOf(context.applicationInfo.nativeLibraryDir) }
-    var libDir by remember { mutableStateOf(context.applicationInfo.nativeLibraryDir) }
+    var currentWorkingDir by remember { mutableStateOf(Environment.getExternalStorageDirectory().absolutePath) }
     var isProcessing by remember { mutableStateOf(false) }
-    var showCursor by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
     var showHelp by remember { mutableStateOf(false) }
+    var activeProcess by remember { mutableStateOf<Process?>(null) }
 
     val aliases = remember {
         mutableMapOf(
-            "kram" to "${libDir}/libkram.so",
-            "s3light" to "${libDir}/libS3LightFixes.so",
-            "bsatool" to "${libDir}/libbsatool.so",
-            "delta_plugin" to "${libDir}/libdelta_plugin.so",
+            "kram" to "${context.applicationInfo.nativeLibraryDir}/libkram.so",
+            "ls" to "ls -F --color=never",
+            "ll" to "ls -alF --color=never",
             "storage" to "/storage/emulated/0/",
-            "libs" to "$libDir",
         )
     }
 
-    fun executeCommand(
-        context: Context,
-        command: String,
-        isProcessing: Boolean,
-        commandHistory: MutableList<String>,
-        currentWorkingDir: String,
-        onResult: (String, Boolean) -> Unit,
-        onTemporaryStatus: (String?) -> Unit,
-        onDirectoryChange: (String) -> Unit
-    ) {
-        if (command.isNotBlank() && !isProcessing) {
-            val expandedCommand = expandAliases(command, aliases)
-            // Add to history
-            if (commandHistory.isEmpty() || commandHistory.last() != command) {
-                commandHistory.add(command)
-                if (commandHistory.size > 50) commandHistory.removeFirst()
+    // Helpers
+    fun appendToOutput(text: String, color: Color = Color.Green) {
+        val lines = text.split("\n")
+        outputLines = outputLines + lines.map { AnnotatedLine(it, color) }
+    }
+
+    fun stopProcess() {
+        activeProcess?.destroy()
+        activeProcess = null
+        isProcessing = false
+        appendToOutput("\n[Process Terminated by User]", Color.Red)
+    }
+
+    suspend fun runShell(cmd: String) {
+        if (isProcessing) return
+        isProcessing = true
+
+        val expandedCmd = expandAliases(cmd, aliases)
+        appendToOutput("user@openmw:${getShortPath(currentWorkingDir)}$ $cmd", Color.Cyan)
+
+        // Handle built-ins
+        if (expandedCmd.startsWith("cd ")) {
+            val path = expandedCmd.substring(3).trim()
+            val newDir = if (path.startsWith("/")) File(path) else File(currentWorkingDir, path)
+            if (newDir.exists() && newDir.isDirectory) {
+                currentWorkingDir = newDir.canonicalPath
+            } else {
+                appendToOutput("cd: $path: No such directory", Color.Red)
             }
+            isProcessing = false
+            return
+        }
 
-            onResult("", true)
+        if (cmd.trim() == "clear") {
+            outputLines = emptyList()
+            isProcessing = false
+            return
+        }
 
-            CoroutineScope(Dispatchers.IO).launch {
-                // Handle built-in commands
-                when {
-                    expandedCommand.trim() == "help" -> {
-                        withContext(Dispatchers.Main) {
-                            onResult(getHelpText(aliases) + "\n", false)
-                        }
-                    }
-                    expandedCommand.trim() == "alias" -> {
-                        val aliasOutput = buildString {
-                            append("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\n")
-                            aliases.forEach { (alias, expansion) ->
-                                append("$alias -> $expansion\n")
-                            }
-                        }
-                        withContext(Dispatchers.Main) {
-                            onResult(aliasOutput, false)
-                        }
-                    }
-                    expandedCommand.trim().startsWith("alias ") -> {
-                        val aliasParts = expandedCommand.trim().substringAfter("alias ").trim()
-                        if ("=" in aliasParts) {
-                            val (aliasName, aliasValue) = aliasParts.split("=", limit = 2)
-                            aliases[aliasName.trim()] = aliasValue.trim()
-                            withContext(Dispatchers.Main) {
-                                onResult("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\nalias '${aliasName.trim()}' added\n", false)
-                            }
-                        } else {
-                            withContext(Dispatchers.Main) {
-                                onResult("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\nInvalid alias syntax. Use: alias name=value\n", false)
-                            }
-                        }
-                    }
-                    command.trim() == "clear" -> {
-                        withContext(Dispatchers.Main) {
-                            onResult("", false)
-                        }
-                    }
-                    expandedCommand.trim().startsWith("cd ") -> {
-                        val newDir = expandedCommand.trim().substringAfter("cd ").trim()
-                        val targetDir = if (newDir.isEmpty()) {
-                            context.applicationInfo.nativeLibraryDir
-                        } else {
-                            if (newDir.startsWith("/")) {
-                                newDir
-                            } else {
-                                "$currentWorkingDir/$newDir"
-                            }
-                        }
+        withContext(Dispatchers.IO) {
+            try {
+                val libDir = context.applicationInfo.nativeLibraryDir
+                val pb = ProcessBuilder("/system/bin/sh", "-c", expandedCmd)
+                    .directory(File(currentWorkingDir))
+                    .redirectErrorStream(true)
 
-                        val targetFile = File(targetDir)
-                        if (targetFile.exists() && targetFile.isDirectory) {
-                            val canonicalPath = targetFile.canonicalPath
-                            withContext(Dispatchers.Main) {
-                                onDirectoryChange(canonicalPath)
-                                onResult("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\n", false)
-                            }
-                        } else {
-                            withContext(Dispatchers.Main) {
-                                onResult("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\ncd: $newDir: No such file or directory\n", false)
-                            }
-                        }
-                    }
-                    expandedCommand.trim() == "cd" -> {
-                        withContext(Dispatchers.Main) {
-                            onDirectoryChange(context.applicationInfo.nativeLibraryDir)
-                            onResult("user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\n", false)
-                        }
-                    }
-                    else -> {
-                        val commandEcho = "user@openmw-android:${getShortPath(currentWorkingDir)}$ $command\n"
-                        withContext(Dispatchers.Main) {
-                            onResult(commandEcho, true)
-                        }
+                pb.environment().apply {
+                    put("LD_LIBRARY_PATH", "$libDir:/system/lib64:/system/lib")
+                    put("PATH", "$libDir:/system/bin:/system/xbin")
+                    put("HOME", context.filesDir.absolutePath)
+                    put("TMPDIR", context.cacheDir.absolutePath)
+                    put("TERM", "xterm-256color")
+                }
 
-                        shellExec2(context, expandedCommand, currentWorkingDir,
-                            onOutputUpdate = { commandOutput ->
-                                withContext(Dispatchers.Main) {
-                                    onResult(commandOutput + "\n", false)
-                                }
-                            },
-                            onTemporaryStatus = { status ->
-                                onTemporaryStatus(status)
-                            }
-                        )
+                val proc = pb.start()
+                activeProcess = proc
+
+                proc.inputStream.bufferedReader().use { reader ->
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        val currentLine = line ?: ""
+                        withContext(Dispatchers.Main) {
+                            appendToOutput(currentLine)
+                            Log.i("Kram", currentLine)
+                        }
                     }
+                }
+
+                val exitCode = proc.waitFor()
+                withContext(Dispatchers.Main) {
+                    val statusColor = if (exitCode == 0) Color.Green else Color.Red
+                    appendToOutput("[Process completed with exit code: $exitCode]", statusColor)
+                    if (exitCode != 0) {
+                        temporaryStatus = "Exit Code: $exitCode"
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    appendToOutput("Error: ${e.message}", Color.Red)
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isProcessing = false
+                    activeProcess = null
                 }
             }
         }
     }
 
-    // Animation for blinking cursor
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(500)
-            showCursor = !showCursor
-        }
+    // Effects
+    LaunchedEffect(outputLines.size) {
+        scrollState.animateScrollTo(scrollState.maxValue)
     }
 
     LaunchedEffect(temporaryStatus) {
         if (temporaryStatus != null) {
-            delay(2000) // Show for 2 seconds
+            delay(3000)
             temporaryStatus = null
         }
     }
 
-    LaunchedEffect(Unit) {
-        delay(100)
-        focusRequester.requestFocus()
-    }
-
-    LaunchedEffect(output) {
-        scrollState.animateScrollTo(scrollState.maxValue)
-    }
-
+    // UI
     Column(modifier = Modifier
-        .padding(2.dp)
+        .fillMaxSize()
         .imePadding()
-    ) {
-        // Status bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.DarkGray)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "OpenMW Android Terminal v1.0",
-                color = Color.Green,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace
-            )
-            Text(
-                text = temporaryStatus ?: if (isProcessing) "PROCESSING..." else "READY",
-                color = when {
-                    temporaryStatus != null -> Color.Cyan
-                    isProcessing -> Color.Yellow
-                    else -> Color.Green
-                },
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
+        .background(Color(0xFF121212))) {
+        // Header
+        TerminalHeader(
+            status = temporaryStatus ?: if (isProcessing) "RUNNING" else "READY",
+            isProcessing = isProcessing,
+            onClear = { outputLines = emptyList() },
+            onCopy = {
+                val text = outputLines.joinToString("\n") { it.text }
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("terminal", text))
+                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+            },
+            onHelp = { showHelp = true }
+        )
 
+        // Output Area
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .weight(1f)
-                .background(Color.Black)
-                .padding(8.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
                 .verticalScroll(scrollState)
-                .clickable {
-                    focusRequester.requestFocus()
-                }
+                .clickable { focusRequester.requestFocus() }
         ) {
             SelectionContainer {
-                Text(
-                    text = output,
-                    color = Color.Green,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(4.dp)
-                )
-            }
-        }
-
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black)
-                    .padding(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "user@openmw-android:$ ",
-                        color = Color.Green,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(
-                        text = inputCommand,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Text(
-                        text = if (showCursor) "▊" else " ",
-                        color = Color.Green,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-            }
-
-            // Hidden TextField for actual input with enhanced keyboard actions
-            TextField(
-                value = inputCommand,
-                onValueChange = { inputCommand = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.dp)
-                    .alpha(0f)
-                    .focusRequester(focusRequester),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    autoCorrect = false
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        executeCommand(context, inputCommand, isProcessing, commandHistory, currentWorkingDir,
-                            onResult = { newOutput, newProcessing ->
-                                output += newOutput
-                                isProcessing = newProcessing
-                                historyIndex = -1
-                            },
-                            onTemporaryStatus = { status ->
-                                temporaryStatus = status
-                            },
-                            onDirectoryChange = { newDir ->
-                                currentWorkingDir = newDir
-                            }
+                Column {
+                    outputLines.forEach { line ->
+                        Text(
+                            text = line.text,
+                            color = line.color,
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 16.sp
                         )
-                        inputCommand = ""
                     }
-                )
-            )
-
-
-        // Main buttons row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row {
-                Button(
-                    onClick = {
-                        output = ""
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.DarkGray,
-                        contentColor = Color.White
-                    ),
-                    enabled = !isProcessing
-                ) {
-                    Text("Clear", fontFamily = FontFamily.Monospace)
-                }
-
-                Spacer(modifier = Modifier.width(4.dp))
-
-                Button(
-                    onClick = { showHelp = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.DarkGray,
-                        contentColor = Color.Yellow
-                    )
-                ) {
-                    Text("?", fontFamily = FontFamily.Monospace, fontSize = 16.sp)
                 }
             }
         }
+
+        // Input Area
+        TerminalInputRow(
+            input = inputCommandValue,
+            onInputChange = { inputCommandValue = it },
+            isProcessing = isProcessing,
+            currentDir = getShortPath(currentWorkingDir),
+            focusRequester = focusRequester,
+            onExecute = {
+                if (inputCommandValue.text.isNotBlank()) {
+                    val cmd = inputCommandValue.text
+                    commandHistory.add(cmd)
+                    historyIndex = -1
+                    // Clear text but keep it ready for next command
+                    inputCommandValue = TextFieldValue("") 
+                    scope.launch { runShell(cmd) }
+                }
+            }
+        )
+
+        // Quick Tools Bar
+        TerminalToolsBar(
+            isProcessing = isProcessing,
+            onStop = { stopProcess() },
+            onHistoryUp = {
+                if (commandHistory.isNotEmpty()) {
+                    historyIndex = (historyIndex + 1).coerceAtMost(commandHistory.size - 1)
+                    val historyCmd = commandHistory[commandHistory.size - 1 - historyIndex]
+                    // Set text and select all so next type replaces it
+                    inputCommandValue = TextFieldValue(
+                        text = historyCmd,
+                        selection = TextRange(0, historyCmd.length)
+                    )
+                }
+            },
+            onHistoryDown = {
+                if (historyIndex > 0) {
+                    historyIndex--
+                    val historyCmd = commandHistory[commandHistory.size - 1 - historyIndex]
+                    inputCommandValue = TextFieldValue(
+                        text = historyCmd,
+                        selection = TextRange(0, historyCmd.length)
+                    )
+                } else if (historyIndex == 0) {
+                    historyIndex = -1
+                    inputCommandValue = TextFieldValue("")
+                }
+            },
+            onTab = {
+                // Simple tab completion could be added here
+            }
+        )
     }
 
-    // Help dialog
     if (showHelp) {
         HelpDialog(onDismiss = { showHelp = false })
     }
 }
 
-private fun getShortPath(fullPath: String): String {
-    return if (fullPath.length > 20) {
-        "...${fullPath.takeLast(17)}"
-    } else {
-        fullPath
+data class AnnotatedLine(val text: String, val color: Color)
+
+@Composable
+fun TerminalHeader(status: String, isProcessing: Boolean, onClear: () -> Unit, onCopy: () -> Unit, onHelp: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1E1E1E))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(" OpenMW Shell ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                status,
+                color = if (isProcessing) Color.Yellow else Color.Green,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            IconButton(onClick = onCopy, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.ContentCopy, "Copy", tint = Color.Gray, modifier = Modifier.size(16.dp))
+            }
+            IconButton(onClick = onClear, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.DeleteSweep, "Clear", tint = Color.Gray, modifier = Modifier.size(16.dp))
+            }
+            IconButton(onClick = onHelp, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.HelpOutline, "Help", tint = Color.Gray, modifier = Modifier.size(16.dp))
+            }
+        }
     }
+}
+
+@Composable
+fun TerminalInputRow(
+    input: TextFieldValue,
+    onInputChange: (TextFieldValue) -> Unit,
+    isProcessing: Boolean,
+    currentDir: String,
+    focusRequester: FocusRequester,
+    onExecute: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black)
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("$currentDir $ ", color = Color.Cyan, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+
+        BasicTextField(
+            value = input,
+            onValueChange = onInputChange,
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester)
+                .onKeyEvent {
+                    if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                        onExecute()
+                        true
+                    } else {
+                        false
+                    }
+                },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = Color.White,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp
+            ),
+            cursorBrush = SolidColor(Color.Green),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrect = false),
+            keyboardActions = KeyboardActions(onGo = { onExecute() }),
+            enabled = !isProcessing
+        )
+
+        // Send Button
+        IconButton(
+            onClick = onExecute,
+            enabled = !isProcessing && input.text.isNotBlank(),
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Send,
+                contentDescription = "Send",
+                tint = if (!isProcessing && input.text.isNotBlank()) Color.Green else Color.Gray,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun TerminalToolsBar(
+    isProcessing: Boolean,
+    onStop: () -> Unit,
+    onHistoryUp: () -> Unit,
+    onHistoryDown: () -> Unit,
+    onTab: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF1E1E1E))
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        TextButton(onClick = onHistoryUp) { Text("UP", color = Color.White) }
+        TextButton(onClick = onHistoryDown) { Text("DN", color = Color.White) }
+        TextButton(onClick = onTab) { Text("TAB", color = Color.White) }
+
+        if (isProcessing) {
+            Button(
+                onClick = onStop,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .height(30.dp)
+                    .align(Alignment.CenterVertically)
+            ) {
+                Text("STOP", fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+private fun getShortPath(fullPath: String): String {
+    val lastPart = fullPath.substringAfterLast("/")
+    return if (lastPart.isEmpty()) "/" else lastPart
 }
 
 @Composable
@@ -400,11 +422,11 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("Features:", color = Color.White, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                 listOf(
-                    "• Command history (↑/↓ arrows in keyboard)",
+                    "• Command history (UP/DN buttons)",
                     "• Text selection and copy/paste",
-                    "• Quick command buttons",
+                    "• Quick command buttons (STOP)",
                     "• Real-time output",
-                    "• Status indicators"
+                    "• Send button & Keyboard Enter support"
                 ).forEach { feature ->
                     Text(feature, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
@@ -419,8 +441,6 @@ private fun HelpDialog(onDismiss: () -> Unit) {
     )
 }
 
-
-
 private fun expandAliases(command: String, aliases: Map<String, String>): String {
     val parts = command.trim().split("\\s+".toRegex())
     if (parts.isNotEmpty()) {
@@ -432,105 +452,3 @@ private fun expandAliases(command: String, aliases: Map<String, String>): String
     }
     return command
 }
-
-private fun getHelpText(aliases: Map<String, String>): String {
-    return """
-            Available Commands:
-            • pwd - Show current directory
-            • ls - List files  
-            • whoami - Show current user
-            • help - Show this help
-            • clear - Clear terminal
-            • alias - Show all aliases
-            • alias name=value - Create new alias
-            • [any command] - Execute custom command
-            
-            Current Aliases:
-            ${aliases.entries.joinToString("\n") { "  ${it.key} -> ${it.value}" }}
-            
-            Quick Tips:
-            • Tap output area to focus input
-            • Use keyboard Done/Enter to execute
-            • Select text to copy/paste
-            • Buttons for quick commands
-        """.trimIndent()
-}
-
-// Enhanced shell execution with timing
-private suspend fun shellExec2(
-    context: Context,
-    cmd: String,
-    workingDir: String,
-    onOutputUpdate: suspend (String) -> Unit,
-    onTemporaryStatus: ((String?) -> Unit)? = null
-): String {
-    val startTime = System.currentTimeMillis()
-    val output = StringBuilder()
-    val overrideFolder = File(Constants.USER_FILE_STORAGE, "OpenMW/Override")
-    val cfgFolder = File(Constants.USER_FILE_STORAGE, "config")
-    val libDir = context.applicationInfo.nativeLibraryDir
-
-    try {
-        val processBuilder = ProcessBuilder().apply {
-            directory(File(workingDir))
-            command("/system/bin/sh", "-c",
-                """
-                export TERM=xterm-256color;
-                export S3L_DEBUG=1 S3L_NO_NOTIFICATIONS=1;
-                export RUST_BACKTRACE=full;
-                export OPENMW_OVERRIDE_DIR=$overrideFolder;
-                export OPENMW_CONFIG=$cfgFolder;
-                export USER_OPENMW_CFG=${Constants.USER_OPENMW_CFG};
-                export OPENMW_CFG=${Constants.OPENMW_CFG};
-                export PS1='\$ ';  # Simple prompt for child processes
-                cd $workingDir;
-                LD_LIBRARY_PATH=$libDir $cmd
-                """.trimIndent())
-            redirectErrorStream(true)
-        }
-
-        val process = withContext(Dispatchers.IO) {
-            processBuilder.start()
-        }
-        val reader = process.inputStream.bufferedReader()
-
-        var line: String?
-        while (withContext(Dispatchers.IO) {
-                reader.readLine()
-            }.also { line = it } != null) {
-            val processedLine = line ?: ""
-            withContext(Dispatchers.Main) {
-                onOutputUpdate(processedLine)
-            }
-            output.append(processedLine).append("\n")
-        }
-
-        val exitCode = withContext(Dispatchers.IO) {
-            process.waitFor()
-        }
-
-        val endTime = System.currentTimeMillis()
-        val duration = endTime - startTime
-
-        // Enhanced exit status with timing - show as temporary status
-        val exitStatus = if (exitCode == 0)
-            "✓ Success (${duration}ms)"
-        else
-            "✗ Failed: $exitCode (${duration}ms)"
-
-        // Show as temporary status instead of adding to output
-        withContext(Dispatchers.Main) {
-            onTemporaryStatus?.invoke(exitStatus)
-        }
-
-    } catch (e: Exception) {
-        val endTime = System.currentTimeMillis()
-        val errorOutput = "✗ Error: ${e.message} (${endTime - startTime}ms)"
-        withContext(Dispatchers.Main) {
-            onTemporaryStatus?.invoke(errorOutput)
-        }
-    }
-
-    return output.toString()
-}
-
