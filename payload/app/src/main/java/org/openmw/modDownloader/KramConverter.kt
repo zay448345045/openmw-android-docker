@@ -6,6 +6,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,13 +31,6 @@ import java.util.*
 
 enum class TaskResult { SUCCESS, FAILED, SKIPPED_SMALL, SKIPPED_EXISTS }
 
-data class TextureInfo(
-    val width: Int,
-    val height: Int,
-    val format: String,
-    val isASTC: Boolean = false
-)
-
 data class ConversionResult(
     val totalFiles: Int,
     val processed: Int,
@@ -46,6 +42,7 @@ data class ConversionResult(
 
 data class ConversionConfig(
     val sizeThreshold: Int,
+    val blockSize: String,
     val astcQuality: Int,
     val outputFormat: OutputFormat,
     val inPlace: Boolean,
@@ -71,6 +68,42 @@ enum class LogType {
     INFO, SUCCESS, WARNING, ERROR
 }
 
+data class TextureInfo(
+    val width: Int,
+    val height: Int,
+    val format: String,
+    val mipCount: Int
+)
+
+fun parseKramInfo(output: String): TextureInfo? {
+    var width = 0
+    var height = 0
+    var format = "unknown"
+    var mips = 0
+
+    output.lineSequence().forEach { line ->
+        when {
+            "dims:" in line -> {
+                val dims = line.substringAfter("dims:").trim()
+                val parts = dims.split("x")
+                width = parts[0].toInt()
+                height = parts[1].toInt()
+            }
+            "fmtk:" in line -> {
+                format = line.substringAfter("fmtk:").trim()
+            }
+            "mips:" in line -> {
+                mips = line.substringAfter("mips:").trim().toInt()
+            }
+        }
+    }
+
+    if (width == 0 || height == 0) return null
+
+    return TextureInfo(width, height, format, mips)
+}
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KramConversion(context: Context) {
@@ -83,6 +116,7 @@ fun KramConversion(context: Context) {
         mutableStateOf(
             ConversionConfig(
                 sizeThreshold = 16,
+                blockSize = "astc12x12",
                 astcQuality = 50,
                 outputFormat = OutputFormat.ASTC_KTX,
                 inPlace = true,
@@ -218,7 +252,12 @@ fun ConfigurationSection(
                         )
                         Text("px", modifier = Modifier.padding(start = 8.dp))
                     }
-
+                    AstcBlockSizeDropdown(
+                        currentValue = config.blockSize,
+                        onValueChange = { newSize ->
+                            onConfigChange(config.copy(blockSize = newSize))
+                        }
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // ASTC Quality
@@ -290,6 +329,13 @@ fun ConversionStatusSection(
     currentProgress: String,
     onAddLog: (LogMessage) -> Unit
 ) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(logs.size) {
+        if (logs.isNotEmpty()) {
+            listState.animateScrollToItem(logs.lastIndex)
+        }
+    }
     Card(
         modifier = modifier.fillMaxWidth()
     ) {
@@ -341,19 +387,23 @@ fun ConversionStatusSection(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                Column(
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
                         .padding(8.dp)
-                        .verticalScroll(rememberScrollState())
                 ) {
                     if (logs.isEmpty()) {
-                        Text(
-                            "No logs yet. Press 'Start Conversion' to begin.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        item {
+                            Text(
+                                "No logs yet. Press 'Start Conversion' to begin.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     } else {
-                        logs.forEach { log ->
+                        items(logs) { log ->
                             Text(
                                 text = "[${log.timestamp}] ${log.message}",
                                 fontFamily = FontFamily.Monospace,
@@ -397,6 +447,13 @@ class TextureProcessor {
 
         val textureFiles = withContext(Dispatchers.IO) { findTextureFiles(modsPath) }
         onLog(LogMessage("Found ${textureFiles.size} textures to evaluate", LogType.INFO))
+        onLog(LogMessage("=== Texture to ASTC Converter ===", LogType.INFO))
+        onLog(LogMessage("  Configuration:", LogType.INFO))
+        onLog(LogMessage("  Size threshold: > ${config.sizeThreshold}px", LogType.INFO))
+        onLog(LogMessage("  Quality: ${config.astcQuality}", LogType.INFO))
+        onLog(LogMessage("  Output format: ${config.outputFormat.displayName}", LogType.INFO))
+        onLog(LogMessage("  In-place: ${config.inPlace}", LogType.INFO))
+
 
         val total = textureFiles.size
         val counter = java.util.concurrent.atomic.AtomicInteger(0)
@@ -449,9 +506,9 @@ class TextureProcessor {
             return TaskResult.SKIPPED_EXISTS
         }
 
-        val info = getTextureInfo(file) ?: run {
+        val kramOutput = runKramInfo(file, kramPath, workingDir, context, onLog)
+        val info = parseKramInfo(kramOutput) ?: run {
             onLog(LogMessage("Skipping ${file.name}: could not read texture info", LogType.INFO))
-            Log.i("Conversion", "Skipping ${file.name}: could not read texture info")
             return TaskResult.FAILED
         }
 
@@ -460,13 +517,6 @@ class TextureProcessor {
             Log.i("Conversion", "Skipping ${file.name}: too small (${info.width}x${info.height})")
             return TaskResult.SKIPPED_SMALL
         }
-
-        if (info.isASTC) {
-            onLog(LogMessage("Skipping ${file.name}: already ASTC", LogType.INFO))
-            Log.i("Conversion", "Skipping ${file.name}: already ASTC")
-            return TaskResult.SKIPPED_EXISTS
-        }
-
 
         return if (convertToASTC(context, file, info, kramPath, workingDir, config, onLog)) {
             TaskResult.SUCCESS
@@ -483,20 +533,39 @@ class TextureProcessor {
 
         return baseDirFile.walk()
             .filter { it.isFile }
-            .filter { TextureFormatDetector.isSupportedFormat(it) }
+            .filter { it.extension.equals("dds", ignoreCase = true) }
             .toList()
     }
 
-    private fun getTextureInfo(file: File): TextureInfo? {
-        return try {
-            // Placeholder: Ideally parse DDS/PNG headers here
-            TextureInfo(
-                width = 1024, 
-                height = 1024,
-                format = TextureFormatDetector.getFormatDescription(file),
-                isASTC = file.extension.equals("ktx", ignoreCase = true)
-            )
-        } catch (e: Exception) { null }
+    fun runKramInfo(file: File, kramPath: String, workingDir: String, context: Context, onLog: (LogMessage) -> Unit): String {
+        val cmd = "$kramPath info -i \"${file.absolutePath}\""
+
+        val pb = ProcessBuilder("/system/bin/sh", "-c", cmd)
+            .directory(File(workingDir))
+            .redirectErrorStream(true)
+
+        pb.environment().apply {
+            put("LD_LIBRARY_PATH", "$workingDir:/system/lib64:/system/lib")
+            put("PATH", "$workingDir:/system/bin:/system/xbin")
+            put("HOME", context.filesDir.absolutePath)
+            put("TMPDIR", context.cacheDir.absolutePath)
+            put("TERM", "xterm-256color")
+        }
+
+        val process = pb.start()
+        val output = StringBuilder()
+
+        process.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                output.appendLine(line)
+                onLog(LogMessage(line, LogType.INFO))
+                Log.i("Conversion", line)
+            }
+        }
+
+        process.waitFor()
+
+        return output.toString()
     }
 
     private fun convertToASTC(
@@ -513,13 +582,16 @@ class TextureProcessor {
             val finalOutputFile = File(file.parent, "${file.nameWithoutExtension}.ktx")
             val intermediateKtx = File(file.parent, "${file.name}.ktx")
 
-            onLog(LogMessage("Converting ${file.name} to ASTC", LogType.INFO))
-            Log.i("KRAM", "Converting ${file.name} to ASTC")
+            onLog(LogMessage("Starting conversion for: ${file.name}", LogType.INFO))
+            onLog(LogMessage("  Texture info: $info", LogType.INFO))
+            onLog(LogMessage("  Final output: ${finalOutputFile.absolutePath}", LogType.INFO))
 
-            // Backup original if requested
+            //Log.i("KRAM", "Converting ${file.name} to ASTC")
+
             if (config.backupOriginal) {
                 val backupFile = File(file.parent, "${file.nameWithoutExtension}.backup.${file.extension}")
                 file.copyTo(backupFile, overwrite = true)
+                onLog(LogMessage("  Backed up to: ${backupFile.name}", LogType.INFO))
             }
 
             val decodeCmd = buildString {
@@ -531,17 +603,15 @@ class TextureProcessor {
                 append("\"${intermediateKtx.absolutePath}\"")
             }
 
-            val blockSize = ASTCBlockSizeCalculator.getASTCFormat(info.width, info.height)
             val encodeCmd = buildString {
                 append(kramPath)
                 append(" encode")
                 append(" -f ")
-                append(blockSize)
+                append(config.blockSize)
                 append(" -encoder")
                 append(" astcenc")
                 append(" -quality ")
                 append(config.astcQuality)
-                append(" -flip")
                 append(" -i ")
                 append("\"${intermediateKtx.absolutePath}\"")
                 append(" -o ")
@@ -585,37 +655,52 @@ class TextureProcessor {
     }
 }
 
-object ASTCBlockSizeCalculator {
-    fun getASTCFormat(width: Int, height: Int): String {
-        val maxDim = maxOf(width, height)
-        return when {
-            maxDim >= 1024 -> "astc6x6"
-            maxDim >= 512 -> "astc8x8"
-            maxDim >= 256 -> "astc10x10"
-            else -> "astc12x12"
-        }
-    }
+@Composable
+fun AstcBlockSizeDropdown(
+    currentValue: String,
+    onValueChange: (String) -> Unit
+) {
+    val options = listOf(
+        "astc4x4",
+        "astc5x5",
+        "astc6x6",
+        "astc8x8",
+        "astc10x10",
+        "astc12x12"
+    )
 
-    fun getBlockSize(width: Int, height: Int): String {
-        return getASTCFormat(width, height).removePrefix("astc")
-    }
-}
+    var expanded by remember { mutableStateOf(false) }
 
-object TextureFormatDetector {
-    fun isSupportedFormat(file: File): Boolean {
-        val extension = file.extension.lowercase()
-        return extension in listOf("dds", "bmp", "tga", "png", "jpg", "jpeg", "tif", "tiff")
-    }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = currentValue,
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("ASTC Block Size") },
+            readOnly = true,
+            trailingIcon = {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.clickable { expanded = true }
+                )
+            }
+        )
 
-    fun getFormatDescription(file: File): String {
-        return when (file.extension.lowercase()) {
-            "dds" -> "DirectDraw Surface"
-            "bmp" -> "Bitmap"
-            "tga" -> "Truevision TGA"
-            "png" -> "Portable Network Graphics"
-            "jpg", "jpeg" -> "JPEG"
-            "tif", "tiff" -> "TIFF"
-            else -> "Unknown"
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        expanded = false
+                        onValueChange(option)
+                    }
+                )
+            }
         }
     }
 }
