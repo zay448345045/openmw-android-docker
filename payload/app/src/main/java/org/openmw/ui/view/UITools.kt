@@ -171,30 +171,6 @@ fun startLoggingUpdates() {
     }
 }
 
-// Function to start memory and CPU info updates
-/*
-@DelicateCoroutinesApi
-fun startResourceInfoUpdates(context: Context) {
-    GlobalScope.launch {
-        while (UIStateManager.isMemoryInfoEnabled) {
-            val memoryInfo = getMemoryInfo(context)
-            val cpuUsage = getCpuProcessUsage()
-            memoryInfoFlow.value = """
-                ${stringRes(R.string.total_device_memory)}: ${memoryInfo.totalMemory}
-                ${stringRes(R.string.available_memory)}: ${memoryInfo.availableMemory}
-                ${stringRes(R.string.total_used_memory)}: ${memoryInfo.usedMemory}
-                ${stringRes(R.string.cpu_usage)}: ${cpuUsage}%                
-            """.trimIndent()
-            cpuUsageFlow.value = cpuUsage
-            delay(1000)
-        }
-        memoryInfoFlow.value = ""
-        cpuUsageFlow.value = 0
-    }
-}
-
- */
-
 @DelicateCoroutinesApi
 fun startResourceInfoUpdates(context: Context) {
     GlobalScope.launch(Dispatchers.IO) {  // Better to use IO dispatcher for file reads

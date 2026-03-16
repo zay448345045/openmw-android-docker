@@ -1,3 +1,5 @@
+@file:OptIn(DelicateCoroutinesApi::class)
+
 package org.openmw.modDownloader
 
 import android.content.Context
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -22,9 +22,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.openmw.Constants
+import org.openmw.R
+import org.openmw.ui.view.getMemoryInfo
+import org.openmw.utils.stringRes
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -111,6 +117,7 @@ fun KramConversion(context: Context) {
     var logMessages by remember { mutableStateOf<List<LogMessage>>(emptyList()) }
     var currentProgress by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
+    val memoryInfo by MemoryInfoManager.memoryInfoFlow.collectAsState()
 
     var config by remember {
         mutableStateOf(
@@ -125,22 +132,24 @@ fun KramConversion(context: Context) {
         )
     }
 
+    LaunchedEffect(Unit) {
+        MemoryInfoManager.startMemoryInfoUpdates(context)
+    }
+
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier
-                .padding(innerPadding)
-                .padding(4.dp)
+                .padding(6.dp)
                 .fillMaxSize()
         ) {
-            // Configuration Section
+            Text(
+                text = memoryInfo,
+                style = MaterialTheme.typography.bodySmall
+            )
             ConfigurationSection(
                 config = config,
                 onConfigChange = { config = it }
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Control Buttons
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -321,6 +330,24 @@ fun ConfigurationSection(
     }
 }
 
+object MemoryInfoManager {
+    private val _memoryInfoFlow = MutableStateFlow("")
+    val memoryInfoFlow: StateFlow<String> = _memoryInfoFlow.asStateFlow()
+
+    @DelicateCoroutinesApi
+    fun startMemoryInfoUpdates(context: Context) {
+        CoroutineScope(Dispatchers.Default).launch {
+            while (true) {
+                val memoryInfo = getMemoryInfo(context)
+                _memoryInfoFlow.value = """
+                    ${stringRes(R.string.total_used_memory)}: ${memoryInfo.usedMemory} / ${memoryInfo.totalMemory}
+                """.trimIndent()
+                delay(1000)
+            }
+        }
+    }
+}
+
 @Composable
 fun ConversionStatusSection(
     modifier: Modifier = Modifier,
@@ -330,22 +357,26 @@ fun ConversionStatusSection(
     onAddLog: (LogMessage) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val limitedLogs = remember(logs) {
+        if (logs.size > 50) logs.takeLast(50) else logs
+    }
 
-    LaunchedEffect(logs.size) {
-        if (logs.isNotEmpty()) {
-            listState.animateScrollToItem(logs.lastIndex)
+    LaunchedEffect(limitedLogs.size) {
+        if (limitedLogs.isNotEmpty()) {
+            listState.animateScrollToItem(limitedLogs.lastIndex)
         }
     }
+
     Card(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp).fillMaxHeight()
+            modifier = Modifier.padding(4.dp).fillMaxHeight()
         ) {
-            Text("Conversion Log", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Status indicator
+            Text(
+                text = "Conversion Log",
+                style = MaterialTheme.typography.titleMedium
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -394,7 +425,7 @@ fun ConversionStatusSection(
                         .weight(1f)
                         .padding(8.dp)
                 ) {
-                    if (logs.isEmpty()) {
+                    if (limitedLogs.isEmpty()) {
                         item {
                             Text(
                                 "No logs yet. Press 'Start Conversion' to begin.",
@@ -403,9 +434,9 @@ fun ConversionStatusSection(
                             )
                         }
                     } else {
-                        items(logs) { log ->
+                        items(limitedLogs) { log ->
                             Text(
-                                text = "[${log.timestamp}] ${log.message}",
+                                text = log.message,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 color = when (log.type) {
@@ -463,7 +494,7 @@ class TextureProcessor {
             async(Dispatchers.IO) {
                 semaphore.withPermit {
                     val result = processSingleFile(context, file, kramPath, workingDir, config, onLog)
-                    
+
                     // Update shared progress UI
                     val current = counter.incrementAndGet()
                     withContext(Dispatchers.Main) {
@@ -559,7 +590,7 @@ class TextureProcessor {
             lines.forEach { line ->
                 output.appendLine(line)
                 onLog(LogMessage(line, LogType.INFO))
-                Log.i("Conversion", line)
+                //Log.i("Conversion", line)
             }
         }
 
@@ -635,7 +666,7 @@ class TextureProcessor {
             process.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     onLog(LogMessage(line, LogType.INFO))
-                    Log.i("Conversion", line)
+                    //Log.i("Conversion", line)
                 }
             }
             val exitCode = process.waitFor()

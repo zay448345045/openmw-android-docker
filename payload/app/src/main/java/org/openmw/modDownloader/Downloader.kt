@@ -63,7 +63,7 @@ suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
         try {
             val outputFile = File(
                 "${Constants.USER_FILE_STORAGE}/OpenMW/CACHE",
-                info.fileName
+                "${info.fileName}"
             )
 
             val downloadUrl = info.directDownload
@@ -81,7 +81,7 @@ suspend fun downloadModFile(mod: ModDesc, info: DownloadInfo) {
                     throw IOException("HTTP error: ${response.code} - ${response.message}")
                 }
 
-                val body = response.body ?: throw IOException("Empty response body")
+                val body = response.body
                 val fileLength = body.contentLength()
 
                 var totalBytesRead: Long = 0
