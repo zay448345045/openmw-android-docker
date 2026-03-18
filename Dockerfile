@@ -306,17 +306,9 @@ RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
     cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/include/gl4es
 
 # Setup MYGUI
-RUN wget -c https://github.com/jeffcwj/mygui_cn/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
-    mkdir -p ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION}/build && cd $_ && \
-    cmake ../ \
-        ${COMMON_CMAKE_ARGS} \
-        -DMYGUI_RENDERSYSTEM=1 \
-        -DMYGUI_BUILD_DEMOS=OFF \
-        -DMYGUI_BUILD_TOOLS=OFF \
-        -DMYGUI_BUILD_PLUGINS=OFF \
-        -DMYGUI_DONT_USE_OBSOLETE=ON \
-        -DMYGUI_STATIC=ON && \
-    make -j $(nproc) && make install
+RUN wget -c https://github.com/jeffcwj/mygui_cn/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+RUN patch -d ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION} -p1 -t -N < /root/patches/mygui/fix_cjk_wordwrap_underflow.patch
+RUN mkdir -p ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION}/build && cd $_ && \n    cmake ../ \n        ${COMMON_CMAKE_ARGS} \n        -DMYGUI_RENDERSYSTEM=1 \n        -DMYGUI_BUILD_DEMOS=OFF \n        -DMYGUI_BUILD_TOOLS=OFF \n        -DMYGUI_BUILD_PLUGINS=OFF \n        -DMYGUI_DONT_USE_OBSOLETE=ON \n        -DMYGUI_STATIC=ON && \n    make -j $(nproc) && make install
 
 # Setup LZ4
 RUN wget -c https://github.com/lz4/lz4/archive/v${LZ4_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
@@ -603,6 +595,7 @@ RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"${NDK_VERSION}\"/g" /root/paylo
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
 
 # Remove Debug Symbols
+RUN mkdir -p /root/payload/app/src/main/jniLibs/arm64-v8a-unstripped && cp /root/payload/app/src/main/jniLibs/arm64-v8a/*.so /root/payload/app/src/main/jniLibs/arm64-v8a-unstripped/
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so
 
 # Create Package for external Editing
