@@ -132,7 +132,7 @@ RUN cd ${HOME}/src/Python-3.13.4 && \
 
 # Setup rust build system for android
 RUN wget https://sh.rustup.rs -O rustup.sh && sha256sum rustup.sh && \
-    echo "17247e4bcacf6027ec2e11c79a72c494c9af69ac8d1abcc1b271fa4375a106c2  rustup.sh" | sha256sum -c - && \
+    echo "6c30b75a75b28a96fd913a037c8581b580080b6ee9b8169a3c0feb1af7fe8caf  rustup.sh" | sha256sum -c - && \
     sh rustup.sh -y && rm rustup.sh && \
     ${HOME}/.cargo/bin/rustup target add ${NDK_TRIPLET} && \
     ${HOME}/.cargo/bin/rustup toolchain install nightly && \
