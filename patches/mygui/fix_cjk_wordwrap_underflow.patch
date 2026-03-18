@@ -1,0 +1,12 @@
+--- a/MyGUIEngine/src/MyGUI_TextView.cpp
++++ b/MyGUIEngine/src/MyGUI_TextView.cpp
+@@ -249,7 +249,8 @@ namespace MyGUI
+
+				lastChar = 0;
+				character = *index;
+-				if (FontCodeType::Space != character && FontCodeType::Tab != character)
++				if (FontCodeType::Space != character && FontCodeType::Tab != character
++					&& index != _text.begin())
+					index--;
+				continue;
+			}
