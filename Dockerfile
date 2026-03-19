@@ -308,7 +308,16 @@ RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
 # Setup MYGUI
 RUN wget -c https://github.com/jeffcwj/mygui_cn/archive/MyGUI${MYGUI_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
 RUN patch -d ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION} -p1 -t -N < /root/patches/mygui/fix_cjk_wordwrap_underflow.patch
-RUN mkdir -p ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION}/build && cd $_ && \n    cmake ../ \n        ${COMMON_CMAKE_ARGS} \n        -DMYGUI_RENDERSYSTEM=1 \n        -DMYGUI_BUILD_DEMOS=OFF \n        -DMYGUI_BUILD_TOOLS=OFF \n        -DMYGUI_BUILD_PLUGINS=OFF \n        -DMYGUI_DONT_USE_OBSOLETE=ON \n        -DMYGUI_STATIC=ON && \n    make -j $(nproc) && make install
+RUN mkdir -p ${HOME}/src/mygui_cn-MyGUI${MYGUI_VERSION}/build && cd $_ && \
+    cmake ../ \
+        ${COMMON_CMAKE_ARGS} \
+        -DMYGUI_RENDERSYSTEM=1 \
+        -DMYGUI_BUILD_DEMOS=OFF \
+        -DMYGUI_BUILD_TOOLS=OFF \
+        -DMYGUI_BUILD_PLUGINS=OFF \
+        -DMYGUI_DONT_USE_OBSOLETE=ON \
+        -DMYGUI_STATIC=ON && \
+    make -j $(nproc) && make install
 
 # Setup LZ4
 RUN wget -c https://github.com/lz4/lz4/archive/v${LZ4_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/ && \
@@ -366,12 +375,11 @@ RUN wget -c https://github.com/libsdl-org/SDL_image/releases/download/release-2.
         ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && make install
 
-RUN cd /root/src && git clone https://github.com/Duron27/sc2-uqm.git && \
-    mkdir sc2-uqm/build && cd $_ && \
-    cmake ../ \
-        ${COMMON_CMAKE_ARGS} \
-        -DOPENGL_opengl_LIBRARY=${PREFIX}/include/gl4es/ \
-        -DOPENGL_glx_LIBRARY=${PREFIX}/lib/libng_gl4es.so && \
+RUN cd /root/src && git clone --branch cmakeMaybe --single-branch https://github.com/JHGuitarFreak/UQM-MegaMod.git
+
+RUN mkdir /root/src/UQM-MegaMod/Android && cd $_ && \
+    cmake .. \
+        ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc)
 
 # End Port
@@ -394,7 +402,18 @@ RUN wget -c https://github.com/rdiankov/collada-dom/archive/v${COLLADA_DOM_VERSI
     make -j $(nproc) && make install
 
 # Setup Delta Plugin
-RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && cargo build --target ${NDK_TRIPLET} --release
+# aligned_alloc is not available in Android API 24 (requires API 28+).
+# directxtex crate (transitive dep via ba2) uses aligned_alloc in its C++ code.
+# We patch the cargo-cached source to use memalign (available at all API levels) instead.
+RUN cd root/src && git clone https://gitlab.com/bmwinger/delta-plugin && cd delta-plugin && \
+    cargo fetch --target ${NDK_TRIPLET} && \
+    find /root/.cargo/registry/src -path '*/directxtex-*/external/DirectXTex/DirectXTex/scoped.h' \
+        -exec sed -i 's/aligned_alloc(/memalign(/g' {} + && \
+    find /root/.cargo/registry/src -path '*/directxtex-*/external/DirectXTex/DirectXTex/DirectXTexImage.cpp' \
+        -exec sed -i 's/std::aligned_alloc(/memalign(/g' {} + && \
+    find /root/.cargo/registry/src -path '*/directxtex-*/external/DirectXTex/DirectXTex/DirectXTexUtil.cpp' \
+        -exec sed -i 's/std::aligned_alloc(/memalign(/g' {} + && \
+    CXXFLAGS="-include malloc.h" cargo build --target ${NDK_TRIPLET} --release
 RUN cp /root/src/delta-plugin/target/${NDK_TRIPLET}/release/delta_plugin ${PREFIX}/lib/libdelta_plugin.so
 
 # Setup S3LightFixes
@@ -507,7 +526,7 @@ COPY --chmod=0755 openmw /root/src/openmw-${OPENMW_VERSION}
 # RUN wget -c https://github.com/jeffcwj/openmw-cn-android/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 # format src to LF (if you are using docker desktop)
-RUN find ${HOME}/src/openmw-${OPENMW_VERSION} -type f -exec dos2unix {} +
+RUN find ${HOME}/src/openmw-${OPENMW_VERSION} -not -path '*/.git/*' -type f -exec dos2unix {} +
 
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4367.diff
@@ -559,8 +578,8 @@ RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 
-# libuqm.so is a special cases
-RUN cp /root/src/sc2-uqm/build/libuqm.so /root/payload/app/src/main/jniLibs/${ABI}/
+# uqm library is a special case
+RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /root/payload/app/src/main/jniLibs/${ABI}/libuqm.so
 
 # copy over libs we compiled
 RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/

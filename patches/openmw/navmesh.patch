@@ -104,7 +104,6 @@ index 37de0abeab7..fcee66adaf0 100644
  
  add_library(openmw-lib STATIC
 diff --git a/apps/openmw/main.cpp b/apps/openmw/main.cpp
-index 812a6ffd856..df2bcc2ccbf 100644
 --- a/apps/openmw/main.cpp
 +++ b/apps/openmw/main.cpp
 @@ -28,6 +28,9 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x
@@ -117,10 +116,11 @@ index 812a6ffd856..df2bcc2ccbf 100644
  /**
   * \brief Parses application command line and calls \ref Cfg::ConfigurationManager
   * to parse configuration files.
-@@ -219,6 +222,17 @@ int runApplication(int argc, char* argv[])
-     Files::ConfigurationManager cfgMgr;
+@@ -222,6 +225,17 @@ int runApplication(int argc, char* argv[])
      std::unique_ptr<OMW::Engine> engine = std::make_unique<OMW::Engine>(cfgMgr);
  
+     engine->setRecastMaxLogLevel(Debug::getRecastMaxLogLevel());
++
 +    // Android navmeshtool hack
 +    if ( getenv("OPENMW_GENERATE_NAVMESH_CACHE") )
 +    {
@@ -131,9 +131,6 @@ index 812a6ffd856..df2bcc2ccbf 100644
 +
 +        return 0;
 +    }
-+
-     engine->setRecastMaxLogLevel(Debug::getRecastMaxLogLevel());
  
      if (parseOptions(argc, argv, *engine, cfgMgr))
--- 
-GitLab
+     {
