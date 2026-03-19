@@ -1,6 +1,6 @@
 default:
   tags:
-    - saas-linux-large-amd64
+    - saas-linux-medium-amd64
 
 stages:
     - building
