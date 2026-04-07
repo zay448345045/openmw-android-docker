@@ -41,9 +41,9 @@ object GameFilesPreferences {
     val USER_OPTIONS_KEY = stringPreferencesKey("userOptions")
     val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("autoMouseMode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
+    val USE_ANGLE = booleanPreferencesKey("enableANGLE")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
-    val CUSTOM_GL_DRIVER_KEY = stringPreferencesKey("custom_gl_driver")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
     val SELECTED_ANIMATION_KEY = stringPreferencesKey("selected_animation")
     val SELECTED_MOUSE_KEYS = stringPreferencesKey("selected_mouse")
@@ -261,24 +261,6 @@ object GameFilesPreferences {
         _gameFilesUri.value = path
     }
 
-    suspend fun setCustomGLDriverPath(context: Context, customGLDriverPath: String) {
-        context.dataStore.edit { preferences ->
-            preferences[CUSTOM_GL_DRIVER_KEY] = customGLDriverPath
-        }
-    }
-
-    fun getCustomGLDriverPath(context: Context): Flow<String?> {
-        return context.dataStore.data.map { preferences ->
-            preferences[CUSTOM_GL_DRIVER_KEY]
-        }
-    }
-
-    suspend fun clearCustomGLDriverPath(context: Context) {
-        context.dataStore.edit { preferences ->
-            preferences.remove(CUSTOM_GL_DRIVER_KEY)
-        }
-    }
-
     // Synchronous function to get env line string from DataStore
     fun getENVLine(context: Context): String? {
         return runBlocking {
@@ -437,6 +419,19 @@ object GameFilesPreferences {
     suspend fun writeAvoid16Bits(context: Context, avoid16bits: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[AVOID_16_BITS_KEY] = avoid16bits
+        }
+    }
+
+    fun readAngle(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[USE_ANGLE] ?: true
+            }
+    }
+
+    suspend fun writeAngle(context: Context, useAngle: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[USE_ANGLE] = useAngle
         }
     }
 

@@ -5,11 +5,6 @@ package org.openmw.ui.page.setting
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -55,11 +49,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -72,45 +64,40 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.Constants
-import org.openmw.EngineActivity
 import org.openmw.MainActivity
 import org.openmw.R
 import org.openmw.isControllerConnected
-import org.openmw.modDownloader.StatusInfo.processing
-import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.controls.UIKeyboard
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.configureControls
 import org.openmw.ui.controls.UIStateManager.customColor
 import org.openmw.ui.controls.UIStateManager.gameList
-import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.launchedActivity
 import org.openmw.ui.controls.UIStateManager.tempCodeGroup
 import org.openmw.ui.controls.UIStateManager.uqmJNI
 import org.openmw.ui.controls.stringToShape
 import org.openmw.ui.overlay.AnimationSettings
 import org.openmw.ui.page.main.OpenMW
-import org.openmw.ui.theme.gradientColors
+import org.openmw.ui.page.mod.LandscapeSettings
 import org.openmw.ui.view.BouncingBackground
 import org.openmw.ui.view.CircularBackground
+import org.openmw.ui.view.MyTopBar
+import org.openmw.ui.view.NoneBackground
+import org.openmw.ui.view.RotatingImageBackground
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.getLanguageFlow
+import org.openmw.utils.GameFilesPreferences.getQuickSlot
+import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.loadButtonShape
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.GameFilesPreferences.readTextureShrinkingOption
 import org.openmw.utils.GameFilesPreferences.saveAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.saveIconGlow
-import org.openmw.utils.GameFilesPreferences.setCustomGLDriverPath
 import org.openmw.utils.InitialDirectorySelection
-import org.openmw.ui.view.NoneBackground
 import org.openmw.utils.ReadAndDisplayIniValues
-import org.openmw.ui.view.RotatingImageBackground
-import org.openmw.ui.page.mod.LandscapeSettings
-import org.openmw.utils.GameFilesPreferences.getQuickSlot
-import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.UserManageAssets
 import org.openmw.utils.getLayoutType
 import org.openmw.utils.startGame
@@ -124,7 +111,6 @@ fun SettingPage(navigateToHome: () -> Unit) {
     val context = LocalContext.current
     val selectedBackgroundAnimation by getBackgroundAnimationFlow(context).collectAsState(initial = "BouncingBackground")
     val newFeatureEnabledChecked by GameFilesPreferences.loadNewFeatureEnabledState(context).collectAsState(initial = false)
-    val orientation = LocalConfiguration.current.orientation
     val codeGroupOption by readCodeGroup(context).collectAsState(initial = "OpenMW")
     val layoutType = getLayoutType()
 
@@ -486,7 +472,6 @@ fun DataStoreContentPopup(context: Context, onDismiss: () -> Unit) {
                                     GameFilesPreferences.AUTO_MOUSE_MODE_KEY.name -> saveAutoMouseMode(context, value)
                                     GameFilesPreferences.AVOID_16_BITS_KEY.name -> GameFilesPreferences.writeAvoid16Bits(context, value.toBoolean())
                                     GameFilesPreferences.TEXTURE_SHRINKING_KEY.name -> GameFilesPreferences.writeTextureShrinkingOption(context, value)
-                                    GameFilesPreferences.CUSTOM_GL_DRIVER_KEY.name -> setCustomGLDriverPath(context, value)
                                     GameFilesPreferences.SELECTED_MOUSE_KEYS.name -> GameFilesPreferences.setSelectedKeycodes(context, value)
                                     GameFilesPreferences.ALLOWED_TO_TEXT_EDITOR.name -> GameFilesPreferences.setExtensionAllowedToEdit(context, value)
                                     GameFilesPreferences.NEW_FEATURE_ENABLED_KEY.name -> GameFilesPreferences.saveUIState(context, value.toBoolean())
@@ -567,6 +552,7 @@ fun FeaturesSwitches() {
     val isVibrationOn by GameFilesPreferences.loadVibrationState(context).collectAsState(initial = true)
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = true)
+    val useAngle by GameFilesPreferences.readAngle(context).collectAsState(initial = true)
     val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     var showDialog by remember { mutableStateOf(false) }
@@ -926,6 +912,43 @@ fun FeaturesSwitches() {
         }
         HorizontalDivider(color = White, thickness = 1.dp)
         if (!launchedActivity) {
+            HorizontalDivider(color = White, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Use Angle driver",
+                        color = White
+                    )
+                    Text(
+                        text = "Using this setting will enable newer shaders on older hardware like shadows.",
+                        color = White,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif
+                        )
+                    )
+                }
+
+                Switch(
+                    checked = useAngle,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            GameFilesPreferences.writeAngle(context, !useAngle)
+                        }
+                    }
+                )
+            }
             HorizontalDivider(color = White, thickness = 1.dp)
             Row(
                 modifier = Modifier

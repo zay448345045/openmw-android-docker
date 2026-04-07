@@ -1,47 +1,48 @@
 @file:Suppress("unused")   // silence warnings for the JNI stubs
 package org.openmw.utils
 
-import android.app.DownloadManager
-import android.content.Context
-import android.database.ContentObserver
-import android.net.Uri
-import android.os.Environment
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.openmw.Constants
 import org.openmw.R
-import java.io.File
-import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import org.openmw.ui.controls.UIStateManager.uqmVersion
+import java.io.File
+import java.net.URL
 
 private const val NUM_DRIVE_SLOTS = 11   // same value as in uqm/units.h
 private const val NUM_JET_SLOTS   = 8   // same value as in uqm/units.h
@@ -224,25 +225,38 @@ data class DownloadItem(
     var isDownloadComplete: MutableStateFlow<Boolean> = MutableStateFlow(false)
 )
 
+suspend fun getFileSize(url: String): Long {
+    return withContext(Dispatchers.IO) {
+        val client = OkHttpClient()
+        val request = Request.Builder().url(url).head().build()
+        client.newCall(request).execute().use { response ->
+            val contentLength = response.header("Content-Length")?.toLongOrNull()
+            contentLength ?: -1
+        }
+    }
+}
+
 @Composable
 fun UqmDownloads() {
-    val context = LocalContext.current
-    val downloadManagerHelper = remember { DownloadManagerHelper(context) }
     val files = listOf(
         "mm-${uqmVersion}-content.uqm",
-        "uqm-${uqmVersion}-3DOMusicRemastered.uqm",
-        "uqm-${uqmVersion}-3dovideo.uqm",
-        "mm-vols-space.uqm",
-        "mm-rmx-utwig.uqm",
+        "mm-${uqmVersion}-dosmode.uqm",
+        "mm-${uqmVersion}-volasaurus-space-music.uqm",
+        "uqm-0.8.0-3DOMusicRemastered.uqm",
         "mm-${uqmVersion}-3dovoice.uqm",
-        "mm-remix-timing.uqm",
         "mm-${uqmVersion}-3domode.uqm",
+        "uqm-0.8.0-3dovideo.uqm",
+        "mm-remix-timing.uqm",
         "mm-${uqmVersion}-volasaurus-remix-pack.uqm",
+        "mm-${uqmVersion}-SyreenVoiceFix.uqm",
+        "mm-${uqmVersion}-sol-textures.uqm",
+        "mm-${uqmVersion}-rmx-utwig.uqm",
+        "mm-${uqmVersion}-purple-urquan-background.uqm",
+        "mm-${uqmVersion}-MelnormeVoiceFix.uqm",
         "mm-${uqmVersion}-hd-content.uqm",
         "mm-${uqmVersion}-hd-classic-pack.uqm",
-        "mm-${uqmVersion}-dosmode.uqm"
+        "mm-${uqmVersion}-distorted-hayes-audio.uqm"
     )
-
     LazyColumn {
         files.forEach { file ->
             item {
@@ -256,119 +270,61 @@ fun UqmDownloads() {
                             url = url
                         )
                     }
-                    DownloadScreen(downloadManagerHelper, downloadItem)
+                    DownloadScreen(downloadItem)
                 }
             }
         }
     }
 }
 
-suspend fun getFileSize(url: String): Long {
-    return withContext(Dispatchers.IO) {
-        val client = OkHttpClient()
-        val request = Request.Builder().url(url).head().build()
-        client.newCall(request).execute().use { response ->
-            val contentLength = response.header("Content-Length")?.toLongOrNull()
-            contentLength ?: -1
-        }
-    }
-}
-
-class DownloadManagerHelper(private val context: Context) {
-    private val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-
-    fun startDownload(item: DownloadItem) {
-        val file = File(Constants.USER_FILE_STORAGE, item.fileName)
-        if (file.exists()) {
-            file.delete()
-        }
-
-        val request = DownloadManager.Request(Uri.parse(item.url))
-            .setTitle(item.title)
-            .setDescription("Downloading ${item.size}")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(context, Constants.USER_FILE_STORAGE, item.fileName)
-
-        val downloadId = downloadManager.enqueue(request)
-        observeDownloadProgress(downloadId, item)
-    }
-
-    private fun observeDownloadProgress(downloadId: Long, item: DownloadItem) {
-        val query = DownloadManager.Query().setFilterById(downloadId)
-
-        context.contentResolver.registerContentObserver(
-            Uri.parse("content://downloads/my_downloads"),
-            true,
-            object : ContentObserver(Handler(Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) {
-                    super.onChange(selfChange)
-                    val cursor = downloadManager.query(query)
-                    if (cursor != null && cursor.moveToFirst()) {
-                        val bytesDownloaded =
-                            cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        val totalBytes = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-
-                        if (totalBytes > 0) {
-                            val progress = (bytesDownloaded * 100L / totalBytes).toInt()
-                            item.progress.value = progress
-                            item.bytesDownloaded.value = bytesDownloaded
-                            item.totalBytes.value = totalBytes
-
-                            val file = File(Constants.USER_FILE_STORAGE, item.fileName)
-                            if (file.exists() && progress == 100) {
-                                item.isDownloadComplete.value = true
-                            } else {
-                                item.isDownloadComplete.value = false
-                            }
-                        }
-                        cursor.close()
-                    }
-                }
-            })
-    }
-
-    fun reset(item: DownloadItem) {
-        item.progress.value = 0
-        item.bytesDownloaded.value = 0L
-        item.totalBytes.value = 0L
-        item.isDownloadComplete.value = false
-    }
-}
-
 @Composable
-fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadItem) {
+fun DownloadScreen(item: DownloadItem) {
     var fileSize by remember { mutableStateOf<Long?>(null) }
-    val progress by item.progress.collectAsState()
-    val bytesDownloaded by item.bytesDownloaded.collectAsState()
-    val totalBytes by item.totalBytes.collectAsState()
-    val isDownloadComplete by item.isDownloadComplete.collectAsState()
+    var progress by remember { mutableStateOf(0f) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var isDownloadComplete by remember { mutableStateOf(false) }
+    var isInitialized by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val directory = Constants.USER_FILE_STORAGE + "/uqm/content/" +
+            if (item.fileName == "mm-${uqmVersion}-content.uqm") "packages" else "addons"
 
-    val context = LocalContext.current
-    val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), item.fileName)
+    val file = File(directory, item.fileName)
+    file.parentFile?.mkdirs()
 
-    LaunchedEffect(file) {
-        if (file.exists()) {
-            downloadManagerHelper.reset(item)
-            item.isDownloadComplete.value = true
+    LaunchedEffect(Unit) {
+        if (!isInitialized) {
+            // Check if file already exists
+            if (file.exists()) {
+                isDownloadComplete = true
+            } else {
+                fileSize = getFileSize(item.url)
+            }
+            isInitialized = true
         }
-        fileSize = getFileSize(item.url)
     }
 
-    Row(modifier = Modifier
-        .fillMaxSize()
-        .padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         if (isDownloadComplete) {
             val totalMB = fileSize?.let { it / (1024 * 1024) } ?: stringResource(R.string.unknown)
 
-            Text(text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.size)}: ${totalMB} MB", color = Color.Green)
+            Text(
+                text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.size)}: $totalMB MB",
+                color = Color.Green
+            )
 
-            Spacer(modifier = Modifier.weight(1f))  // Pushes button to the right
+            Spacer(modifier = Modifier.weight(1f))
 
             Button(
                 onClick = {
                     if (file.exists()) {
                         file.delete()
-                        downloadManagerHelper.reset(item)
+                        isDownloadComplete = false
+                        progress = 0f
                     }
                 }
             ) {
@@ -378,28 +334,94 @@ fun DownloadScreen(downloadManagerHelper: DownloadManagerHelper, item: DownloadI
                 }
             }
         } else {
-            val downloadedMB = bytesDownloaded / (1024 * 1024)
-            val totalMB = totalBytes / (1024 * 1024)
-            Column {
-                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            val downloadedMB = (progress * (fileSize ?: 0)) / (1024 * 1024)
+            val totalMB = fileSize?.let { it / (1024 * 1024) } ?: 0
 
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.downloaded)}: $downloadedMB MB / ${if (totalMB > 0) "$totalMB MB" else fileSize?.let { "${it / (1024 * 1024)} MB" } ?: stringResource(
-                        R.string.unknown
-                    )}",
+                        text = "${stringResource(R.string.file)}: ${item.fileName}\n${stringResource(R.string.downloaded)}: ${downloadedMB.toInt()} MB / ${if (totalMB > 0) "$totalMB MB" else stringResource(R.string.unknown)}",
                         fontSize = 14.sp,
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    Button(onClick = {
-                        downloadManagerHelper.startDownload(item)
-                    }) {
+
+                    Button(
+                        onClick = {
+                            if (!isDownloading) {
+                                isDownloading = true
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    try {
+                                        downloadFile(
+                                            url = item.url,
+                                            outputFile = file,
+                                            updateProgress = { newProgress ->
+                                                progress = newProgress
+                                            }
+                                        )
+                                        withContext(Dispatchers.Main) {
+                                            isDownloadComplete = true
+                                            isDownloading = false
+                                        }
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                        withContext(Dispatchers.Main) {
+                                            isDownloading = false
+                                            // Handle error (show toast, etc.)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isDownloading
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.install))
+                            Text(if (isDownloading) "Downloading..." else stringResource(R.string.install))
                         }
                     }
                 }
+
+                // Optional: Add progress bar
+                if (isDownloading && progress > 0) {
+                    LinearProgressIndicator(
+                        progress = progress,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    )
+                }
             }
         }
+    }
+}
+
+private suspend fun downloadFile(
+    url: String,
+    outputFile: File,
+    updateProgress: (Float) -> Unit
+) {
+    withContext(Dispatchers.IO) {
+        val connection = URL(url).openConnection()
+        val totalSize = connection.contentLength.toFloat()
+        var downloadedSize = 0
+
+        println("Downloading to: ${outputFile.absolutePath}")
+        println("Total size: $totalSize bytes")
+
+        connection.getInputStream().use { input ->
+            outputFile.outputStream().use { output ->
+                val buffer = ByteArray(8 * 1024)
+                var bytesRead: Int
+                while (input.read(buffer).also { bytesRead = it } != -1) {
+                    output.write(buffer, 0, bytesRead)
+                    downloadedSize += bytesRead
+                    updateProgress(downloadedSize / totalSize)
+                }
+            }
+        }
+        println("Download complete. File size on disk: ${outputFile.length()} bytes")
     }
 }

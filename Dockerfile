@@ -23,12 +23,12 @@ ARG BULLET_VERSION=3.25
 ARG ZLIB_VERSION=1.3.1
 ARG LIBXML2_VERSION=2.14.3
 ARG MYGUI_VERSION=3.4.3
-ARG GL4ES_VERSION=2d7949c0ad55e850f9aa9ed28f5e6ff6490984ee
+ARG GL4ES_VERSION=f7a8370852579d6a11154178929a02e0cf60d574
 ARG COLLADA_DOM_VERSION=2.5.0
-ARG OSG_VERSION=495b370da37d9e3c739914a190f9821884619a4a
+ARG OSG_VERSION=8aa8d91747ff414ab0de19aae1e0dbd739acea2c
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=a035bcad2a65ee8785ea54f11dc8a16c8acbedc7
+ARG OPENMW_VERSION=eddba72f1b5d01164091158e64d77e812b802b7d
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 
@@ -254,11 +254,14 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
         -DBULLET2_MULTITHREADING=ON && \
     make -j $(nproc) && make install
 
+COPY --chmod=0755 patches/gl4es /root/patches/gl4es
+
 # Setup GL4ES_VERSION
-RUN wget -c https://github.com/Duron27/NG-GL4ES/archive/${GL4ES_VERSION}.tar.gz -O - | tar -xz -C $HOME/src/
+RUN git clone --recurse-submodules https://github.com/sisah2/Ng-gl4es -b Openmw3 $HOME/src/NG-GL4ES-${GL4ES_VERSION}
 RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
+    patch -d ${HOME}/src/NG-GL4ES-${GL4ES_VERSION} -p1 -t -N < /root/patches/gl4es/debug.patch && \
     cmake ../ ${COMMON_CMAKE_ARGS} && \
-    make -j $(nproc) && cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/libraries/arm64-v8a/*.so ${PREFIX}/lib/ &&\
+    make -j $(nproc) && \
     cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build/*.so ${PREFIX}/lib/ && \
     cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/ && \
     cp -r /root/src/NG-GL4ES-${GL4ES_VERSION}/include /root/prefix/include/gl4es
@@ -376,9 +379,19 @@ RUN cp /root/src/S3LightFixes/target/${NDK_TRIPLET}/release/s3lightfixes ${PREFI
 
 COPY --chmod=0755 patches/osg /root/patches/osg
 
-# Setup OPENSCENEGRAPH_VERSION
-RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
-    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/astc.patch && \
+RUN wget -c https://github.com/openmw/osg/archive/${OSG_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/ && \
+    mkdir -p ${HOME}/src/osg-${OSG_VERSION}/build && cd $_ && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/disable-polygon-offset.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/remove-lib-prefix-from-plugins.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/fix-freetype-include-dirs.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/0001-Replace-Atomic-impl-with-std-atomic.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/0002-BufferObject-make-numClients-atomic.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/0004-IncrementalCompileOperation-wrap-some-stuff-in-atomi.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/force-add-plugins.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/dae_collada.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/ng-gl4es.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/wtf.patch && \
+    patch -d ${HOME}/src/osg-${OSG_VERSION} -p1 -t -N < /root/patches/osg/0005-CullSettings-make-inheritanceMask-atomic-to-silence-.patch && \
     cmake .. \
         ${COMMON_CMAKE_ARGS} \
         -DOPENGL_PROFILE=GL2 \
@@ -397,11 +410,12 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
         -DJPEG_INCLUDE_DIR=${PREFIX}/include/ \
         -DPNG_INCLUDE_DIR=${PREFIX}/include/ \
         -DCOLLADA_INCLUDE_DIR=${PREFIX}/include/collada-dom2.5 \
+        -DCOLLADA_DIR=${PREFIX}/include/collada-dom2.5/1.4 \
         -DOSG_GL1_AVAILABLE=ON \
         -DOSG_GL2_AVAILABLE=ON \
         -DOSG_GL3_AVAILABLE=OFF \
         -DOSG_GLES1_AVAILABLE=OFF \
-        -DOSG_GLES2_AVAILABLE=OFF \
+        -DOSG_GLES3_AVAILABLE=OFF \
         -DOSG_GL_LIBRARY_STATIC=OFF \
         -DOSG_GL_DISPLAYLISTS_AVAILABLE=ON \
         -DOSG_GL_MATRICES_AVAILABLE=ON \
@@ -428,12 +442,17 @@ RUN wget -c https://github.com/Duron27/osg/archive/${OSG_VERSION}.tar.gz -O - | 
 RUN wget -c https://github.com/OpenMW/openmw/archive/${OPENMW_VERSION}.tar.gz -O - | tar -xz -C ${HOME}/src/
 
 COPY --chmod=0755 patches/openmw /root/patches/openmw
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ng-gl4es.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/0009-windowmanagerimp-always-show-mouse-when-possible-pat.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/androidPath.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/context_fix.patch
-RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmesh.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/4307.diff
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/FIXME-composie-maps-mipmaps.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/FIXME-setGlobalDefines-crash.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/force-postprocess-glsl-version.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/navmeshtool.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/ktx.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/bsatool-extract-dds-only.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/base-changes.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/allow-more-es-versions.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
@@ -453,7 +472,7 @@ RUN mkdir -p ${HOME}/src/openmw-${OPENMW_VERSION}/build && cd $_ && \
         -DBUILD_MWINIIMPORTER=0 \
         -DBUILD_ESSIMPORTER=0 \
         -DBUILD_OPENCS=0 \
-        -DBUILD_NAVMESHTOOL=0 \
+        -DBUILD_NAVMESHTOOL=1 \
         -DBUILD_WIZARD=0 \
         -DBUILD_MYGUI_PLUGIN=0 \
         -DBUILD_BULLETOBJECTTOOL=0 \
@@ -487,13 +506,14 @@ RUN cp /root/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build/kramc/kram 
 # libopenmw.so is a special cases
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw.so /root/payload/app/src/main/jniLibs/${ABI}/
 RUN cp /root/src/openmw-${OPENMW_VERSION}/build/bsatool /root/payload/app/src/main/jniLibs/${ABI}/libbsatool.so
+RUN cp /root/src/openmw-${OPENMW_VERSION}/build/libopenmw-navmeshtool.so /root/payload/app/src/main/jniLibs/${ABI}/libnavmesh.so
 
 # uqm and dethrace libraries are a special cases
 RUN cp /root/src/UQM-MegaMod/Android/libUrQuanMasters.so /root/payload/app/src/main/jniLibs/${ABI}/libuqm.so
 RUN cp /root/src/dethrace/build/src/DETHRACE/libdethrace.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libs we compiled
-RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,spirv-cross-c-shared,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
+RUN cp ${PREFIX}/lib/lib{openal,SDL2,ng_gl4es,collada-dom2.5-dp,delta_plugin,S3LightFixes}.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # copy over libc++_shared
 RUN find ${TOOLCHAIN}/sysroot/usr/lib/${NDK_TRIPLET} -iname "libc++_shared.so" -exec cp "{}" /root/payload/app/src/main/jniLibs/${ABI}/ \;
@@ -523,6 +543,10 @@ RUN sed -i "s/ndkVersion = \".*\"/ndkVersion = \"$(grep 'Pkg.Revision' /root/And
 
 # licensing info
 RUN cp "/root/payload/3rdparty-licenses.txt" "${DST}"
+
+# copy angle libs
+COPY --chmod=0755 angle /root/angle
+RUN cp /root/angle/*.so /root/payload/app/src/main/jniLibs/${ABI}/
 
 # Remove Debug Symbols
 RUN llvm-strip /root/payload/app/src/main/jniLibs/arm64-v8a/*.so

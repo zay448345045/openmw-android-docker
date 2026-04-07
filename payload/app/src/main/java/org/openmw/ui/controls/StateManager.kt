@@ -117,7 +117,7 @@ object UIStateManager {
     // This is needed for now in Activities
     var tempCodeGroup by mutableStateOf("OpenMW")
     val gameList = arrayOf("OpenMW", "Dethrace", "UQM")
-    var uqmVersion by mutableStateOf("8.3.0")
+    var uqmVersion by mutableStateOf("0.8.4")
     var uqmJNI by mutableStateOf(false)
     val userUI by derivedStateOf {
         "${Constants.USER_FILE_STORAGE}/${tempCodeGroup}/ui"

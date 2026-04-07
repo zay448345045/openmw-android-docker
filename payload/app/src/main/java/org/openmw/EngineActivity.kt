@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
@@ -31,11 +29,8 @@ import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
@@ -89,11 +83,11 @@ import org.openmw.ui.view.NavmeshScreen
 import org.openmw.ui.view.enableLogcat
 import org.openmw.utils.DebugOverlayBox
 import org.openmw.utils.GameFilesPreferences
-import org.openmw.utils.GameFilesPreferences.getCustomGLDriverPath
 import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.getQuickSlot
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
-import java.io.File
+import org.openmw.utils.GameFilesPreferences.readAngle
+import org.openmw.utils.patchShaders
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -110,41 +104,20 @@ class EngineActivity : SDLActivity() {
 
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     override fun getLibraries(): Array<String> {
-        val customGlDriverPath = getCustomGlDriverPathSync(this)
-        val libsPath = "${Constants.USER_FILE_STORAGE}/libs/"
-
         val jniLibsArray = when (UIStateManager.tempCodeGroup) {
-            "OpenMW" -> arrayOf("SDL2", "c++_shared", "openal", "openmw")
-            "UQM" -> arrayOf("SDL2", "c++_shared", "openal", "uqm")
-            "Dethrace" -> arrayOf("SDL2", "c++_shared", "openal", "dethrace")
+            "OpenMW" -> arrayOf("SDL2", "ng_gl4es", "c++_shared", "openal", "openmw")
+            "UQM" -> arrayOf("SDL2", "ng_gl4es", "c++_shared", "openal", "uqm")
+            "Dethrace" -> arrayOf("SDL2", "ng_gl4es", "c++_shared", "openal", "dethrace")
             else -> emptyArray()
         }
 
         jniLibsArray.forEach { libName ->
-            val customLibFile = File(libsPath + "lib$libName.so")
-            if (customLibFile.exists()) {
-                Log.d("LibraryLoader", "Loading custom library: ${customLibFile.absolutePath}")
-                System.load(customLibFile.absolutePath)
-            } else {
-                Log.d("LibraryLoader", "Custom library NOT FOUND: ${customLibFile.absolutePath}")
-                Log.d("LibraryLoader", "Loading library from APK: lib$libName.so")
-                System.loadLibrary(libName)
-            }
+            System.loadLibrary(libName)
         }
-
-        if (customGlDriverPath != null) {
-            Log.d("LibraryLoader", "Loading custom GL driver: $customGlDriverPath")
-            System.load(customGlDriverPath)
-        } else {
-            Log.d("LibraryLoader", "Loading default GL library from APK: libGL.so")
-            System.loadLibrary("ng_gl4es")
-        }
-
         return jniLibsArray
     }
 
     override fun getMainSharedObject(): String {
-        val libsPath = Constants.USER_FILE_STORAGE + "/libs"
         val sharedObjectName = when (UIStateManager.tempCodeGroup) {
             "OpenMW" -> OPENMW_MAIN_LIB
             "UQM" -> UQM_MAIN_LIB
@@ -152,14 +125,7 @@ class EngineActivity : SDLActivity() {
             else -> ""
         }
 
-        val customLibFile = File(libsPath + "lib$sharedObjectName.so")
-        return if (customLibFile.exists()) {
-            Log.d("SharedObjectLoader", "Loading shared object from custom directory: ${customLibFile.absolutePath}")
-            customLibFile.absolutePath
-        } else {
-            Log.d("SharedObjectLoader", "Loading shared object from APK: $sharedObjectName")
-            sharedObjectName
-        }
+        return sharedObjectName
     }
 
     override fun onResume() {
@@ -403,14 +369,6 @@ class EngineActivity : SDLActivity() {
         })
     }
 
-    private fun getCustomGlDriverPathSync(context: Context): String? {
-        var customGlDriverPath: String? = null
-        runBlocking {
-            customGlDriverPath = getCustomGLDriverPath(context).first()
-        }
-        return customGlDriverPath
-    }
-
     private fun navigateToLauncher() {
         val intent = Intent(this, LauncherActivity::class.java)
         startActivity(intent)
@@ -454,16 +412,31 @@ class EngineActivity : SDLActivity() {
         Os.setenv("LIBGL_SIMPLE_SHADERCONV", "1", true)
         Os.setenv("LIBGL_INSTANCING", "1", true)
         Os.setenv("LIBGL_DXTMIPMAP", "1", true)
-        Os.setenv("OPENMW_GLES_VERSION", "3", true)
         Os.setenv("LIBGL_ES", "3", true)
+        Os.setenv("UQM_CONFIG_DIR", "${Constants.USER_FILE_STORAGE}/uqm", true)
 
-        Os.setenv("SDL_VIDEO_GL_DRIVER", "libng_gl4es.so", true)
+        if ((UIStateManager.tempCodeGroup) != "UQM") {
+            val enableANGLE = runBlocking {
+                readAngle(context).first()
+            }
+            if (enableANGLE) {
+                Os.setenv("OPENMW_GLES_VERSION", "31", true)
+                Os.setenv("LIBGL_GLES", "libGLESv2_angle.so", true)
+                Os.setenv("LIBGL_EGL", "libEGL_angle.so", true)
+                Os.setenv("SDL_VIDEO_GL_DRIVER", "libGLESv2_angle.so", true)
+                Os.setenv("SDL_VIDEO_EGL_DRIVER", "libEGL_angle.so", true)
+            } else {
+                Os.setenv("OPENMW_GLES_VERSION", "32", true)
+                Os.setenv("SDL_VIDEO_GL_DRIVER", "libng_gl4es.so", true)
+            }
+        }
+
         Os.setenv("DETHRACE_ROOT_DIR", "${Constants.USER_FILE_STORAGE}/dethrace/", true);
-        Os.setenv("LIBGL_ES", "3", true)
 
         Os.setenv("HARNESS_OPENGL", "1", true)
 
         CoroutineScope(Dispatchers.IO).launch {
+            patchShaders()
             GameFilesPreferences.readAvoid16Bits(context).collect { avoid16bits ->
                 if (avoid16bits) {
                     Os.setenv("LIBGL_AVOID16BITS", "1", true)
