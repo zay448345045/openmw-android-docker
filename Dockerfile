@@ -256,10 +256,10 @@ RUN wget -c https://github.com/bulletphysics/bullet3/archive/${BULLET_VERSION}.t
 
 COPY --chmod=0755 patches/gl4es /root/patches/gl4es
 
+# patch -d ${HOME}/src/NG-GL4ES-${GL4ES_VERSION} -p1 -t -N < /root/patches/gl4es/debug.patch && \
 # Setup GL4ES_VERSION
 RUN git clone --recurse-submodules https://github.com/sisah2/Ng-gl4es -b Openmw3 $HOME/src/NG-GL4ES-${GL4ES_VERSION}
 RUN mkdir -p ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build && cd $_ && \
-    patch -d ${HOME}/src/NG-GL4ES-${GL4ES_VERSION} -p1 -t -N < /root/patches/gl4es/debug.patch && \
     cmake ../ ${COMMON_CMAKE_ARGS} && \
     make -j $(nproc) && \
     cp -r ${HOME}/src/NG-GL4ES-${GL4ES_VERSION}/build/*.so ${PREFIX}/lib/ && \

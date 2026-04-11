@@ -425,7 +425,7 @@ object GameFilesPreferences {
     fun readAngle(context: Context): Flow<Boolean> {
         return context.dataStore.data
             .map { preferences ->
-                preferences[USE_ANGLE] ?: true
+                preferences[USE_ANGLE] ?: false
             }
     }
 
