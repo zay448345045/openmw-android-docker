@@ -237,7 +237,7 @@ RUN wget -c https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_V
     mkdir -p ${HOME}/src/SDL2-${SDL2_VERSION}/build && cd $_ && \
     cmake ../ ${COMMON_CMAKE_ARGS} \
         -DSDL_STATIC=OFF \
-        -DCMAKE_C_FLAGS=-DHAVE_GCC_FVISIBILITY=OFF\ "${CFLAGS}" && \
+        -DHAVE_GCC_FVISIBILITY=OFF && \
     make -j $(nproc) && make install
 RUN cp -rf ${HOME}/src/SDL2-${SDL2_VERSION}/include/* /root/prefix/include/
 
