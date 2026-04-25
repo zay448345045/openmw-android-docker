@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.AlertDialog
@@ -96,7 +93,6 @@ import org.openmw.R
 import org.openmw.modDownloader.KramConversion
 import org.openmw.modDownloader.SSOHome
 import org.openmw.ui.controls.UIStateManager.customColor
-import org.openmw.ui.controls.UIStateManager.isRadialMenuExpanded
 import org.openmw.ui.controls.UIStateManager.transparentBlack
 import org.openmw.ui.navigation.LocalModAssistantViewModel
 import org.openmw.ui.page.setting.ControlsInsert
@@ -389,6 +385,7 @@ fun ModValuesList(
                 onFolderSelected = { folder ->
                     viewModel.modPathSelection(context, folder) { modPath ->
                         selectedModPath = modPath
+                        Log.d("Add_Data", "Add_Data: $modPath")
                     }
                     showFileBrowser = false
                 },

@@ -1,6 +1,7 @@
 package org.openmw.ui.page.main
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -33,8 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,7 +73,6 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.launch
 import org.openmw.R
 import org.openmw.fragments.processSelectedFolder
-import org.openmw.modDownloader.KramConversion
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.controls.UIStateManager.customCFG
 import org.openmw.ui.controls.UIStateManager.customColor
@@ -83,27 +81,21 @@ import org.openmw.ui.controls.UIStateManager.isTabExpanded
 import org.openmw.ui.controls.UIStateManager.logMessagesFlow
 import org.openmw.ui.controls.UIStateManager.showLogCat
 import org.openmw.ui.controls.UIStateManager.transparentBlack
+import org.openmw.ui.navigation.LocalModAssistantViewModel
+import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.page.mod.ModValuesList
 import org.openmw.ui.page.mod.readModValues
 import org.openmw.ui.view.LogRepository
 import org.openmw.ui.view.LogsBox
-import org.openmw.ui.navigation.LocalModAssistantViewModel
-import org.openmw.ui.page.mod.ModAssistantViewModel
 import org.openmw.ui.view.MyTopBar
 import org.openmw.ui.view.startLoggingUpdates
 import org.openmw.utils.FileBrowserMode
 import org.openmw.utils.FileBrowserPopup
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.ui.page.mod.ModValuesList
-import org.openmw.utils.getLayoutType
-import org.openmw.ui.page.mod.readModValues
-import org.openmw.ui.view.CompactGpuMonitor
-import org.openmw.ui.view.SingleLineMonitor
-import org.openmw.ui.view.ThermalMonitorScreen
-import org.openmw.ui.view.SmallMonitorWidget
 import org.openmw.utils.MToast
 import org.openmw.utils.UqmDownloads
+import org.openmw.utils.getLayoutType
 import org.openmw.utils.stringRes
 import org.openmw.utils.updateConsoleOutput
 import java.io.File
@@ -213,10 +205,6 @@ fun MainPage(
                             if (layoutType == NavigationSuiteType.NavigationBar && (savedPath.isNullOrEmpty() || savedPath == "Game Files: ")) {
                                 OpenMW()
                             }
-                            //ThermalMonitorScreen()
-                            //SmallMonitorWidget()
-                            //SingleLineMonitor()
-                            //CompactGpuMonitor()
                             ModValuesList(modValues)
                         }
                         "UQM" -> {
@@ -358,6 +346,7 @@ fun OpenMW(
                     lastProcessedFolder = path
                     processSelectedFolder(context, File(path), onUriPersisted = { newPath ->
                         persistedPath = newPath
+                        Log.d("Add_Morrowind", "Add_Morrowind: $persistedPath = $newPath")
                     })
                 }
             }

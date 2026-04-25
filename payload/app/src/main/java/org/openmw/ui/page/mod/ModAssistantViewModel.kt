@@ -4,11 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.os.Environment
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel

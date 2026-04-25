@@ -35,7 +35,6 @@ import org.openmw.modDownloader.ModDatabase
 import org.openmw.modDownloader.ModListManager
 import org.openmw.ui.controls.UIStateManager
 import org.openmw.ui.navigation.RootNav
-import org.openmw.ui.page.mod.readModValues
 import org.openmw.ui.theme.OpenMWTheme
 import org.openmw.ui.view.MoeDialog
 import org.openmw.ui.view.currentDeviceRealSize
@@ -45,7 +44,6 @@ import org.openmw.utils.ConfigFileObserver
 import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
-import org.openmw.utils.MultiPathFileObserver
 import org.openmw.utils.MyAlertDialog
 import org.openmw.utils.PermissionHelper
 import org.openmw.utils.PermissionHelper.getManageExternalStoragePermission
@@ -56,8 +54,6 @@ import org.openmw.utils.UserManageAssets
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val uiScope = CoroutineScope(Dispatchers.Main)
-    private lateinit var configFileObserver: ConfigFileObserver
-    private lateinit var fileObserver: MultiPathFileObserver
 
     @Suppress("RECEIVER_NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
     @OptIn(DelicateCoroutinesApi::class)
@@ -127,23 +123,12 @@ class MainActivity : ComponentActivity() {
                             scope.launch(Dispatchers.IO) {
                                 startObservingCodeGroup(this@MainActivity, uiScope)
                                 val configFilePath = Constants.SETTINGS_FILE
-                                configFileObserver = ConfigFileObserver(configFilePath)
+                                val configFileObserver = ConfigFileObserver(configFilePath)
                                 configFileObserver.startWatching()
-
-                                val pathsToWatch = listOf(
-                                    Constants.USER_FILE_STORAGE,
-                                    filesDir.absolutePath,
-                                    filesDir.parentFile!!.absolutePath,
-                                    Constants.SECOND_USER_FILE_STORAGE,
-                                    applicationInfo.nativeLibraryDir
-                                )
-//                                fileObserver = MultiPathFileObserver(pathsToWatch)
-//                                fileObserver.startWatching()
                             }
                         }
 
                         val showDialog = remember { mutableStateOf(true) }
-                        val modValues by lazy { readModValues() }
                         val avoidInsertion by GameFilesPreferences.readResolutionInsertion(this@MainActivity).collectAsState(initial = false)
                         val whatsNew by GameFilesPreferences.getWhatsNew(this@MainActivity).collectAsState(initial = false)
 
@@ -164,8 +149,6 @@ class MainActivity : ComponentActivity() {
 
     public override fun onDestroy() {
         finish()
-        configFileObserver.stopWatching()
-//        fileObserver.stopWatching()
         uiScope.cancel()
         super.onDestroy()
         // Process.killProcess(Process.myPid())
