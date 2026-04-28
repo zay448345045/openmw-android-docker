@@ -56,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -297,6 +298,8 @@ fun ModValuesList(
     var showDialog by remember { mutableStateOf(false) }
     val settingsFile = File(SETTINGS_FILE)
 
+    val savedPath by GameFilesPreferences.getGameFilesUriState(context).collectAsState(initial = null)
+
     // Manage whats in the tabs here
     var showMods by viewModel.showMods
     var showNav by viewModel.showNav
@@ -322,6 +325,12 @@ fun ModValuesList(
 
         categorizedModValues = categorizedModValues.toMutableList().apply {
             this[selectedTabIndex] = currentList
+        }
+    }
+
+    LaunchedEffect(savedPath) {
+        savedPath?.let { path ->
+            categorizedModValues = ModValue.updateUIFromModValues(categories.map { it.key })
         }
     }
 
@@ -676,18 +685,12 @@ fun ModValuesList(
                                                             }
                                                         )
                                                     }
-
-
-                                                    // Reload the UI (no need)
-                                                    // categorizedModValues = ModValue.updateUIFromModValues(categories)
                                                 }
-
                                             ),
                                             onClick = { showDialog2 = true },
                                         ) {
                                             Icon(Icons.Rounded.Menu, contentDescription = "Reorder")
                                         }
-
                                     }
                                 }
                                 if (showPopup) {
