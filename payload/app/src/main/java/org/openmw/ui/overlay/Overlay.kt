@@ -167,6 +167,7 @@ data class MemoryInfo(
 @Composable
 fun OverlayUI(
     context: Context,
+    virtualKeyboard: Boolean,
     onKeyEvent: (Int) -> Unit,
     blurRadius: Dp = 6.dp,
     shadowColor: Color = Color.White.copy(alpha = 0.6f),
@@ -651,12 +652,9 @@ fun OverlayUI(
                                     }
                                 }
 
-
-
-
                                     IconButton(
                                         onClick = {
-                                            if (UIKeyboard.VirtualKB) {
+                                            if (virtualKeyboard) {
                                                 UIKeyboard.showVKB = !UIKeyboard.showVKB
                                             } else {
                                                 if (context is Activity) {

@@ -42,6 +42,7 @@ object GameFilesPreferences {
     val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("autoMouseMode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val USE_ANGLE = booleanPreferencesKey("enableANGLE")
+    val USE_VIRTUAL_KB = booleanPreferencesKey("virtualKB")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
     val BUTTON_GROUP_SWITCH_KEY = booleanPreferencesKey("button_group_switch")
@@ -432,6 +433,19 @@ object GameFilesPreferences {
     suspend fun writeAngle(context: Context, useAngle: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[USE_ANGLE] = useAngle
+        }
+    }
+
+    fun useVirtualKeyboard(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[USE_VIRTUAL_KB] ?: false
+            }
+    }
+
+    suspend fun setVirtualKeyboard(context: Context, virtualKB: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[USE_VIRTUAL_KB] = virtualKB
         }
     }
 

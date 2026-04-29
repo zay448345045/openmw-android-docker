@@ -213,9 +213,9 @@ fun FileBrowser(directory: File, onFileClick: (File) -> Unit, onNavigate: (File)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(file.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), maxLines = 2)
+                    Text(file.name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp), maxLines = 2, color = Color.White)
                     if (!file.isDirectory) {
-                        Text(text = formatFileSize(file.length()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, modifier = Modifier.alpha(0.8f))
+                        Text(text = formatFileSize(file.length()), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, modifier = Modifier.alpha(0.8f), color = Color.White)
                     }
                 }
             }

@@ -206,6 +206,7 @@ class EngineActivity : SDLActivity() {
                     composeViewUI.setContent {
                         val autoMouseMode by loadAutoMouseMode(this@EngineActivity).collectAsState(initial = "Hybrid")
                         val quickSlot by getQuickSlot(this@EngineActivity).collectAsState(initial = true)
+                        val virtualKeyboard by GameFilesPreferences.useVirtualKeyboard(this@EngineActivity).collectAsState(initial = true)
 
                         BackHandler {
                             // disable back exit
@@ -270,6 +271,7 @@ class EngineActivity : SDLActivity() {
 
                         OverlayUI(
                             context = this@EngineActivity,
+                            virtualKeyboard = virtualKeyboard,
                             onKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
                         )
 

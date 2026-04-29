@@ -553,6 +553,7 @@ fun FeaturesSwitches() {
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = true)
     val useAngle by GameFilesPreferences.readAngle(context).collectAsState(initial = true)
+    val virtualKeyboard by GameFilesPreferences.useVirtualKeyboard(context).collectAsState(initial = true)
     val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
     var showDialog by remember { mutableStateOf(false) }
@@ -832,9 +833,11 @@ fun FeaturesSwitches() {
         }
 
         Switch(
-            checked = UIKeyboard.VirtualKB,
+            checked = virtualKeyboard,
             onCheckedChange = { checked ->
-                UIKeyboard.VirtualKB = checked
+                scope.launch {
+                    GameFilesPreferences.setVirtualKeyboard(context, !virtualKeyboard)
+                }
             }
         )
     }

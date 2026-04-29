@@ -32,7 +32,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +58,6 @@ import kotlin.random.Random
 
 object UIKeyboard {
     var showVKB by mutableStateOf(false)
-    var VirtualKB by mutableStateOf(true)
     var isShiftPressed by mutableStateOf(false)
     var isCapsLock by mutableStateOf(false)
     var themeMode by mutableStateOf("lightMode")
