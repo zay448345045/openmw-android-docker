@@ -89,6 +89,7 @@ import org.openmw.utils.GameFilesPreferences
 import org.openmw.utils.GameFilesPreferences.getBackgroundAnimationFlow
 import org.openmw.utils.GameFilesPreferences.getLanguageFlow
 import org.openmw.utils.GameFilesPreferences.getQuickSlot
+import org.openmw.utils.GameFilesPreferences.getScreenStayOn
 import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.loadButtonShape
@@ -219,6 +220,7 @@ fun DevInsert() {
     val bypassGameCheck by GameFilesPreferences.loadBypassGameCheck(context).collectAsState(initial = false)
     val avoidInsertion by GameFilesPreferences.readResolutionInsertion(context).collectAsState(initial = false)
     val hideSystemBars by getSystemBars(context).collectAsState(initial = true)
+    val screenStayOn by getScreenStayOn(context).collectAsState(initial = true)
 
     Column {
         Row(
@@ -274,6 +276,29 @@ fun DevInsert() {
                 onCheckedChange = { isChecked ->
                     CoroutineScope(Dispatchers.Main).launch {
                         GameFilesPreferences.setSystemBars(context, !isChecked)
+                    }
+                }
+            )
+        }
+        HorizontalDivider(color = White, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Toggle screen stay on",
+                color = White,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Switch(
+                checked = screenStayOn,
+                onCheckedChange = { isChecked ->
+                    CoroutineScope(Dispatchers.Main).launch {
+                        GameFilesPreferences.setScreenStayOn(context, !isChecked)
                     }
                 }
             )

@@ -60,6 +60,7 @@ object GameFilesPreferences {
     val AUTO_RUN = booleanPreferencesKey("auto_run")
     val QUICK_SLOT = booleanPreferencesKey("quick_slot")
     val HIDE_SYSTEM_BARS = booleanPreferencesKey("hide_system_bars")
+    val SCREEN_STAY_ON = booleanPreferencesKey("screen_stay_on")
     val TUTORIAL_KEY = booleanPreferencesKey("tutorial_enable")
 
     // Android 15 bug where game files not detected when launching
@@ -617,6 +618,18 @@ object GameFilesPreferences {
     fun getSystemBars(context: Context): Flow<Boolean> {
         return context.dataStore.data.map { preferences ->
             preferences[HIDE_SYSTEM_BARS] != true
+        }
+    }
+
+    suspend fun setScreenStayOn(context: Context, isEnabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[SCREEN_STAY_ON] = isEnabled
+        }
+    }
+
+    fun getScreenStayOn(context: Context): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[SCREEN_STAY_ON] != true
         }
     }
 

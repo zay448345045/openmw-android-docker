@@ -42,6 +42,7 @@ import org.openmw.ui.view.updateResolutionInConfig
 import org.openmw.utils.CaptureCrash
 import org.openmw.utils.ConfigFileObserver
 import org.openmw.utils.GameFilesPreferences
+import org.openmw.utils.GameFilesPreferences.getScreenStayOn
 import org.openmw.utils.GameFilesPreferences.getSystemBars
 import org.openmw.utils.GameFilesPreferences.readCodeGroup
 import org.openmw.utils.MyAlertDialog
@@ -61,11 +62,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        // Keep screen on
-        //window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // To remove the keep screen on flag
-        //window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         CaptureCrash.initialize(this)
         Thread.setDefaultUncaughtExceptionHandler(CaptureCrash())
@@ -112,11 +108,18 @@ class MainActivity : ComponentActivity() {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         val scope = rememberCoroutineScope()
                         val hideSystemBars by getSystemBars(this@MainActivity).collectAsState(initial = false)
+                        val screenStayOn by getScreenStayOn(this@MainActivity).collectAsState(initial = false)
 
                         if (hideSystemBars) {
                             hideSystemBars(this@MainActivity)
                         } else {
                             showSystemBars(this@MainActivity)
+                        }
+
+                        if (screenStayOn) {
+                            enableScreenStayOn(this@MainActivity)
+                        } else {
+                            disableScreenStayOn(this@MainActivity)
                         }
 
                         LaunchedEffect(Unit) {

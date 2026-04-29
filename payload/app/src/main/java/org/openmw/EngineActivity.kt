@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -168,6 +169,7 @@ class EngineActivity : SDLActivity() {
         }
 
         hideSystemBars(this)
+        enableScreenStayOn(this)
 
         // Add SDL view programmatically
         val sdlContainer = findViewById<FrameLayout>(R.id.sdl_container)
@@ -596,4 +598,12 @@ fun hideSystemBars(activity: Activity) {
                         or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
     }
+}
+
+fun enableScreenStayOn(activity: Activity) {
+    activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+}
+
+fun disableScreenStayOn(activity: Activity) {
+    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
