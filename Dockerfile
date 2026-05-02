@@ -28,7 +28,7 @@ ARG COLLADA_DOM_VERSION=2.5.0
 ARG OSG_VERSION=8aa8d91747ff414ab0de19aae1e0dbd739acea2c
 ARG LZ4_VERSION=1.10.0
 ARG LUAJIT_VERSION=2.1.ROLLING
-ARG OPENMW_VERSION=eddba72f1b5d01164091158e64d77e812b802b7d
+ARG OPENMW_VERSION=19e8ce3c8d441c9696a3a0c189df1b1bc16c3a28
 ARG SDK_CMDLINE_TOOLS=10406996_latest
 ARG JAVA_VERSION=21
 
@@ -75,7 +75,7 @@ ENV COMMON_AUTOCONF_FLAGS="--enable-static \
   CC=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang \
   CXX=${TOOLCHAIN}/bin/${NDK_TRIPLET}${API}-clang++"
 
-ENV NDK_BUILD_FLAGS]="NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_PLATFORM=${API} APP_ABI=${ABI}"
+ENV NDK_BUILD_FLAGS="NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_PLATFORM=${API} APP_ABI=${ABI}"
 
 ENV COMMON_CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=/root/Android/android-ndk-${NDK_VERSION}/build/cmake/android.toolchain.cmake \
   -DANDROID_ABI=${ABI} \
@@ -454,6 +454,7 @@ RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/open
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/bsatool-extract-dds-only.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/base-changes.patch
 RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/allow-more-es-versions.patch
+RUN patch -d ${HOME}/src/openmw-${OPENMW_VERSION} -p1 -t -N < /root/patches/openmw/rumble.patch
 RUN cp /root/patches/openmw/androidmain.cpp /root/src/openmw-${OPENMW_VERSION}/apps/openmw/androidmain.cpp
 
 # sed commands
@@ -496,7 +497,6 @@ RUN mkdir -p $HOME/src/kram-09bf2e9bd52f20658f032e957a75093c3be08698/build && cd
         ${COMMON_CMAKE_ARGS} && make -j $(nproc)
 
 COPY --chmod=0755 payload /root/payload
-COPY --chmod=0755 mods /root/mods
 
 # Prepare Launcher
 RUN mkdir -p /root/payload/app/src/main/jniLibs/${ABI}/
@@ -524,9 +524,6 @@ RUN mkdir -p ${DST}/{openmw,resources,ui}
 
 # Copy over Resources
 RUN cp -r "${SRC}/resources" "${DST}"
-
-# Copy over Mods
-RUN cd ${DST}/resources/vfs/ && cp -r /root/mods/* .
 
 # Copy over UI
 RUN cp -r "${HOME}/payload/app/ui" "${DST}"

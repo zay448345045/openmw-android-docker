@@ -4,11 +4,11 @@ Date: Mon, 25 Aug 2025 19:08:07 -0700
 Subject: [PATCH] astc ktx support
 
 ---
- components/misc/resourcehelpers.cpp  | 63 ++++++++++++++++++++++++++--
+ components/misc/resourcehelpers.cpp  | 86 ++++++++++++++++++++++++++--
  components/misc/resourcehelpers.hpp  |  4 ++
  components/resource/imagemanager.cpp | 32 +++++++-------
  components/shader/shadermanager.cpp  |  2 +-
- 4 files changed, 83 insertions(+), 18 deletions(-)
+ 4 files changed, 106 insertions(+), 18 deletions(-)
 
 diff --git a/components/misc/resourcehelpers.cpp b/components/misc/resourcehelpers.cpp
 index d370fe5cf25..a760498a146 100644
@@ -22,9 +22,9 @@ index d370fe5cf25..a760498a146 100644
  
  #include <components/esm/common.hpp>
  #include <components/esm/refid.hpp>
-@@ -60,6 +61,30 @@ namespace
- 
-         return std::string_view::npos;
+@@ -70,6 +71,30 @@ namespace
+         }
+         return resPath.substr(dir.size() + 1);
      }
 +
 +    // Texture format priority table - higher index = higher priority
@@ -53,7 +53,7 @@ index d370fe5cf25..a760498a146 100644
  }
  
  bool Misc::ResourceHelpers::changeExtensionToDds(std::string& path)
-@@ -124,21 +149,53 @@ VFS::Path::Normalized Misc::ResourceHelpers::correctResourcePath(
+@@ -134,15 +159,47 @@ VFS::Path::Normalized Misc::ResourceHelpers::correctResourcePath(
  // but all texture file name references were kept as .tga. So we pass ext=".dds" to all helpers
  // looking for textures.
  
@@ -102,6 +102,8 @@ index d370fe5cf25..a760498a146 100644
 +    return findBestTextureVariantWithDirs({ { icons } }, resPath, vfs);
  }
  
+ VFS::Path::Normalized Misc::ResourceHelpers::correctBigIconPath(
+@@ -156,7 +214,7 @@
  VFS::Path::Normalized Misc::ResourceHelpers::correctBookartPath(
      VFS::Path::NormalizedView resPath, const VFS::Manager& vfs)
  {
