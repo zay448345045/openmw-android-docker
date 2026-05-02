@@ -1,4 +1,6 @@
 import org.gradle.kotlin.dsl.coreLibraryDesugaring
+import java.util.Properties
+import java.io.FileInputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -10,11 +12,26 @@ plugins {
     id("kotlin-kapt")
 }
 
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("release-keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "org.openmw"
     compileSdk = 36
     ndkVersion = "29.0.14206865"
     buildToolsVersion = "35.0.0"
+
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
 
     defaultConfig {
         applicationId = "com.alpha3.launcher"
@@ -22,7 +39,7 @@ android {
 
         targetSdk = 36
         versionCode = 2
-        versionName = "2.7.1"
+        versionName = "2.7.3"
 
         ndk {
             //noinspection ChromeOsAbiSupport
@@ -47,6 +64,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
@@ -92,6 +110,7 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            //pickFirsts += "**/libc++_shared.so"
             //keepDebugSymbols += "**/*.so"
         }
     }
