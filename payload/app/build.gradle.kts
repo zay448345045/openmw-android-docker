@@ -39,7 +39,7 @@ android {
 
         targetSdk = 36
         versionCode = 2
-        versionName = "2.7.3"
+        versionName = "2.7.4"
 
         ndk {
             //noinspection ChromeOsAbiSupport
