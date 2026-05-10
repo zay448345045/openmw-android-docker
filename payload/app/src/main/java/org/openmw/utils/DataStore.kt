@@ -42,6 +42,7 @@ object GameFilesPreferences {
     val AUTO_MOUSE_MODE_KEY = stringPreferencesKey("autoMouseMode")
     val AVOID_16_BITS_KEY = booleanPreferencesKey("avoid16bits")
     val USE_ANGLE = booleanPreferencesKey("enableANGLE")
+    val USE_SPIRV = booleanPreferencesKey("enableSPIRV")
     val USE_VIRTUAL_KB = booleanPreferencesKey("virtualKB")
     val TEXTURE_SHRINKING_KEY = stringPreferencesKey("textureShrinking")
     val CODE_GROUP_KEY = stringPreferencesKey("whichGame")
@@ -421,6 +422,19 @@ object GameFilesPreferences {
     suspend fun writeAvoid16Bits(context: Context, avoid16bits: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[AVOID_16_BITS_KEY] = avoid16bits
+        }
+    }
+
+    fun readSPIRV(context: Context): Flow<Boolean> {
+        return context.dataStore.data
+            .map { preferences ->
+                preferences[USE_SPIRV] ?: false
+            }
+    }
+
+    suspend fun writeSPIRV(context: Context, useSPIRV: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[USE_SPIRV] = useSPIRV
         }
     }
 

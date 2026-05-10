@@ -88,6 +88,7 @@ import org.openmw.utils.GameFilesPreferences.getENVLine
 import org.openmw.utils.GameFilesPreferences.getQuickSlot
 import org.openmw.utils.GameFilesPreferences.loadAutoMouseMode
 import org.openmw.utils.GameFilesPreferences.readAngle
+import org.openmw.utils.GameFilesPreferences.readSPIRV
 import org.openmw.utils.patchShaders
 import kotlin.math.roundToInt
 
@@ -422,6 +423,12 @@ class EngineActivity : SDLActivity() {
         if ((UIStateManager.tempCodeGroup) != "UQM") {
             val enableANGLE = runBlocking {
                 readAngle(context).first()
+            }
+            val enableSPIRV = runBlocking {
+                readSPIRV(context).first()
+            }
+            if (enableSPIRV) {
+                Os.setenv("LIBGL_SIMPLE_SHADERCONV", "0", true)
             }
             if (enableANGLE) {
                 Os.setenv("OPENMW_GLES_VERSION", "31", true)

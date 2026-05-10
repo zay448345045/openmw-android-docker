@@ -578,6 +578,7 @@ fun FeaturesSwitches() {
     val matchIconColorChecked by GameFilesPreferences.loadMatchIconColorState(context).collectAsState(initial = false)
     val avoid16BitsChecked by GameFilesPreferences.readAvoid16Bits(context).collectAsState(initial = true)
     val useAngle by GameFilesPreferences.readAngle(context).collectAsState(initial = true)
+    val useSPIRV by GameFilesPreferences.readSPIRV(context).collectAsState(initial = true)
     val virtualKeyboard by GameFilesPreferences.useVirtualKeyboard(context).collectAsState(initial = true)
     val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
     val iconGlowChecked by GameFilesPreferences.loadIconGlow(context).collectAsState(initial = true)
@@ -973,6 +974,43 @@ fun FeaturesSwitches() {
                     onCheckedChange = { checked ->
                         scope.launch {
                             GameFilesPreferences.writeAngle(context, !useAngle)
+                        }
+                    }
+                )
+            }
+            HorizontalDivider(color = White, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Enable spirv",
+                        color = White
+                    )
+                    Text(
+                        text = "Using this setting will enable newer shaders on hardware that doesnt support it.",
+                        color = White,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif
+                        )
+                    )
+                }
+
+                Switch(
+                    checked = useSPIRV,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            GameFilesPreferences.writeSPIRV(context, !useSPIRV)
                         }
                     }
                 )
