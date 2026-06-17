@@ -1,3 +1,8 @@
+This repo will be archived soon!!
+I'm currently working out a few bugs but the new intended repo is [here](https://gitlab.com/duron27/alpha3).
+Once it's in a fully stable state it also will become part fo the Modding-OpenMW namespace.
+
+
 **Cavebros 1.9 and up is located in the Legacy branch, all old launcher updates will happen there!**
 
 If you have any issues find me on discord at @Duron27.
